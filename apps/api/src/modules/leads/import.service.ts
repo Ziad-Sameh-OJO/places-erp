@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import { keepsCompaniesSheet, listedCategory } from "@places/domain";
+import { keepsCompaniesSheet, listedCategory, nameKey } from "@places/domain";
 import type { Prisma, PrismaClient } from "@places/db";
 import type { CompanyImportRow, LeadImportRow } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
@@ -12,7 +12,8 @@ import { CompaniesService } from "./companies.service";
 
 /**
  * 13.1 · the old leads and the company archive from their templates, each in one transaction. Duplicates (a lead with
- * one of the mobiles, M-01's rule · a company with the same name and number, its unique key) are skipped, not merged.
+ * one of the mobiles, M-01's rule · a company with the same name spelled either way OR the same number, client 29/11) are
+ * skipped, not merged.
  * `save` false = the preview's counts, nothing written.
  */
 @Injectable()
@@ -62,12 +63,13 @@ export class LeadImportService {
       if (category) rows.push({ ...row, data: { ...row.data, category } });
       else errors.push({ line: row.line, column: "الكاتيجوري", message: `«${row.data.category}» مش في قايمة الكاتيجوريز (الإعدادات)` });
     }
-    const seen = new Set<string>();
+    // the file's own repeats too: the preview writes nothing for findSame to see
+    const names = new Set<string>(), numbers = new Set<string>();
     return this.each({ ...sheet, rows, errors }, save, async (tx, r) => {
-      const number = r.number ?? null;
-      const key = `${r.name.toLowerCase()}|${number}`;
-      if (seen.has(key) || (await tx.company.findFirst({ where: { name: { equals: r.name, mode: "insensitive" }, number }, select: { id: true } }))) return false;
-      seen.add(key);
+      const number = r.number || null, key = nameKey(r.name);
+      if ((key && names.has(key)) || (number && numbers.has(number)) || (await this.sheet.findSame(r.name, number, tx))) return false;
+      if (key) names.add(key);
+      if (number) numbers.add(number);
       if (!save) return true;
       const day = (d?: string) => (d ? new Date(`${d}T00:00:00Z`) : null);
       const c = await tx.company.create({
