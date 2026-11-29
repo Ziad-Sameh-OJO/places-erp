@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { ClaimView, ClaimsView } from "@places/contracts";
 import { localDate } from "@places/domain";
-import { DateInput, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { money } from "./money";
@@ -29,6 +29,7 @@ export function Claims() {
   const [f, setF] = useState<Filter>("open");
   const q = useClaims(f);
   const run = useAction();
+  const toast = useToast();
   const refresh = useRefreshFinance();
   const [modal, setModal] = useState<{ kind: "new" | "reject" | "einvoice" | "collect"; c?: ClaimView } | null>(null);
   const [voucher, setVoucher] = useState<string | null>(null);
@@ -79,7 +80,12 @@ export function Claims() {
       )}
       {modal?.kind === "einvoice" && modal.c && (
         <Modal title={t("claims.einvoiceTitle", { no: modal.c.no })} onClose={() => setModal(null)}>
-          <form className="grid" onSubmit={onFormSubmit((d) => step(modal.c!, "einvoice", t("claims.einvoiceSaved"), { no: d.get("no"), date: d.get("date") }))}>
+          <form className="grid" onSubmit={onFormSubmit((d) => run(async () => {
+            // client 29/11 «نحذر بس»: a number already on another claim is saved, and the warning replaces «اتسجّلت»
+            const r = await api.post<{ warning?: string }>(`/claims/${modal.c!.id}/einvoice`, { no: d.get("no"), date: d.get("date") });
+            await refresh(); setModal(null);
+            toast(r?.warning ?? t("claims.einvoiceSaved"));
+          }))}>
             <Note>{modal.c.company} · {money(modal.c.amount)} · {t("claims.einvoiceNote")}</Note>
             <Field label={t("claims.einvoiceNo")} req><input name="no" required placeholder={t("claims.einvoicePlaceholder")} dir="ltr" /></Field>
             <Field label={t("claims.einvoiceDate")} req><DateInput name="date" defaultValue={localDate(new Date())} max={localDate(new Date())} required /></Field>

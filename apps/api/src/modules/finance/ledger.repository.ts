@@ -74,9 +74,10 @@ export class LedgerRepository {
     return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
   }
 
-  /** The bulk opening entry (9.5), if it was posted; an account's own opening carries its id. */
-  openingEntry(tx: Tx) {
-    return tx.journalEntry.findFirst({ where: { source: "opening", sourceId: null }, select: { id: true } });
+  /** Which of these accounts already have an opening balance (a bulk batch or their own opening, 9.5). */
+  async opened(ids: string[], tx: Tx) {
+    const rows = await tx.journalLine.findMany({ where: { accountId: { in: ids }, entry: { source: "opening" } }, distinct: ["accountId"], select: { accountId: true } });
+    return new Set(rows.map((r) => r.accountId));
   }
 
   lockChildren(parentCode: string, tx: Tx) {

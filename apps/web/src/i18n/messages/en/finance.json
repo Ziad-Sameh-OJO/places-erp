@@ -112,7 +112,7 @@
   "opening": {
     "title": "Opening balances",
     "saved": "Opening balances recorded",
-    "note": "Enter each account's balance on the start day, each in its own direction (assets debit, liabilities credit). The difference closes to retained earnings (33) in a single entry.",
+    "note": "Enter each account's balance on the start day, each in its own direction (assets debit, liabilities credit). The difference closes to retained earnings (33). You can record them in batches: each batch posts its own entry, and an account that already has an opening balance gets the batch added to it.",
     "startDay": "Start day",
     "submit": "Record balances"
   },

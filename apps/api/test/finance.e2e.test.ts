@@ -109,22 +109,30 @@ test("opening balances close against retained earnings; an entry can't post to a
   const future = await call("/finance/opening", { method: "POST", cookie: ahmed, body: { date: tomorrow, lines: [{ accountId: find(chart.roots, "11101")!.id, amount: "1000" }] } });
   assert.equal(future.status, 400);
 
-  // only once: a second save (or two at once) would double every balance. A database that already has its opening refuses the first too.
-  const had = await prisma.journalEntry.findFirst({ where: { source: "opening", sourceId: null }, select: { id: true } });
-  const body = { date: "2026-11-01", lines: [{ accountId: find(chart.roots, "11104")!.id, amount: "9800" }] };
-  const [ok, twin] = await Promise.all([call("/finance/opening", { method: "POST", cookie: ahmed, body }), call("/finance/opening", { method: "POST", cookie: ahmed, body })]);
-  const posted = [ok, twin].filter((r) => r.status === 201);
-  for (const r of posted) entryIds.push(r.body.id);
-  assert.equal(posted.length, had ? 0 : 1, JSON.stringify([ok.body, twin.body]));
-  for (const r of [ok, twin].filter((x) => x.status !== 201)) {
-    assert.equal(r.status, 400);
-    assert.equal(r.body.error, "الأرصدة الافتتاحية اتسجّلت قبل كده · أي تصحيح بقيد يدوي");
-  }
-  if (had) return;
-  const entry = (await call(`/finance/journal/${posted[0]!.body.id}`, { cookie: ahmed })).body;
+  // client 29/11 «علي دفعات»: two batches both post, each against retained earnings, and the balances add up.
+  // Two fresh safes of this file, so other files' openings don't move the numbers.
+  const parentId = find(chart.roots, "111")!.id;
+  const mk = async (name: string) => (await call("/finance/accounts", { method: "POST", cookie: ahmed, body: { parentId, name: `${P} ${name}` } })).body as { id: string; code: string };
+  const [a, b] = [await mk("خزنة دفعة أ"), await mk("خزنة دفعة ب")];
+  const first = await call("/finance/opening", { method: "POST", cookie: ahmed, body: { date: "2026-11-01", lines: [{ accountId: a.id, amount: "9800" }] } });
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  entryIds.push(first.body.id);
+  assert.equal(first.body.warning, undefined);
+  const entry = (await call(`/finance/journal/${first.body.id}`, { cookie: ahmed })).body;
   assert.equal(entry.debit, "9800.00");
   assert.equal(entry.credit, "9800.00");
   assert.equal(entry.lines.find((l: { code: string }) => l.code === "33").credit, "9800.00");
+  // the second batch has «أ» again: posted and added, with a warning naming it (not «ب», new in this batch)
+  const second = await call("/finance/opening", { method: "POST", cookie: ahmed, body: { date: "2026-11-01", lines: [{ accountId: a.id, amount: "200" }, { accountId: b.id, amount: "500" }] } });
+  assert.equal(second.status, 201, JSON.stringify(second.body));
+  entryIds.push(second.body.id);
+  assert.equal(second.body.warning, `الحسابات دي كان ليها رصيد افتتاحي قبل كده واتضاف عليه: ${a.code}`);
+  const after = (await call("/finance/accounts", { cookie: ahmed })).body.roots;
+  assert.equal(cents(find(after, a.code)!.balance), 1_000_000);
+  assert.equal(cents(find(after, b.code)!.balance), 50_000);
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "JournalEntry", entityId: second.body.id } }));
+  // sales can't post opening balances
+  assert.equal((await call("/finance/opening", { method: "POST", cookie: sales, body: { date: "2026-11-01", lines: [{ accountId: b.id, amount: "1" }] } })).status, 403);
 });
 
 test("an income statement line opens its account for the statement's period only (9.7 drill-down)", async () => {
