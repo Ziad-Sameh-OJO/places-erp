@@ -60,6 +60,7 @@ export default [
   ["الطلب ده مش مستنيك", "This request isn't waiting for you"],
   ["الـ Team Leader وافق · مستني الـ HR", "The Team Leader approved · waiting for HR"],
   ["الـ HR أكّدت · {cost}", "HR confirmed · {cost}"],
+  ["الـ Office Manager وافقت · {cost}", "The Office Manager approved · {cost}"],
   ["اترفض: {reason}", "Rejected: {reason}"],
   // attendance / leave Excel
   ["يوم", "Day"],

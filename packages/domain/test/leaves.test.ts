@@ -1,14 +1,33 @@
 /** M-05 · leaves: days, balances, sick after return with a document, the 24 / 48-hour chase (3.2: 21 days, 5 used → 16). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysWithin, leaveChase, leaveDays, leaveProblem } from "../src/index.ts";
+import { daysWithin, decisionTurn, leaveChase, leaveDays, leaveProblem } from "../src/index.ts";
 
-test("days = to − from + 1; the balance left (21 − 5 = 16)", () => {
-  assert.equal(leaveDays("2026-11-10", "2026-11-14"), 5);
+test("days: Fridays and Saturdays inside a leave don't count (client 29/11)", () => {
+  assert.equal(leaveDays("2026-12-03", "2026-12-06"), 2); // Thu → Sun: Thu + Sun
+  assert.equal(leaveDays("2026-11-10", "2026-11-14"), 3); // Tue → Sat: Tue, Wed, Thu
   assert.equal(leaveDays("2026-11-10", "2026-11-10"), 1);
-  const ask = { type: "سنوية", from: "2026-11-10", to: "2026-11-26", today: "2026-11-05", left: 16, hasDocument: false };
-  assert.equal(leaveProblem(ask), "الرصيد 16 يوم بس"); // 17 days
-  assert.equal(leaveProblem({ ...ask, to: "2026-11-25" }), null);
+  assert.equal(leaveDays("2026-11-13", "2026-11-14"), 0); // a Friday and a Saturday only
+  // Tue 10 → Thu 26 = 17 calendar days − 2 Fridays − 2 Saturdays = 13
+  const ask = { type: "سنوية", from: "2026-11-10", to: "2026-11-26", today: "2026-11-05", left: 12, hasDocument: false };
+  assert.equal(leaveProblem(ask), "الرصيد 12 يوم بس");
+  assert.equal(leaveProblem({ ...ask, to: "2026-11-25" }), null); // 12
+});
+
+test("nobody decides their own request; HR's own goes to the Office Manager in one step (client 29/11)", () => {
+  const hr = { id: "basant", hr: true, officeManager: false }, nancy = { id: "nancy", hr: false, officeManager: true }, tl = { id: "tl", hr: false, officeManager: false };
+  const hrOwn = { stage: "tl" as const, ownerUserId: "basant", ownerIsHr: true, tlUserId: null };
+  assert.equal(decisionTurn(hrOwn, hr), null);
+  assert.equal(decisionTurn(hrOwn, nancy), "office");
+  assert.equal(decisionTurn({ ...hrOwn, stage: "hr" }, nancy), null);
+  const sales = { stage: "tl" as const, ownerUserId: "sales", ownerIsHr: false, tlUserId: "tl" };
+  assert.equal(decisionTurn(sales, tl), "tl");
+  assert.equal(decisionTurn(sales, hr), null);
+  assert.equal(decisionTurn(sales, nancy), null);
+  assert.equal(decisionTurn({ ...sales, stage: "hr" }, hr), "hr");
+  assert.equal(decisionTurn({ ...sales, tlUserId: null }, hr), "tl");
+  assert.equal(decisionTurn({ ...sales, ownerUserId: "tl", stage: "hr" }, { ...tl, hr: true }), null); // an HR-approver deciding his own
+  assert.equal(decisionTurn({ ...sales, stage: null }, hr), null);
 });
 
 test("annual before the leave; sick after return with a document", () => {
@@ -30,4 +49,5 @@ test("chase: remind at 24 hours, escalate at 48, each once", () => {
 test("the monthly report counts only the month's days", () => {
   assert.equal(daysWithin("2026-10-29", "2026-11-03", "2026-11-01", "2026-11-30"), 3);
   assert.equal(daysWithin("2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30"), 0);
+  assert.equal(daysWithin("2026-11-26", "2026-12-02", "2026-11-01", "2026-11-30"), 3); // Thu 26, Sun 29, Mon 30 (Fri 27, Sat 28 off)
 });

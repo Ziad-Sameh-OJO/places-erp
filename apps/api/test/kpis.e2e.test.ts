@@ -69,14 +69,24 @@ test("11.1 · the seed: 14 cards from the file + 18 salespeople, weights 100%, Q
   assert.ok(sums.every((s) => s._sum.weight === 100));
 });
 
-test("11.2 · my card: a salesperson sees his own card with its money, never a colleague's or the company", async () => {
+test("11.2 · my card: a salesperson sees his own card (no money: client 29/11), never a colleague's or the company", async () => {
   const me = await board(youssef, "me");
   assert.equal(me.body.cards.length, 1);
   assert.equal(me.body.cards[0].follower, "Mahmoud Ali");
   const card = await call(`/kpis/cards/${me.body.cards[0].id}`, { cookie: youssef });
   assert.equal(card.status, 200);
   assert.equal(card.body.items.length, 7);
-  assert.ok(card.body.pay, "his own money");
+  assert.equal(card.body.pay, null, "percentages only, no money (client 29/11)");
+  assert.equal(card.body.can.pay, false);
+  assert.equal(me.body.seesMoney, false);
+  assert.ok(me.body.cards.every((c: { money: string | null }) => c.money === null));
+  // his Team Leader neither: his team's board and the card carry no money
+  const team = (await board(mahmoud, "team")).body;
+  assert.equal(team.seesMoney, false);
+  assert.ok(team.cards.length && team.cards.every((c: { money: string | null }) => c.money === null));
+  assert.equal((await call(`/kpis/cards/${me.body.cards[0].id}`, { cookie: mahmoud })).body.pay, null);
+  // only the Super Admin, who sets the pay
+  assert.notEqual((await call(`/kpis/cards/${me.body.cards[0].id}`, { cookie: admin })).body.pay, null);
   assert.match(card.body.items[4].calc, /Farming/);
   assert.equal(card.body.can.manage, false);
   assert.equal((await board(youssef, "all")).status, 403);
@@ -168,9 +178,12 @@ test("11.4 · 11.11 · a card for someone without one, the editor, the follower 
   assert.ok((await board(nancy, "team")).body.cards.some((c: { id: string }) => c.id === ids.testCard));
 
   assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: hadeer, body: { base: "bonus", period: "quarter", amount: "6000" } })).status, 403);
-  assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: nancy, body: { base: "bonus", period: "quarter", amount: "-6000" } })).status, 400); // a bonus is never negative
-  assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: nancy, body: { base: "bonus", period: "quarter", amount: "6000" } })).status, 204);
-  const paid = (await call(`/kpis/cards/${ids.testCard}`, { cookie: nancy })).body;
+  assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: admin, body: { base: "bonus", period: "quarter", amount: "-6000" } })).status, 400); // a bonus is never negative
+  // client 29/11: nobody but the Super Admin sees money, so only she sets it (Nancy has «kpis: edit»)
+  assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: nancy, body: { base: "bonus", period: "quarter", amount: "6000" } })).status, 403);
+  assert.equal((await call(`/kpis/cards/${ids.testCard}`, { cookie: nancy })).body.pay, null);
+  assert.equal((await call(`/kpis/cards/${ids.testCard}/pay`, { method: "PATCH", cookie: admin, body: { base: "bonus", period: "quarter", amount: "6000" } })).status, 204);
+  const paid = (await call(`/kpis/cards/${ids.testCard}`, { cookie: admin })).body;
   assert.equal(paid.pay.amount, "6000.00");
   // nothing measured yet: 0% → under the Threshold, the bonus is cancelled (salary 0 in the seed)
   assert.equal(paid.pay.delta, "-6000.00");
@@ -178,7 +191,8 @@ test("11.4 · 11.11 · a card for someone without one, the editor, the follower 
   const bands = { top: 100, full: 96, partial: 70, low: 50, rewardPercent: 15, cutPercent: 15 };
   assert.equal((await call("/kpis/bands", { method: "PUT", cookie: hadeer, body: bands })).status, 403);
   assert.equal((await call("/kpis/bands", { method: "PUT", cookie: admin, body: { ...bands, partial: 99 } })).status, 400);
-  assert.equal((await call("/kpis/bands", { method: "PUT", cookie: nancy, body: bands })).status, 204);
+  assert.equal((await call("/kpis/bands", { method: "PUT", cookie: nancy, body: bands })).status, 403);
+  assert.equal((await call("/kpis/bands", { method: "PUT", cookie: admin, body: bands })).status, 204);
 });
 
 test("11.14 · the KPI watcher sees and edits every card, is told of changes, and never sees money", async () => {

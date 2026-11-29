@@ -3,7 +3,30 @@
  * (`leaveTypes`), a reminder after 24 hours and an escalation after 48; sick and emergency leave are recorded after the
  * return, with a document.
  */
-export const leaveDays = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+/** Fridays and Saturdays inside a leave don't come off the balance (client 29/11). Only for leave: the working calendar
+ *  (business-time) still has Saturday as a working day for the SLAs. Official holidays inside a leave still count (open). */
+export const LEAVE_OFF_DAYS: readonly number[] = [5, 6];
+/** The days of [from, to] that come off the balance: every day except `LEAVE_OFF_DAYS`. */
+export function leaveDays(from: string, to: string): number {
+  let n = 0;
+  for (let d = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); d <= end; d += 86_400_000) if (!LEAVE_OFF_DAYS.includes(new Date(d).getUTCDay())) n++;
+  return n;
+}
+
+/**
+ * Whose turn it is to decide a leave / Excuse request, or null. Nobody decides their own request; an HR employee's
+ * own request goes to the Office Manager, who decides it in one step (client 29/11: «نانسي توافق»). Otherwise the
+ * Team Leader (or HR when there's none) first, then HR.
+ */
+export const HR_REQUESTS_APPROVER = "officemgr";
+export interface RequestStage { stage: "tl" | "hr" | null; ownerUserId: string | null; ownerIsHr: boolean; tlUserId: string | null }
+export interface Decider { id: string; hr: boolean; officeManager: boolean }
+export function decisionTurn(r: RequestStage, me: Decider): "tl" | "hr" | "office" | null {
+  if (!r.stage || r.ownerUserId === me.id) return null;
+  if (r.ownerIsHr) return r.stage === "tl" && me.officeManager ? "office" : null;
+  if (r.stage === "tl") return r.tlUserId === me.id || (!r.tlUserId && me.hr) ? "tl" : null;
+  return me.hr ? "hr" : null;
+}
 
 /** Sick and emergency leave are recorded after coming back, with a document (0.9). */
 export const afterReturn = (type: string): boolean => /مرض|طوارئ|عارض/.test(type);

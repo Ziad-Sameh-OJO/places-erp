@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import type { ExcuseAsk, ExcuseStatus, ExcuseView } from "@places/contracts";
-import { attendanceDay, excuseApplies, excuseDeduction, excuseNumber, excuseRefused, localDate, rulesFor, type DeductionRules, type DeductionTiers } from "@places/domain";
+import { attendanceDay, decisionTurn, excuseApplies, HR_REQUESTS_APPROVER, excuseDeduction, excuseNumber, excuseRefused, localDate, rulesFor, type DeductionRules, type DeductionTiers } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -35,15 +35,18 @@ export class ExcusesService {
 
   private async view(rows: Row[], me: CurrentUser | null): Promise<ExcuseView[]> {
     const [emps, tks, rules] = await Promise.all([
-      this.db.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) } }, select: { id: true, name: true } }),
+      this.db.employee.findMany({ where: { id: { in: rows.map((r) => r.employeeId) } }, select: { id: true, name: true, userId: true, user: { select: { roles: { select: { role: { select: { key: true } } } } } } } }),
       this.db.ticket.findMany({ where: { id: { in: rows.map((r) => r.ticketId ?? "") } }, select: { id: true, number: true } }),
       this.repo.deductionRules(),
     ]);
     return rows.map((r) => {
       const st = r.status as ExcuseStatus;
-      const canDecide = !me ? null : st === "pending_tl" && (r.tlUserId === me.id || (!r.tlUserId && this.hr(me))) ? "tl" : st === "approved_tl" && this.hr(me) ? "hr" : null;
+      const owner = emps.find((e) => e.id === r.employeeId);
+      // nobody decides their own; an HR employee's own Excuse goes to the Office Manager, one step (client 29/11)
+      const canDecide = !me ? null : decisionTurn({ stage: st === "pending_tl" ? "tl" : st === "approved_tl" ? "hr" : null, ownerUserId: owner?.userId ?? null, ownerIsHr: !!owner?.user.roles.some((x) => x.role.key === "hr"), tlUserId: r.tlUserId },
+        { id: me.id, hr: this.hr(me), officeManager: me.roles.includes(HR_REQUESTS_APPROVER) });
       const t = tks.find((x) => x.id === r.ticketId);
-      return { id: r.id, employeeId: r.employeeId, name: emps.find((e) => e.id === r.employeeId)?.name ?? "", day: iso(r.day), reason: r.reason, number: r.number, status: st, statusLabel: LABEL[st],
+      return { id: r.id, employeeId: r.employeeId, name: owner?.name ?? "", day: iso(r.day), reason: r.reason, number: r.number, status: st, statusLabel: LABEL[st],
         cost: COST(r.number, rules), rejectReason: r.rejectReason, ticket: t ? `TK-${t.number}` : null, canDecide };
     });
   }
@@ -57,6 +60,13 @@ export class ExcusesService {
   async list(me: CurrentUser): Promise<ExcuseView[]> {
     const scope: Prisma.ExcuseRequestWhereInput = me.grants.scope === "all" ? {} : { OR: [{ tlUserId: me.id }, { employeeId: { in: me.grants.scope === "team" ? me.teamIds : [] } }] };
     return this.view(await this.db.excuseRequest.findMany({ where: scope, orderBy: { createdAt: "desc" }, take: 200 }), me);
+  }
+
+  /** The Office Manager's list: HR employees' own Excuses waiting for her (client 29/11); empty for anyone else. */
+  async officeList(me: CurrentUser): Promise<ExcuseView[]> {
+    if (!me.roles.includes(HR_REQUESTS_APPROVER)) return [];
+    const hr = await this.db.employee.findMany({ where: { user: { roles: { some: { role: { key: "hr" } } } } }, select: { id: true } });
+    return this.view(await this.db.excuseRequest.findMany({ where: { status: "pending_tl", employeeId: { in: hr.map((e) => e.id) } }, orderBy: { createdAt: "desc" }, take: 200 }), me);
   }
 
   async ask(me: CurrentUser, a: ExcuseAsk, run: Run): Promise<ExcuseView> {
@@ -78,11 +88,16 @@ export class ExcusesService {
       return { row, name: e.name };
     });
     if (r.row.status === "refused") await this.notifications.notify({ event: "hr.excuse", link: "/hr", text: `${r.name} طلب Excuse خامس الشهر ده (${iso(r.row.day)}) · اترفض` });
+    else if (me.roles.includes("hr")) await this.notifications.notify({ event: "hr.excuse", link: "/profile", text: `Excuse #${r.row.number} من ${r.name} · ${iso(r.row.day)}`, userIds: await this.officeManagers() }); // client 29/11
     else await this.notifications.notify({ event: "hr.excuse", link: "/hr", text: `Excuse #${r.row.number} من ${r.name} · ${iso(r.row.day)}`, ...(r.row.tlUserId ? { userIds: [r.row.tlUserId] } : {}) });
     return (await this.view([r.row], me))[0]!;
   }
 
-  /** TL approves (→ HR) or HR confirms (→ the day becomes «Excuse #n»). */
+  private async officeManagers() {
+    return (await this.db.user.findMany({ where: { status: "ACTIVE", roles: { some: { role: { key: HR_REQUESTS_APPROVER } } } }, select: { id: true } })).map((u) => u.id);
+  }
+
+  /** TL approves (→ HR) or HR confirms (→ the day becomes «Excuse #n»); the Office Manager confirms HR's own at once. */
   async approve(me: CurrentUser, id: string, run: Run): Promise<ExcuseView> {
     const row = await run(async (tx) => {
       const r = await tx.excuseRequest.findUnique({ where: { id } });
@@ -90,12 +105,12 @@ export class ExcusesService {
       const turn = (await this.view([r], me))[0]!.canDecide;
       if (!turn) throw new ForbiddenException("الطلب ده مش مستنيك");
       await claim(tx, id, r.status);
-      const out = await tx.excuseRequest.update({ where: { id }, data: turn === "tl" ? { status: "approved_tl", ...(r.tlUserId ? {} : { tlUserId: me.id }) } : { status: "confirmed", hrUserId: me.id, decidedAt: new Date() } });
+      const out = await tx.excuseRequest.update({ where: { id }, data: turn === "tl" ? { status: "approved_tl", ...(r.tlUserId ? {} : { tlUserId: me.id }) } : { status: "confirmed", hrUserId: me.id, decidedAt: new Date(), ...(turn === "office" ? { tlUserId: me.id } : {}) } });
       if (r.ticketId) {
         if (turn === "tl") await this.tickets.noteSystem(tx, r.ticketId, "الـ Team Leader وافق · مستني الـ HR", me.id, true);
-        else await this.tickets.settleSystem(tx, r.ticketId, `الـ HR أكّدت · ${COST(r.number, await this.repo.deductionRules(tx))}`, me.id);
+        else await this.tickets.settleSystem(tx, r.ticketId, `${turn === "office" ? "الـ Office Manager وافقت" : "الـ HR أكّدت"} · ${COST(r.number, await this.repo.deductionRules(tx))}`, me.id);
       }
-      if (turn === "hr") await this.applyToDay(tx, r.employeeId, iso(r.day));
+      if (turn !== "tl") await this.applyToDay(tx, r.employeeId, iso(r.day));
       await this.audit.record({ module: "hr", entity: "ExcuseRequest", entityId: id, action: turn === "tl" ? "approve" : "confirm", userId: me.id, before: { status: r.status }, after: { status: out.status } }, tx);
       return out;
     });

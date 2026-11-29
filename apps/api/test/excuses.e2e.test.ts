@@ -98,3 +98,27 @@ test("review L13: an Excuse confirmed on a day of approved outside work leaves t
     await cleanLeaveNotices(mate.id, START);
   }
 });
+
+test("client 29/11: HR's own Excuse → HR can't decide it → the Office Manager confirms it in one step", async () => {
+  const basantEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "basant.elsawy@places.com" } } })).id;
+  const nancy = await session("nancy.islam@places.com");
+  const [y, m] = today().split("-").map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // the month's last day: no fingerprint on it yet
+  const r = await call("/hr/excuses", { method: "POST", cookie: basant, body: { day: last, reason: "E2E" } });
+  try {
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.canDecide, null);
+    assert.equal((await call(`/hr/excuses/${r.body.id}/approve`, { method: "POST", cookie: basant })).status, 403);
+    assert.equal((await call(`/hr/excuses/${r.body.id}/approve`, { method: "POST", cookie: tl })).status, 403);
+    assert.equal((await call("/hr/excuses", { cookie: nancy })).status, 403); // no «hr» permission
+    assert.equal((await call("/hr/excuses/office", { cookie: nancy })).body.find((x: { id: string }) => x.id === r.body.id)?.canDecide, "office");
+    const ok = await call(`/hr/excuses/${r.body.id}/approve`, { method: "POST", cookie: nancy });
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    assert.equal(ok.body.status, "confirmed");
+  } finally {
+    const ex = await prisma.excuseRequest.findMany({ where: { employeeId: basantEmp, createdAt: { gte: START } } });
+    await prisma.auditLog.deleteMany({ where: { entityId: { in: [...ex.map((x) => x.id), ...ex.map((x) => x.ticketId ?? "")] } } });
+    await prisma.ticket.deleteMany({ where: { id: { in: ex.map((x) => x.ticketId ?? "") } } });
+    await prisma.excuseRequest.deleteMany({ where: { id: { in: ex.map((x) => x.id) } } });
+  }
+});
