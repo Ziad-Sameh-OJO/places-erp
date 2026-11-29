@@ -2,10 +2,10 @@ import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundEx
 import type { Prisma, PrismaClient } from "@places/db";
 import {
   type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, type UnitFilters, type UnitInput, type UnitOptions,
-  type MissingUnitsToday, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
+  type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
 } from "@places/contracts";
 import {
-  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
+  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
   type ClientNeed, type NarrowingAnswers, type UnitType,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -16,6 +16,7 @@ import { SettingsService } from "../settings/settings.service";
 import { ClientsService } from "../clients/clients.service";
 import { InventoryRepository, type ListFilters, type UnitRecord, type UnitRowRecord, type UnitScope } from "./inventory.repository";
 import { UnitsService } from "./units.service";
+import { RENT_CLEARED, rentDays, sideStatus } from "./rent-days";
 import { IMPORT_TX, type ImportReport, type ParsedSheet } from "../../core/http/import";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { UnitPhotosService } from "./unit-photos.service";
@@ -356,7 +357,9 @@ export class InventoryService {
       const owner = "ownerPhone" in changed
         ? { ownerId: data.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: data.ownerName, phone: data.ownerPhone }) : null }
         : {};
-      await tx.unit.update({ where: { id }, data: { ...write, ...owner, ...(receivedAt ? { receivedAt } : {}), pdfStatus: "draft" } });
+      // client 29/11: an edit that leaves no rented Rent side drops its «مؤجرة لحد» and alarm
+      const rentGone = before.rentedUntil && !rentRented({ type: input.type, alsoType: input.alsoType ?? null, status: data.status, alsoStatus: data.alsoStatus }) ? RENT_CLEARED : {};
+      await tx.unit.update({ where: { id }, data: { ...write, ...owner, ...rentGone, ...(receivedAt ? { receivedAt } : {}), pdfStatus: "draft" } });
       await this.audit.record({
         module: "inventory", entity: "Unit", entityId: id, action: "update", userId: me.id,
         before: Object.fromEntries(Object.entries(changed).map(([k, [b]]) => [k, b])),
@@ -387,6 +390,79 @@ export class InventoryService {
       }
     });
     return this.get(me, id);
+  }
+
+  /**
+   * Client 29/11 · «اتأجرت»: Manar learned from the owner that the unit was rented outside us. Its Rent side is rented
+   * until the day she writes, with the alarm before it; it counts as an owner update. Refused while a Done Deal is on
+   * the Rent side (that one closes it through Manar's confirm).
+   */
+  async markRented(me: CurrentUser, id: string, input: RentedInput): Promise<UnitDetail> {
+    this.rentKeeper(me);
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      const u = await this.rentSide(me, id, tx);
+      if (u.rented) throw new BadRequestException(`الـ Rent في ${u.code} متأجر قبل كده`);
+      if ((await this.repo.locks(id, tx)).some((l) => l.type === "Rent")) throw new BadRequestException(`${u.code} عليها Done Deal Rent · بتتقفل من تأكيد القفل`);
+      const rent = rentDays(input);
+      await tx.unit.update({ where: { id }, data: { ...sideStatus(u.side, "rented"), ...rent, lastOwnerUpdateAt: now } });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: "rented-outside", userId: me.id,
+        before: { [u.side === "type" ? "status" : "alsoStatus"]: "available", lastOwnerUpdateAt: u.lastOwnerUpdateAt },
+        after: { [u.side === "type" ? "status" : "alsoStatus"]: "rented", ...rent, lastOwnerUpdateAt: now, comment: input.comment ?? null } }, tx);
+      await this.closeFollowups(tx, me, id, now);
+    });
+    return this.get(me, id);
+  }
+
+  /** Client 29/11 · Manar changes «مؤجرة لحد» or the alarm day of a rented Rent unit; a new alarm day is sent again. */
+  async setRentDates(me: CurrentUser, id: string, input: RentDatesInput): Promise<UnitDetail> {
+    this.rentKeeper(me);
+    await this.db.$transaction(async (tx) => {
+      const u = await this.rentSide(me, id, tx);
+      if (!u.rented) throw new BadRequestException(`الـ Rent في ${u.code} مش متأجر`);
+      const rent = rentDays(input);
+      const sameAlert = u.rentAlertOn?.getTime() === rent.rentAlertOn.getTime();
+      if (sameAlert && u.rentedUntil?.getTime() === rent.rentedUntil.getTime()) return;
+      // the alarm day didn't move: one already sent stays sent
+      await tx.unit.update({ where: { id }, data: sameAlert ? { rentedUntil: rent.rentedUntil } : rent });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: "rent-dates", userId: me.id,
+        before: { rentedUntil: u.rentedUntil, rentAlertOn: u.rentAlertOn }, after: { rentedUntil: rent.rentedUntil, rentAlertOn: rent.rentAlertOn } }, tx);
+    });
+    return this.get(me, id);
+  }
+
+  /**
+   * Client 29/11 · «اتفضت»: a Rent side Manar marked rented herself is available again. A Done Deal's rent reopens
+   * only when the deal or its contract ends (6.4), so this is refused while one is on it.
+   */
+  async markFree(me: CurrentUser, id: string): Promise<UnitDetail> {
+    this.rentKeeper(me);
+    await this.db.$transaction(async (tx) => {
+      const u = await this.rentSide(me, id, tx);
+      if (!u.rented) throw new BadRequestException(`الـ Rent في ${u.code} مش متأجر`);
+      const deal = (await this.repo.locks(id, tx)).find((l) => l.type === "Rent");
+      if (deal) throw new BadRequestException(`الـ Rent في ${u.code} مقفول بالـ Done Deal ${deal.deal.code} · بيتفتح لما الصفقة أو العقد يخلص`);
+      await tx.unit.update({ where: { id }, data: { ...sideStatus(u.side, "available"), ...RENT_CLEARED } });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: "rent-free", userId: me.id,
+        before: { [u.side === "type" ? "status" : "alsoStatus"]: "rented", rentedUntil: u.rentedUntil, rentAlertOn: u.rentAlertOn }, after: { [u.side === "type" ? "status" : "alsoStatus"]: "available" } }, tx);
+    });
+    return this.get(me, id);
+  }
+
+  /** Client 29/11: the rent dates are whoever confirms a Rent close (Manar; the Super Admin can stand in, Q16). */
+  private rentKeeper(me: CurrentUser) {
+    if (!confirmsClose(me.roles, "Rent")) throw new ForbiddenException("الإيجار بتاع منار");
+    if (me.fields.fixed("inventory").has("rentedUntil")) throw new ForbiddenException("«مؤجرة لحد» مقفولة على دورك");
+  }
+
+  /** The unit's Rent side under its row lock, or why there is none. */
+  private async rentSide(me: CurrentUser, id: string, tx: Prisma.TransactionClient) {
+    await this.repo.lockRow(id, tx);
+    const u = await this.repo.detail(this.scope(me), id, tx);
+    if (!u || u.archivedAt) throw new NotFoundException(NO_UNIT);
+    const side = sideFor(u, "Rent");
+    if (!side) throw new BadRequestException(`${u.code} مش Rent`);
+    return { ...u, side, rented: rentRented(u) };
   }
 
   /** The unit's open «متابعة مع المالك» tasks are done: the inventory's own (the stale-units job makes them; the tasks module imports this one). Audited. */
@@ -465,6 +541,8 @@ export class InventoryService {
       maintenance: u.maintenance, commission: u.commission, paymentMethod: u.paymentMethod, layout: u._count.layouts > 0, layoutCount: u._count.layouts, comment: u.comment,
       divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId,
       agent: u.agentId ? { id: u.agentId, name: agents.get(u.agentId) ?? "" } : null,
+      rentedUntil: u.rentedUntil ? isoDay(u.rentedUntil) : null, rentAlertOn: u.rentAlertOn ? isoDay(u.rentAlertOn) : null,
+      alertMonthsBefore: u.rentedUntil && u.rentAlertOn ? rentAlertMonths(isoDay(u.rentedUntil), isoDay(u.rentAlertOn)) : null,
       lastOwnerUpdateAt: u.lastOwnerUpdateAt.toISOString(), stale: isStale(u.lastOwnerUpdateAt, new Date()),
       pdfStatus: u.pdfStatus === "confirmed" ? "confirmed" : "draft", createdAt: u.createdAt.toISOString(),
       details: (u.details ?? {}) as UnitRow["details"],
@@ -493,10 +571,13 @@ function hideFields(r: UnitRow, hidden: ReadonlySet<string>): UnitRow {
     maintenance: h("maintenance") ? null : r.maintenance, commission: h("commission") ? null : r.commission, paymentMethod: h("paymentMethod") ? null : r.paymentMethod,
     layout: h("layout") ? false : r.layout, layoutCount: h("layout") ? 0 : r.layoutCount, comment: h("comment") ? null : r.comment, location: h("location") ? null : r.location, agreement: h("agreement") ? false : r.agreement,
     divisible: h("divisible") ? false : r.divisible, minSplit: h("minSplit") ? null : r.minSplit, agent: h("agent") ? null : r.agent,
+    rentedUntil: h("rentedUntil") ? null : r.rentedUntil, rentAlertOn: h("rentedUntil") ? null : r.rentAlertOn, alertMonthsBefore: h("rentedUntil") ? null : r.alertMonthsBefore,
     lastOwnerUpdateAt: h("lastOwnerUpdateAt") ? "" : r.lastOwnerUpdateAt, stale: h("stale") ? false : r.stale,
     details: Object.fromEntries(Object.entries(r.details).filter(([k]) => !h(k))),
   };
 }
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
 /** 4.13: the «Website Ads» filter is marketing's; anyone else's is dropped (a match would tell them the field). */
 export const webAdFilter = (f: UnitFilters, me: CurrentUser): UnitFilters => (seesWebsiteAds(me.roles) ? f : { ...f, websiteAd: undefined });

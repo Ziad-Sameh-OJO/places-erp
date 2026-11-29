@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, fromDecimal, toDecimal } from "../src/money.ts";
-import { TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET_FIELDS, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
+import { RENT_ALERT_MONTHS, rentAlertDay, rentAlertMonths, rentAlertDue, rentDatesProblem, rentRented, TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET_FIELDS, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
 
 // The numbers are the client-approved demo's units (demo/design-2/js/data.js) and the requirements' examples (M-03 7.1).
 
@@ -279,4 +279,43 @@ test("4.13 · «Website Ads» is marketing's only: not Manar, not the Super Admi
   assert.equal(seesWebsiteAds(["marketing"]), true);
   assert.equal(seesWebsiteAds(["tl", "marketing"]), true);
   for (const roles of [["inventory"], ["admin"], ["sales"], ["photographer"], []]) assert.equal(seesWebsiteAds(roles), false, roles.join());
+});
+
+test("client 29/11 · the rent alarm is 6 months before the unit falls free, clamped at the month's end", () => {
+  assert.equal(RENT_ALERT_MONTHS, 6);
+  assert.equal(rentAlertDay("2027-05-12"), "2026-11-12");
+  assert.equal(rentAlertDay("2027-08-31"), "2027-02-28");
+  assert.equal(rentAlertDay("2028-08-31"), "2028-02-29"); // a leap year
+  assert.equal(rentAlertDay("2027-03-31"), "2026-09-30");
+  // «الألارم قبلها بـ 3 شهور»: Manar sets how long before
+  assert.equal(rentAlertDay("2027-05-12", 3), "2027-02-12");
+  assert.equal(rentAlertDay("2027-05-12", 12), "2026-05-12");
+  // the edit form opens on the months the stored day is (clamped days too)
+  assert.equal(rentAlertMonths("2027-05-12", "2026-11-12"), 6);
+  assert.equal(rentAlertMonths("2027-08-31", "2027-02-28"), 6);
+  assert.equal(rentAlertMonths("2027-05-12", "2027-02-12"), 3);
+});
+
+test("client 29/11 · the alarm is due on its day while the Rent side is rented, and only once", () => {
+  const rented = { type: "Rent", status: "rented", alsoType: null, alsoStatus: null } as const;
+  const u = { ...rented, rentAlertOn: "2026-11-12", rentAlertSentAt: null };
+  assert.equal(rentAlertDue(u, "2026-11-11"), false);
+  assert.equal(rentAlertDue(u, "2026-11-12"), true);
+  assert.equal(rentAlertDue(u, "2026-12-01"), true); // a missed day (Friday) still sends it
+  assert.equal(rentAlertDue({ ...u, rentAlertSentAt: new Date("2026-11-12T08:00:00Z") }, "2026-11-13"), false);
+  assert.equal(rentAlertDue({ ...u, status: "available" }, "2026-11-12"), false);
+  assert.equal(rentAlertDue({ ...u, rentAlertOn: null }, "2026-11-12"), false);
+  // Q17: Rent as the second type
+  const dual = { type: "Resale", status: "available", alsoType: "Rent", alsoStatus: "rented", rentAlertOn: "2026-11-12", rentAlertSentAt: null } as const;
+  assert.equal(rentRented(dual), true);
+  assert.equal(rentAlertDue(dual, "2026-11-12"), true);
+  assert.equal(rentRented({ type: "Resale", status: "sold", alsoType: null, alsoStatus: null }), false);
+});
+
+test("client 29/11 · «مؤجرة لحد» is after today; the alarm 1 to 24 months before, even when that day has passed", () => {
+  assert.equal(rentDatesProblem({ rentedUntil: "2027-05-12", alertMonthsBefore: 6 }, "2026-11-29"), null);
+  // ends in 3 months, alarm 6 before (already past): accepted, the next run sends it
+  assert.equal(rentDatesProblem({ rentedUntil: "2027-02-28", alertMonthsBefore: 6 }, "2026-11-29"), null);
+  assert.match(rentDatesProblem({ rentedUntil: "2026-11-29", alertMonthsBefore: 6 }, "2026-11-29")!, /بعد النهارده/);
+  for (const m of [0, 25, 1.5]) assert.match(rentDatesProblem({ rentedUntil: "2027-05-12", alertMonthsBefore: m }, "2026-11-29")!, /24 شهر/, String(m));
 });

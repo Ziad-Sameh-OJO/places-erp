@@ -50,14 +50,17 @@ const cancel = (cookie: string, id: string) => call(`/deals/${id}/cancel`, { met
 
 test("cancelling a deal that closed its unit: sales can't; Nancy can, and the unit is available again", async () => {
   assert.deepEqual(await units.lock(unitId, locked, { type: "Rent", userId: manarId }), { status: "pending" });
-  assert.equal((await call(`/inventory/units/${unitId}/locks/${locked}/confirm`, { method: "POST", cookie: manar })).status, 204);
+  assert.equal((await call(`/inventory/units/${unitId}/locks/${locked}/confirm`, { method: "POST", cookie: manar, body: { rentedUntil: "2099-05-12" } })).status, 204);
   assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "rented");
 
   assert.equal((await cancel(mohsen, locked)).status, 403);
   assert.equal(await prisma.unitLock.count({ where: { unitId } }), 1, "a refused cancel leaves the lock");
   const r = await cancel(nancy, locked);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "available");
+  const reopened = await prisma.unit.findUniqueOrThrow({ where: { id: unitId } });
+  assert.equal(reopened.status, "available");
+  // client 29/11: the reopened Rent side drops «مؤجرة لحد» and its alarm
+  assert.deepEqual([reopened.rentedUntil, reopened.rentAlertOn, reopened.rentAlertSentAt], [null, null, null]);
   assert.equal(await prisma.unitLock.count({ where: { unitId } }), 0);
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "release", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id } }));
 });

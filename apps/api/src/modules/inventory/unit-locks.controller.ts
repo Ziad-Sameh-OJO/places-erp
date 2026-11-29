@@ -1,4 +1,6 @@
-import { Controller, HttpCode, Param, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, Param, Post } from "@nestjs/common";
+import { ConfirmCloseInput } from "@places/contracts";
+import { ZodPipe } from "../../core/http/zod.pipe";
 import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { UnitsService } from "./units.service";
@@ -14,7 +16,7 @@ export class UnitLocksController {
   @Post(":dealId/confirm")
   @HttpCode(204)
   @Requires("inventory", "edit")
-  confirm(@Me() me: CurrentUser, @Param("id") id: string, @Param("dealId") dealId: string) {
-    return this.units.confirm(me, id, dealId);
+  confirm(@Me() me: CurrentUser, @Param("id") id: string, @Param("dealId") dealId: string, @Body(new ZodPipe(ConfirmCloseInput)) body: ConfirmCloseInput) {
+    return this.units.confirm(me, id, dealId, body);
   }
 }

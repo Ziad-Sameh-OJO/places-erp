@@ -71,6 +71,8 @@ export default [
   // stale-units.ts
   ["متابعة مع المالك: {code} ({project}) · الـ last update عدّى عليه أكتر من شهر", "Follow up with the owner: {code} ({project}) · last update is more than a month old"],
   ["last update عدّى عليه أكتر من شهر · كلّم المالك", "Last update is more than a month old · call the owner"],
+  // rent-ending.ts (client 29/11)
+  ["الوحدة {code} ({project}) هتفضى يوم {day} · كلّم المالك", "Unit {code} ({project}) falls free on {day} · call the owner"],
   // target-pace.ts
   ["تحت معدل التارجت: {names}", "Behind target pace: {names}"],
   // ticket-sla.ts

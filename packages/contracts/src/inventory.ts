@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_UNIT_PHOTOS, UNIT_TYPES, areaRangeProblem, fromDecimal, unitFiguresFit, type UnitStatus, type UnitType } from "@places/domain";
+import { MAX_UNIT_PHOTOS, RENT_ALERT_MAX_MONTHS, RENT_ALERT_MONTHS, UNIT_TYPES, areaRangeProblem, fromDecimal, unitFiguresFit, type UnitStatus, type UnitType } from "@places/domain";
 import { CalendarDay, Id, Money, Page, SortDir } from "./common.ts";
 import type { ListItem } from "./settings.ts";
 
@@ -117,6 +117,22 @@ export type UnitInput = z.infer<typeof UnitInput>;
 export const OwnerUpdateInput = z.object({ comment: z.string().trim().max(1000, "الكومنت طويل").optional() });
 export type OwnerUpdateInput = z.infer<typeof OwnerUpdateInput>;
 
+/**
+ * Client 29/11 · a rented Rent unit: «مؤجرة لحد» and how many months before it Manar's alarm comes («الألارم قبلها بـ
+ * 6 شهور», domain rentAlertDay). «اتأجرت» (rented outside us) adds a word on it; Manar's close-confirm sends them for a
+ * Rent deal (none for the rest).
+ */
+export const RentDatesInput = z.object({
+  rentedUntil: z.string({ required_error: "اكتب «مؤجرة لحد»" }).pipe(CalendarDay),
+  alertMonthsBefore: z.number({ invalid_type_error: "الألارم عدد شهور" }).int("الألارم عدد شهور صحيح")
+    .min(1, "الألارم من شهر لـ 24 شهر قبلها").max(RENT_ALERT_MAX_MONTHS, "الألارم من شهر لـ 24 شهر قبلها").default(RENT_ALERT_MONTHS),
+});
+export type RentDatesInput = z.infer<typeof RentDatesInput>;
+export const RentedInput = RentDatesInput.extend({ comment: z.string().trim().max(1000, "الكومنت طويل").optional() });
+export type RentedInput = z.infer<typeof RentedInput>;
+export const ConfirmCloseInput = RentDatesInput.partial().default({});
+export type ConfirmCloseInput = z.infer<typeof ConfirmCloseInput>;
+
 /** 2.34 · «عدّل اللينك» from the unit's drawer: the new Google Maps link (the old one stays in the Audit Log). */
 export const UnitLocationInput = z.object({ location: z.string({ required_error: "اكتب لينك Google Maps" }).pipe(Location) });
 export type UnitLocationInput = z.infer<typeof UnitLocationInput>;
@@ -177,6 +193,8 @@ export interface UnitRow {
   /** 2.35 · «Layout file»: how many files its Layout folder has; `layout` = it has any */
   layout: boolean; layoutCount: number; comment: string | null;
   divisible: boolean; minSplit: number | null; location: string | null; areaTabId: string | null;
+  /** client 29/11 · a rented Rent side: the day it falls free, Manar's alarm day ("YYYY-MM-DD") and how many months before it that is; else null */
+  rentedUntil: string | null; rentAlertOn: string | null; alertMonthsBefore: number | null;
   agent: Person | null; lastOwnerUpdateAt: string; stale: boolean; pdfStatus: "draft" | "confirmed"; createdAt: string;
   /** 4.13 «Website Ads», marketing's only (absent for anyone else): when and by whom it was marked posted; null = No */
   websiteAd?: { at: string; by: Person | null } | null;

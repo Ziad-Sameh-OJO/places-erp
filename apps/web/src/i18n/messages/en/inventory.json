@@ -478,5 +478,26 @@
     "all": "Website Ads: All",
     "posted": "Posted {day}{by} · press to set it back to No",
     "notPosted": "Press once the ad is posted on the website (Yes)"
+  },
+  "rent": {
+    "rentedUntil": "Rented until",
+    "alertBefore": "Alarm before it by",
+    "months": "months",
+    "alertDay": "That's {day}",
+    "alertPast": "That day has passed · the alarm comes on the next working day",
+    "rented": "Rented",
+    "rentedTitle": "Rented outside us",
+    "rentedHint": "The Rent side is Rented until that day, and Last update becomes today.",
+    "confirmHint": "The unit closes as Rented until that day.",
+    "editHint": "Changing the day moves the alarm with it.",
+    "comment": "Comment (optional)",
+    "save": "Save",
+    "savedToast": "Saved",
+    "info": "Rented until {until} · alarm on {alert}",
+    "noDates": "Rented · «Rented until» isn't recorded",
+    "edit": "Edit",
+    "free": "Fell free",
+    "freeConfirm": "Make the Rent on {code} available again?",
+    "freeToast": "{code} is available for Rent again"
   }
 }

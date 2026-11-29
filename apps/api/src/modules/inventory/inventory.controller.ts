@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { OwnerUpdateInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow } from "@places/contracts";
+import { OwnerUpdateInput, RentDatesInput, RentedInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow } from "@places/contracts";
 import { localDate } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -88,6 +88,28 @@ export class InventoryController {
   @Requires("inventory", "edit")
   ownerUpdate(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(OwnerUpdateInput)) body: OwnerUpdateInput) {
     return this.inventory.ownerUpdate(me, id, body);
+  }
+
+  /** Client 29/11 · «اتأجرت» (rented outside us, found in the owner follow-up): Manar only, checked by the service */
+  @Post(":id/rented")
+  @HttpCode(200)
+  @Requires("inventory", "edit")
+  markRented(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(RentedInput)) body: RentedInput) {
+    return this.inventory.markRented(me, id, body);
+  }
+
+  /** Client 29/11 · «اتفضت»: the rent Manar marked herself is over */
+  @Delete(":id/rented")
+  @Requires("inventory", "edit")
+  markFree(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.markFree(me, id);
+  }
+
+  /** Client 29/11 · change «مؤجرة لحد» / the alarm day of a rented Rent unit (Manar) */
+  @Put(":id/rent-dates")
+  @Requires("inventory", "edit")
+  setRentDates(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(RentDatesInput)) body: RentDatesInput) {
+    return this.inventory.setRentDates(me, id, body);
   }
 
   /** 2.34 · «عدّل اللينك» / «ضيف لينك» in the unit's drawer (the people who edit units, like the demo's button) */

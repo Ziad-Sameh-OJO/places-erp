@@ -389,6 +389,7 @@ export default [
   ["التقرير اليومي للانفنتوري", "Inventory daily report"],
   ["اللي بيستلموه في «التقارير ومواعيدها»", "Its recipients in «Reports and schedules»"],
   ["Done Deal على وحدة · أكّد القفل", "Done Deal on a unit · confirm the close"],
+  ["وحدة إيجار قرّبت تفضى · كلّم المالك", "A rented unit is about to fall free · call the owner"],
   ["منار (Rent) · رندا (Resale / Income)", "Manar (Rent) · Randa (Resale / Income)"],
   ["Retouch اترفع · مستني موافقتك", "Retouch uploaded · waiting for your approval"],
   ["الانفنتوري (منار)", "Inventory (Manar)"],
