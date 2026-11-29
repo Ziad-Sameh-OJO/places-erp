@@ -7,7 +7,7 @@ import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { SheetsService } from "./sheets.service";
 
-/** «شيتس» over HTTP (client 29/11): each part checks its own module in the M-09 matrix. */
+/** «Seats» over HTTP (client 29/11): each part checks its own module in the M-09 matrix. */
 @Controller("sheets")
 export class SheetsController {
   constructor(private readonly sheets: SheetsService) {}

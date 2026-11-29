@@ -15,7 +15,7 @@ const download = async (path: string) => { const { url } = await api.get<{ url: 
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /**
- * «شيتس» (client 29/11): on its own, tied to nothing else. The accounts grid on top, the folders under it, the Company
+ * «Seats» (client 29/11): on its own, tied to nothing else. The accounts grid on top, the folders under it, the Company
  * Profile last — each only for whoever has its part in the matrix (the API checks every call).
  */
 export function SheetsPage() {

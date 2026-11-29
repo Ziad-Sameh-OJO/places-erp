@@ -1,5 +1,5 @@
 /**
- * «شيتس» (client 29/11) against the real API, database and file storage. Each part has its own module in the matrix:
+ * «Seats» (client 29/11) against the real API, database and file storage. Each part has its own module in the matrix:
  * the accountant keeps «الحسابات» but can't open the folders; marketing (Rahma) puts up a new Company Profile and opens
  * nothing else; a salesperson sees and downloads the profile but can't replace it; the Office Manager keeps the
  * folders, which take PDF, Word and images only.

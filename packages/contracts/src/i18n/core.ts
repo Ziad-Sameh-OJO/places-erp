@@ -125,7 +125,7 @@ export default [
   ["البورت من 1 لـ 65535", "The port is from 1 to 65535"],
   ["اكتب الإيميل اللي بتدخل بيه", "Enter the email you sign in with"],
   ["إيميل الإرسال مش صح", "The sending email isn't valid"],
-  // «شيتس» (client 29/11)
+  // «Seats» (client 29/11)
   ["الحسابات.xlsx", "Accounts.xlsx"],
   ["الحسابات", "Accounts"],
   ["العمود ده مش موجود", "This column doesn't exist"],

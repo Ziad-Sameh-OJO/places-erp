@@ -3,6 +3,6 @@ import { SheetsController } from "./sheets.controller";
 import { SheetsRepository } from "./sheets.repository";
 import { SheetsService } from "./sheets.service";
 
-/** «شيتس» (client 29/11): the accounts schedule, the folders and the Company Profile. */
+/** «Seats» (client 29/11): the accounts schedule, the folders and the Company Profile. */
 @Module({ controllers: [SheetsController], providers: [SheetsService, SheetsRepository] })
 export class SheetsModule {}

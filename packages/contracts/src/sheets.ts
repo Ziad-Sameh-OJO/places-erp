@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SHEET_COLUMN_TYPES, type SheetColumnType } from "@places/domain";
 import { CalendarDay, Id } from "./common.ts";
 
-/** «شيتس» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
+/** «Seats» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
 const columnName = z.string({ required_error: "اكتب اسم العمود" }).trim().min(1, "اكتب اسم العمود").max(60, "اسم العمود طويل");
 export const SheetColumnInput = z.object({
   name: columnName,

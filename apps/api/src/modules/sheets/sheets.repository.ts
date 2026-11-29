@@ -7,7 +7,7 @@ export const ROW = { id: true, cells: true } as const;
 /** The Company Profile's versions are File rows on this one record (client 29/11: one file, newest wins). */
 export const PROFILE = { entity: "SheetProfile", entityId: "company" } as const;
 
-/** «شيتس»: data access only. */
+/** «Seats»: data access only. */
 @Injectable()
 export class SheetsRepository {
   constructor(@Inject(PRISMA) readonly db: PrismaClient) {}
