@@ -17,7 +17,7 @@ datasource db {
 enum AccountStatus {
   INVITED
   ACTIVE
-  LOCKED
+  LOCKED   // no longer set: a lock is `User.lockedUntil` now (client 29/11), the value stays for old audit rows
   DISABLED
 
   @@schema("access")
@@ -39,6 +39,7 @@ model User {
   passwordHash  String?       // argon2id; null until the invite is accepted
   status        AccountStatus @default(INVITED)
   failedLogins  Int           @default(0)
+  lockedUntil   DateTime?     // client 29/11: 5 wrong tries lock it for 15 minutes, then it opens by itself
   otpRequired   Boolean       @default(false) // client decision 28/10: off for everyone, admin can turn it on per person
   emailNotifications Boolean  @default(true)  // M-14 «my preferences»: important ones always reach the bell anyway
   tokens        AuthToken[]

@@ -4,7 +4,7 @@ import { egp } from "../src/money.ts";
 import { attendanceDay } from "../src/attendance.ts";
 import { achievement, cardScore, payoutDelta, bandOf } from "../src/kpi.ts";
 import { idealEmployee, rankByKpi } from "../src/ideal-employee.ts";
-import { canSendReset, effectiveGrants, gateReports, isReportsHead } from "../src/permissions.ts";
+import { canSendReset, effectiveGrants, gateReports, isLocked, isReportsHead, lockedUntil, readsWholeAuditLog } from "../src/permissions.ts";
 
 test("attendance tiers from the requirements (work starts 11:00)", () => {
   const at = (m: number) => attendanceDay({ kind: "checkin", minutesAfterStart: m });
@@ -142,6 +142,18 @@ test("handover (M-09 2.2 · 7.1): a stopped account's work goes to a working acc
 
 test("12.13 · a reset link: active or locked accounts, never invited or stopped ones", () => {
   assert.deepEqual(["ACTIVE", "LOCKED", "INVITED", "DISABLED"].map(canSendReset), [true, true, false, false]);
+});
+
+test("client 29/11 · 5 wrong tries lock the account for a quarter of an hour, then it opens by itself", () => {
+  const at = new Date("2026-11-29T10:00:00Z"), until = lockedUntil(at);
+  assert.equal(until.toISOString(), "2026-11-29T10:15:00.000Z");
+  assert.equal(isLocked(until, new Date("2026-11-29T10:14:59Z")), true);
+  assert.equal(isLocked(until, new Date("2026-11-29T10:15:00Z")), false);
+  assert.equal(isLocked(null, at), false);
+});
+
+test("client 29/11 · the Super Admin and the Office Manager read the whole Audit Log; HR doesn't", () => {
+  assert.deepEqual([["admin"], ["officemgr", "approver"], ["hr"], ["ops"]].map(readsWholeAuditLog), [true, true, false, false]);
 });
 
 test("11.20 · «التقارير والتارجت»: the heads only, whatever the role says; a head lists anyone else (at least «view»)", () => {

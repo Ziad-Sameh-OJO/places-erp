@@ -64,15 +64,31 @@ test("logout ends the session at once", async () => {
   assert.equal((await call("/auth/me", { cookie: s.cookie! })).status, 401);
 });
 
-test("5 wrong passwords lock the account, even the right one is refused after that", async () => {
+/** Client 29/11 «يقفل ربع ساعه و بعدين يتفتح»: locked for 15 minutes, the status stays ACTIVE. */
+async function lockedFor15(id: string) {
+  const u = await prisma.user.findUniqueOrThrow({ where: { id } });
+  assert.equal(u.status, "ACTIVE");
+  const left = (u.lockedUntil?.getTime() ?? 0) - Date.now();
+  assert.ok(left > 14 * 60_000 && left <= 15 * 60_000, "locked for a quarter of an hour");
+}
+
+test("5 wrong passwords lock the account for 15 minutes, then it opens by itself (client 29/11)", async () => {
   const email = `lock-test-${Date.now()}@places.test`;
   mark(email); // the Super Admin's «دخول غريب» alert names it
   const u = await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW) } });
   try {
     for (let i = 0; i < 5; i++) assert.equal((await login(email, "wrong-password-1")).status, 401);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).status, "LOCKED");
-    assert.equal((await login(email)).status, 401);
+    await lockedFor15(u.id);
+    const right = await login(email);
+    assert.equal(right.status, 401);
+    assert.match(right.body.error, /مقفول ربع ساعة/);
+    // a wrong password doesn't learn that the account is locked
+    assert.deepEqual((await login(email, "wrong-password-1")).body, (await login("nobody@places.com", "wrong-password-1")).body);
+    // the quarter of an hour is over: the right password opens a session again
+    await prisma.user.update({ where: { id: u.id }, data: { lockedUntil: new Date(Date.now() - 1000) } });
+    assert.equal((await login(email)).status, 200);
   } finally {
+    await prisma.session.deleteMany({ where: { userId: u.id } });
     await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
     await prisma.user.delete({ where: { id: u.id } });
     await prisma.$disconnect();
@@ -86,8 +102,9 @@ test("5 wrong OTP codes lock the account: a known password can't guess its way p
   try {
     assert.equal((await login(email)).body.otpRequired, true);
     for (let i = 0; i < 5; i++) assert.equal((await call("/auth/otp", { method: "POST", body: { email, code: String(100000 + i) } })).status, 401);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).status, "LOCKED");
+    await lockedFor15(u.id);
     assert.equal((await login(email)).status, 401);
+    assert.match((await call("/auth/otp", { method: "POST", body: { email, code: "123456" } })).body.error, /مقفول ربع ساعة/);
   } finally {
     await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
     await prisma.user.delete({ where: { id: u.id } });
@@ -103,7 +120,7 @@ test("5 wrong current passwords on «غيّر الباسورد» lock the accoun
     for (let i = 0; i < 4; i++) assert.equal((await call("/auth/password", { method: "POST", cookie, body: { current: "wrong-password-1", next: "New-password-123" } })).status, 400);
     assert.equal((await call("/auth/me", { cookie })).status, 200, "4 wrong ones still leave the account open");
     assert.equal((await call("/auth/password", { method: "POST", cookie, body: { current: "wrong-password-1", next: "New-password-123" } })).status, 400);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).status, "LOCKED");
+    await lockedFor15(u.id);
     assert.equal((await call("/auth/me", { cookie })).status, 401);
   } finally {
     await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
