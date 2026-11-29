@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DASHBOARD_LAYOUTS, DASH_PERIODS } from "@places/domain";
+import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 
 /**
@@ -15,34 +16,6 @@ export interface DashboardLayoutView { layout: DashboardLayout; /** 14.1: the fi
 export interface TargetBar { goal: string; achieved: string; percent: number | null }
 export interface StageCount { stage: string; count: number }
 export interface DashPerson { employeeId: string; userId: string; name: string; percent: number | null; achieved: string }
-export interface DashTeam { tlId: string; tl: string; team: string | null; percent: number | null; members: DashPerson[] }
-
-export interface CompanyDashboard {
-  /** Cairo day, the quarter (`2026-Q4`), the year */
-  day: string; quarter: string; year: string;
-  today: {
-    leads: number; interested: number; visits: number; meetings: number; doneDeals: number; units: number;
-    /** «مين اتسحب منه ليد»: the names only */
-    pulled: string[];
-    /** «مين جه متأخر من غير Excuse»: null = may not see attendance */
-    late: string[] | null;
-    /** the day's expenses and the money that came in: null = may not see finance */
-    paid: string | null; received: string | null;
-  };
-  stages: StageCount[];
-  /** null = may not see the inventory */
-  inventory: { rent: number; sale: number; types: { type: string; count: number }[] } | null;
-  targets: { quarter: TargetBar; year: TargetBar };
-  activity: { quarter: { visits: number; meetings: number }; year: { visits: number; meetings: number } };
-  teams: DashTeam[];
-  sales: { top: DashPerson[]; topAchiever: DashPerson | null; ideal: { employeeId: string; name: string } | null };
-  finance: {
-    balance: string; advances: string; receivables: string; incomeMonth: string;
-    custody: { userId: string | null; name: string; balance: string }[];
-    broken: { accountId: string; name: string; budget: string; spent: string; pct: number }[];
-  } | null;
-  marketing: { live: { id: string; name: string; channel: string }[]; off: { id: string; name: string; channel: string }[] } | null;
-}
 
 /** The smaller dashboard of a role (14.1): the person's own numbers, in his scope. */
 export interface MyDashboard {
@@ -59,30 +32,49 @@ export interface PersonPerformance {
   periods: { key: "week" | "month" | "quarter"; from: string; to: string; visits: number; meetings: number; target: TargetBar | null }[];
 }
 
-/** Ahmed Islam's one-page dashboard: the period picked; a quarter takes the shared year + quarter picker (14.12). */
+/**
+ * Ahmed Islam's one-page dashboard (client 29/11: Safwat's too). The period: today, this week, a month (`month=2026-11`),
+ * a quarter (`year=&quarter=`), a year (`year=`) or «من / إلى» (`from=&to=`); nothing picked = the current one.
+ */
 export const AhmedQuery = PeriodQuery.extend({
   period: z.enum(DASH_PERIODS).default("today"),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "الشهر لازم يبقى YYYY-MM").optional(),
+  from: CalendarDay.optional(),
+  to: CalendarDay.optional(),
   /** the target card's quarter ("2026-Q4"); its year is the year gauge's. Default: the period's quarter */
   tq: z.string().regex(/^\d{4}-Q[1-4]$/, "الربع غلط").optional(),
 })
-  .refine((q) => !q.year === !q.quarter, { message: "اختار السنة والربع مع بعض", path: ["quarter"] });
+  .refine((q) => (q.period === "year" ? !q.quarter : !q.year === !q.quarter), { message: "اختار السنة والربع مع بعض", path: ["quarter"] })
+  .refine((q) => q.period !== "range" || (!!q.from && !!q.to && q.from <= q.to), { message: "اختار «من» و«إلى»، و«إلى» مش قبل «من»", path: ["to"] });
 export type AhmedQuery = z.infer<typeof AhmedQuery>;
 
 /** A number of the period and the same number for the previous comparable one (the arrow). Money as a decimal string. */
 export interface Compared<T = number> { now: T; before: T }
 export interface FunnelStep { stage: string; count: number; /** % of this stage's count the next stage has; null = last or nothing */ next: number | null }
+/** client 29/11: Rent's leads or Sale's (Resale, Primary, Income) that came in the period, by their stage now, and their total (the archive left out). */
+export interface Funnel { total: number; steps: FunnelStep[] }
 export interface PacedBar extends TargetBar {
   /** «المفروض نكون هنا النهارده»; "" = hidden or no goal */
   expected: string;
   /** «محتاجين X في اليوم»; null = reached, ended, hidden or no goal */
   perDay: string | null;
 }
-/** A chart point: its start instant, its Cairo days (both included, for the list's filter); now null = still to come, before null = the previous period is shorter */
-export interface TrendPoint { at: string; from: string; to: string; now: number | null; before: number | null }
 export interface AhmedPerson extends DashPerson { visits: number; meetings: number; deals: number }
 export interface AhmedTeam { tlId: string; tl: string; team: string | null; percent: number | null; visits: number; meetings: number; deals: number; members: AhmedPerson[] }
-/** «محتاج انتباهك»: each line a count and the list behind it; a line the person may not see is left out. */
-export interface AttentionLine { key: "sla" | "approval" | "nearClose" | "installments" | "budget" | "units"; count: number; href: string }
+/**
+ * One line of an «محتاج انتباهك» list: what it is, a detail (codes, days, amounts), the page that opens it, and for a
+ * pulled lead the salesperson it left and the one it went to, for a late arrival his minutes.
+ */
+export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number }
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "budget", "units"] as const;
+/**
+ * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
+ * on the dashboard, the first 100). A line the person may not see is left out.
+ */
+export interface AttentionLine { key: (typeof ATTENTION_KEYS)[number]; count: number; href: string | null; items: AttentionItem[] | null }
+/** An installment still expected: what's left on it, from which day, and its state (late = overdue). */
+export interface ExpectedInstallment { contractId: string; code: string; client: string; amount: string; currency: "EGP" | "USD"; dueOn: string; state: "due" | "partial" | "late" }
+export interface RankedSales { employeeId: string; userId: string; name: string; achieved: string; goal: string; percent: number | null }
 
 export interface AhmedDashboard {
   period: (typeof DASH_PERIODS)[number];
@@ -92,30 +84,52 @@ export interface AhmedDashboard {
     visits: Compared; meetings: Compared; doneDeals: Compared; leads: Compared; units: Compared;
     /** the commission that came in (the deals' payments); null = may not see finance */
     collected: Compared<string> | null;
+    /** client 29/11: the leads in Near to Close now (not by the period) */
+    nearClose: number;
+    /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */
+    today: { received: string; paid: string } | null;
   };
-  funnel: FunnelStep[];
-  /** New leads by hour / day / week of the whole period, each with the same point of the previous period */
-  trend: { unit: "hour" | "day" | "week"; points: TrendPoint[] };
-  /** The period's new leads by channel, most first (they add up to strip.leads.now) */
-  channels: { channel: string; leads: number }[];
-  /** The deals' payments against the commission of the deals closed, by day or week; null = may not see finance */
-  collections: { unit: "day" | "week"; points: { from: string; to: string; collected: string; expected: string }[] } | null;
+  funnels: { rent: Funnel; sale: Funnel };
   /** what the company must make in the year, and in the quarter picked on the card (management, 22 Nov) */
   targets: { year: PacedBar; quarter: PacedBar };
-  /** every lead in the person's scope, any stage, tab or Draft; the archive doesn't count */
-  totalLeads: number;
   teams: AhmedTeam[];
+  /** client 29/11: every salesperson by the money he brought in, always the current quarter (not the period) */
+  ranking: { quarter: string; rows: RankedSales[] };
+  /** client 29/11 «التحصيل»: the installments expected in the period, overdue first; null = may not see the installments */
+  collections: ExpectedInstallment[] | null;
   attention: AttentionLine[];
   /** the Near to Close line's days (setting dashboardStaleNearClose) */
   staleDays: number;
-  /** null = may not see the contracts' installments */
-  /** `due` and `nextWeek.amount` in pounds; the dollar contracts' apart in `usd` (client 29/11: never added to pounds) */
+  /**
+   * null = may not see the contracts' installments. `collected` and `due` are the period's, in pounds (the dollar
+   * contracts' apart in `usd`, client 29/11: never added to pounds); `nextWeek` the next 7 days.
+   */
   money: { collected: string; due: string; receivables: string | null; nextWeek: { count: number; amount: string }; usd: { due: string; nextWeek: string } | null } | null;
-  inventory: { rent: number; sale: number; types: { type: string; count: number }[]; newThisWeek: number; closedThisMonth: number } | null;
+  /**
+   * client 29/11: the balances now, whatever the period; null = may not see finance. `company`: the safes, banks and
+   * wallets (not «حساب لله»); `usd`: null = the chart has no dollar account yet; `custody`: the Office Manager's and Procurement's people.
+   */
+  balances: { company: string; usd: string | null; charity: string | null; custody: { name: string; balance: string }[] } | null;
+  /** client 29/11 «السلف»: every employee with an open advance; null = may not see finance */
+  advances: { name: string; balance: string }[] | null;
+  /** client 29/11: the period's units added, rented and sold, never added together; null = may not see the inventory */
+  inventory: { added: number; rented: number; sold: number } | null;
   marketing: {
-    today: { channel: string; leads: number }[];
-    /** the period's spend ÷ its Qualified leads (14.13); null = nothing to divide or hidden */
-    costPerQualified: string | null;
+    /** the period's leads by channel, most first */
+    channels: { channel: string; leads: number }[];
+    /** client 29/11 «عدد الإعلانات»: what marketing typed for the period, by channel, most first */
+    ads: { channel: string; count: number }[];
     live: { id: string; name: string }[]; off: { id: string; name: string }[];
   } | null;
 }
+
+/** client 29/11 · «عدد الإعلانات»: the ads that ran on a channel on a day (a week's or a month's total goes on its first day). */
+export const AdCountInput = z.object({
+  day: CalendarDay,
+  channel: z.string().trim().min(1, "اختار الـ Channel").max(80),
+  count: z.coerce.number().int("العدد رقم صحيح").min(0, "العدد مش أقل من صفر").max(100_000),
+});
+export type AdCountInput = z.infer<typeof AdCountInput>;
+export const AdCountsQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "الشهر لازم يبقى YYYY-MM") });
+export type AdCountsQuery = z.infer<typeof AdCountsQuery>;
+export interface AdCountRow { id: string; day: string; channel: string; count: number }

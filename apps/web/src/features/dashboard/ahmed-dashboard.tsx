@@ -1,46 +1,61 @@
 "use client";
 import { Fragment, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { AhmedDashboard, AhmedTeam, Compared, PacedBar } from "@places/contracts";
-import { DASH_PERIODS, fromDecimal, localDate, quarterOfDay, teamTone, toDecimal, type DashPeriod } from "@places/domain";
-import { Card, Chip, Empty, Icon } from "@/components/ui";
-import { PeriodPicker } from "@/components/period-picker";
-import { dateLocale, money, moneyIn, num, short, listSep } from "@/lib/format";
+import type { AhmedDashboard, AhmedTeam, AttentionLine, Compared, Funnel, PacedBar } from "@places/contracts";
+import { DASH_PERIODS, fromDecimal, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
+import { Card, Chip, DateInput, Empty, Icon, Modal, Table } from "@/components/ui";
+import { PeriodPicker, periodParams } from "@/components/period-picker";
+import { dateLocale, day, money, moneyIn, num, short } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { ChannelDonut, Gauge, MoneyBars, TrendChart } from "./charts";
+import { Gauge } from "./charts";
 import { Person, Tile } from "./dashboard-page";
 import { useAhmedDashboard } from "./use-dashboard";
 
+/** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
+interface Pick { month: string; quarter: string; year: string; from: string; to: string }
+function periodQuery(period: DashPeriod, p: Pick): string {
+  if (period === "month") return `period=month&month=${p.month}`;
+  if (period === "quarter") return `period=quarter&${periodParams(p.quarter)}`;
+  if (period === "year") return `period=year&year=${p.year}`;
+  if (period === "range") return `period=range&from=${p.from}&to=${p.to}`;
+  return `period=${period}`;
+}
+
 /**
- * Ahmed Islam's dashboard on one page (management, 16 Nov) as a bento grid (design-lab «modern»): the numbers, the
- * leads trend and the target above the fold on a laptop, cards stacked on a phone. The period against the previous one up to the same point; every number opens the page behind it, filtered
- * where that page takes a filter. The colours are the current tokens.
+ * The owners' dashboard on one page (management, 16 Nov; client 29/11: Ahmed Islam's and Safwat's, the same) as a bento
+ * grid (design-lab «modern»): the numbers and the target above the fold on a laptop, cards stacked on a phone. Every
+ * card follows the period picked unless it says otherwise; every number opens the page or the list behind it.
  */
 export function AhmedPage() {
   const t = useTranslations("dashboard.ahmed");
   const [period, setPeriod] = useState<DashPeriod>("today");
-  const [quarter, setQuarter] = useState(() => quarterOfDay(localDate(new Date())));
+  const [pick, setPick] = useState<Pick>(() => {
+    const today = localDate(new Date());
+    return { month: today.slice(0, 7), quarter: quarterOfDay(today), year: today.slice(0, 4), from: `${today.slice(0, 7)}-01`, to: today };
+  });
   const [tq, setTq] = useState(""); // the target card's quarter; "" = the API's default: the period's quarter
   const [person, setPerson] = useState<string | null>(null);
-  const q = useAhmedDashboard(period, quarter, tq);
+  const q = useAhmedDashboard(periodQuery(period, pick), tq);
   const d = q.data;
   return (
     <div className="dash-a">
-      <Header period={period} onPeriod={setPeriod} quarter={quarter} onQuarter={(v) => { setQuarter(v); setTq(""); }} updated={q.dataUpdatedAt} />
-      {!d ? <Empty text={t("loading")} icon="clock" /> : <>
+      <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt} />
+      {!d ? <Empty text={q.isError ? t("bad") : t("loading")} icon="clock" /> : <>
         <Strip d={d} />
         <div className="bento">
-          <Trend d={d} />
           <Targets d={d} onQuarter={setTq} />
-          {d.collections && <Collections c={d.collections} />}
-          <Channels d={d} />
-          <Funnel d={d} />
-          <Teams teams={d.teams} onPerson={setPerson} />
+          <FunnelCard d={d} side="rent" />
+          <FunnelCard d={d} side="sale" />
+          {d.collections && <Collections d={d} />}
+          {d.inventory && <InventoryCard d={d} />}
           <Attention d={d} />
-          {d.money && <MoneyCard m={d.money} />}
-          {d.inventory && <InventoryCard inv={d.inventory} />}
-          {d.marketing && <MarketingCard m={d.marketing} />}
+          <Teams teams={d.teams} onPerson={setPerson} />
+          <Ranking d={d} onPerson={setPerson} />
+          {(d.money || d.balances) && <MoneyCard d={d} />}
+          {d.marketing && <MarketingCard d={d} />}
+          {d.advances && <Advances rows={d.advances} />}
         </div>
       </>}
       {person && <Person id={person} onClose={() => setPerson(null)} />}
@@ -48,17 +63,29 @@ export function AhmedPage() {
   );
 }
 
-function Header({ period, onPeriod, quarter, onQuarter, updated }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; quarter: string; onQuarter: (q: string) => void; updated: number }) {
+function Header({ period, onPeriod, pick, onPick, updated }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; pick: Pick; onPick: (p: Pick) => void; updated: number }) {
   const t = useTranslations("dashboard.ahmed");
   const { me } = useMe();
   const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
+  const thisYear = Number(localDate(new Date()).slice(0, 4)), years = Array.from({ length: thisYear - 2024 }, (_, i) => String(thisYear - i)); // from 2025, when the figures start
+  const set = (k: keyof Pick) => (v: string) => v && onPick({ ...pick, [k]: v });
   return (
     <div className="dash-head">
       <h2>{t("hello", { name: me?.name.split(" ")[0] ?? "" })}</h2>
       <div className="seg" role="group" aria-label={t("period")}>
         {DASH_PERIODS.map((p) => <button key={p} aria-pressed={period === p} onClick={() => onPeriod(p)}>{t(`periods.${p}`)}</button>)}
       </div>
-      {period === "quarter" && <PeriodPicker value={quarter} onChange={(v) => v && onQuarter(v)} />}
+      {period === "month" && <label className="date-f"><span>{t("pick.month")}</span><input type="month" value={pick.month} onChange={(e) => set("month")(e.target.value)} /></label>}
+      {period === "quarter" && <PeriodPicker value={pick.quarter} onChange={set("quarter")} />}
+      {period === "year" && (
+        <label className="date-f"><span>{t("pick.year")}</span>
+          <select value={pick.year} onChange={(e) => set("year")(e.target.value)}>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+        </label>
+      )}
+      {period === "range" && <>
+        <label className="date-f"><span>{t("pick.from")}</span><DateInput value={pick.from} max={pick.to} onChange={(e) => set("from")(e.target.value)} aria-label={t("pick.from")} /></label>
+        <label className="date-f"><span>{t("pick.to")}</span><DateInput value={pick.to} min={pick.from} onChange={(e) => set("to")(e.target.value)} aria-label={t("pick.to")} /></label>
+      </>}
       <span className="spacer" />
       {updated > 0 && <small className="hint">{t("updated", { time: time(updated) })}</small>}
     </div>
@@ -68,10 +95,11 @@ function Header({ period, onPeriod, quarter, onQuarter, updated }: { period: Das
 /** ▲ / ▼ in %; nothing when there was nothing before to compare with. */
 const delta = (c: Compared<number>) => (c.before > 0 ? ((c.now - c.before) / c.before) * 100 : null);
 const moneyDelta = (c: Compared<string>) => delta({ now: fromDecimal(c.now), before: fromDecimal(c.before) });
+const NEAR = encodeURIComponent("Near to Close");
 
 function Strip({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.strip");
-  const s = d.strip, leads = `/leads?from=${d.from}&to=${d.to}`;
+  const s = d.strip, days = `from=${d.from}&to=${d.to}`;
   const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string) =>
     <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} delta={delta(c)} icon={icon} href={href} />;
   return (
@@ -79,24 +107,30 @@ function Strip({ d }: { d: AhmedDashboard }) {
       {/* every number opens its own list, filtered to the same days (management, 22 Nov) */}
       {tile("visits", s.visits, "pin", `/leads?visit=visit&visitFrom=${d.from}&visitTo=${d.to}`)}
       {tile("meetings", s.meetings, "users", `/leads?visit=meeting&visitFrom=${d.from}&visitTo=${d.to}`)}
-      {tile("doneDeals", s.doneDeals, "handshake", `/deals?from=${d.from}&to=${d.to}`)}
+      {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`)}
       {s.collected && <Tile label={t("collected")} value={money(s.collected.now)} sub={t("before", { n: money(s.collected.before) })} delta={moneyDelta(s.collected)} icon="wallet" href="/finance?tab=cash" />}
-      {tile("leads", s.leads, "users", leads)}
+      {tile("leads", s.leads, "users", `/leads?${days}`)}
       {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`)}
+      {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
+      <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
+      {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
+      {s.today && <Tile label={t("paid")} value={money(s.today.paid)} sub={t("today")} icon="wallet" tone="warn" href="/finance?tab=cash" />}
     </div>
   );
 }
 
-/** Fresh → Done Deal: the leads in each stage now, and how many of them the next stage has. */
-function Funnel({ d }: { d: AhmedDashboard }) {
+/** client 29/11: Rent's leads or Sale's (Resale, Primary, Income) that came in the period, by their stage now, with their total. */
+function FunnelCard({ d, side }: { d: AhmedDashboard; side: "rent" | "sale" }) {
   const t = useTranslations("dashboard.ahmed.funnel");
-  const max = Math.max(1, ...d.funnel.map((s) => s.count));
+  const f: Funnel = d.funnels[side], max = Math.max(1, ...f.steps.map((s) => s.count));
+  // the leads list takes one type: Rent's rows open Rent; Sale's open the stage (every type)
+  const leads = (more: string) => `/leads?from=${d.from}&to=${d.to}${side === "rent" ? "&type=Rent" : ""}${more}`;
   return (
-    <Card title={t("title")} icon="layers" className={d.collections ? "b-4" : "b-8"}
-      extra={<Link href="/leads" className="total-a" title={t("totalHint")}>{t("total")} <b className="num">{num(d.totalLeads)}</b></Link>}>
+    <Card title={t(side)} icon="layers" className="b-4"
+      extra={<Link href={leads("")} className="total-a" title={t("totalHint")}>{t("total")} <b className="num">{num(f.total)}</b></Link>}>
       <div className="hbars">
-        {d.funnel.map((s) => (
-          <Link key={s.stage} href={`/leads?stage=${encodeURIComponent(s.stage)}`} className="hb">
+        {f.steps.map((s) => (
+          <Link key={s.stage} href={leads(`&stage=${encodeURIComponent(s.stage)}`)} className="hb">
             <span className="hb-l">{s.stage}</span><div className="bar"><i style={{ width: `${(s.count / max) * 100}%` }} /></div>
             <span className="hb-v">{num(s.count)}</span>
             <small className="hint conv">{s.next == null ? "" : t("next", { pct: s.next })}</small>
@@ -108,13 +142,11 @@ function Funnel({ d }: { d: AhmedDashboard }) {
 }
 
 /**
- * What the company must make (management, 22 Nov): the year's target and one quarter's, each a half ring with the
- * pace tick and «محتاجين X في اليوم»; the quarter is picked on the card and the year follows it. Or a quiet empty
- * ring with a link to set it. Both open the targets of that quarter on «التقارير والتارجت».
+ * What the company must make, in money (management, 22 Nov; client 29/11): the year's target and one quarter's, each a
+ * half ring with the pace tick and «محتاجين X في اليوم»; the quarter is picked on the card and the year follows it.
  */
 function Targets({ d, onQuarter }: { d: AhmedDashboard; onQuarter: (q: string) => void }) {
   const t = useTranslations("dashboard.ahmed.targets");
-  // a gauge opens the quarter's targets added up; «روح لصفحة التارجت» the plan, on the card's year and quarter
   const href = `/reports?quarter=${d.targetQuarter}`, setHref = `/reports?tab=plan&year=${d.year}&q=${d.targetQuarter.slice(-1)}`;
   return (
     <Card title={t("title")} icon="trend" className="b-4 target-a" extra={<PeriodPicker value={d.targetQuarter} onChange={(v) => v && onQuarter(v)} bare />}>
@@ -153,48 +185,29 @@ function Meter({ label, bar, href, setHref }: { label: string; bar: PacedBar; hr
   );
 }
 
-/** New leads of the period by hour / day / week against the previous period; a point opens the list of its days. */
-function Trend({ d }: { d: AhmedDashboard }) {
-  const t = useTranslations("dashboard.ahmed.trend");
-  const total = d.trend.points.reduce((s, p) => s + (p.now ?? 0), 0), before = d.trend.points.reduce((s, p) => s + (p.before ?? 0), 0);
-  return (
-    <Card title={t("title")} sub={t(`sub.${d.trend.unit}`)} icon="chart" className="b-8"
-      extra={<span className="legend-a"><i className="cur" />{t("now")}<i className="prev" />{t("before")}</span>}>
-      <TrendChart points={d.trend.points} unit={d.trend.unit} label={t("aria", { total, before })} hrefOf={(p) => `/leads?from=${p.from}&to=${p.to}`}
-        tip={(p, label) => t("tip", { label, now: num(p.now ?? 0), before: p.before == null ? "—" : num(p.before) })} />
-    </Card>
-  );
-}
+const STATE_TONE = { late: "bad", partial: "warn", due: "info" } as const;
 
-/** The deals' payments against the commission of the deals closed, a bar a day or a week. */
-function Collections({ c }: { c: NonNullable<AhmedDashboard["collections"]> }) {
+/** client 29/11 «التحصيل»: one table — client · amount expected · due from · state, overdue first; a row opens the contract. */
+function Collections({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.collections");
-  const sum = (k: "collected" | "expected") => toDecimal(c.points.reduce((s, p) => s + fromDecimal(p[k]), 0));
+  const router = useRouter();
+  const rows = d.collections ?? [];
   return (
-    <Card title={t("title")} sub={t(`sub.${c.unit}`)} icon="wallet" className="b-5"
-      extra={<span className="legend-a"><i className="paid" />{t("collected")}<i className="exp" />{t("expected")}</span>}>
-      <MoneyBars c={c} label={t("aria", { collected: money(sum("collected")), expected: money(sum("expected")) })}
-        tip={(p, label) => t("tip", { label, collected: money(p.collected), expected: money(p.expected) })} />
-    </Card>
-  );
-}
-
-/** The period's new leads by channel around their total; a row opens the list of that channel in the period. */
-function Channels({ d }: { d: AhmedDashboard }) {
-  const t = useTranslations("dashboard.ahmed.channels");
-  const total = d.channels.reduce((s, c) => s + c.leads, 0);
-  return (
-    <Card title={t("title")} icon="megaphone" className={d.collections ? "b-3" : "b-4"}>
-      {!total ? <p className="hint">{t("none")}</p> : <ChannelDonut rows={d.channels} center={t("center")} rest={t("rest")}
-        label={t("aria", { total, list: d.channels.map((c) => `${c.channel} ${c.leads}`).join(listSep()) })}
-        hrefOf={(c) => `/leads?channel=${encodeURIComponent(c)}&from=${d.from}&to=${d.to}`} />}
+    <Card title={t("title")} sub={t("sub")} icon="wallet" className="b-5">
+      <div className="tbl-wrap">
+        <Table head={[t("client"), t("amount"), t("from"), t("state")]} empty={t("none")} onRow={(i) => router.push(`/contracts?open=${rows[i]!.contractId}`)}
+          rows={rows.map((r) => [
+            <span key="c">{r.client}<small className="hint"> · {r.code}</small></span>, <b key="a" className="num">{moneyIn(r.amount, r.currency)}</b>,
+            <span key="f" className="num">{day(r.dueOn)}</span>, <Chip key="s" tone={STATE_TONE[r.state]}>{t(`states.${r.state}`)}</Chip>,
+          ])} />
+      </div>
     </Card>
   );
 }
 
 const pctText = (p: number | null) => (p == null ? "—" : `${p}%`);
 
-/** The teams by their quarter percent; a row opens its people in place, a person opens his performance. */
+/** The teams by their percent of the quarter's money target; a row opens its people in place, a person opens his performance. */
 function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string) => void }) {
   const t = useTranslations("dashboard.ahmed.teams");
   const [open, setOpen] = useState<string | null>(null);
@@ -223,66 +236,130 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
   );
 }
 
-/** «محتاج انتباهك»: a count each, opening its list. */
-function Attention({ d }: { d: AhmedDashboard }) {
-  const t = useTranslations("dashboard.ahmed.attention");
+/** client 29/11: every salesperson by the money he brought in this quarter (never the period picked), against his money target. */
+function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) => void }) {
+  const t = useTranslations("dashboard.ahmed.ranking");
   return (
-    <Card title={t("title")} icon="alert" className="b-4">
-      {d.attention.map((a) => (
-        <Link key={a.key} href={a.href} className="acct">
-          <Chip tone={a.count ? "bad" : "ok"}>{num(a.count)}</Chip><span className="spacer">{t(a.key, { days: d.staleDays })}</span>
-        </Link>
-      ))}
+    <Card title={t("title")} sub={t("sub", { quarter: d.ranking.quarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} icon="star" className="b-4">
+      <div className="tbl-wrap">
+        {!d.ranking.rows.length ? <p className="hint">{t("none")}</p> : d.ranking.rows.map((r, i) => (
+          <div key={r.employeeId} className="acct click" role="button" tabIndex={0} onClick={() => onPerson(r.employeeId)} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
+            <span className="hint num">{i + 1}</span>
+            <span className="spacer">{r.name}{r.goal !== "" && <small>{t("of", { goal: short(r.goal) })}</small>}</span>
+            <b className="num">{r.achieved === "" ? "" : short(r.achieved)}</b><Chip tone={teamTone(r.percent)}>{pctText(r.percent)}</Chip>
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }
 
-function MoneyCard({ m }: { m: NonNullable<AhmedDashboard["money"]> }) {
+/** «محتاج انتباهك» (client 29/11): a count each, opening its page or its list. */
+function Attention({ d }: { d: AhmedDashboard }) {
+  const t = useTranslations("dashboard.ahmed.attention");
+  const [open, setOpen] = useState<AttentionLine | null>(null);
+  const label = (a: AttentionLine) => t(a.key, { days: d.staleDays });
+  return (
+    <Card title={t("title")} icon="alert" className="b-4">
+      {d.attention.map((a) => {
+        const body = <><Chip tone={a.count ? "bad" : "ok"}>{num(a.count)}</Chip><span className="spacer">{label(a)}</span></>;
+        return a.href ? <Link key={a.key} href={a.href} className="acct">{body}</Link>
+          : <button key={a.key} type="button" className="acct" onClick={() => setOpen(a)} disabled={!a.count}>{body}</button>;
+      })}
+      {open && <AttentionList line={open} title={label(open)} onClose={() => setOpen(null)} />}
+    </Card>
+  );
+}
+
+function AttentionList({ line, title, onClose }: { line: AttentionLine; title: string; onClose: () => void }) {
+  const t = useTranslations("dashboard.ahmed.attention");
+  const items = line.items ?? [];
+  return (
+    <Modal title={`${title} (${num(line.count)})`} onClose={onClose}>
+      <div className="attn-list">
+        {items.map((x, i) => (
+          <Link key={`${x.href}-${i}`} href={x.href} className="acct">
+            <span className="spacer">{x.text}<small>{x.sub}</small></span>
+            {x.move && <small className="hint">{t("moved", { from: x.move.from, to: x.move.to })}</small>}
+            {x.minutes != null && <Chip tone="warn">{t("lateBy", { minutes: x.minutes })}</Chip>}
+          </Link>
+        ))}
+        {line.count > items.length && <p className="hint">{t("more", { n: num(line.count - items.length) })}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+/** «الفلوس»: the period's collections, what clients owe, the next 7 days' installments, and the balances now (client 29/11). */
+function MoneyCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.money");
-  const due = m.due ? fromDecimal(m.due) : 0, got = m.collected ? fromDecimal(m.collected) : 0;
+  const m = d.money, b = d.balances;
+  const due = m?.due ? fromDecimal(m.due) : 0, got = m?.collected ? fromDecimal(m.collected) : 0;
   return (
     <Card title={t("title")} icon="wallet" className="b-4">
-      <Link href="/contracts" className="paced">
+      {m && <Link href="/contracts" className="paced">
         <div className="row"><span>{t("collected")}</span><span className="spacer" /><b>{money(m.collected || null)}</b></div>
         {due > 0 && <div className="bar"><i style={{ width: `${Math.min(100, (got / due) * 100)}%` }} /></div>}
         <small className="hint">{t("expected", { amount: money(m.due || null) })}</small>
         {m.usd && <small className="hint">{t("expectedUsd", { amount: moneyIn(m.usd.due || null, "USD") })}</small>}
-      </Link>
-      {m.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
+      </Link>}
+      {m?.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
       {/* client 29/11: the dollar installments beside the pounds, never added to them */}
-      <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && Number(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>
+      {m && <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && fromDecimal(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>}
+      {b && <>
+        <small className="hint">{t("now")}</small>
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("company")}</span><b>{money(b.company)}</b></Link>
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("usd")}{b.usd == null && <small>{t("noUsd")}</small>}</span><b>{b.usd == null ? "—" : moneyIn(b.usd, "USD")}</b></Link>
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("charity")}</span><b>{money(b.charity)}</b></Link>
+        {b.custody.map((c) => <Link key={c.name} href="/finance?tab=custody" className="acct"><span className="spacer">{t("custody", { name: c.name.split(" ")[0] ?? c.name })}</span><b>{money(c.balance)}</b></Link>)}
+      </>}
     </Card>
   );
 }
 
-function InventoryCard({ inv }: { inv: NonNullable<AhmedDashboard["inventory"]> }) {
+/** client 29/11: the period's units added, rented and sold — three numbers, never added together. */
+function InventoryCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.inventory");
+  const inv = d.inventory!;
   return (
-    <Card title={t("title")} icon="building" className="b-4">
-      <Link href="/inventory?type=Rent" className="acct"><span className="spacer">For Rent</span><b>{num(inv.rent)}</b></Link>
-      <Link href="/inventory?type=Resale" className="acct">
-        <span className="spacer">For Sale<small>{inv.types.map((x) => `${x.type} ${num(x.count)}`).join(" · ")}</small></span><b>{num(inv.sale)}</b>
-      </Link>
-      <Link href="/inventory" className="acct"><span className="spacer">{t("newWeek")}</span><b>{num(inv.newThisWeek)}</b></Link>
-      <Link href="/inventory" className="acct"><span className="spacer">{t("closedMonth")}</span><b>{num(inv.closedThisMonth)}</b></Link>
+    <Card title={t("title")} icon="building" className="b-3">
+      <Link href={`/inventory?addedFrom=${d.from}&addedTo=${d.to}`} className="acct"><span className="spacer">{t("added")}</span><b>{num(inv.added)}</b></Link>
+      <Link href="/inventory" className="acct"><span className="spacer">{t("rented")}</span><b>{num(inv.rented)}</b></Link>
+      <Link href="/inventory" className="acct"><span className="spacer">{t("sold")}</span><b>{num(inv.sold)}</b></Link>
     </Card>
   );
 }
 
-function MarketingCard({ m }: { m: NonNullable<AhmedDashboard["marketing"]> }) {
+/** «Marketing» (client 29/11, by the period): the channels by the leads they brought, the ads marketing typed, the campaigns. */
+function MarketingCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.marketing");
+  const m = d.marketing!;
   return (
     <Card title={t("title")} icon="megaphone" className="b-4">
-      <div className="row">
-        <small className="hint">{t("today")}</small>
-        {m.today.length ? m.today.map((c) => <Link key={c.channel} href="/marketing"><Chip>{c.channel} {num(c.leads)}</Chip></Link>) : <small className="hint">{t("noLeads")}</small>}
-      </div>
-      <Link href="/marketing" className="acct"><span className="spacer">{t("cpq")}</span><b>{money(m.costPerQualified)}</b></Link>
+      <small className="hint">{t("channels")}</small>
+      {m.channels.length ? m.channels.map((c) => (
+        <Link key={c.channel} href={`/leads?channel=${encodeURIComponent(c.channel)}&from=${d.from}&to=${d.to}`} className="acct"><span className="spacer">{c.channel}</span><b className="num">{num(c.leads)}</b></Link>
+      )) : <small className="hint">{t("noLeads")}</small>}
+      <small className="hint">{t("ads")}</small>
+      <Link href="/marketing" className="row">
+        {m.ads.length ? m.ads.map((a) => <Chip key={a.channel}>{a.channel} {num(a.count)}</Chip>) : <small className="hint">{t("noAds")}</small>}
+      </Link>
       <Link href="/marketing?tab=camps" className="row">
         {m.live.map((c) => <Chip key={c.id} tone="ok">{c.name}</Chip>)}
         {m.off.map((c) => <Chip key={c.id} tone="bad">{c.name}</Chip>)}
         {!m.live.length && !m.off.length && <small className="hint">{t("noCampaigns")}</small>}
       </Link>
+    </Card>
+  );
+}
+
+/** client 29/11 «السلف»: every employee with an open advance, and how much (as of now). */
+function Advances({ rows }: { rows: { name: string; balance: string }[] }) {
+  const t = useTranslations("dashboard.ahmed.advances");
+  return (
+    <Card title={t("title")} sub={t("sub")} icon="users" className="b-4">
+      {rows.length ? rows.map((r) => <Link key={r.name} href="/finance?tab=cash" className="acct"><span className="spacer">{r.name}</span><b>{money(r.balance)}</b></Link>)
+        : <p className="hint">{t("none")}</p>}
     </Card>
   );
 }

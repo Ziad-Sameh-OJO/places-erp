@@ -44,10 +44,9 @@ after(async () => {
 
 test("14.1 · listed for the reports with a team scope: his team's targets, not the whole-company dashboards", async () => {
   assert.equal((await call("/reports/targets", { cookie: listed })).status, 200);
-  assert.equal((await call("/dashboard/company", { cookie: listed })).status, 403);
   assert.equal((await call("/dashboard/ahmed", { cookie: listed })).status, 403);
   assert.equal((await call("/dashboard/layout", { cookie: listed })).body.layout, "role");
-  assert.equal((await call("/dashboard/company", { cookie: admin })).status, 200);
+  assert.equal((await call("/dashboard/ahmed", { cookie: admin })).status, 200);
 });
 
 test("11.8 · a target is never negative", async () => {

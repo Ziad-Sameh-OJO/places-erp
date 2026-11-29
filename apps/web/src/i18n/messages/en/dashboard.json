@@ -2,75 +2,13 @@
   "loading": "Loading…",
   "morning": "Good morning {name}",
   "evening": "Good evening {name}",
-  "companySub": "How the company is doing · {quarter} · every number opens its details",
-  "soon": "Soon",
-  "soonSub": "Not in the system yet",
-  "open": "Open",
-  "nobody": "Nobody",
-  "today": {
-    "titleSafwat": "Today",
-    "leads": "Leads in today",
-    "interested": "{count} of them Interested",
-    "interestedTile": "Interested from today",
-    "visits": "Showings",
-    "meetings": "Meetings",
-    "units": "Units added to the inventory",
-    "threshold": "Who took a Threshold",
-    "blocks": "Who took Block leads",
-    "sits": "Sits in and out",
-    "pulled": "Who had a lead pulled",
-    "late": "Late without an Excuse",
-    "paid": "Daily expenses",
-    "received": "Money in today"
-  },
   "stages": {
     "title": "The company by stage",
     "sub": "Not Interested left out · a click opens the leads filtered"
   },
   "targets": {
-    "title": "Target",
-    "quarter": "Quarter target ({quarter})",
-    "year": "Year target ({year})",
     "of": "{achieved} of {goal}",
     "noGoal": "No target set"
-  },
-  "company": {
-    "title": "Company",
-    "visitsQ": "Quarter Visits",
-    "meetingsQ": "Quarter Meetings",
-    "visitsY": "Year Visits",
-    "meetingsY": "Year Meetings"
-  },
-  "finance": {
-    "title": "Finance",
-    "balance": "Company balance now",
-    "advances": "Total advances",
-    "receivables": "Owed to us (clients account)",
-    "income": "Income this month",
-    "sits": "Sits in and out",
-    "custody": "Who holds custody",
-    "noCustody": "No open custody",
-    "broken": "Expense lines past their budget",
-    "brokenMark": "Broken",
-    "brokenRow": "{spent} spent of {budget} ({pct}%)",
-    "noBroken": "Every line within its budget",
-    "open": "Open"
-  },
-  "sales": {
-    "title": "Sales",
-    "top": "Top 3 (quarter target)",
-    "none": "No salespeople",
-    "achiever": "Top achiever (year)",
-    "ideal": "Ideal employee",
-    "blocks": "Most Blocks this quarter",
-    "threshold": "Who took a Threshold this quarter"
-  },
-  "marketing": {
-    "title": "Marketing",
-    "live": "running",
-    "off": "stopped",
-    "none": "No campaigns",
-    "open": "Campaigns"
   },
   "person": {
     "title": "{name}'s performance",
@@ -99,11 +37,20 @@
     "loading": "Loading…",
     "hello": "Good morning {name}",
     "period": "Period",
+    "bad": "This period isn't right · check «from» and «to»",
     "periods": {
       "today": "Today",
       "week": "This week",
-      "month": "This month",
-      "quarter": "Quarter"
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year",
+      "range": "From / to"
+    },
+    "pick": {
+      "month": "Month",
+      "year": "Year",
+      "from": "From",
+      "to": "To"
     },
     "updated": "Last updated {time}",
     "strip": {
@@ -113,13 +60,19 @@
       "collected": "Money collected",
       "leads": "New leads",
       "units": "New units",
-      "before": "Previous: {n}"
+      "before": "Previous: {n}",
+      "nearClose": "Near to Close",
+      "now": "Right now",
+      "today": "Today",
+      "received": "Money collected today",
+      "paid": "Expenses today"
     },
     "funnel": {
-      "title": "Lead stages",
+      "rent": "Lead stages · Rent",
+      "sale": "Lead stages · Sale",
       "next": "{pct}% to the next",
       "total": "Total leads",
-      "totalHint": "Every lead in every stage, the archive left out"
+      "totalHint": "This period's leads in every stage, the archive left out"
     },
     "targets": {
       "title": "Target",
@@ -136,67 +89,77 @@
     "teams": {
       "title": "Teams",
       "team": "Team",
-      "percent": "% of the quarter target",
+      "percent": "% of the quarter's money target",
       "none": "No teams"
+    },
+    "ranking": {
+      "title": "Sales ranking",
+      "sub": "By the money brought in · always {quarter} (not the filter)",
+      "of": "of {goal}",
+      "none": "No salespeople"
+    },
+    "collections": {
+      "title": "Collections",
+      "sub": "Installments expected in the period · overdue first",
+      "client": "Client",
+      "amount": "Expected",
+      "from": "Due from",
+      "state": "State",
+      "none": "No installments expected in this period",
+      "states": {
+        "late": "Overdue",
+        "partial": "Partly paid",
+        "due": "Due"
+      }
     },
     "attention": {
       "title": "Needs your attention",
       "sla": "Leads past the SLA",
-      "approval": "Deals waiting for approval",
-      "nearClose": "Near to Close for over {days} days",
-      "installments": "Overdue installments",
+      "nearClose": "Near to Close with no action for {days} days or more",
+      "idle": "Leads 5 days or more without a comment or update",
+      "installments": "Installments overdue or due within 7 days",
+      "threshold": "Who took a Threshold",
+      "bigDeals": "Deals over 500 m²",
+      "late": "Late without an Excuse",
+      "pulled": "Pulled leads",
       "budget": "Expense lines over budget",
-      "units": "Units missing data"
+      "units": "Units missing data",
+      "moved": "from {from} to {to}",
+      "lateBy": "{minutes} min",
+      "more": "and {n} more"
     },
     "money": {
       "title": "Money",
-      "collected": "Collected this month",
+      "collected": "Collected in the period",
       "expected": "Expected {amount}",
       "expectedUsd": "and dollar contracts {amount} (not in the pounds)",
       "receivables": "Receivables (clients account)",
-      "nextWeek": "Installments due in the next 7 days ({count})"
+      "nextWeek": "Installments due in the next 7 days ({count})",
+      "now": "Balances now",
+      "company": "Company balance",
+      "usd": "Dollar balance",
+      "noUsd": "No dollar account in the chart yet",
+      "charity": "Charity balance (لله)",
+      "custody": "{name}'s custody"
     },
     "inventory": {
       "title": "Inventory",
-      "newWeek": "New this week",
-      "closedMonth": "Rented / sold this month"
+      "added": "New units",
+      "rented": "Rented",
+      "sold": "Sold"
     },
     "marketing": {
       "title": "Marketing",
-      "today": "Leads today:",
-      "noLeads": "None yet",
-      "cpq": "Cost per Qualified",
+      "channels": "Leads by channel:",
+      "noLeads": "No leads in this period",
+      "ads": "Number of ads:",
+      "noAds": "Marketing hasn't entered the ads yet",
       "noCampaigns": "No campaigns"
     },
-    "trend": {
-      "title": "New leads",
-      "sub": {
-        "hour": "By hour · vs yesterday",
-        "day": "By day · vs the previous period",
-        "week": "By week · vs the previous quarter"
-      },
-      "now": "This period",
-      "before": "Previous",
-      "tip": "{label}: {now} leads · previous {before}",
-      "aria": "New leads: {total} this period, {before} in the previous one"
-    },
-    "collections": {
-      "title": "Collections",
-      "sub": {
-        "day": "This week's days",
-        "week": "By week"
-      },
-      "collected": "Collected",
-      "expected": "Expected commission",
-      "tip": "{label}: collected {collected} · expected commission {expected}",
-      "aria": "Collections: {collected} collected of {expected} expected commission"
-    },
-    "channels": {
-      "title": "Leads by channel",
-      "center": "leads",
-      "rest": "Other",
-      "none": "No leads in this period",
-      "aria": "Leads by channel, {total} in all: {list}"
+    "advances": {
+      "title": "Advances",
+      "sub": "Every employee with an advance · now",
+      "none": "No open advances"
     }
   }
 }

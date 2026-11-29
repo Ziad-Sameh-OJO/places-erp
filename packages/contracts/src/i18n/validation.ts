@@ -185,6 +185,7 @@ export default [
   ["أقصى مساحة أصغر من أقل مساحة", "The maximum area is smaller than the minimum area"],
   ["أقصى سعر أصغر من أقل سعر", "The maximum price is smaller than the minimum price"],
   ["«لحد» قبل «من»", "«To» is before «From»"],
+  ["اختار «من» و«إلى»، و«إلى» مش قبل «من»", "Pick «From» and «To», «To» not before «From»"],
   ["اكتب «من»", "Enter «From»"],
   ["«من» رقم", "«From» must be a number"],
   ["«لحد» رقم", "«To» must be a number"],

@@ -2,20 +2,20 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import type { AhmedDashboard, CompanyDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
+import type { AhmedDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
 import { api } from "@/lib/api";
-import { periodParams } from "@/components/period-picker";
 
 /** 14.1: which dashboard is mine (the API decides: a company layout only for whoever sees the whole company). */
 export const useDashboardLayout = (enabled = true) =>
   useQuery({ queryKey: ["dashboard", "layout"], queryFn: () => api.get<DashboardLayoutView>("/dashboard/layout"), staleTime: 5 * 60_000, enabled });
-export const useCompanyDashboard = (enabled: boolean) =>
-  useQuery({ queryKey: ["dashboard", "company"], queryFn: () => api.get<CompanyDashboard>("/dashboard/company"), enabled, refetchInterval: 5 * 60_000 });
-/** Ahmed's one page: `period` today|week|month|quarter, a quarter with its "2026-Q4", the target card's quarter ("" = default); fresh every 60 s. */
-export const useAhmedDashboard = (period: string, quarter: string, tq: string) =>
+/**
+ * The owners' one page: `query` is the period's API parameters (`period=month&month=2026-11`, `period=quarter&year=2026&quarter=4`,
+ * `period=year&year=2026`, `period=range&from=…&to=…`), `tq` the target card's quarter ("" = default); fresh every 60 s.
+ */
+export const useAhmedDashboard = (query: string, tq: string) =>
   useQuery({
-    queryKey: ["dashboard", "ahmed", period, quarter, tq],
-    queryFn: () => api.get<AhmedDashboard>(`/dashboard/ahmed?period=${period}${period === "quarter" && quarter ? `&${periodParams(quarter)}` : ""}${tq ? `&tq=${tq}` : ""}`),
+    queryKey: ["dashboard", "ahmed", query, tq],
+    queryFn: () => api.get<AhmedDashboard>(`/dashboard/ahmed?${query}${tq ? `&tq=${tq}` : ""}`),
     refetchInterval: 60_000, placeholderData: (prev) => prev,
   });
 export const useMyDashboard =(enabled: boolean) =>

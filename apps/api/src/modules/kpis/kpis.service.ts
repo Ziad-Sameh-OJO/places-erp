@@ -7,7 +7,7 @@ import {
 } from "@places/contracts";
 import {
   INVENTORY_DEPARTMENT, INVENTORY_MANAGER, canManageCard, invManagerMakesCard,
-  type Bands, type LeadClocks, type MetricParams, type Method, kpiTodayLines, leadClocks, bandLabel, bandTone, calcText, canEnterManual, closeAlert, dayStart, fromDecimal, itemAchievement, kpiPeriodStart, levelLabel, metricProblem, nextQuarter, payoutDelta, previousQuarter, quarterLabel, taskCardFollower, timedTasks, toDecimal, typedByHand, TASKS_ON_TIME_ITEM, type ActivityKind,
+  type Bands, type LeadClocks, type MetricParams, type Method, bandOf, kpiTodayLines, leadClocks, bandLabel, bandTone, calcText, canEnterManual, closeAlert, dayStart, fromDecimal, itemAchievement, kpiPeriodStart, levelLabel, metricProblem, nextQuarter, payoutDelta, previousQuarter, quarterLabel, taskCardFollower, timedTasks, toDecimal, typedByHand, TASKS_ON_TIME_ITEM, type ActivityKind,
   type SheetField, SHEET_FIELDS, SHEET_FIELD_KEYS, dealRowOf, monthBounds, quarterMonths, quarterTarget, sheetFigures, localDate, monthItem,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -631,6 +631,16 @@ export class KpisService {
   /** The open quarter («2026-Q4»), or null before the first one. */
   async currentQuarterId(): Promise<string | null> {
     return (await this.repo.currentQuarter())?.id ?? null;
+  }
+
+  /**
+   * The owners' dashboard «مين خد Threshold» (client 29/11): the cards of these quarters whose final score (saved when the
+   * quarter closed) is under the Threshold band. An open quarter has taken nobody yet.
+   */
+  async underThreshold(quarters: string[]): Promise<{ name: string; quarter: string; score: number }[]> {
+    const [cards, bands] = await Promise.all([this.repo.cards({ quarter: { in: quarters }, finalScore: { not: null } }), this.repo.bands()]);
+    const b = bandsOf(bands);
+    return cards.map((c) => ({ name: c.employee.name, quarter: c.quarter, score: Number(c.finalScore) })).filter((c) => bandOf(c.score, b) === "threshold");
   }
 
   /** M-05 «المسار الوظيفي»: the latest `take` closed quarters (latest first) with each card's final score. */

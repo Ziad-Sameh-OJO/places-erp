@@ -1,19 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DASHBOARD_STAGES, budgetBroken, dashboardLayout, dashboardPeriods, lateWithoutExcuse, opensOnDashboard, targetProgress, teamProgress, topAchiever, topSales,
+  DASHBOARD_STAGES, budgetBroken, dashboardLayout, dashboardPeriods, lateWithoutExcuse, opensOnDashboard, targetProgress, teamProgress,
 } from "../src/dashboard.ts";
 
 const EGP = 100; // piasters
 
-test("14.1 · Ahmed's and Safwat's layouts only for whoever sees the whole company; anyone else gets his role's", () => {
+test("14.1 · Ahmed's layout (client 29/11: Safwat's too) only for whoever sees the whole company; anyone else gets his role's", () => {
   const head = { reportsView: true, scope: "all" as const };
   assert.equal(dashboardLayout("ahmed", head), "ahmed");
-  assert.equal(dashboardLayout("safwat", head), "safwat");
+  assert.equal(dashboardLayout("safwat", head), "role"); // the old key: the migration moved Safwat to «ahmed»
   assert.equal(dashboardLayout(null, head), "role");
   assert.equal(dashboardLayout("unknown", head), "role");
   assert.equal(dashboardLayout("ahmed", { reportsView: false, scope: "all" }), "role");
-  assert.equal(dashboardLayout("safwat", { reportsView: true, scope: "team" }), "role");
+  assert.equal(dashboardLayout("ahmed", { reportsView: true, scope: "team" }), "role");
   assert.equal(opensOnDashboard("ahmed"), true);
   assert.equal(opensOnDashboard("role"), false); // the others still open on «مهامي النهارده»
 });
@@ -41,17 +41,6 @@ test("14.2 · the target bar: 600,000 achieved of 1,000,000 = 60%; no goal = no 
 test("14.2 · a team's percent is its sums, not the average of its people's percents", () => {
   const t = teamProgress([{ goal: 1_000_000 * EGP, achieved: 600_000 * EGP }, { goal: 500_000 * EGP, achieved: 0 }]);
   assert.equal(t.percent, 40); // 600k of 1.5M (the average would say 30%)
-});
-
-test("14.3 · the top 3 by percent, then the most achieved; the top achiever by amount", () => {
-  const rows = [
-    { name: "a", percent: 50, achieved: 500 * EGP }, { name: "b", percent: 90, achieved: 300 * EGP },
-    { name: "c", percent: null, achieved: 0 }, { name: "d", percent: 50, achieved: 700 * EGP },
-  ];
-  assert.deepEqual(topSales(rows, 3).map((r) => r.name), ["b", "d", "a"]);
-  assert.deepEqual(topSales([{ name: "e", percent: null, achieved: 0 }], 3), []); // no goal, nothing achieved: not ranked
-  assert.equal(topAchiever(rows)?.name, "d");
-  assert.equal(topAchiever([{ achieved: 0 }]), null);
 });
 
 test("14.3 · late without an Excuse; a broken budget line", () => {
