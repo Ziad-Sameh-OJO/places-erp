@@ -1,7 +1,8 @@
 /**
  * M-06 2.4 SLA: a ticket nobody answered in its SLA (24 working hours, 4 if high, HR Letter / List 24h, purchase 48h)
  * is escalated to its department's manager; a dispute not settled in 48 hours is told to Nancy (role officemgr).
- * Once per ticket (escalatedAt), so running twice changes nothing. The rule is isTicketLate() from @places/domain —
+ * Once per ticket and department (escalatedAt; a move to another department clears it and restarts the SLA from
+ * slaStartAt, client 29/11), so running twice changes nothing. The rule is isTicketLate() from @places/domain —
  * this file only applies it, with the same working calendar as lead-sla.ts.
  */
 import { prisma } from "@places/db";
