@@ -13,7 +13,8 @@ import { useContractForm, useRefreshContracts } from "./use-contracts";
 type Language = "ar" | "ar-en";
 interface Range { from: string; to: string; percent: string }
 const RENT = { signedOn: "", startsOn: "", years: "1", months: "0", monthlyRent: "", everyMonths: "1", advanceMonths: "0", depositMonths: "0" };
-const SALE = { signedOn: "", deliveryOn: "", price: "", cash: false, downPayment: "0", count: "1", everyMonths: "1" };
+// a sale is cash unless «تقسيط» is picked (client 29/11: no installment fields on a cash sale)
+const SALE = { signedOn: "", deliveryOn: "", price: "", cash: true, downPayment: "0", count: "2", everyMonths: "1" };
 const int = (s: string) => (s.trim() === "" ? 0 : Number(s));
 
 /** The terms as the API takes them, from what's typed (a bad field is caught by ContractTerms and shown, not sent). */
@@ -175,7 +176,7 @@ function SaleFields({ v, set }: { v: typeof SALE; set: (v: typeof SALE) => void 
       <Field label={t("signedOn")} req><DateInput required value={v.signedOn} onChange={on("signedOn")} /></Field>
       <Field label={t("deliveryOn")}><DateInput value={v.deliveryOn} onChange={on("deliveryOn")} /></Field>
       <Field label={t("price")} req><input required inputMode="decimal" type="number" min={1} step="0.01" value={v.price} onChange={on("price")} /></Field>
-      <div className="wide"><label className="tog"><input type="checkbox" checked={v.cash} onChange={(e) => set({ ...v, cash: e.target.checked })} /><span>{t("cash")}</span></label></div>
+      <Choice label={t("payment")} value={v.cash ? "cash" : "installments"} onChange={(k) => set({ ...v, cash: k === "cash" })} items={[["cash", t("cashShort")], ["installments", t("installments")]]} />
       {!v.cash && <>
         <Field label={t("downPayment")}><input inputMode="decimal" type="number" min={0} step="0.01" value={v.downPayment} onChange={on("downPayment")} /></Field>
         <Field label={t("count")} req><input type="number" min={1} max={120} required value={v.count} onChange={on("count")} /></Field>

@@ -179,6 +179,10 @@
     "downPayment": "المقدم",
     "count": "عدد الأقساط",
     "everyMonths": "الدفع كل كام شهر"
+,
+    "payment": "طريقة الدفع",
+    "cashShort": "كاش",
+    "installments": "تقسيط"
   },
   "party": {
     "company": "اسم الشركة",
