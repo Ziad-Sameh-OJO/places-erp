@@ -5,5 +5,7 @@
 export const SHEET_COLUMN_TYPES = ["text", "number", "date"] as const;
 export type SheetColumnType = (typeof SHEET_COLUMN_TYPES)[number];
 
-/** The «الكومباني بروفايل» file's name on the screen until the client gives its exact one (client 29/11). */
-export const COMPANY_PROFILE_LABEL = "Company Profile";
+/** The page's single files, each kept with its older versions: «الكومباني بروفايل» and the units' «Availability»
+ * (client 29/11: «زي الكومباني بروفايل»). The key is the record they hang on; the value their name on the screen. */
+export const SHEET_FILES = { company: "Company Profile", availability: "Availability" } as const;
+export type SheetFileKey = keyof typeof SHEET_FILES;

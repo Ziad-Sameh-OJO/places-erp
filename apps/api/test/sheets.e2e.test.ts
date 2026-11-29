@@ -149,3 +149,17 @@ test("«الكومباني بروفايل»: Rahma puts up a new version; sales 
   assert.equal((await call("/sheets/profile", { method: "PUT", cookie: sales, body: { fileId: mine.body.id } })).status, 403);
   assert.equal(await prisma.auditLog.count({ where: { module: "sheets_profile", entityId: "company", after: { path: ["fileId"], equals: pdf.body.id } } }), 1);
 });
+
+test("«Availability»: its own file, same rules as the Company Profile — Rahma replaces it, sales downloads it", { skip: noStorage }, async () => {
+  const pdf = await upload(marketing, "units.pdf", "application/pdf", PDF, "sheets");
+  assert.equal(pdf.status, 200, JSON.stringify(pdf.body));
+  assert.equal((await call("/sheets/availability", { method: "PUT", cookie: marketing, body: { fileId: pdf.body.id } })).status, 200);
+  const seen = (await call("/sheets/availability", { cookie: sales })).body as SheetProfileView;
+  assert.equal(seen.label, "Availability");
+  assert.equal(seen.current?.name, `${NAME} units.pdf`);
+  assert.notEqual((await call("/sheets/profile", { cookie: sales })).body.current?.id, pdf.body.id); // the Company Profile is untouched
+  assert.equal((await call("/sheets/availability/file", { cookie: sales })).status, 200);
+  const mine = await upload(sales, "mine.pdf", "application/pdf", PDF);
+  assert.equal((await call("/sheets/availability", { method: "PUT", cookie: sales, body: { fileId: mine.body.id } })).status, 403);
+  assert.equal(await prisma.auditLog.count({ where: { module: "sheets_profile", entityId: "availability", after: { path: ["fileId"], equals: pdf.body.id } } }), 1);
+});
