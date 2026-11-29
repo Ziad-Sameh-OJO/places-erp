@@ -46,7 +46,7 @@ model User {
   lastLoginAt   DateTime?
   passwordChangedAt DateTime? // 12.15 «آخر تغيير للباسورد»: activation, reset, change
   endDate       DateTime?     // last working day: the account stops by itself
-  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" · "safwat"; null = the role's (domain dashboardLayout)
+  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" (client 29/11: Safwat too); null = the role's (domain dashboardLayout)
   employee      Employee?
   roles         UserRole[]
   overrides     PermissionOverride[]
@@ -1249,6 +1249,21 @@ model Competitor {
   createdAt   DateTime @default(now())
 
   @@unique([month, name])
+  @@schema("marketing")
+}
+
+/// client 29/11 · «عدد الإعلانات» per channel on the owners' dashboard: typed by marketing, the ads that ran on a day
+/// (a week's or a month's total goes on its first day). The dashboard adds up the rows inside its period.
+model AdCount {
+  id          String   @id @default(cuid())
+  day         DateTime @db.Date
+  channel     String
+  count       Int
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([day])
   @@schema("marketing")
 }
 

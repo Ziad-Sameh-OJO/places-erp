@@ -6,7 +6,7 @@ import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { DashboardService } from "./dashboard.service";
 
 /**
- * 14.1–14.3 · HTTP only. The company dashboard and a person's performance are the reports' («التقارير والتارجت»: the
+ * 14.1–14.3 · HTTP only. The owners' dashboard and a person's performance are the reports' («التقارير والتارجت»: the
  * whole company's targets); a person's own layout and his role's dashboard are his own (@SignedIn).
  */
 @Controller("dashboard")
@@ -19,13 +19,7 @@ export class DashboardController {
     return this.dashboard.layout(me);
   }
 
-  @Get("company")
-  @Requires("reports", "view")
-  company(@Me() me: CurrentUser) {
-    return this.dashboard.company(me);
-  }
-
-  /** Ahmed Islam's one page: `?period=today|week|month|quarter` (a quarter also `&year=&quarter=`). */
+  /** The owners' one page (Ahmed Islam's and Safwat's): `?period=today|week|month|quarter|year|range` (+ `month=`, `year=&quarter=`, `year=`, `from=&to=`). */
   @Get("ahmed")
   @Requires("reports", "view")
   ahmed(@Me() me: CurrentUser, @Query(new ZodPipe(AhmedQuery)) q: AhmedQuery) {

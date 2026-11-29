@@ -1,29 +1,50 @@
 /**
- * 14.1–14.3 · the dashboards end-to-end: Ahmed Islam and Safwat open on their own company layout, a salesperson on
- * «مهامي النهارده» with the smaller dashboard of his role; the company dashboard and a person's performance are refused
- * to a salesperson; a lead that comes in today is counted (today, by stage) where the admin and its salesperson look.
+ * 14.1–14.3 · the dashboards end-to-end (client 29/11: Ahmed Islam and Safwat get the same one): both open on it, a
+ * salesperson on «مهامي النهارده» with the smaller dashboard of his role; the owners' dashboard and a person's
+ * performance are refused to a salesperson; the period picked moves the collected money, the inventory and the
+ * collections table; marketing types the ads per channel and the dashboard adds them up.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import type { AhmedDashboard, CompanyDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
+import type { AdCountRow, AhmedDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
 import { call, mark, session } from "./helpers.ts";
 
 const T = `DSH${Date.now().toString(36)}`;
-const SALES = "anas@places.com";
-let ahmed: string, safwat: string, sales: string, salesEmployeeId: string, leadId: string;
+const SALES = "anas@places.com", MARKETING = "rahma.hassan@places.com";
+const CHANNEL = `E2E ${T}`;
+let ahmed: string, safwat: string, sales: string, marketing: string, salesEmployeeId: string, leadId: string, unitId: string, dealId: string, contractId: string;
+const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
 before(async () => {
   mark(T);
-  [ahmed, safwat, sales] = await Promise.all(["ahmed.islam@places.com", "m.safwat@places.com", SALES].map((e) => session(e)));
+  [ahmed, safwat, sales, marketing] = await Promise.all(["ahmed.islam@places.com", "m.safwat@places.com", SALES, MARKETING].map((e) => session(e)));
   const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: SALES } }, select: { id: true } });
   salesEmployeeId = emp.id;
   const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" } });
   leadId = (await prisma.lead.create({ data: { code: `L-${T}`, name: `${T} عميل`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "INTERESTED", qualified: true, assignedToId: emp.id, assignedAt: new Date(), createdById: admin.id } })).id;
+  // a unit added and rented today on a 600 m² deal, its contract: one installment part paid today, one overdue since 2020
+  unitId = (await prisma.unit.create({ data: { code: `U-${T}`, type: "Rent", project: `مشروع ${T}`, area: "التجمع الخامس", space: 600, condition: "Finished" } })).id;
+  dealId = (await prisma.deal.create({ data: {
+    code: `D-${T}`, unitId, type: "Rent", space: 600, location: "التجمع", company: `${T} شركة`, source: "Facebook", status: "APPROVED", commissionOwner: "10000", commissionClient: "10000", closedAt: new Date(), createdById: admin.id,
+  } })).id;
+  await prisma.unitLock.create({ data: { unitId, dealId, type: "Rent", status: "locked", lockedAt: new Date() } });
+  const today = cairoDay();
+  const c = await prisma.contract.create({ data: {
+    code: `C-${T}`, dealId, startsOn: new Date(`${today}T00:00:00Z`), endsOn: new Date(Date.now() + 365 * 86_400_000), value: "120000", createdById: admin.id,
+    installments: { create: [{ dueOn: new Date(`${today}T00:00:00Z`), amount: "10000", paid: "4000" }, { dueOn: new Date("2020-01-10T00:00:00Z"), amount: "5000" }] },
+  }, select: { id: true, installments: { select: { id: true, paid: true } } } });
+  contractId = c.id;
+  await prisma.installmentPayment.create({ data: { installmentId: c.installments.find((i) => Number(i.paid) > 0)!.id, amount: "4000", paidOn: new Date(`${today}T00:00:00Z`), createdById: admin.id } });
 });
 
 after(async () => {
+  await prisma.contract.deleteMany({ where: { id: contractId } }); // its installments and payments go with it
+  await prisma.unitLock.deleteMany({ where: { unitId } });
+  await prisma.deal.deleteMany({ where: { id: dealId } });
+  await prisma.unit.deleteMany({ where: { id: unitId } });
   await prisma.lead.deleteMany({ where: { id: leadId } });
+  await prisma.adCount.deleteMany({ where: { channel: CHANNEL } });
   await prisma.$disconnect();
 });
 
@@ -33,28 +54,21 @@ const get = async <T>(path: string, cookie: string) => {
   return r.body as T;
 };
 
-test("14.1 · Ahmed and Safwat open on their own dashboard; a salesperson stays on «مهامي النهارده»", async () => {
+test("14.1 · client 29/11: Ahmed and Safwat open on the same dashboard; a salesperson stays on «مهامي النهارده»", async () => {
   assert.deepEqual(await get<DashboardLayoutView>("/dashboard/layout", ahmed), { layout: "ahmed", landing: "/dashboard" });
-  assert.deepEqual(await get<DashboardLayoutView>("/dashboard/layout", safwat), { layout: "safwat", landing: "/dashboard" });
+  assert.deepEqual(await get<DashboardLayoutView>("/dashboard/layout", safwat), { layout: "ahmed", landing: "/dashboard" });
   assert.deepEqual(await get<DashboardLayoutView>("/dashboard/layout", sales), { layout: "role", landing: "/" });
+  const [a, s] = await Promise.all([get<AhmedDashboard>("/dashboard/ahmed", ahmed), get<AhmedDashboard>("/dashboard/ahmed", safwat)]);
+  assert.deepEqual(Object.keys(s).sort(), Object.keys(a).sort());
+  assert.deepEqual(Object.keys(s.strip).sort(), Object.keys(a.strip).sort());
+  assert.deepEqual(s.attention.map((x) => x.key), a.attention.map((x) => x.key));
 });
 
-test("14.1 · the company dashboard and a person's performance are refused to a salesperson", async () => {
-  assert.equal((await call("/dashboard/company", { cookie: sales })).status, 403);
+test("14.1 · the owners' dashboard and a person's performance are refused to a salesperson", async () => {
+  assert.equal((await call("/dashboard/ahmed", { cookie: sales })).status, 403);
   assert.equal((await call(`/dashboard/people/${salesEmployeeId}`, { cookie: sales })).status, 403);
-  assert.equal((await call("/dashboard/company")).status, 401);
-});
-
-test("14.2 · 14.3 · the company dashboard counts today's lead, by stage, with every section the admin may see", async () => {
-  const d = await get<CompanyDashboard>("/dashboard/company", ahmed);
-  assert.ok(d.today.leads >= 1 && d.today.interested >= 1);
-  assert.deepEqual(d.stages.map((s) => s.stage), ["Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
-  assert.ok(d.stages[0]!.count >= 1);
-  assert.match(d.quarter, /^\d{4}-Q[1-4]$/);
-  assert.ok(d.inventory && d.finance && d.marketing && Array.isArray(d.today.late)); // the admin sees every module
-  assert.equal(d.inventory.rent + d.inventory.sale, d.inventory.types.reduce((s, t) => s + t.count, 0));
-  assert.ok(d.teams.length >= 4 && d.teams.every((t) => t.members.length > 0));
-  assert.ok(d.sales.top.length <= 3);
+  assert.equal((await call("/dashboard/ahmed")).status, 401);
+  assert.equal((await call("/dashboard/company", { cookie: ahmed })).status, 404); // Safwat's old page is gone
 });
 
 test("14.2 · a click on a person: his week, month and quarter", async () => {
@@ -74,75 +88,84 @@ test("14.1 · the role's dashboard: the salesperson's own lead and target", asyn
   assert.equal(admin.targets, null); // not a salesperson
 });
 
-test("Ahmed's one page: a salesperson gets 403, a wrong period 400", async () => {
-  assert.equal((await call("/dashboard/ahmed", { cookie: sales })).status, 403);
-  assert.equal((await call("/dashboard/ahmed?period=year", { cookie: ahmed })).status, 400);
+test("client 29/11 · the period: today, a month, a quarter, a year, «من / إلى»; a wrong one 400", async () => {
+  assert.equal((await call("/dashboard/ahmed?period=decade", { cookie: ahmed })).status, 400);
   assert.equal((await call("/dashboard/ahmed?period=quarter&year=2026", { cookie: ahmed })).status, 400); // year and quarter together
+  assert.equal((await call("/dashboard/ahmed?period=range&from=2026-11-10", { cookie: ahmed })).status, 400); // «إلى» missing
+  assert.equal((await call("/dashboard/ahmed?period=range&from=2026-11-10&to=2026-11-01", { cookie: ahmed })).status, 400);
   assert.equal((await call("/dashboard/ahmed?tq=2026-Q5", { cookie: ahmed })).status, 400);
+  const m = await get<AhmedDashboard>("/dashboard/ahmed?period=month&month=2026-02", ahmed);
+  assert.deepEqual([m.period, m.from, m.to, m.quarter], ["month", "2026-02-01", "2026-02-28", "2026-Q1"]);
+  const q = await get<AhmedDashboard>("/dashboard/ahmed?period=quarter&year=2026&quarter=1", ahmed);
+  assert.deepEqual([q.from, q.to, q.quarter, q.targetQuarter, q.year], ["2026-01-01", "2026-03-31", "2026-Q1", "2026-Q1", "2026"]); // ended: the whole quarter
+  const y = await get<AhmedDashboard>("/dashboard/ahmed?period=year&year=2025", ahmed);
+  assert.deepEqual([y.from, y.to, y.quarter], ["2025-01-01", "2025-12-31", "2025-Q4"]);
+  const r = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2026-11-01&to=2026-11-10", ahmed);
+  assert.deepEqual([r.from, r.to], ["2026-11-01", "2026-11-10"]);
 });
 
-test("Ahmed's one page: today's lead in the strip and the funnel, the target line, the teams, «محتاج انتباهك»", async () => {
+test("client 29/11 · today: the strip, the two funnels, the ranking, the balances, «محتاج انتباهك»", async () => {
   const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  const thisQuarter = `${cairoDay().slice(0, 4)}-Q${Math.ceil(Number(cairoDay().slice(5, 7)) / 3)}`;
   assert.equal(d.period, "today");
   assert.equal(d.from, d.to);
   assert.ok(d.strip.leads.now >= 1 && typeof d.strip.leads.before === "number");
-  assert.ok(d.strip.collected && /^\d+\.\d{2}$/.test(d.strip.collected.now));
-  assert.deepEqual(d.funnel.map((s) => s.stage), ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
-  assert.ok(d.funnel[1]!.count >= 1);
-  assert.equal(d.funnel.at(-1)!.next, null);
-  assert.equal(typeof d.targets.year.expected, "string");
-  assert.equal(typeof d.targets.quarter.expected, "string");
-  // «Total leads»: every lead in scope but the archive, so at least the funnel's leads
-  assert.ok(d.totalLeads >= d.funnel.reduce((n, s) => n + s.count, 0));
-  const archived = await prisma.lead.count({ where: { archivedAt: { not: null } } }), all = await prisma.lead.count();
-  assert.ok(d.totalLeads <= all - archived);
-  assert.ok(d.teams.length >= 4);
-  assert.ok(d.teams.every((t, i) => i === 0 || (d.teams[i - 1]!.percent ?? 0) >= (t.percent ?? 0))); // highest first
-  assert.ok(d.teams.flatMap((t) => t.members).every((p) => p.percent !== null)); // 0%, never «—»
-  assert.deepEqual(d.attention.map((a) => a.key).sort(), ["approval", "budget", "installments", "nearClose", "sla", "units"]);
-  assert.equal(d.staleDays, 14);
-  assert.ok(d.money && d.inventory && d.marketing);
-  assert.deepEqual(d.inventory.types.map((t) => t.type), ["Resale", "Income", "Primary"]);
-  assert.equal(d.inventory.sale, d.inventory.types.reduce((s, t) => s + t.count, 0));
+  assert.ok(d.strip.collected && /^-?\d+\.\d{2}$/.test(d.strip.collected.now));
+  assert.equal(typeof d.strip.nearClose, "number");
+  assert.ok(d.strip.today && /^-?\d+\.\d{2}$/.test(d.strip.today.received) && /^-?\d+\.\d{2}$/.test(d.strip.today.paid));
+  for (const f of [d.funnels.rent, d.funnels.sale]) assert.deepEqual(f.steps.map((s) => s.stage), ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
+  assert.ok(d.funnels.rent.steps[1]!.count >= 1 && d.funnels.rent.total >= d.funnels.rent.steps.reduce((n, s) => n + s.count, 0)); // this test's Rent lead
+  assert.equal(d.funnels.rent.steps.at(-1)!.next, null);
+  // the ranking: everyone, most money first, always this quarter
+  assert.equal(d.ranking.quarter, thisQuarter);
+  assert.ok(d.ranking.rows.length >= 4);
+  assert.ok(d.ranking.rows.every((r, i) => i === 0 || Number(d.ranking.rows[i - 1]!.achieved) >= Number(r.achieved)));
+  assert.ok(d.teams.length >= 4 && d.teams.every((t, i) => i === 0 || (d.teams[i - 1]!.percent ?? 0) >= (t.percent ?? 0)));
+  assert.equal(d.staleDays, 7);
+  assert.deepEqual(d.attention.map((a) => a.key), ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "units", "budget"]);
+  const line = (k: string) => d.attention.find((a) => a.key === k)!;
+  assert.ok(line("bigDeals").items!.some((x) => x.text === `${T} شركة` && x.href === `/deals?open=${dealId}`)); // 600 m²
+  assert.ok(line("installments").items!.some((x) => x.text === `${T} شركة`)); // overdue since 2020, and today's
+  assert.ok(d.balances && d.advances);
+  assert.equal(d.balances.usd, null); // no dollar account in the chart yet
+  assert.match(d.balances.charity!, /^-?\d+\.\d{2}$/); // «حساب لله» (migration dashboard_v2)
+  assert.equal(d.balances.custody.length, 2); // the Office Manager's and Procurement's
+  assert.ok(d.marketing && !("costPerQualified" in d.marketing));
 });
 
-test("Ahmed's one page: the period parameter (month, a picked quarter)", async () => {
-  const m = await get<AhmedDashboard>("/dashboard/ahmed?period=month", ahmed);
-  assert.equal(m.period, "month");
-  assert.equal(m.from.slice(8), "01");
-  const q = await get<AhmedDashboard>("/dashboard/ahmed?period=quarter&year=2026&quarter=1", ahmed);
-  assert.deepEqual([q.from, q.to, q.quarter, q.year], ["2026-01-01", "2026-03-31", "2026-Q1", "2026"]); // ended: the whole quarter
-  assert.equal(q.funnel.length, 6);
-  assert.deepEqual([q.trend.unit, q.trend.points.length], ["week", 13]); // 90 days: 12 weeks and 6 days
-  assert.ok(q.trend.points.every((p) => p.now !== null)); // ended: nothing still to come
-  assert.deepEqual([q.collections?.unit, q.collections?.points.length], ["week", 13]);
-  assert.equal(m.trend.unit, "day");
-  assert.equal(m.trend.points[0]!.from, m.from);
+test("client 29/11 · the period moves the money collected, the inventory and the collections table", async () => {
+  const today = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  assert.ok(Number(today.money!.collected) >= 4000); // the installment paid today
+  assert.ok(today.inventory!.added >= 1 && today.inventory!.rented >= 1);
+  assert.equal(today.inventory!.added, today.strip.units.now);
+  const mine = today.collections!.find((c) => c.code === `C-${T}`);
+  assert.deepEqual(mine && [mine.amount, mine.state], ["6000.00", "partial"]); // what's left on it
+  const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.equal(old.money!.collected, "0.00");
+  assert.deepEqual(old.inventory, { added: 0, rented: 0, sold: 0 });
+  assert.equal(old.collections![0]!.state, "late"); // overdue first
+  assert.ok(old.collections!.some((c) => c.code === `C-${T}` && c.amount === "5000.00" && c.state === "late"));
+  assert.ok(!old.collections!.some((c) => c.dueOn > "2020-01-31"));
 });
 
-test("Ahmed's one page: the target card is the year and one quarter of it, the period's by default", async () => {
-  const thisMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7);
-  const thisQuarter = `${thisMonth.slice(0, 4)}-Q${Math.ceil(Number(thisMonth.slice(5)) / 3)}`;
+test("client 29/11 · «عدد الإعلانات»: marketing types it, a salesperson can't, the dashboard adds it up", async () => {
+  const day = cairoDay();
+  assert.equal((await call("/marketing/ad-counts", { method: "POST", cookie: sales, body: { day, channel: CHANNEL, count: 3 } })).status, 403);
+  assert.equal((await call("/marketing/ad-counts", { method: "POST", cookie: marketing, body: { day, channel: "", count: 3 } })).status, 400);
+  const a = await call("/marketing/ad-counts", { method: "POST", cookie: marketing, body: { day, channel: CHANNEL, count: 3 } });
+  assert.equal(a.status, 201);
+  const b = await call("/marketing/ad-counts", { method: "POST", cookie: marketing, body: { day, channel: CHANNEL, count: 2 } });
+  const row = b.body as AdCountRow;
+  assert.equal((await call(`/marketing/ad-counts/${row.id}`, { method: "PATCH", cookie: marketing, body: { day, channel: CHANNEL, count: 4 } })).status, 200);
+  assert.equal((await call(`/marketing/ad-counts/${row.id}`, { method: "PATCH", cookie: sales, body: { day, channel: CHANNEL, count: 9 } })).status, 403);
+  const list = await get<AdCountRow[]>(`/marketing/ad-counts?month=${day.slice(0, 7)}`, marketing);
+  assert.equal(list.filter((r) => r.channel === CHANNEL).reduce((s, r) => s + r.count, 0), 7);
   const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
-  assert.deepEqual([d.targetQuarter, d.year], [thisQuarter, thisQuarter.slice(0, 4)]);
-  const goal = (s: string) => (s === "" ? 0 : Number(s));
-  assert.ok(goal(d.targets.year.goal) >= goal(d.targets.quarter.goal)); // the year holds the quarter
-  const m = await get<AhmedDashboard>("/dashboard/ahmed?tq=2025-Q1", ahmed);
-  assert.deepEqual([m.targetQuarter, m.year], ["2025-Q1", "2025"]); // the year follows the quarter picked
-  assert.equal(m.targets.quarter.perDay, null); // ended: nothing left to make a day
-  assert.equal(m.quarter, thisQuarter); // the teams keep the period's quarter
-  const q = await get<AhmedDashboard>("/dashboard/ahmed?period=quarter&year=2026&quarter=1", ahmed);
-  assert.equal(q.targetQuarter, "2026-Q1"); // a picked period: its quarter
-});
-
-test("Ahmed's one page: the charts add up to the strip's numbers", async () => {
-  const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
-  assert.equal(d.trend.unit, "hour");
-  assert.equal(d.trend.points.length, 24);
-  assert.ok(d.trend.points.every((p) => p.from === d.from && p.to === d.from && typeof p.before === "number"));
-  assert.equal(d.trend.points.reduce((s, p) => s + (p.now ?? 0), 0), d.strip.leads.now);
-  assert.equal(d.channels.reduce((s, c) => s + c.leads, 0), d.strip.leads.now);
-  assert.ok(d.channels.find((c) => c.channel === "Facebook")!.leads >= 1); // this test's lead
-  assert.ok(d.collections && d.collections.unit === "day" && d.collections.points.length === 7); // the office week
-  assert.ok(d.collections.points.every((p) => /^\d+\.\d{2}$/.test(p.collected) && /^\d+\.\d{2}$/.test(p.expected)));
+  assert.equal(d.marketing!.ads.find((x) => x.channel === CHANNEL)?.count, 7);
+  const audit = await prisma.auditLog.count({ where: { entity: "AdCount", entityId: row.id } });
+  assert.equal(audit, 2); // created, then edited
+  assert.equal((await call(`/marketing/ad-counts/${row.id}`, { method: "DELETE", cookie: sales })).status, 403);
+  assert.equal((await call(`/marketing/ad-counts/${row.id}`, { method: "DELETE", cookie: marketing })).status, 204);
+  const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.equal(old.marketing!.ads.find((x) => x.channel === CHANNEL), undefined); // not in that period
 });

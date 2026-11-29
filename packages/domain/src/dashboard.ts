@@ -1,16 +1,16 @@
 /**
  * 14.1–14.3 · the dashboards (management meeting, 15 Nov): management opens the system on how the company is doing,
- * not on their own KPIs. Each person has a stored layout: Ahmed Islam's (14.2), Safwat's (14.3), or the smaller one of
- * his role (his own numbers). «مهامي النهارده» stays its own page.
+ * not on their own KPIs. Each person has a stored layout: Ahmed Islam's (14.2; client 29/11: Safwat gets the same one), or
+ * the smaller one of his role (his own numbers). «مهامي النهارده» stays its own page.
  */
 import type { DataScope } from "./permissions.ts";
 import type { LeadStage } from "./leads.ts";
 import type { Piasters } from "./money.ts";
 import { weekOf } from "./broadcasts.ts";
 
-export const DASHBOARD_LAYOUTS = ["ahmed", "safwat", "role"] as const;
+export const DASHBOARD_LAYOUTS = ["ahmed", "role"] as const;
 export type DashboardLayout = (typeof DASHBOARD_LAYOUTS)[number];
-const COMPANY_LAYOUTS: readonly string[] = ["ahmed", "safwat"];
+const COMPANY_LAYOUTS: readonly string[] = ["ahmed"];
 
 /**
  * The layout a person gets: a company layout only for one who sees the whole company's targets (reports, every
@@ -63,17 +63,7 @@ export function teamProgress(members: readonly { goal: Piasters; achieved: Piast
   return { goal, achieved, percent: targetProgress(achieved, goal) };
 }
 
-/** 14.3 «Sales»: the first `n` by their target percent (no goal = last), then by what they achieved; nobody with neither. */
-export function topSales<T extends { percent: number | null; achieved: Piasters }>(rows: readonly T[], n: number): T[] {
-  return rows.filter((r) => r.percent != null || r.achieved > 0).sort((a, b) => (b.percent ?? -1) - (a.percent ?? -1) || b.achieved - a.achieved).slice(0, n);
-}
-
-/** 14.3 «Top achiever»: the most achieved so far (an amount, not a percent); nobody when nothing was achieved yet. */
-export function topAchiever<T extends { achieved: Piasters }>(rows: readonly T[]): T | null {
-  return rows.reduce<T | null>((best, r) => (r.achieved > 0 && (!best || r.achieved > best.achieved) ? r : best), null);
-}
-
-/** 14.3 «مين جه متأخر من غير Excuse»: a late check-in that isn't an Excuse, a Visit or approved work outside. */
+/** «مين جه متأخر من غير Excuse» (14.3; client 29/11: by the period): a late check-in that isn't an Excuse, a Visit or approved work outside. */
 export const lateWithoutExcuse = (d: { kind: string; lateMinutes: number }): boolean => d.kind === "CHECKIN" && d.lateMinutes > 0;
 
 /** 14.3 «Finance»: an expense line past its budget is broken (the mark next to it, as on the Office board). */

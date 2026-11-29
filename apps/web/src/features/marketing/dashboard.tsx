@@ -10,6 +10,7 @@ import { money, num } from "@/lib/format";
 import { useFields } from "@/lib/me";
 import { NotQualified } from "./not-qualified";
 import { useCampaigns, useChannels } from "./use-campaigns";
+import { AdCounts } from "./ad-counts";
 import { CompetitorsReport } from "./competitors";
 import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
@@ -113,7 +114,7 @@ export function Dashboard() {
           {d?.posts.length ? <HBars rows={d.posts.map((p) => ({ label: p.post, value: p.leads }))} /> : <p className="hint">{t("noPosts")}</p>}
         </Card>
       </div>
-      <div className="cols"><CompetitorsReport /></div>
+      <div className="cols"><AdCounts /><CompetitorsReport /></div>
       <NotQualified filter={filter} />
       <Note>{t("note")}</Note>
     </>

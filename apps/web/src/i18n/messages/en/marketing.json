@@ -212,6 +212,7 @@
     "lead": "leads",
     "posts": "Posts that brought leads",
     "noPosts": "No leads linked to a post in this period",
+    "ads": {"title": "Number of ads", "sub": "Per channel · added up on the management dashboard by its period", "month": "Month", "total": "Total {n}", "day": "Day", "channel": "Channel", "count": "Count", "empty": "No numbers this month", "add": "Add", "save": "Save", "cancel": "Cancel", "edit": "Edit", "remove": "Remove", "added": "Added", "edited": "Updated", "removed": "Removed"},
     "competitors": { "title": "Monthly competitors report", "sub": "What they're putting out + analysis · due on day {day}", "done": "Handed in this month", "waiting": "Waiting for day {day}", "none": "None", "name": "File name / link", "submit": "Hand in this month's report", "handed": "Handed in",
       "rows": { "title": "Competitors", "month": "Month", "name": "Competitor", "note": "What they put out / analysis", "strength": "Strong or not", "strong": "Strong", "weak": "Not strong", "unrated": "Not rated yet", "empty": "No competitors added for this month", "add": "Add competitor", "added": "Added", "rated": "Rating saved", "remove": "Remove", "removed": "Removed" } },
     "notQualified": {

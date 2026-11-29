@@ -1,11 +1,16 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
+import { BIG_DEAL_SPACE } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** A lead as the list counts it (1.26 · 1.28): not archived, not in a Draft tab, the «الليدز» tab (not the brokers'). */
 const listed = (scope: Prisma.LeadWhereInput): Prisma.LeadWhereInput => ({ AND: [scope, { archivedAt: null, draft: null, kind: "CLIENT" }] });
 /** A Visit / Meeting that happened (or is still to be marked): one marked «ما اتعملتش» doesn't count. */
 const held: Prisma.LeadVisitWhereInput = { OR: [{ outcome: null }, { outcome: { not: "not_done" } }] };
+const live: Prisma.DealWhereInput = { status: { notIn: ["REJECTED", "CANCELLED"] } };
+/** A lead on an «محتاج انتباهك» list (the first 100 of them). */
+const LINE = { select: { id: true, code: true, name: true, assignedToId: true, company: { select: { name: true } } }, take: 100 } as const;
+const day = (d: string) => new Date(`${d}T00:00:00Z`);
 
 /**
  * 14.1–14.3 · data access only, and read only: counts over the tables the other modules own. The caller's data scope
@@ -26,33 +31,25 @@ export class DashboardRepository {
     return Promise.all([this.db.lead.count({ where }), this.db.lead.count({ where: { AND: [where, { qualified: true }] } })]);
   }
 
-  /** When each lead in [from, to) came in (the trend chart buckets them). */
-  async leadTimes(scope: Prisma.LeadWhereInput, from: Date, to: Date): Promise<Date[]> {
-    const rows = await this.db.lead.findMany({ where: listed({ AND: [scope, { createdAt: { gte: from, lt: to } }] }), select: { createdAt: true } });
-    return rows.map((r) => r.createdAt);
-  }
-
   /** The leads that came in [from, to) by channel. */
   leadsByChannel(scope: Prisma.LeadWhereInput, from: Date, to: Date) {
     return this.db.lead.groupBy({ by: ["channel"], where: listed({ AND: [scope, { createdAt: { gte: from, lt: to } }] }), _count: { _all: true } });
-  }
-
-  /** The deals' payments in [from, to) and the commission of the deals closed in it (a cancelled or rejected deal's don't count). */
-  moneyRows(from: Date, to: Date) {
-    const live: Prisma.DealWhereInput = { status: { notIn: ["REJECTED", "CANCELLED"] } };
-    return Promise.all([
-      this.db.payment.findMany({ where: { receivedAt: { gte: from, lt: to }, deal: live }, select: { receivedAt: true, amount: true } }),
-      this.db.deal.findMany({ where: { AND: [live, { closedAt: { gte: from, lt: to } }] }, select: { closedAt: true, commissionOwner: true, commissionClient: true } }),
-    ]);
   }
 
   stageCounts(scope: Prisma.LeadWhereInput, stages: readonly string[]) {
     return this.db.lead.groupBy({ by: ["stage"], where: { AND: [listed(scope), { stage: { in: stages as never } }] }, _count: { _all: true } });
   }
 
-  /** «مراحل الليدز»'s total (management, 22 Nov): every lead in scope, any stage, tab or Draft, the archive left out. */
-  leadsNotArchived(scope: Prisma.LeadWhereInput) {
-    return this.db.lead.count({ where: { AND: [scope, { archivedAt: null }] } });
+  /**
+   * client 29/11 · the funnels: the leads that came in [from, to) by type and stage now, and by type in all (any tab or
+   * Draft, the archive left out: management, 22 Nov).
+   */
+  funnels(scope: Prisma.LeadWhereInput, from: Date, to: Date) {
+    const came: Prisma.LeadWhereInput = { createdAt: { gte: from, lt: to } };
+    return Promise.all([
+      this.db.lead.groupBy({ by: ["type", "stage"], where: listed({ AND: [scope, came] }), _count: { _all: true } }),
+      this.db.lead.groupBy({ by: ["type"], where: { AND: [scope, came, { archivedAt: null }] }, _count: { _all: true } }),
+    ]);
   }
 
   /** Visits and Meetings in [from, to): on the leads in scope, or by one person. */
@@ -63,11 +60,16 @@ export class DashboardRepository {
 
   /** Done Deals registered in [from, to): a rejected or cancelled one doesn't count. */
   dealsClosed(from: Date, to: Date) {
-    return this.db.deal.count({ where: { closedAt: { gte: from, lt: to }, status: { notIn: ["REJECTED", "CANCELLED"] } } });
+    return this.db.deal.count({ where: { AND: [live, { closedAt: { gte: from, lt: to } }] } });
   }
 
   unitsAdded(from: Date, to?: Date) {
     return this.db.unit.count({ where: { createdAt: { gte: from, ...(to ? { lt: to } : {}) }, archivedAt: null } });
+  }
+
+  /** client 29/11 · the sides rented / sold in [from, to): the closes Manar / Randa confirmed (M-03 2.10), by the deal's type. */
+  unitsClosed(from: Date, to: Date) {
+    return this.db.unitLock.groupBy({ by: ["type"], where: { status: "locked", lockedAt: { gte: from, lt: to } }, _count: { _all: true } });
   }
 
   /** Visits and Meetings in [from, to) by who made them (the teams' table). */
@@ -77,12 +79,12 @@ export class DashboardRepository {
 
   /** The Done Deals each salesperson is on (buyer or seller side), closed in [from, to), not rejected or cancelled. */
   dealsByPerson(from: Date, to: Date) {
-    return this.db.dealParticipant.groupBy({ by: ["employeeId"], where: { deal: { closedAt: { gte: from, lt: to }, status: { notIn: ["REJECTED", "CANCELLED"] } } }, _count: { _all: true } });
+    return this.db.dealParticipant.groupBy({ by: ["employeeId"], where: { deal: { AND: [live, { closedAt: { gte: from, lt: to } }] } }, _count: { _all: true } });
   }
 
   /** The commission that came in [from, to): the deals' payments (a cancelled or rejected deal's don't count). */
   async collected(from: Date, to: Date): Promise<string> {
-    const r = await this.db.payment.aggregate({ where: { receivedAt: { gte: from, lt: to }, deal: { status: { notIn: ["REJECTED", "CANCELLED"] } } }, _sum: { amount: true } });
+    const r = await this.db.payment.aggregate({ where: { receivedAt: { gte: from, lt: to }, deal: live }, _sum: { amount: true } });
     return r._sum.amount?.toFixed(2) ?? "0.00";
   }
 
@@ -94,39 +96,59 @@ export class DashboardRepository {
     });
   }
 
-  /** Near to Close with no stage change since `before`. */
+  /** client 29/11 · Near to Close with no action at all (a comment, a call, a stage…) since `before`: how many, and the first 100. */
   staleNearClose(scope: Prisma.LeadWhereInput, before: Date) {
-    return this.db.lead.count({ where: listed({ AND: [scope, { stage: "NEAR_TO_CLOSE", activities: { none: { kind: "stage", at: { gte: before } } } }] }) });
+    const where = listed({ AND: [scope, { stage: "NEAR_TO_CLOSE", activities: { none: { at: { gte: before } } } }] });
+    return Promise.all([this.db.lead.count({ where }), this.db.lead.findMany({ where, ...LINE, orderBy: { updatedAt: "asc" } })]);
   }
 
-  pendingDeals() {
-    return this.db.deal.count({ where: { status: "PENDING_REVIEW" } });
+  /**
+   * client 29/11 · the leads with a salesperson since before `before` and nothing written on them by a person since (the
+   * system's own lines don't count), the closed stages left out: how many, and the first 100.
+   */
+  idleLeads(scope: Prisma.LeadWhereInput, before: Date, skipped: readonly string[]) {
+    const where = listed({ AND: [scope, {
+      stage: { notIn: skipped as never }, assignedToId: { not: null }, assignedAt: { lt: before }, activities: { none: { at: { gte: before }, byUserId: { not: null } } },
+    }] });
+    return Promise.all([this.db.lead.count({ where }), this.db.lead.findMany({ where, ...LINE, orderBy: { assignedAt: "asc" } })]);
   }
 
-  /** The salespeople a lead was pulled from by the SLA since `from` (the worker's «auto-pull» audit rows). */
-  async pulledFrom(from: Date): Promise<string[]> {
-    const rows = await this.db.auditLog.findMany({ where: { action: "auto-pull", entity: "Lead", at: { gte: from } }, select: { before: true } });
-    const ids = [...new Set(rows.flatMap((r) => {
-      const b = r.before;
-      return b && typeof b === "object" && !Array.isArray(b) && typeof b.assignedToId === "string" ? [b.assignedToId] : [];
-    }))];
-    return this.names(ids);
+  /** client 29/11 · the Done Deals over 500 m² closed in [from, to), biggest first. */
+  bigDeals(from: Date, to: Date) {
+    return this.db.deal.findMany({ where: { AND: [live, { space: { gt: BIG_DEAL_SPACE }, closedAt: { gte: from, lt: to } }] }, select: { id: true, code: true, company: true, space: true }, orderBy: { space: "desc" } });
   }
 
-  /** A day's late check-ins with their kind (the caller keeps those without an Excuse). */
-  lateOn(day: string) {
-    return this.db.attendanceDay.findMany({
-      where: { day: new Date(`${day}T00:00:00Z`), lateMinutes: { gt: 0 } },
-      select: { kind: true, lateMinutes: true, employee: { select: { name: true } } }, orderBy: { lateMinutes: "desc" },
+  /** client 29/11 · the leads that moved from one salesperson to another in [from, to): the SLA's pulls and the hand reassigns. */
+  moves(from: Date, to: Date) {
+    return this.db.auditLog.findMany({
+      where: { entity: "Lead", action: { in: ["auto-pull", "reassign"] }, at: { gte: from, lt: to } }, select: { entityId: true, action: true, before: true, after: true, at: true }, orderBy: { at: "desc" },
     });
+  }
+
+  leadsByIds(ids: string[]) {
+    return this.db.lead.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, name: true } });
+  }
+
+  /** The late check-ins of the Cairo days from … to (both included), with their kind (the caller keeps those without an Excuse). */
+  lateBetween(from: string, to: string) {
+    return this.db.attendanceDay.findMany({
+      where: { day: { gte: day(from), lte: day(to) }, lateMinutes: { gt: 0 } },
+      select: { kind: true, lateMinutes: true, day: true, employee: { select: { name: true } } }, orderBy: [{ day: "desc" }, { lateMinutes: "desc" }],
+    });
+  }
+
+  /** The people holding one of these roles, by user id (the custody balances on the dashboard). */
+  usersWithRoles(keys: readonly string[]) {
+    return this.db.user.findMany({ where: { roles: { some: { role: { key: { in: [...keys] } } } }, employee: { isNot: null } }, select: { id: true, employee: { select: { name: true } } } });
   }
 
   campaigns() {
     return this.db.campaign.findMany({ where: { archivedAt: null }, select: { id: true, name: true, channel: true, startsOn: true, endsOn: true }, orderBy: { startsOn: "desc" } });
   }
 
-  async names(employeeIds: string[]): Promise<string[]> {
-    if (!employeeIds.length) return [];
-    return (await this.db.employee.findMany({ where: { id: { in: employeeIds } }, select: { name: true }, orderBy: { name: "asc" } })).map((e) => e.name);
+  /** Employee id → name. */
+  async names(employeeIds: string[]): Promise<Map<string, string>> {
+    if (!employeeIds.length) return new Map();
+    return new Map((await this.db.employee.findMany({ where: { id: { in: employeeIds } }, select: { id: true, name: true } })).map((e) => [e.id, e.name]));
   }
 }

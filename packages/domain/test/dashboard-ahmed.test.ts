@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comparisonWindows, conversionRate, moneyBuckets, periodDays, sumIn, targetPace, teamTone, trendBuckets, workingDays } from "../src/dashboard-ahmed.ts";
+import {
+  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, isBigDeal, overdueFirst, periodDays, quartersBetween, rankByAchieved, targetPace, teamTone, workingDays,
+} from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
 const EGP = 100; // piasters
@@ -36,10 +38,10 @@ test("a quarter: the current one so far, an ended one whole, against the quarter
   const q4 = comparisonWindows("quarter", now);
   assert.equal(iso(q4.current.to), iso(now));
   assert.equal(q4.previous.to.getTime() - q4.previous.from.getTime(), now.getTime() - q4.current.from.getTime()); // as long
-  const q3 = comparisonWindows("quarter", now, PLACES_CALENDAR, "2026-Q3");
+  const q3 = comparisonWindows("quarter", now, PLACES_CALENDAR, { quarter: "2026-Q3" });
   assert.equal(iso(q3.current.to), iso(q4.current.from)); // ended: all of it
   assert.equal(iso(q3.previous.to), iso(q3.current.from)); // Q2 whole too, not running into Q3
-  const future = comparisonWindows("quarter", now, PLACES_CALENDAR, "2027-Q1");
+  const future = comparisonWindows("quarter", now, PLACES_CALENDAR, { quarter: "2027-Q1" });
   assert.equal(future.current.to.getTime(), future.current.from.getTime()); // nothing yet
 });
 
@@ -68,61 +70,47 @@ test("conversion to the next stage and the teams' colours", () => {
   assert.equal(teamTone(null), "bad");
 });
 
-test("the charts' periods are whole Cairo days, with the previous one", () => {
+test("the periods are whole Cairo days, with the previous one", () => {
   assert.deepEqual(periodDays("today", now), { current: { from: "2026-11-16", to: "2026-11-16" }, previous: { from: "2026-11-15", to: "2026-11-15" } });
   assert.deepEqual(periodDays("week", now), { current: { from: "2026-11-14", to: "2026-11-20" }, previous: { from: "2026-11-07", to: "2026-11-13" } });
   assert.deepEqual(periodDays("month", now), { current: { from: "2026-11-01", to: "2026-11-30" }, previous: { from: "2026-10-01", to: "2026-10-31" } });
   assert.deepEqual(periodDays("month", new Date("2026-03-10T10:00:00Z")).previous, { from: "2026-02-01", to: "2026-02-28" });
-  assert.deepEqual(periodDays("quarter", now, PLACES_CALENDAR, "2026-Q1"), { current: { from: "2026-01-01", to: "2026-03-31" }, previous: { from: "2025-10-01", to: "2025-12-31" } });
+  assert.deepEqual(periodDays("quarter", now, PLACES_CALENDAR, { quarter: "2026-Q1" }), { current: { from: "2026-01-01", to: "2026-03-31" }, previous: { from: "2025-10-01", to: "2025-12-31" } });
 });
 
-test("the leads trend: today by Cairo hour against yesterday's same hour", () => {
-  const t = trendBuckets("today", now);
-  assert.equal(t.unit, "hour");
-  assert.equal(t.current.length, 24);
-  assert.equal(iso(t.current[0]!.from), "2026-11-15T22:00:00.000Z"); // Cairo midnight
-  assert.equal(iso(t.current[14]!.from), "2026-11-16T12:00:00.000Z"); // 14:00 Cairo
-  assert.equal(iso(t.previous[14]!.from), "2026-11-15T12:00:00.000Z"); // yesterday 14:00
-  assert.equal(iso(t.current[23]!.to), "2026-11-16T22:00:00.000Z");
+test("client 29/11 · a month, a year or «من / إلى» picked", () => {
+  assert.deepEqual(periodDays("month", now, PLACES_CALENDAR, { month: "2026-02" }), { current: { from: "2026-02-01", to: "2026-02-28" }, previous: { from: "2026-01-01", to: "2026-01-31" } });
+  assert.deepEqual(periodDays("month", now, PLACES_CALENDAR, { month: "2026-01" }).previous, { from: "2025-12-01", to: "2025-12-31" });
+  assert.deepEqual(periodDays("year", now), { current: { from: "2026-01-01", to: "2026-12-31" }, previous: { from: "2025-01-01", to: "2025-12-31" } });
+  assert.deepEqual(periodDays("year", now, PLACES_CALENDAR, { year: "2025" }).current, { from: "2025-01-01", to: "2025-12-31" });
+  // 10 days: the previous 10 right before
+  assert.deepEqual(periodDays("range", now, PLACES_CALENDAR, { from: "2026-11-01", to: "2026-11-10" }), { current: { from: "2026-11-01", to: "2026-11-10" }, previous: { from: "2026-10-22", to: "2026-10-31" } });
+  const past = comparisonWindows("range", now, PLACES_CALENDAR, { from: "2026-11-01", to: "2026-11-10" });
+  assert.equal(iso(past.current.to), "2026-11-10T22:00:00.000Z"); // ended: all of it
+  assert.ok(past.previous.to <= past.current.from); // never into the current one (the summer-time hour aside)
+  const year = comparisonWindows("year", now);
+  assert.equal(iso(year.current.to), iso(now)); // this year so far
 });
 
-test("the leads trend: a week and a month by day; a shorter previous month has fewer points", () => {
-  const w = trendBuckets("week", now);
-  assert.deepEqual([w.unit, w.current.length, w.previous.length], ["day", 7, 7]);
-  assert.equal(iso(w.current[0]!.from), "2026-11-13T22:00:00.000Z"); // Saturday 14 Nov
-  assert.equal(iso(w.previous[0]!.from), "2026-11-06T22:00:00.000Z"); // Saturday 7 Nov
-  const m = trendBuckets("month", new Date("2026-12-10T10:00:00Z"));
-  assert.deepEqual([m.current.length, m.previous.length], [31, 30]);
-  assert.equal(iso(m.previous[29]!.to), iso(m.current[0]!.from)); // 30 Nov ends where December starts
+test("client 29/11 · «محتاج انتباهك»: 7 days in Near to Close, over 500 m², due within 7 days", () => {
+  assert.equal(DEFAULT_STALE_NEAR_CLOSE_DAYS, 7);
+  assert.equal(isBigDeal(501), true);
+  assert.equal(isBigDeal(500), false);
+  assert.equal(dueSoonEnd("2026-11-28"), "2026-12-05");
 });
 
-test("the leads trend: a quarter by 7-day weeks, the last one cut at the quarter's end", () => {
-  const q = trendBuckets("quarter", now); // Q4: 1 Oct → 31 Dec = 92 days = 13 weeks + 1 day
-  assert.deepEqual([q.unit, q.current.length], ["week", 14]);
-  const last = q.current.at(-1)!;
-  assert.equal(last.to.getTime() - last.from.getTime(), 86_400_000); // 31 Dec alone
-  assert.equal(iso(last.to), "2026-12-31T22:00:00.000Z");
-  assert.equal(q.previous.length, 14); // Q3: 92 days too
-  assert.equal(iso(q.previous[0]!.from), "2026-06-30T21:00:00.000Z"); // 1 Jul, summer time
+test("client 29/11 · Rent's funnel and Sale's (Resale, Primary, Income)", () => {
+  assert.deepEqual(["Rent", "Resale", "Primary", "Income"].map(funnelOf), ["rent", "sale", "sale", "sale"]);
 });
 
-test("the collections chart: the office week by day for today and the week; a month by week", () => {
-  const d = moneyBuckets("today", now);
-  assert.deepEqual([d.unit, d.buckets.length], ["day", 7]);
-  assert.equal(iso(d.buckets[0]!.from), "2026-11-13T22:00:00.000Z");
-  const m = moneyBuckets("month", now); // 30 days = 4 weeks + 2 days
-  assert.deepEqual([m.unit, m.buckets.length], ["week", 5]);
+test("client 29/11 · the quarters a period touches («مين خد Threshold»)", () => {
+  assert.deepEqual(quartersBetween("2026-11-01", "2026-11-30"), ["2026-Q4"]);
+  assert.deepEqual(quartersBetween("2025-12-20", "2026-04-02"), ["2025-Q4", "2026-Q1", "2026-Q2"]);
 });
 
-test("sums and counts by bucket, the end excluded", () => {
-  const b = trendBuckets("week", now).current;
-  const at = (s: string) => new Date(s);
-  const rows = [
-    { at: at("2026-11-13T22:00:00Z"), value: 1 }, // Saturday 00:00 Cairo
-    { at: at("2026-11-14T21:59:59Z"), value: 1 }, // Saturday 23:59
-    { at: at("2026-11-14T22:00:00Z"), value: 5 }, // Sunday 00:00
-    { at: at("2026-11-20T22:00:00Z"), value: 9 }, // next Saturday: outside
-  ];
-  assert.deepEqual(sumIn(rows, b), [2, 5, 0, 0, 0, 0, 0]);
+test("client 29/11 · collections overdue first, then by day; sales by the money they brought", () => {
+  const rows = [{ dueOn: "2026-12-01", state: "due" }, { dueOn: "2026-11-20", state: "late" }, { dueOn: "2026-11-25", state: "partial" }, { dueOn: "2026-11-01", state: "late" }];
+  assert.deepEqual(overdueFirst(rows).map((r) => r.dueOn), ["2026-11-01", "2026-11-20", "2026-11-25", "2026-12-01"]);
+  const sales = [{ n: "a", achieved: 300_000 * EGP, percent: 30 }, { n: "b", achieved: 500_000 * EGP, percent: 50 }, { n: "c", achieved: 0, percent: null }, { n: "d", achieved: 300_000 * EGP, percent: 60 }];
+  assert.deepEqual(rankByAchieved(sales).map((r) => r.n), ["b", "d", "a", "c"]);
 });
-

@@ -75,6 +75,10 @@ export default [
   ["المنافس ده متضاف للشهر ده", "This competitor is already added for this month"],
   ["تقرير المنافسين {month}: {name}", "Competitors report {month}: {name}"],
   ["اكتب اسم المنافس", "Write the competitor's name"],
+  // ad-counts.service.ts (client 29/11)
+  ["عدد إعلانات {channel} يوم {day}: {count}", "Ads on {channel} on {day}: {count}"],
+  ["الرقم ده مش موجود", "This number doesn't exist"],
+  ["العدد مش أقل من صفر", "The count can't be below zero"],
   ["{title}: اترفع {n} صورة / فيديو", "{title}: {n} photos / videos uploaded"],
   ["{title}: اتمسح ملف", "{title}: a file was deleted"],
   ["الـ Broadcast بياخد صور بس", "A Broadcast takes pictures only"],

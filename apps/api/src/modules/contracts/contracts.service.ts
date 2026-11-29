@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { z } from "zod";
 import {
-  type CalendarItem, type CollectionReport, type ContractCalendar, type ContractDetail, type ContractFilters, type ContractForm, type ContractRow,
+  type CalendarItem, type CollectionReport, type ContractCalendar, type ExpectedInstallment, type ContractDetail, type ContractFilters, type ContractForm, type ContractRow,
   type ContractSummary, type DecideValue, type EditContract, type InstallmentRow, type Paged, type ProposeValue, type RecordPayment,
   type RequestContract, type TerminateContract, type TodayLine, type UploadContract, ContractParty, ContractTerms, requestPlan,
 } from "@places/contracts";
@@ -144,6 +144,21 @@ export class ContractsService {
   }
 
   /**
+   * The owners' dashboard (client 29/11): the installments due between two Cairo days (both included) that aren't paid
+   * in full, with what's left on each. Empty when the installments are hidden from the person (M-09).
+   */
+  async expected(me: CurrentUser, from: string, to: string, now = new Date()): Promise<ExpectedInstallment[]> {
+    const h = me.fields.hidden("contracts");
+    if (h.has("installments")) return [];
+    const today = localDate(now), [installments] = await this.repo.month(this.scope(me), new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+    return installments.flatMap((i) => {
+      const amount = fromDecimal(i.amount.toFixed(2)), paid = h.has("paid") ? 0 : fromDecimal(i.paid.toFixed(2));
+      const state = installmentState({ dueOn: day(i.dueOn), amount, paid }, today);
+      return state === "paid" ? [] : [{ contractId: i.contract.id, code: i.contract.code, client: i.contract.deal.company, amount: toDecimal(amount - paid), currency: i.contract.currency as ContractCurrency, dueOn: day(i.dueOn), state }];
+    });
+  }
+
+  /**
    * M-11 2.1 step 4 · 4.1: Finance records what the client paid on an installment — all of it or part (2.3 Partially
    * Paid). The payment and the installment's new total are saved and audited together.
    * Not posted to the journal: whether a tenant's installment is Places' money is still open (M-11 7.2).
@@ -169,8 +184,9 @@ export class ContractsService {
   }
 
   /** «تقرير التحصيل» (M-11 6.1): the month's due vs collected, every payment with its receipt, and the Aging now. */
-  async collections(me: CurrentUser, month: string, now = new Date()): Promise<CollectionReport> {
-    const from = new Date(`${month}-01T00:00:00Z`), to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
+  async collections(me: CurrentUser, month: string, now = new Date(), days?: { from: string; to: string }): Promise<CollectionReport> {
+    // `days`: the owners' dashboard's period instead of the month (client 29/11: «اتحصّل» follows the filter)
+    const from = new Date(`${days?.from ?? `${month}-01`}T00:00:00Z`), to = days ? new Date(`${days.to}T00:00:00Z`) : new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
     const [[payments, due, dueUsd], { aging }] = await Promise.all([this.repo.collections(this.scope(me), from, to), this.summary(me, now)]);
     const h = me.fields.hidden("contracts"); // M-09: what fell due is the installments', what came in the payments'
     const sum = (a: { _sum: { amount: Prisma.Decimal | null } }) => (h.has("installments") ? "" : toDecimal(fromDecimal((a._sum.amount ?? 0).toFixed(2))));

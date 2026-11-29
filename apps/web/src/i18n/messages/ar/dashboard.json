@@ -2,75 +2,13 @@
   "loading": "بنحمّل…",
   "morning": "Good morning {name}",
   "evening": "Good evening {name}",
-  "companySub": "الشركة ماشية إزاي · {quarter} · كل رقم بيفتح تفاصيله",
-  "soon": "قريباً",
-  "soonSub": "لسه مش في السيستم",
-  "open": "افتح",
-  "nobody": "مفيش",
-  "today": {
-    "titleSafwat": "Today",
-    "leads": "ليدز دخلت النهارده",
-    "interested": "منهم {count} Interested",
-    "interestedTile": "Interested من النهارده",
-    "visits": "Showings",
-    "meetings": "Meetings",
-    "units": "وحدات دخلت الانفنتوري",
-    "threshold": "مين خد Threshold",
-    "blocks": "مين خد Block leads",
-    "sits": "Sits داخل وخارج",
-    "pulled": "مين اتسحب منه ليد",
-    "late": "مين جه متأخر من غير Excuse",
-    "paid": "المصاريف اليومية",
-    "received": "فلوس دخلت النهارده"
-  },
   "stages": {
     "title": "الشركة حسب المرحلة",
     "sub": "من غير Not Interested · الدوسة بتفتح الليدز متفلترة"
   },
   "targets": {
-    "title": "التارجت",
-    "quarter": "تارجت الربع ({quarter})",
-    "year": "تارجت السنة ({year})",
     "of": "{achieved} من {goal}",
     "noGoal": "مفيش تارجت متحدد"
-  },
-  "company": {
-    "title": "Company",
-    "visitsQ": "Visits الربع",
-    "meetingsQ": "Meetings الربع",
-    "visitsY": "Visits السنة",
-    "meetingsY": "Meetings السنة"
-  },
-  "finance": {
-    "title": "Finance",
-    "balance": "رصيد الشركة الحالي",
-    "advances": "إجمالي السلف",
-    "receivables": "لينا بره (حساب العملاء)",
-    "income": "دخل الشهر ده",
-    "sits": "Sits داخل وخارج",
-    "custody": "مين معاه عهدة",
-    "noCustody": "مفيش عهد مفتوحة",
-    "broken": "بنود المصروفات اللي عدّت البادجت",
-    "brokenMark": "اتكسر",
-    "brokenRow": "اتصرف {spent} من {budget} ({pct}%)",
-    "noBroken": "كل البنود جوه البادجت",
-    "open": "افتح"
-  },
-  "sales": {
-    "title": "Sales",
-    "top": "أول 3 في الترتيب (تارجت الربع)",
-    "none": "مفيش سيلز",
-    "achiever": "Top achiever (السنة)",
-    "ideal": "الموظف المثالي",
-    "blocks": "أكتر حد خد Block في الربع",
-    "threshold": "مين خد Threshold في الربع"
-  },
-  "marketing": {
-    "title": "Marketing",
-    "live": "شغالة",
-    "off": "مطفية",
-    "none": "مفيش كامبينز",
-    "open": "الكامبينز"
   },
   "person": {
     "title": "أداء {name}",
@@ -99,11 +37,20 @@
     "loading": "بنحمّل…",
     "hello": "صباح الخير يا {name}",
     "period": "الفترة",
+    "bad": "الفترة دي مش مظبوطة · راجع «من» و«إلى»",
     "periods": {
       "today": "النهارده",
       "week": "الأسبوع ده",
-      "month": "الشهر ده",
-      "quarter": "الربع"
+      "month": "شهر",
+      "quarter": "ربع",
+      "year": "سنة",
+      "range": "من / إلى"
+    },
+    "pick": {
+      "month": "الشهر",
+      "year": "السنة",
+      "from": "من",
+      "to": "إلى"
     },
     "updated": "آخر تحديث {time}",
     "strip": {
@@ -113,13 +60,19 @@
       "collected": "فلوس اتحصّلت",
       "leads": "ليدز جديدة",
       "units": "وحدات جديدة",
-      "before": "اللي فات: {n}"
+      "before": "اللي فات: {n}",
+      "nearClose": "Near to Close",
+      "now": "دلوقتي",
+      "today": "النهارده",
+      "received": "فلوس اتحصّلت النهارده",
+      "paid": "مصروفات النهارده"
     },
     "funnel": {
-      "title": "مراحل الليدز",
+      "rent": "مراحل الليدز · Rent",
+      "sale": "مراحل الليدز · Sale",
       "next": "{pct}% للي بعدها",
       "total": "Total leads",
-      "totalHint": "كل الليدز في كل المراحل، من غير الأرشيف"
+      "totalHint": "ليدز الفترة دي في كل المراحل، من غير الأرشيف"
     },
     "targets": {
       "title": "التارجت",
@@ -136,67 +89,77 @@
     "teams": {
       "title": "التيمز",
       "team": "التيم",
-      "percent": "% من تارجت الربع",
+      "percent": "% من تارجت الفلوس للربع",
       "none": "مفيش تيمز"
+    },
+    "ranking": {
+      "title": "ترتيب السيلز",
+      "sub": "بالفلوس اللي جابها · {quarter} دايماً (مش بالفلتر)",
+      "of": "من {goal}",
+      "none": "مفيش سيلز"
+    },
+    "collections": {
+      "title": "التحصيل",
+      "sub": "الأقساط المتوقعة في الفترة · المتأخر الأول",
+      "client": "العميل",
+      "amount": "المبلغ المتوقع",
+      "from": "مستحق من",
+      "state": "الحالة",
+      "none": "مفيش أقساط متوقعة في الفترة دي",
+      "states": {
+        "late": "متأخر",
+        "partial": "مدفوع جزء",
+        "due": "مستحق"
+      }
     },
     "attention": {
       "title": "محتاج انتباهك",
       "sla": "ليدز عدّت الـ SLA",
-      "approval": "صفقات مستنية الموافقة",
-      "nearClose": "Near to Close من أكتر من {days} يوم",
-      "installments": "أقساط متأخرة",
+      "nearClose": "Near to Close من غير أي أكشن {days} يوم أو أكتر",
+      "idle": "ليدز بقالها 5 أيام أو أكتر من غير كومنت أو أبديت",
+      "installments": "أقساط متأخرة أو مستحقة خلال 7 أيام",
+      "threshold": "مين خد Threshold",
+      "bigDeals": "صفقات فوق 500 متر",
+      "late": "مين جه متأخر من غير Excuse",
+      "pulled": "ليدز اتسحبت",
       "budget": "بنود مصروفات عدّت البادجت",
-      "units": "وحدات ناقصها بيانات"
+      "units": "وحدات ناقصها بيانات",
+      "moved": "من {from} لـ {to}",
+      "lateBy": "{minutes} دقيقة",
+      "more": "و{n} كمان"
     },
     "money": {
       "title": "الفلوس",
-      "collected": "اتحصّل الشهر ده",
+      "collected": "اتحصّل في الفترة",
       "expected": "المتوقع {amount}",
       "expectedUsd": "وعقود الدولار {amount} (مش داخلة في الجنيه)",
       "receivables": "لينا بره (حساب العملاء)",
-      "nextWeek": "أقساط مستحقة الـ 7 أيام الجاية ({count})"
+      "nextWeek": "أقساط مستحقة الـ 7 أيام الجاية ({count})",
+      "now": "الأرصدة دلوقتي",
+      "company": "رصيد الشركة",
+      "usd": "رصيد الدولار",
+      "noUsd": "مفيش حساب دولار في الشجرة لسه",
+      "charity": "رصيد لله",
+      "custody": "رصيد عهدة {name}"
     },
     "inventory": {
       "title": "الانفنتوري",
-      "newWeek": "جديدة الأسبوع ده",
-      "closedMonth": "اتأجرت / اتباعت الشهر ده"
+      "added": "وحدات جديدة",
+      "rented": "اتأجرت",
+      "sold": "اتباعت"
     },
     "marketing": {
       "title": "Marketing",
-      "today": "ليدز النهارده:",
-      "noLeads": "لسه مفيش",
-      "cpq": "تكلفة الـ Qualified",
+      "channels": "الليدز حسب الـ Channel:",
+      "noLeads": "مفيش ليدز في الفترة دي",
+      "ads": "عدد الإعلانات:",
+      "noAds": "التسويق لسه مكتبش عدد الإعلانات",
       "noCampaigns": "مفيش كامبينز"
     },
-    "trend": {
-      "title": "الليدز الجديدة",
-      "sub": {
-        "hour": "بالساعة · قصاد إمبارح",
-        "day": "باليوم · قصاد الفترة اللي فاتت",
-        "week": "بالأسبوع · قصاد الربع اللي فات"
-      },
-      "now": "الفترة دي",
-      "before": "اللي فاتت",
-      "tip": "{label}: {now} ليد · اللي فات {before}",
-      "aria": "الليدز الجديدة: {total} في الفترة دي، و{before} في اللي فاتت"
-    },
-    "collections": {
-      "title": "التحصيل",
-      "sub": {
-        "day": "أيام الأسبوع ده",
-        "week": "بالأسبوع"
-      },
-      "collected": "اتحصّل",
-      "expected": "عمولة متوقعة",
-      "tip": "{label}: اتحصّل {collected} · عمولة متوقعة {expected}",
-      "aria": "التحصيل: اتحصّل {collected} من عمولة متوقعة {expected}"
-    },
-    "channels": {
-      "title": "الليدز حسب الـ Channel",
-      "center": "ليد",
-      "rest": "الباقي",
-      "none": "مفيش ليدز في الفترة دي",
-      "aria": "الليدز حسب الـ Channel، الإجمالي {total}: {list}"
+    "advances": {
+      "title": "السلف",
+      "sub": "كل موظف عليه سلفة · دلوقتي",
+      "none": "مفيش سلف مفتوحة"
     }
   }
 }
