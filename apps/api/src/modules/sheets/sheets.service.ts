@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { SHEET_CELL, type FolderInput, type SheetCellInput, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
-import { COMPANY_PROFILE_LABEL, type SheetColumnType } from "@places/domain";
+import { SHEET_FILES, type SheetColumnType, type SheetFileKey } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { FilesService } from "../../core/files/files.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -184,25 +184,25 @@ export class SheetsService {
     await drop();
   }
 
-  // ── «الكومباني بروفايل» ──
+  // ── «الكومباني بروفايل» and «Availability»: one file each, same rules (client 29/11) ──
 
-  async profile(): Promise<SheetProfileView> {
-    const versions = await this.files.of(PROFILE.entity, PROFILE.entityId);
+  async profile(which: SheetFileKey): Promise<SheetProfileView> {
+    const versions = await this.files.of(PROFILE.entity, which);
     const [current] = await this.fileViews(versions.slice(-1));
-    return { label: COMPANY_PROFILE_LABEL, current: current ?? null, previous: Math.max(0, versions.length - 1) };
+    return { label: SHEET_FILES[which], current: current ?? null, previous: Math.max(0, versions.length - 1) };
   }
 
   /** A new version replaces the shown one; the older ones stay as File rows on the record (and in the audit trail). */
-  async uploadProfile(me: CurrentUser, fileId: string): Promise<SheetProfileView> {
+  async uploadProfile(me: CurrentUser, which: SheetFileKey, fileId: string): Promise<SheetProfileView> {
     await this.repo.db.$transaction(async (tx) => {
-      await this.files.attach(me, [fileId], PROFILE.entity, PROFILE.entityId, tx);
-      await this.audit.record({ module: "sheets_profile", entity: PROFILE.entity, entityId: PROFILE.entityId, action: "update", userId: me.id, after: { fileId } }, tx);
+      await this.files.attach(me, [fileId], PROFILE.entity, which, tx);
+      await this.audit.record({ module: "sheets_profile", entity: PROFILE.entity, entityId: which, action: "update", userId: me.id, after: { fileId } }, tx);
     });
-    return this.profile();
+    return this.profile(which);
   }
 
-  async profileLink() {
-    const versions = await this.files.of(PROFILE.entity, PROFILE.entityId);
+  async profileLink(which: SheetFileKey) {
+    const versions = await this.files.of(PROFILE.entity, which);
     const current = versions.at(-1);
     if (!current) throw new NotFoundException(NO_FILE);
     return this.files.downloadUrl(current.id, false);

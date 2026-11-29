@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { amount, day, fullDay } from "@/lib/format";
 import { useMe } from "@/lib/me";
 
-const GRID = ["sheets", "accounts"], FOLDERS = ["sheets", "folders"], PROFILE = ["sheets", "profile"];
+const GRID = ["sheets", "accounts"], FOLDERS = ["sheets", "folders"];
 const download = async (path: string) => { const { url } = await api.get<{ url: string }>(path); window.location.href = url; };
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
@@ -24,7 +24,8 @@ export function SheetsPage() {
     <>
       {can("sheets_accounts") && <AccountsCard />}
       {can("sheets_folders") && <FoldersCard />}
-      {can("sheets_profile") && <ProfileCard />}
+      {can("sheets_profile") && <ProfileCard path="profile" />}
+      {can("sheets_profile") && <ProfileCard path="availability" />}
     </>
   );
 }
@@ -240,26 +241,27 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
   );
 }
 
-// ── «الكومباني بروفايل»: one file; marketing puts up a new version, everyone downloads it ──
+// ── «الكومباني بروفايل» and «Availability»: one file each; marketing puts up a new version, everyone downloads it ──
 
-function ProfileCard() {
+function ProfileCard({ path }: { path: "profile" | "availability" }) {
   const t = useTranslations("sheets.profile");
+  const PROFILE = ["sheets", path];
   const { can } = useMe();
   const qc = useQueryClient();
   const run = useAction();
-  const q = useQuery({ queryKey: PROFILE, queryFn: () => api.get<SheetProfileView>("/sheets/profile") });
+  const q = useQuery({ queryKey: PROFILE, queryFn: () => api.get<SheetProfileView>(`/sheets/${path}`) });
   const cur = q.data?.current;
   return (
-    <Card title={t("title")} icon="file" sub={t("sub")}>
+    <Card title={t(`${path}.title`)} icon="file" sub={t(`${path}.sub`)}>
       {!q.data ? <Empty text={t("loading")} icon="clock" /> : (
         <div className="row">
           <span className="who"><b>{q.data.label}</b>{cur ? <small>{cur.name} · {t("updated", { day: day(cur.at), by: cur.by || "—" })}</small> : <small>{t("none")}</small>}</span>
-          {cur && <button className="btn" onClick={() => void run(() => download("/sheets/profile/file"))}><Icon name="download" />{t("download")}</button>}
+          {cur && <button className="btn" onClick={() => void run(() => download(`/sheets/${path}/file`))}><Icon name="download" />{t("download")}</button>}
         </div>
       )}
       {q.data && q.data.previous > 0 && <p className="hint">{t("previous", { n: q.data.previous })}</p>}
       {can("sheets_profile", "edit") && (
-        <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.put("/sheets/profile", { fileId: f.id }); await qc.invalidateQueries({ queryKey: PROFILE }); }, t("uploaded"))} />
+        <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.put(`/sheets/${path}`, { fileId: f.id }); await qc.invalidateQueries({ queryKey: PROFILE }); }, t("uploaded"))} />
       )}
     </Card>
   );

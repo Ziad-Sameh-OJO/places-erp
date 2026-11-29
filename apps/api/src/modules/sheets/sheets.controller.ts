@@ -74,11 +74,21 @@ export class SheetsController {
 
   // «الكومباني بروفايل»: everyone sees and downloads it; marketing (and the heads) put up a new version
   @Get("profile") @Requires("sheets_profile", "view")
-  profile() { return this.sheets.profile(); }
+  profile() { return this.sheets.profile("company"); }
 
   @Put("profile") @Requires("sheets_profile", "edit")
-  uploadProfile(@Me() me: CurrentUser, @Body(new ZodPipe(SheetFileId)) body: SheetFileId) { return this.sheets.uploadProfile(me, body.fileId); }
+  uploadProfile(@Me() me: CurrentUser, @Body(new ZodPipe(SheetFileId)) body: SheetFileId) { return this.sheets.uploadProfile(me, "company", body.fileId); }
 
   @Get("profile/file") @Requires("sheets_profile", "view")
-  profileLink() { return this.sheets.profileLink(); }
+  profileLink() { return this.sheets.profileLink("company"); }
+
+  // «Availability» (client 29/11): the units' availability file, «زي الكومباني بروفايل» — same permission, same rules
+  @Get("availability") @Requires("sheets_profile", "view")
+  availability() { return this.sheets.profile("availability"); }
+
+  @Put("availability") @Requires("sheets_profile", "edit")
+  uploadAvailability(@Me() me: CurrentUser, @Body(new ZodPipe(SheetFileId)) body: SheetFileId) { return this.sheets.uploadProfile(me, "availability", body.fileId); }
+
+  @Get("availability/file") @Requires("sheets_profile", "view")
+  availabilityLink() { return this.sheets.profileLink("availability"); }
 }
