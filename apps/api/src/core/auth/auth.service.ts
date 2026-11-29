@@ -1,7 +1,7 @@
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from "@nestjs/common";
 import { randomBytes } from "node:crypto";
 import type { Prisma, PrismaClient } from "@places/db";
-import { otpResendWait } from "@places/domain";
+import { MAX_FAILED_SIGN_INS as MAX_FAILED, isLocked, lockedUntil, otpResendWait } from "@places/domain";
 import { PRISMA } from "../database/database.module";
 import { AuditService } from "../audit/audit.service";
 import { MailService } from "../mail/mail.service";
@@ -15,7 +15,7 @@ import { accountEnded } from "@places/domain";
 /** An unknown or stopped account still costs one argon2 check, so the answer's timing doesn't tell which emails exist. */
 const DUMMY_HASH = hashPassword(randomBytes(16).toString("hex"));
 
-const MAX_FAILED = 5; // M-09: the account locks after 5 wrong passwords
+const LOCKED = "الحساب مقفول ربع ساعة · جرّب بعد كده";
 type Meta = { ip?: string | undefined; userAgent?: string | undefined };
 
 /**
@@ -39,11 +39,13 @@ export class AuthService {
     // same message whatever went wrong: don't reveal which emails exist
     const fail = () => new UnauthorizedException("الإيميل أو الباسورد غلط");
     if (!user || !user.passwordHash || user.status === "DISABLED" || user.status === "INVITED" || ended(user.endDate)) { await verifyPassword(await DUMMY_HASH, password); throw fail(); }
-    if (user.status === "LOCKED") throw new UnauthorizedException("الحساب مقفول · كلّم الأدمن");
+    const locked = isLocked(user.lockedUntil, new Date());
     if (!(await verifyPassword(user.passwordHash, password))) {
-      await this.failed(user, meta);
+      // while locked a wrong password neither counts nor tells that the account is locked
+      if (!locked) await this.failed(user, meta);
       throw fail();
     }
+    if (locked) throw new UnauthorizedException(LOCKED);
     if (user.otpRequired) {
       await this.sendOtp(user.id, user.email);
       return { token: null, otpRequired: true };
@@ -54,17 +56,20 @@ export class AuthService {
   /**
    * A wrong password or OTP code (M-09 2.4): 5 in a row lock the account. The OTP step counts too, else a stolen
    * password allows guessing the 6-digit code forever (S: OTP). Only a session opening resets the count.
+   * Client 29/11 «يقفل ربع ساعه و بعدين يتفتح»: the lock lasts 15 minutes and the count starts again after it. The
+   * status stays ACTIVE, so the person keeps getting what is sent to active accounts.
    */
   private async failed(user: Pick<Prisma.UserGetPayload<object>, "id" | "email" | "failedLogins" | "status">, meta: Meta) {
     const failed = user.failedLogins + 1;
+    const until = failed >= MAX_FAILED ? lockedUntil(new Date()) : null;
     // the lock and its audit row together: never a locked account without its trail
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { failedLogins: failed, status: failed >= MAX_FAILED ? "LOCKED" : user.status } });
-      if (failed >= MAX_FAILED) await this.audit.record({ module: "access", entity: "User", entityId: user.id, action: "locked", userId: null, ip: meta.ip, before: { status: user.status }, after: { status: "LOCKED" } }, tx);
+      await tx.user.update({ where: { id: user.id }, data: until ? { failedLogins: 0, lockedUntil: until } : { failedLogins: failed } });
+      if (until) await this.audit.record({ module: "access", entity: "User", entityId: user.id, action: "locked", userId: null, ip: meta.ip, before: { status: user.status }, after: { status: "LOCKED", lockedUntil: until } }, tx);
     });
-    if (failed >= MAX_FAILED) {
+    if (until) {
       // M-09 6.1 «دخول غريب»: the only suspicious sign-in the requirements define so far is the 5-wrong-passwords lock (2.4)
-      await this.notifications.notify({ event: "access.suspicious", link: "/access", text: `دخول غريب: حساب ${user.email} اتقفل بعد ${MAX_FAILED} محاولات دخول غلط${meta.ip ? ` من ${meta.ip}` : ""}` });
+      await this.notifications.notify({ event: "access.suspicious", link: "/access", text: `دخول غريب: حساب ${user.email} اتقفل ربع ساعة بعد ${MAX_FAILED} محاولات دخول غلط${meta.ip ? ` من ${meta.ip}` : ""}` });
     }
   }
 
@@ -92,6 +97,8 @@ export class AuthService {
   /** Step 2 (only for people with OTP on). */
   async verifyOtp(email: string, code: string, meta: Meta) {
     const user = await this.db.user.findUnique({ where: { email } });
+    // locked by the 5th wrong code: no more guesses until the quarter of an hour is over (client 29/11)
+    if (user && isLocked(user.lockedUntil, new Date())) throw new UnauthorizedException(LOCKED);
     const userId = user && user.status === "ACTIVE" ? await this.tokens.consume(code, "OTP", user.id) : null;
     if (!userId) {
       if (user && user.status === "ACTIVE" && (await this.tokens.liveSince(user.id, "OTP"))) await this.failed(user, meta);
@@ -113,7 +120,8 @@ export class AuthService {
   async resolve(token: string | undefined) {
     if (!token) return null;
     const s = await this.db.session.findUnique({ where: { id: sha256(token) }, include: { user: true } });
-    if (!s || s.expiresAt < new Date() || s.user.status !== "ACTIVE" || ended(s.user.endDate)) return null;
+    // a locked account's sessions stop until the lock opens (client 29/11)
+    if (!s || s.expiresAt < new Date() || s.user.status !== "ACTIVE" || isLocked(s.user.lockedUntil, new Date()) || ended(s.user.endDate)) return null;
     return s.user;
   }
 
@@ -130,7 +138,7 @@ export class AuthService {
     const passwordHash = await hashPassword(password);
     await this.db.$transaction(async (tx) => {
       // a link issued before the account was stopped must not bring it back
-      const { count } = await tx.user.updateMany({ where: { id: userId, status: { not: "DISABLED" } }, data: { passwordHash, status: "ACTIVE", failedLogins: 0, passwordChangedAt: new Date() } });
+      const { count } = await tx.user.updateMany({ where: { id: userId, status: { not: "DISABLED" } }, data: { passwordHash, status: "ACTIVE", failedLogins: 0, lockedUntil: null, passwordChangedAt: new Date() } });
       if (!count) throw new BadRequestException("اللينك خلص أو اتستخدم قبل كده");
       await tx.session.deleteMany({ where: { userId } });
       await this.audit.record({ module: "access", entity: "User", entityId: userId, action: kind === "INVITE" ? "activated" : "password-reset", userId }, tx);
@@ -168,6 +176,7 @@ export class AuthService {
 
   async changePassword(userId: string, current: string, next: string, keepToken: string, meta: Meta = {}) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
+    if (isLocked(user.lockedUntil, new Date())) throw new UnauthorizedException(LOCKED);
     if (!user.passwordHash || !(await verifyPassword(user.passwordHash, current))) {
       await this.failed(user, meta); // a device left open can't guess its way to a new password (M-09 2.4)
       throw new BadRequestException("الباسورد الحالي غلط");

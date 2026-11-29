@@ -1,11 +1,11 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { AuditFilters, UserFilters } from "@places/contracts";
-import { dayStart } from "@places/domain";
+import type { AuditFilters, UserFilters, UserStatus } from "@places/contracts";
+import { dayStart, isLocked } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 const USER_ROW = {
-  id: true, email: true, phone: true, status: true, otpRequired: true, lastLoginAt: true, endDate: true, failedLogins: true,
+  id: true, email: true, phone: true, status: true, otpRequired: true, lastLoginAt: true, endDate: true, failedLogins: true, lockedUntil: true,
   roles: { select: { primary: true, role: { select: { key: true, label: true } } } },
   employee: { select: { id: true, name: true, department: true, jobTitle: true, team: true, teamLeaderId: true, managerId: true } },
   _count: { select: { overrides: true } },
@@ -22,24 +22,29 @@ export class AccessRepository {
     return this.db.$transaction([
       this.db.user.findMany({ where, select: USER_ROW, orderBy: { employee: { name: "asc" } }, skip: (f.page - 1) * f.pageSize, take: f.pageSize }),
       this.db.user.count({ where }),
-    ]);
+    ]).then(([rows, total]) => [rows.map(withLock), total] as const);
   }
 
   /** Same filters, every row (the Excel export), capped by the caller. */
-  allUsers(f: UserFilters, take: number, hidden: ReadonlySet<string> = new Set()) {
-    return this.db.user.findMany({ where: userWhere(f, hidden), select: USER_ROW, orderBy: { employee: { name: "asc" } }, take });
+  async allUsers(f: UserFilters, take: number, hidden: ReadonlySet<string> = new Set()) {
+    return (await this.db.user.findMany({ where: userWhere(f, hidden), select: USER_ROW, orderBy: { employee: { name: "asc" } }, take })).map(withLock);
   }
 
+  /** Accounts per stored status, plus how many active ones sit in a 15-minute lock right now. */
   statusCounts() {
-    return this.db.user.groupBy({ by: ["status"], _count: { _all: true } });
+    return this.db.$transaction([
+      this.db.user.groupBy({ by: ["status"], _count: { _all: true }, orderBy: { status: "asc" } }),
+      this.db.user.count({ where: lockedNow() }),
+    ]);
   }
 
   departments() {
     return this.db.employee.findMany({ distinct: ["department"], select: { department: true }, orderBy: { department: "asc" } });
   }
 
-  user(id: string) {
-    return this.db.user.findUnique({ where: { id }, select: { ...USER_ROW, overrides: { select: { module: true, actions: true } } } });
+  async user(id: string) {
+    const u = await this.db.user.findUnique({ where: { id }, select: { ...USER_ROW, overrides: { select: { module: true, actions: true } } } });
+    return u && withLock(u);
   }
 
   roles() {
@@ -97,9 +102,17 @@ const auditWhere = (f: AuditFilters, unseen: string[]): Prisma.AuditLogWhereInpu
 });
 const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
+/**
+ * Client 29/11: a lock is a time (`lockedUntil`), not a status, and opens by itself after 15 minutes. The screens
+ * still show it as «مقفول» while it lasts.
+ */
+const lockedNow = (): Prisma.UserWhereInput => ({ status: "ACTIVE", lockedUntil: { gt: new Date() } });
+const withLock = <U extends { status: UserStatus; lockedUntil: Date | null }>(u: U): U =>
+  u.status === "ACTIVE" && isLocked(u.lockedUntil, new Date()) ? { ...u, status: "LOCKED" } : u;
+
 const userWhere = (f: UserFilters, hidden: ReadonlySet<string>): Prisma.UserWhereInput => ({
   AND: [
-    f.status ? { status: f.status } : {},
+    f.status === "LOCKED" ? lockedNow() : f.status === "ACTIVE" ? { status: "ACTIVE", NOT: lockedNow() } : f.status ? { status: f.status } : {},
     f.role ? { roles: { some: { role: { key: f.role } } } } : {},
     f.department ? { employee: { department: { equals: f.department, mode: "insensitive" } } } : {},
     f.q ? { OR: searchText(f.q, hidden) } : {},

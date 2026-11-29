@@ -182,3 +182,21 @@ test("the Audit Log shows a reader only the modules he may open, and an exceptio
   assert.deepEqual(change?.before, { inventory: null });
   assert.deepEqual(change?.after, { inventory: ["view", "export"] });
 });
+
+test("client 29/11 «كله»: the Office Manager and the Super Admin read the whole Audit Log, HR and finance too; the Operations Head doesn't", async () => {
+  const entityId = `e2e-audit-${Date.now()}`;
+  await prisma.auditLog.createMany({ data: [
+    { module: "hr", entity: "Employee", entityId, action: "update", after: { salary: "12000.00" } },
+    { module: "finance", entity: "Expense", entityId, action: "create", after: { amount: "500.00" } },
+  ] });
+  try {
+    const modules = async (cookie: string) => ((await call(`/access/audit?entityId=${entityId}`, { cookie })).body.items as { module: string }[]).map((x) => x.module).sort();
+    assert.deepEqual(await modules(nancy), ["finance", "hr"]);
+    assert.deepEqual(await modules(admin), ["finance", "hr"]);
+    assert.deepEqual(await modules(head), []);
+    const hrRow = (await call(`/access/audit?entityId=${entityId}&module=hr`, { cookie: nancy })).body.items[0];
+    assert.deepEqual(hrRow.after, { salary: "12000.00" }); // every field, nothing stripped
+  } finally {
+    await prisma.auditLog.deleteMany({ where: { entityId } });
+  }
+});

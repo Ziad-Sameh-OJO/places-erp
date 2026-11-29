@@ -658,8 +658,8 @@ export default [
   ["خانة {n}", "Field {n}"],
   ["التقرير اليومي للانفنتوري: {x}", "Inventory daily report: {x}"],
   // review (Nov 25): text added after the catalog
-  ["دخول غريب: حساب {email} اتقفل بعد {n} محاولات دخول غلط من {ip}", "Suspicious sign-in: account {email} was locked after {n} wrong sign-in attempts from {ip}"],
-  ["دخول غريب: حساب {email} اتقفل بعد {n} محاولات دخول غلط", "Suspicious sign-in: account {email} was locked after {n} wrong sign-in attempts"],
+  ["دخول غريب: حساب {email} اتقفل ربع ساعة بعد {n} محاولات دخول غلط من {ip}", "Suspicious sign-in: account {email} was locked for 15 minutes after {n} wrong sign-in attempts from {ip}"],
+  ["دخول غريب: حساب {email} اتقفل ربع ساعة بعد {n} محاولات دخول غلط", "Suspicious sign-in: account {email} was locked for 15 minutes after {n} wrong sign-in attempts"],
   ["متوسط مكالمات يوم الشغل: الأكبر من اللي كتبه بنفسه واللي متسجّل على الليدز، ويوم فيه ليد «By Telesales» بيتحسب يوم كامل · {per}", "Average calls per working day: the larger of what they typed and what's logged on the leads; a day with a «By Telesales» lead counts as a full day · {per}"],
   ["% من التذاكر «{t}» بتاعة قسم {d} اللي اتقفلت في ميعادها", "% of «{t}» tickets of the {d} department closed on time"],
   ["% من التذاكر «{t}» اللي اتقفلت في ميعادها", "% of «{t}» tickets closed on time"],

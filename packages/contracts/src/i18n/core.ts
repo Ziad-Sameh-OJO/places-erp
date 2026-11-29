@@ -7,9 +7,9 @@ export default [
   ["مفيش اتصال بالسيستم · اتأكد من النت وجرّب تاني", "Can't reach the system · check your connection and try again"],
   // auth/auth.service.ts
   ["الإيميل أو الباسورد غلط", "Wrong email or password"],
-  ["الحساب مقفول · كلّم الأدمن", "The account is locked · contact the admin"],
-  ["دخول غريب: حساب {email} اتقفل بعد {max} محاولات دخول غلط من {ip}", "Suspicious sign-in: account {email} was locked after {max} wrong sign-in attempts from {ip}"],
-  ["دخول غريب: حساب {email} اتقفل بعد {max} محاولات دخول غلط", "Suspicious sign-in: account {email} was locked after {max} wrong sign-in attempts"],
+  ["الحساب مقفول ربع ساعة · جرّب بعد كده", "The account is locked for 15 minutes · try again later"],
+  ["دخول غريب: حساب {email} اتقفل ربع ساعة بعد {max} محاولات دخول غلط من {ip}", "Suspicious sign-in: account {email} was locked for 15 minutes after {max} wrong sign-in attempts from {ip}"],
+  ["دخول غريب: حساب {email} اتقفل ربع ساعة بعد {max} محاولات دخول غلط", "Suspicious sign-in: account {email} was locked for 15 minutes after {max} wrong sign-in attempts"],
   ["كود الدخول: {code}", "Sign-in code: {code}"],
   ["كود الدخول على Places ERP: {code}\nصالح 10 دقايق. لو مش إنت اللي بتحاول تدخل، غيّر الباسورد.", "Your Places ERP sign-in code: {code}\nValid for 10 minutes. If you aren't the one signing in, change your password."],
   ["الكود خلص · ارجع وادخل بالباسورد تاني", "The code expired · go back and sign in with your password again"],

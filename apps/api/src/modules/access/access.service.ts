@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@places/db";
 import type { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
   ACTIONS, ACTION_LABEL, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
-  type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, normalizeActions, teamUnder, withinOwnPermissions, withoutFields,
+  type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, normalizeActions, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -47,9 +47,10 @@ export class AccessService {
 
   /** 12.13 · the four cards over «المستخدمين» (demo admin.js): how many accounts in each status, every user. */
   async statusCounts(): Promise<UserStatusCounts> {
-    const rows = await this.repo.statusCounts();
-    const n = (k: string) => rows.find((r) => r.status === k)?._count._all ?? 0;
-    return { ACTIVE: n("ACTIVE"), INVITED: n("INVITED"), LOCKED: n("LOCKED"), DISABLED: n("DISABLED") };
+    const [rows, locked] = await this.repo.statusCounts();
+    const n = (k: string) => rows.find((r) => r.status === k)?._count?._all ?? 0;
+    // a 15-minute lock keeps the status ACTIVE (client 29/11): count it under «مقفول», not «نشط»
+    return { ACTIVE: n("ACTIVE") - locked, INVITED: n("INVITED"), LOCKED: locked, DISABLED: n("DISABLED") };
   }
 
   async departments(): Promise<string[]> {
@@ -136,17 +137,18 @@ export class AccessService {
     const u = await this.db.user.findUnique({ where: { id } });
     if (!u) throw new NotFoundException();
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: active ? { status: u.passwordHash ? "ACTIVE" : "INVITED", endDate: null, failedLogins: 0 } : { status: "DISABLED" } });
+      await tx.user.update({ where: { id }, data: active ? { status: u.passwordHash ? "ACTIVE" : "INVITED", endDate: null, failedLogins: 0, lockedUntil: null } : { status: "DISABLED" } });
       if (!active) { await tx.session.deleteMany({ where: { userId: id } }); await tx.authToken.deleteMany({ where: { userId: id } }); } // a live reset / invite link must not reopen it
       await this.audit.record({ module: "access", entity: "User", entityId: id, action: active ? "enable" : "disable", userId: me.id,
         before: { status: u.status }, after: { status: active ? (u.passwordHash ? "ACTIVE" : "INVITED") : "DISABLED" } }, tx);
     });
   }
 
+  /** The lock opens by itself after 15 minutes (client 29/11); the admin can open it sooner. */
   async unlock(me: CurrentUser, id: string) {
     await this.guardSuperAdmin(me, id);
     await this.db.$transaction(async (tx) => {
-      const r = await tx.user.updateMany({ where: { id, status: "LOCKED" }, data: { status: "ACTIVE", failedLogins: 0 } });
+      const r = await tx.user.updateMany({ where: { id, status: "ACTIVE", lockedUntil: { gt: new Date() } }, data: { lockedUntil: null, failedLogins: 0 } });
       if (!r.count) throw new BadRequestException("الحساب مش مقفول");
       await this.audit.record({ module: "access", entity: "User", entityId: id, action: "unlock", userId: me.id, before: { status: "LOCKED" }, after: { status: "ACTIVE" } }, tx);
     });
@@ -422,10 +424,14 @@ export class AccessService {
   }
 }
 
-/** The Audit Log reaches only the modules the reader may open (M-09 4.1: the Operations Head and HR don't see finance). */
-const unseenModules = (me: CurrentUser): string[] => MODULES.filter((m) => !me.grants.can(m, "view"));
+/**
+ * The Audit Log reaches only the modules the reader may open (M-09 4.1: the Operations Head and HR don't see finance),
+ * except for the Super Admin and the Office Manager, who see all of it (client 29/11 «كله»).
+ */
+const unseenModules = (me: CurrentUser): string[] => readsWholeAuditLog(me.roles) ? [] : MODULES.filter((m) => !me.grants.can(m, "view"));
 /** …and a record's before / after lose the fields hidden from the reader in its module (M-09 field permissions). */
 function seenRecord<T extends { module: string; before: unknown; after: unknown }>(me: CurrentUser, x: T): T {
+  if (readsWholeAuditLog(me.roles)) return x;
   const hidden = (MODULES as readonly string[]).includes(x.module) ? me.fields.hidden(x.module as ModuleKey) : new Set<string>();
   return hidden.size ? { ...x, before: withoutFields(x.before, hidden), after: withoutFields(x.after, hidden) } : x;
 }

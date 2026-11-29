@@ -180,6 +180,10 @@ test("a reset link sent before the account was stopped can't bring it back", asy
 test("locked after 5 wrong passwords → the admin unlocks", async () => {
   for (let i = 0; i < 5; i++) await login(email, "wrong-password-1");
   assert.equal((await login(email, NEW_PW)).status, 401);
+  // a 15-minute lock (client 29/11) shows as «مقفول» and is found by its filter
+  const locked = await call(`/access/users?status=LOCKED&q=${encodeURIComponent(email)}`, { cookie: nancy });
+  assert.deepEqual(locked.body.items.map((u: { id: string; status: string }) => [u.id, u.status]), [[newId, "LOCKED"]]);
+  assert.equal((await call(`/access/users?status=ACTIVE&q=${encodeURIComponent(email)}`, { cookie: nancy })).body.total, 0);
   assert.equal((await call(`/access/users/${newId}/unlock`, { method: "POST", cookie: nancy })).status, 204);
   assert.equal((await login(email, NEW_PW)).status, 200);
 });
