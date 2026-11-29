@@ -5,7 +5,7 @@ import { PRISMA } from "../../core/database/database.module";
 
 const ROW = {
   id: true, number: true, type: true, department: true, title: true, priority: true, status: true, fromUserId: true,
-  firstReplyAt: true, resolvedAt: true, createdAt: true, forDepartment: true, assignees: { select: { userId: true }, orderBy: { at: "asc" } },
+  firstReplyAt: true, resolvedAt: true, createdAt: true, slaStartAt: true, deptReplyAt: true, forDepartment: true, assignees: { select: { userId: true }, orderBy: { at: "asc" } },
   _count: { select: { events: true } },
 } satisfies Prisma.TicketSelect;
 export type TicketRecord = Prisma.TicketGetPayload<{ select: typeof ROW }>;
