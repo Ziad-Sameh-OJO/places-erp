@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IMPORT_DECISIONS, UNIT_DUP_COLUMNS, UNIT_DUP_DEFAULT, type DupOf, type UnitDupColumn } from "@places/domain";
+import { IMPORT_DECISIONS, UNIT_DUP_COLUMNS, UNIT_DUP_DEFAULT, leadAreaOrDefault, type DupOf, type UnitDupColumn } from "@places/domain";
 import { CalendarDay, Money, type ImportDone, type ImportPreview } from "./common.ts";
 import { UnitInput } from "./inventory.ts";
 import { CreateLead } from "./leads.ts";
@@ -22,10 +22,10 @@ export const UnitImportRow = z.preprocess((v) => {
 }, UnitInput);
 export type UnitImportRow = z.infer<typeof UnitImportRow>;
 
-/** Several mobiles in one cell are split by comma, «،», «/» or a new line. */
+/** Several mobiles in one cell are split by comma, «،», «/» or a new line. A blank area is New Cairo (client 29/11). */
 export const LeadImportRow = z.preprocess((v) => {
   const r = raw(v);
-  return { ...r, phones: (r.phones ?? "").split(/[,،;/\n]+/).map((s) => phone(s.trim())).filter(Boolean), space: num(r.space), budget: plain(r.budget) };
+  return { ...r, phones: (r.phones ?? "").split(/[,،;/\n]+/).map((s) => phone(s.trim())).filter(Boolean), area: leadAreaOrDefault(r.area), space: num(r.space), budget: plain(r.budget) };
 }, CreateLead.pick({ name: true, company: true, phones: true, area: true, type: true, space: true, budget: true, channel: true, note: true })
   .extend({ arrivedAt: CalendarDay.optional() })); // when it came in: old leads keep their day out of today's numbers
 export type LeadImportRow = z.infer<typeof LeadImportRow>;
