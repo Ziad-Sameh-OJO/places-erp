@@ -3,7 +3,7 @@
  * with demo design-2 (4 Nov meeting); its numbers (90-day window, value ÷ count) are RECA TECH's proposal in the
  * requirements. Days are calendar days "YYYY-MM-DD"; money is piasters.
  */
-import { type Piasters, allocate, percentOf } from "./money.ts";
+import { type Piasters, allocate, fromDecimal, percentOf } from "./money.ts";
 
 /** «طلب جديد» (client 29/11): asked by the salesperson, waiting for Operations to upload the written contract. */
 export const CONTRACT_STATUSES = ["Requested", "Active", "Renewed", "Ended", "Terminated"] as const;
@@ -140,6 +140,20 @@ export function rentPlan(t: RentTerms): PlanLine[] {
     lines.push({ kind: "installment", dueOn: addMonths(t.startsOn, m), amount: sum(m, Math.min(m + t.everyMonths, t.months)) });
   }
   return lines;
+}
+
+/**
+ * The renewal lead's budget, «قيمة السنة الجاية» (M-11 3.2 · 7.1). A request's rent: the year after its last one at
+ * the ranges' rule — the last year's monthly rent × 12 × (1 + a range covering that year, 0% when none does). A
+ * contract from before requests (no terms): its value × (1 + its single yearly increase), as before.
+ */
+export function renewalBudget(c: { value: Piasters; escalation: number; terms: unknown }): Piasters {
+  const t = c.terms as { kind?: unknown; years?: unknown; months?: unknown; monthlyRent?: unknown; escalations?: unknown } | null;
+  if (t?.kind !== "rent" || typeof t.years !== "number" || typeof t.months !== "number" || typeof t.monthlyRent !== "string" || !Array.isArray(t.escalations)) {
+    return nextYearValue(c.value, c.escalation);
+  }
+  const months = t.years * 12 + t.months + 12; // one year past the contract
+  return yearlyRents({ months, monthlyRent: fromDecimal(t.monthlyRent), escalations: t.escalations as EscalationRange[] }).at(-1)! * 12;
 }
 
 /** What's wrong with a sale request (Arabic), or null. */

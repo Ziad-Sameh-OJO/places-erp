@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp } from "../src/money.ts";
-import { agingBuckets, addMonths, atRate, expired, gracePeriod, planValue, rentEndsOn, rentPlan, rentProblem, salePlan, saleProblem, yearlyRents, respread, terminationProblem, endingSoon, installmentAlerts, installmentPlan, installmentState, nextYearValue, paymentProblem, renewalAlert } from "../src/contracts.ts";
+import { agingBuckets, addMonths, atRate, expired, gracePeriod, planValue, renewalBudget, rentEndsOn, rentPlan, rentProblem, salePlan, saleProblem, yearlyRents, respread, terminationProblem, endingSoon, installmentAlerts, installmentPlan, installmentState, nextYearValue, paymentProblem, renewalAlert } from "../src/contracts.ts";
 
 test("M-11 2.3: a payment is more than zero, no more than what's left, not dated after today", () => {
   const p = (amount: number, owed: number, on = "2026-11-05") => paymentProblem(egp(amount), egp(owed), on, "2026-11-05");
@@ -112,6 +112,18 @@ test("client 29/11 · sale (RECA's proposal): down payment at signing, the rest 
   assert.equal(saleProblem({ ...sale, count: 0 }), "عدد الأقساط من 1 لـ 120");
   assert.equal(saleProblem({ ...sale, price: 0 }), "سعر البيع لازم يبقى أكبر من صفر");
   assert.equal(saleProblem({ ...sale, cash: true, count: 0 }), null);
+});
+
+test("M-11 7.1 · client 29/11: the renewal budget is the year after the rent's last, by its ranges; old contracts value × (1 + %)", () => {
+  const wire = (over: object = {}) => ({ kind: "rent", years: 7, months: 0, monthlyRent: "10000", escalations: [{ from: 2, to: 4, percent: 10 }, { from: 5, to: 7, percent: 15 }], ...over });
+  // Nancy's contract: no range covers year 8, so year 7's rent: 20,242.85 × 12
+  assert.equal(renewalBudget({ value: egp(1_194_741.96), escalation: 0, terms: wire() }), egp(242_914.2));
+  // a range that covers the year after: 10,000 × 1.10 × 12
+  assert.equal(renewalBudget({ value: egp(120_000), escalation: 0, terms: wire({ years: 2, escalations: [{ from: 3, to: 3, percent: 10 }] }) }), egp(132_000));
+  assert.equal(renewalBudget({ value: egp(120_000), escalation: 0, terms: wire({ years: 1, escalations: [] }) }), egp(120_000));
+  // before requests: the value and its single yearly increase
+  assert.equal(renewalBudget({ value: egp(120_000), escalation: 10, terms: null }), egp(132_000));
+  assert.equal(renewalBudget({ value: egp(300_000), escalation: 0, terms: { kind: "sale", price: "300000" } }), egp(300_000));
 });
 
 test("client 29/11: a dollar payment in pounds at the day's rate", () => {

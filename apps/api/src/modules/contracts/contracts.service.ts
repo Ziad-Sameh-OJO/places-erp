@@ -8,8 +8,8 @@ import {
 } from "@places/contracts";
 import {
   type ContractCurrency, type ContractKind, type ContractStatus, type InstallmentKind, type PlanLine, RENEWAL_WINDOW_DAYS, agingBuckets, atRate,
-  daysBetween, endingSoon, fromDecimal, formatEGP, gracePeriod, installmentState, localDate, nextYearValue, paymentProblem, renewalOnBoard,
-  planValue, respread, terminationProblem, toDecimal,
+  daysBetween, endingSoon, fromDecimal, formatEGP, gracePeriod, installmentState, localDate, paymentProblem, renewalOnBoard,
+  planValue, renewalBudget, respread, terminationProblem, toDecimal,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -94,7 +94,7 @@ export class ContractsService {
       ...toRow(c, today), createdAt: c.createdAt.toISOString(),
       endedOn: c.endedOn ? day(c.endedOn) : null, endReason: c.endReason, penalty: c.penalty?.toFixed(2) ?? null,
       pending: c.pendingValue && c.pendingAt ? { value: c.pendingValue.toFixed(2), reason: c.pendingReason ?? "", by: pendingBy, at: c.pendingAt.toISOString(), mine: c.pendingById === me.id } : null,
-      nextYearValue: toDecimal(nextYearValue(fromDecimal(c.value.toFixed(2)), Number(c.escalation))),
+      nextYearValue: toDecimal(renewalBudget({ value: fromDecimal(c.value.toFixed(2)), escalation: Number(c.escalation), terms: c.terms })),
       file: c.fileId ? await this.repo.file(c.fileId).then((f) => f && { id: f.id, name: f.name }) : null,
       installments,
       language: c.language, signedOn: c.signedOn ? day(c.signedOn) : null, address: c.address, space: c.space ? Number(c.space) : null,
@@ -110,17 +110,17 @@ export class ContractsService {
   async summary(me: CurrentUser, now = new Date()): Promise<ContractSummary> {
     const today = localDate(now);
     const all = await this.repo.forSummary(this.scope(me));
-    // M-11 3.2 «المتأخرات = الأقساط اللي ميعادها عدّى − المحصّل»: an ended or terminated contract still owes its arrears
-    const lines = all.flatMap((c) => c.installments.map((i) => ({ dueOn: day(i.dueOn), amount: fromDecimal(i.amount.toFixed(2)), paid: fromDecimal(i.paid.toFixed(2)) })));
-    const late = lines.filter((l) => l.paid < l.amount && l.dueOn < today);
     const rows = all.map((c) => toRow(c, today));
     const renewals = rows.filter((r) => r.endingSoon).sort((a, b) => a.daysLeft - b.daysLeft);
     const h = me.fields.hidden("contracts"); // M-09: the tiles and the Aging are made of the installments and the payments
+    // client 29/11: dollars are never added to pounds — the dollar contracts' money is its own line
+    const egp = money(all.filter((c) => c.currency !== "USD"), today), usd = money(all.filter((c) => c.currency === "USD"), today);
     return {
       active: rows.filter((r) => r.status === "Active").length, endingSoon: renewals.length,
-      late: h.has("late") ? { count: 0, amount: "" } : { count: late.length, amount: toDecimal(late.reduce((s, l) => s + l.amount - l.paid, 0)) },
-      paid: h.has("paid") ? "" : toDecimal(rows.reduce((s, r) => s + fromDecimal(r.paid), 0)),
-      aging: h.has("aging") ? ["", "", "", ""] : agingBuckets(lines, today).map(toDecimal) as ContractSummary["aging"],
+      late: h.has("late") ? { count: 0, amount: "" } : { count: egp.late.count + usd.late.count, amount: egp.late.amount },
+      paid: h.has("paid") ? "" : egp.paid,
+      aging: h.has("aging") ? ["", "", "", ""] : egp.aging,
+      usd: usd.any ? { late: h.has("late") ? "" : usd.late.amount, paid: h.has("paid") ? "" : usd.paid, aging: h.has("aging") ? ["", "", "", ""] : usd.aging } : null,
       renewals: renewals.slice(0, 10).map((r) => hideRow(r, h)),
     };
   }
@@ -136,10 +136,10 @@ export class ContractsService {
     const paidHidden = me.fields.hidden("contracts").has("paid");
     for (const i of me.fields.hidden("contracts").has("installments") ? [] : installments) {
       const amount = fromDecimal(i.amount.toFixed(2)), paid = fromDecimal(i.paid.toFixed(2));
-      add(i.dueOn, { contractId: i.contract.id, code: i.contract.code, client: i.contract.deal.company, kind: "installment", amount: toDecimal(amount),
+      add(i.dueOn, { contractId: i.contract.id, code: i.contract.code, client: i.contract.deal.company, kind: "installment", amount: toDecimal(amount), currency: i.contract.currency as ContractCurrency,
         state: installmentState({ dueOn: day(i.dueOn), amount, paid: paidHidden ? 0 : paid }, today) }); // a hidden «المدفوع» shows no paid / partial
     }
-    for (const c of ends) add(c.endsOn, { contractId: c.id, code: c.code, client: c.deal.company, kind: "end", amount: null, state: null });
+    for (const c of ends) add(c.endsOn, { contractId: c.id, code: c.code, client: c.deal.company, kind: "end", amount: null, currency: c.currency as ContractCurrency, state: null });
     return { month, byDay };
   }
 
@@ -171,10 +171,12 @@ export class ContractsService {
   /** «تقرير التحصيل» (M-11 6.1): the month's due vs collected, every payment with its receipt, and the Aging now. */
   async collections(me: CurrentUser, month: string, now = new Date()): Promise<CollectionReport> {
     const from = new Date(`${month}-01T00:00:00Z`), to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
-    const [[payments, due], { aging }] = await Promise.all([this.repo.collections(this.scope(me), from, to), this.summary(me, now)]);
+    const [[payments, due, dueUsd], { aging }] = await Promise.all([this.repo.collections(this.scope(me), from, to), this.summary(me, now)]);
     const h = me.fields.hidden("contracts"); // M-09: what fell due is the installments', what came in the payments'
+    const sum = (a: { _sum: { amount: Prisma.Decimal | null } }) => (h.has("installments") ? "" : toDecimal(fromDecimal((a._sum.amount ?? 0).toFixed(2))));
     return {
-      month, due: h.has("installments") ? "" : toDecimal(fromDecimal((due._sum.amount ?? 0).toFixed(2))), aging,
+      // client 29/11: what fell due in pounds and in dollars apart, never added together
+      month, due: sum(due), dueUsd: sum(dueUsd), aging,
       // what came in, in pounds: a dollar payment at its day's rate (client 29/11)
       collected: h.has("collected") ? "" : toDecimal(payments.reduce((s, p) => s + fromDecimal(inPounds(p)), 0)),
       items: (h.has("payments") ? [] : payments).map((p) => ({
@@ -444,6 +446,19 @@ const inPounds = (p: { amount: Prisma.Decimal; amountEgp: Prisma.Decimal | null 
 function rateProblem(currency: string, rate: string | undefined): string | null {
   if (currency === "USD") return rate && Number(rate) > 0 ? null : "اكتب سعر الدولار النهارده";
   return rate ? "العقد ده بالجنيه، مفيش سعر صرف" : null;
+}
+
+/** The tiles' money of some contracts (all in one currency): late installments, collected (not the deposit), the Aging. */
+function money(cs: ContractRecord[], today: string) {
+  // M-11 3.2 «المتأخرات = الأقساط اللي ميعادها عدّى − المحصّل»: an ended or terminated contract still owes its arrears
+  const lines = cs.flatMap((c) => c.installments.map((i) => ({ dueOn: day(i.dueOn), amount: fromDecimal(i.amount.toFixed(2)), paid: fromDecimal(i.paid.toFixed(2)) })));
+  const late = lines.filter((l) => l.paid < l.amount && l.dueOn < today);
+  return {
+    any: cs.length > 0,
+    late: { count: late.length, amount: toDecimal(late.reduce((s, l) => s + l.amount - l.paid, 0)) },
+    paid: toDecimal(cs.reduce((s, c) => s + fromDecimal(toRow(c, today).paid), 0)),
+    aging: agingBuckets(lines, today).map(toDecimal) as ContractSummary["aging"],
+  };
 }
 
 const addDays = (today: string, n: number) => day(new Date(new Date(`${today}T00:00:00Z`).getTime() + n * 86_400_000));

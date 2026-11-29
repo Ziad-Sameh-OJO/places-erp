@@ -125,6 +125,7 @@ test("client 29/11: the salesperson asks → Operations is told → the request 
   assert.deepEqual([r.body.startsOn, r.body.endsOn, r.body.signedOn], ["2027-03-01", "2034-02-28", "2027-01-01"]);
   assert.equal(r.body.value, "1194741.96"); // the rent; the deposit apart
   assert.equal(r.body.deposit, "20000.00");
+  assert.equal(r.body.nextYearValue, "242914.20"); // the renewal budget: year 7's rent × 12, no range after it
   assert.equal(r.body.installments.length, 30);
   assert.deepEqual(r.body.installments.slice(0, 3).map((i: { kind: string; dueOn: string; amount: string }) => [i.kind, i.dueOn, i.amount]),
     [["advance", "2027-01-01", "20000.00"], ["deposit", "2027-01-01", "20000.00"], ["installment", "2027-05-01", "30000.00"]]);
@@ -350,7 +351,22 @@ test("6.4: a rent past its last day ends by itself (job) and its unit is open ag
 
 test("client 29/11 · sale in dollars: down payment + 8 quarterly installments; collected in pounds at the day's rate; never «ends» or renews", async () => {
   const terms = { kind: "sale", signedOn: plus(-1), price: "300000", cash: false, downPayment: "60000", count: 8, everyMonths: 3 };
+  const month = plus(-1).slice(0, 7);
+  const report = (cookie = mohsen) => call(`/contracts/collections?month=${month}`, { cookie }).then((r) => r.body);
+  const [dueBefore, sumBefore] = [await report(), (await call("/contracts/summary", { cookie: mohsen })).body];
   const c = await active(body({ dealId: saleDeal, currency: "USD", terms }), pdf4);
+
+  // client 29/11: dollars are never added to pounds — the pounds totals don't move, the dollar line has the 60,000
+  const dueAfter = await report();
+  assert.equal(dueAfter.due, dueBefore.due);
+  assert.equal(Number(dueAfter.dueUsd) - Number(dueBefore.dueUsd), 60_000);
+  const sumAfter = (await call("/contracts/summary", { cookie: mohsen })).body;
+  assert.deepEqual([sumAfter.late.amount, sumAfter.aging], [sumBefore.late.amount, sumBefore.aging]);
+  assert.equal(sumAfter.late.count, sumBefore.late.count + 1); // the late down payment counts, its dollars apart
+  assert.equal(Number(sumAfter.usd.late) - Number(sumBefore.usd?.late ?? 0), 60_000);
+  assert.equal(Number(sumAfter.usd.aging[0]) - Number(sumBefore.usd?.aging[0] ?? 0), 60_000);
+  const cal = await call(`/contracts/calendar?month=${month}`, { cookie: mohsen });
+  assert.deepEqual(cal.body.byDay[plus(-1)].filter((x: { contractId: string }) => x.contractId === c.id).map((x: { amount: string; currency: string }) => [x.amount, x.currency]), [["60000.00", "USD"]]);
   assert.deepEqual([c.kind, c.currency, c.status, c.value, c.endingSoon], ["sale", "USD", "Active", "300000.00", false]);
   assert.equal(c.installments.length, 9);
   assert.deepEqual([c.installments[0].kind, c.installments[0].amount, c.installments[1].amount, c.installments[8].dueOn], ["down", "60000.00", "30000.00", addMonths(plus(-1), 24)]);
@@ -366,8 +382,8 @@ test("client 29/11 · sale in dollars: down payment + 8 quarterly installments; 
   assert.deepEqual(paid.body.installments[0].payments.map((p: { amount: string; rate: string; amountEgp: string }) => [p.amount, p.rate, p.amountEgp]), [["1000.00", "48.75", "48750.00"]]);
   const audit = await prisma.auditLog.findFirst({ where: { entity: "InstallmentPayment", action: "create", after: { path: ["installmentId"], equals: down } } });
   assert.equal((audit!.after as { amountEgp: string }).amountEgp, "48750.00");
-  const report = await call(`/contracts/collections?month=${today.slice(0, 7)}`, { cookie: ashraf });
-  const item = report.body.items.find((x: { contractId: string }) => x.contractId === c.id);
+  const collected = await call(`/contracts/collections?month=${today.slice(0, 7)}`, { cookie: ashraf });
+  const item = collected.body.items.find((x: { contractId: string }) => x.contractId === c.id);
   assert.deepEqual([item.amount, item.currency, item.amountEgp], ["1000.00", "USD", "48750.00"]);
 
   // a pound contract has no rate

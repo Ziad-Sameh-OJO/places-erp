@@ -43,7 +43,7 @@
     "next": "Next",
     "noRequests": "No contract requests"
   },
-  "aging": { "title": "Debt aging", "d30": "0–30 days", "d60": "31–60 days", "d90": "61–90 days", "over90": "90+ days" },
+  "aging": { "title": "Debt aging", "d30": "0–30 days", "d60": "31–60 days", "d90": "61–90 days", "over90": "90+ days", "usd": "Dollar contracts (not in the pounds)" },
   "calendar": {
     "title": "Installments and renewals calendar",
     "sub": "Installments on their due dates, and each contract's end",

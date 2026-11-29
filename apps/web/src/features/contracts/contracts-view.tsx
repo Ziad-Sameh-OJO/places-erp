@@ -43,7 +43,7 @@ export function ContractsView() {
         <span className="spacer" />
         {uploader && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("newContract")}</button>}
       </div>
-      {tab === "list" ? <List aging={s.data?.aging} onOpen={setOpen} /> : tab === "requests" ? <List key="requests" status="Requested" onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
+      {tab === "list" ? <List aging={s.data?.aging} usdAging={s.data?.usd?.aging} onOpen={setOpen} /> : tab === "requests" ? <List key="requests" status="Requested" onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
       {uploader && <Fab onClick={() => setForm(true)} label={t("newContract")} />}
       {open && <ContractDrawer id={open} onClose={() => setOpen(null)} />}
       {form && <ContractForm onClose={() => setForm(false)} onSaved={(id) => { setForm(false); setOpen(id); }} />}
@@ -58,8 +58,9 @@ function Kpis({ s }: { s: ContractSummary }) {
     <div className="kpis">
       <KpiTile label={t("active")} value={num(s.active)} sub={t("activeSub")} icon="file" />
       <KpiTile label={t("endingSoon")} value={num(s.endingSoon)} sub={t("endingSoonSub")} icon="clock" tone="warn" />
-      {fields.shows("late") && <KpiTile label={t("late")} value={num(s.late.count)} sub={money(s.late.amount)} icon="alert" tone="bad" />}
-      {fields.shows("paid") && <KpiTile label={t("paid")} value={money(s.paid)} sub={t("paidSub")} icon="wallet" tone="ok" />}
+      {/* client 29/11: the dollar contracts' money beside the pounds, never added to them */}
+      {fields.shows("late") && <KpiTile label={t("late")} value={num(s.late.count)} sub={`${money(s.late.amount)}${plusUsd(s.usd?.late)}`} icon="alert" tone="bad" />}
+      {fields.shows("paid") && <KpiTile label={t("paid")} value={money(s.paid)} sub={s.usd && Number(s.usd.paid) > 0 ? moneyIn(s.usd.paid, "USD") : t("paidSub")} icon="wallet" tone="ok" />}
     </div>
   );
 }
@@ -80,7 +81,7 @@ function Renewals({ s, onOpen }: { s: ContractSummary; onOpen: (id: string) => v
 }
 
 /** The contracts, or (`status` "Requested") the «طلبات العقود» queue Operations works from (client 29/11). */
-function List({ aging, onOpen, status }: { aging?: ContractSummary["aging"] | undefined; onOpen: (id: string) => void; status?: string }) {
+function List({ aging, usdAging, onOpen, status }: { aging?: ContractSummary["aging"] | undefined; usdAging?: ContractSummary["aging"] | undefined; onOpen: (id: string) => void; status?: string }) {
   const t = useTranslations("contracts");
   const [q, setQ] = useState("");
   const [ending, setEnding] = useState(false);
@@ -113,31 +114,45 @@ function List({ aging, onOpen, status }: { aging?: ContractSummary["aging"] | un
             <div className="row"><button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("list.prev")}</button><span className="hint">{t("list.pageOf", { page: String(page), pages: String(Math.ceil(list.data.total / list.data.pageSize)) })}</span><button className="btn ghost sm" disabled={page * list.data.pageSize >= list.data.total} onClick={() => setPage(page + 1)}>{t("list.next")}</button></div>
           )}
         </div>
-        {aging && shown("aging") && <Aging aging={aging} />}
+        {aging && shown("aging") && <Aging aging={aging} usd={usdAging} />}
       </div>
     </>
   );
 }
 
-/** «أعمار المديونيات (Aging)»: what's owed on late installments, 0–30 / 31–60 / 61–90 / +90 days (M-11 6.1). */
-function Aging({ aging }: { aging: ContractSummary["aging"] }) {
+/**
+ * «أعمار المديونيات (Aging)»: what's owed on late installments, 0–30 / 31–60 / 61–90 / +90 days (M-11 6.1). The dollar
+ * contracts' (client 29/11) are their own bars, never added to the pounds.
+ */
+function Aging({ aging, usd }: { aging: ContractSummary["aging"]; usd?: ContractSummary["aging"] | undefined }) {
+  const t = useTranslations("contracts.aging");
+  return (
+    <Card title={t("title")} icon="chart">
+      <AgingBars aging={aging} currency="EGP" />
+      {usd && usd.some((v) => Number(v) > 0) && <><p className="hint">{t("usd")}</p><AgingBars aging={usd} currency="USD" /></>}
+    </Card>
+  );
+}
+
+function AgingBars({ aging, currency }: { aging: ContractSummary["aging"]; currency: string }) {
   const t = useTranslations("contracts.aging");
   const max = Math.max(1, ...aging.map(Number));
   const rows: [string, string, string][] = [[t("d30"), aging[0], ""], [t("d60"), aging[1], "warn"], [t("d90"), aging[2], "bad"], [t("over90"), aging[3], "bad"]];
   return (
-    <Card title={t("title")} icon="chart">
-      <div className="hbars">
-        {rows.map(([label, v, tone]) => (
-          <div className="hb" key={label}>
-            <span className="hb-l">{label}</span>
-            <div className={`bar ${tone}`}><i style={{ width: `${(Number(v) / max) * 100}%` }} /></div>
-            <span className="hb-v">{money(v)}</span>
-          </div>
-        ))}
-      </div>
-    </Card>
+    <div className="hbars">
+      {rows.map(([label, v, tone]) => (
+        <div className="hb" key={label}>
+          <span className="hb-l">{label}</span>
+          <div className={`bar ${tone}`}><i style={{ width: `${(Number(v) / max) * 100}%` }} /></div>
+          <span className="hb-v">{moneyIn(v, currency)}</span>
+        </div>
+      ))}
+    </div>
   );
 }
+
+/** « + 1,200 دولار» after a pounds figure, when the dollar contracts have some. */
+const plusUsd = (v: string | undefined) => (v && Number(v) > 0 ? ` + ${moneyIn(v, "USD")}` : "");
 
 /** M-11 5.3: «Calendar للأقساط والتجديدات» — the month's installments (by state) and contract ends. */
 function Calendar({ onOpen }: { onOpen: (id: string) => void }) {
@@ -157,11 +172,12 @@ function Collections({ onOpen }: { onOpen: (id: string) => void }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const t = useTranslations("contracts");
   const r = useCollections(month);
+  const s = useSummary(); // the dollar Aging
   const items = r.data?.items ?? [];
   const fields = useFields("contracts"); // M-09: the API leaves out what's hidden; its totals and the Aging go too
   return (
     <div className="cols wide">
-      <Card title={t("collections.title")} icon="wallet" sub={r.data && fields.shows("installments") && fields.shows("paid") ? t("collections.sub", { due: money(r.data.due), collected: money(r.data.collected) }) : ""}
+      <Card title={t("collections.title")} icon="wallet" sub={r.data && fields.shows("installments") && fields.shows("paid") ? t("collections.sub", { due: `${money(r.data.due)}${plusUsd(r.data.dueUsd)}`, collected: money(r.data.collected) }) : ""}
         extra={<input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("month")} style={{ width: "auto" }} />}>
         <Table head={[t("collections.paidOn"), t("list.contract"), t("fields.client"), t("fields.unit"), t("collections.dueOn"), t("fields.amount"), ""]} empty={r.isPending ? t("loading") : t("collections.empty")} onRow={(i) => onOpen(items[i]!.contractId)}
           rows={items.map((x) => [
@@ -170,7 +186,7 @@ function Collections({ onOpen }: { onOpen: (id: string) => void }) {
             <a key="r" className="btn ghost sm" href={`/api/v1/contracts/payments/${x.paymentId}/receipt`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Icon name="file" />{t("receipt", { no: x.receiptNo })}</a>,
           ])} />
       </Card>
-      {r.data && fields.shows("aging") && <Aging aging={r.data.aging} />}
+      {r.data && fields.shows("aging") && <Aging aging={r.data.aging} usd={s.data?.usd?.aging} />}
     </div>
   );
 }
@@ -194,8 +210,8 @@ function MonthGrid({ month, byDay, onOpen }: { month: string; byDay: ContractCal
               <span className="cal-d">{i + 1}</span>
               {items.slice(0, 3).map((x, j) => (
                 <button key={j} type="button" className={`cal-item ${x.kind === "end" ? "warn" : TONE[x.state!]}`} onClick={() => onOpen(x.contractId)}
-                  title={x.kind === "end" ? tc("endTitle", { code: x.code, client: x.client }) : tc("installmentTitle", { code: x.code, client: x.client, amount: money(x.amount) })}>
-                  {x.kind === "end" ? tc("end", { code: x.code }) : `${x.client.split(" ")[0]} · ${money(x.amount)}`}
+                  title={x.kind === "end" ? tc("endTitle", { code: x.code, client: x.client }) : tc("installmentTitle", { code: x.code, client: x.client, amount: moneyIn(x.amount, x.currency) })}>
+                  {x.kind === "end" ? tc("end", { code: x.code }) : `${x.client.split(" ")[0]} · ${moneyIn(x.amount, x.currency)}`}
                 </button>
               ))}
               {items.length > 3 && <small>+{items.length - 3}</small>}

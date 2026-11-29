@@ -118,7 +118,8 @@ export type RecordPayment = z.infer<typeof RecordPayment>;
 
 /** «تقرير التحصيل» for a month: what fell due, what was collected (by payment), and the Aging now. */
 export interface CollectionReport {
-  month: string; due: string; collected: string; aging: [string, string, string, string];
+  /** `due` in pounds, `dueUsd` the dollar contracts' (never added together, client 29/11); `collected` in pounds */
+  month: string; due: string; dueUsd: string; collected: string; aging: [string, string, string, string];
   /** `amount` in the contract's currency; `amountEgp` what came in, in pounds (a dollar payment at its rate) */
   items: Array<{ contractId: string; code: string; client: string; unitCode: string; dueOn: string; paidOn: string; amount: string; currency: ContractCurrency; amountEgp: string; receiptNo: string; paymentId: string }>;
 }
@@ -141,12 +142,14 @@ export interface ContractDetail extends ContractRow {
 /** The calendar (M-11 5.3): one month "YYYY-MM". */
 export const ContractMonth = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "الشهر لازم يبقى YYYY-MM") });
 export type ContractMonth = z.infer<typeof ContractMonth>;
-export interface CalendarItem { contractId: string; code: string; client: string; kind: "installment" | "end"; amount: string | null; state: InstallmentState | null }
+export interface CalendarItem { contractId: string; code: string; client: string; kind: "installment" | "end"; amount: string | null; currency: ContractCurrency; state: InstallmentState | null }
 export interface ContractCalendar { month: string; byDay: Record<string, CalendarItem[]> }
 /** The demo's tiles, the renewals card and the Aging card (M-11 5.1 · 6.1), in the caller's scope. */
 export interface ContractSummary {
   active: number; endingSoon: number; late: { count: number; amount: string }; paid: string;
   aging: [string, string, string, string]; renewals: ContractRow[];
+  /** the money above is in pounds; the dollar contracts' is here (client 29/11: never added to pounds), null when there's none */
+  usd: { late: string; paid: string; aging: [string, string, string, string] } | null;
 }
 /** «عقد جديد»: the caller's approved deals that have no contract yet. */
 export interface ContractForm { deals: Array<{ id: string; code: string; company: string; unitCode: string; type: string; space: number; location: string }> }

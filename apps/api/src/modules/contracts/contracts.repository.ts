@@ -55,10 +55,10 @@ export class ContractsRepository {
     return this.db.$transaction([
       this.db.installment.findMany({
         where: { dueOn: { gte: from, lte: to }, contract: scope },
-        select: { dueOn: true, amount: true, paid: true, contract: { select: { id: true, code: true, deal: { select: { company: true } } } } }, orderBy: { dueOn: "asc" },
+        select: { dueOn: true, amount: true, paid: true, contract: { select: { id: true, code: true, currency: true, deal: { select: { company: true } } } } }, orderBy: { dueOn: "asc" },
       }),
       // a sale has no end to renew (client 29/11): only rent ends are on the calendar
-      this.db.contract.findMany({ where: { AND: [scope, { kind: "rent", endsOn: { gte: from, lte: to } }] }, select: { id: true, code: true, endsOn: true, deal: { select: { company: true } } } }),
+      this.db.contract.findMany({ where: { AND: [scope, { kind: "rent", endsOn: { gte: from, lte: to } }] }, select: { id: true, code: true, endsOn: true, currency: true, deal: { select: { company: true } } } }),
     ]);
   }
 
@@ -123,7 +123,9 @@ export class ContractsRepository {
   collections(scope: Prisma.ContractWhereInput, from: Date, to: Date) {
     return this.db.$transaction([
       this.db.installmentPayment.findMany({ where: { paidOn: { gte: from, lte: to }, installment: { contract: scope } }, select: PAYMENT, orderBy: [{ paidOn: "asc" }, { createdAt: "asc" }] }),
-      this.db.installment.aggregate({ where: { dueOn: { gte: from, lte: to }, contract: scope }, _sum: { amount: true } }),
+      // pounds and dollars apart (client 29/11)
+      this.db.installment.aggregate({ where: { dueOn: { gte: from, lte: to }, contract: { AND: [scope, { currency: { not: "USD" } }] } }, _sum: { amount: true } }),
+      this.db.installment.aggregate({ where: { dueOn: { gte: from, lte: to }, contract: { AND: [scope, { currency: "USD" }] } }, _sum: { amount: true } }),
     ]);
   }
 

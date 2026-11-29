@@ -6,7 +6,7 @@ import type { AhmedDashboard, AhmedTeam, Compared, PacedBar } from "@places/cont
 import { DASH_PERIODS, fromDecimal, localDate, quarterOfDay, teamTone, toDecimal, type DashPeriod } from "@places/domain";
 import { Card, Chip, Empty, Icon } from "@/components/ui";
 import { PeriodPicker } from "@/components/period-picker";
-import { dateLocale, money, num, short, listSep } from "@/lib/format";
+import { dateLocale, money, moneyIn, num, short, listSep } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { ChannelDonut, Gauge, MoneyBars, TrendChart } from "./charts";
 import { Person, Tile } from "./dashboard-page";
@@ -246,9 +246,11 @@ function MoneyCard({ m }: { m: NonNullable<AhmedDashboard["money"]> }) {
         <div className="row"><span>{t("collected")}</span><span className="spacer" /><b>{money(m.collected || null)}</b></div>
         {due > 0 && <div className="bar"><i style={{ width: `${Math.min(100, (got / due) * 100)}%` }} /></div>}
         <small className="hint">{t("expected", { amount: money(m.due || null) })}</small>
+        {m.usd && <small className="hint">{t("expectedUsd", { amount: moneyIn(m.usd.due || null, "USD") })}</small>}
       </Link>
       {m.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
-      <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}</b></Link>
+      {/* client 29/11: the dollar installments beside the pounds, never added to them */}
+      <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && Number(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>
     </Card>
   );
 }

@@ -38,7 +38,9 @@ export function ContractDrawer({ id, onClose }: { id: string; onClose: () => voi
     ["value", t("fields.value"), m(c.value)],
     ...(Number(c.deposit) > 0 ? [["installments", t("drawer.deposit"), m(c.deposit)] as [string, string, React.ReactNode]] : []),
     // a request's increases are by year ranges (below); the single yearly % is the contracts uploaded before requests
-    ...(c.terms ? [] : [["escalation", t("drawer.escalation"), `${c.escalation}%`], ["nextYearValue", t("drawer.nextYear"), money(c.nextYearValue)]] as [string, string, React.ReactNode][]),
+    ...(c.terms ? [] : [["escalation", t("drawer.escalation"), `${c.escalation}%`]] as [string, string, React.ReactNode][]),
+    // «قيمة السنة الجاية»: a request's rent by its year ranges (client 29/11); a sale isn't renewed
+    ...(c.kind === "rent" ? [["nextYearValue", t("drawer.nextYear"), m(c.nextYearValue)]] as [string, string, React.ReactNode][] : []),
     ...(c.address ? [["address", t("request.address"), c.address] as [string, string, React.ReactNode]] : []),
     ...(c.space ? [["space", t("request.space"), `${c.space} m²`] as [string, string, React.ReactNode]] : []),
     ...(c.requestedBy ? [["requestedBy", t("drawer.requestedBy"), c.requestedBy] as [string, string, React.ReactNode]] : []),
