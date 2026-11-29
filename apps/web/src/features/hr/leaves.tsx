@@ -71,36 +71,39 @@ export function LeaveAskModal({ kind, onClose }: { kind?: "leave" | "outside"; o
   );
 }
 
-/** «الإجازات» (7.5 · 7.6, demo hr.js leaves()): the requests waiting for me, «مين إجازة النهارده» and the month's calendar. */
-export function Leaves() {
+/**
+ * «الإجازات» (7.5 · 7.6, demo hr.js leaves()): the requests waiting for me, «مين إجازة النهارده» and the month's calendar.
+ * `office`: on the Office Manager's «حسابي», only HR employees' own requests waiting for her (client 29/11).
+ */
+export function Leaves({ office = false }: { office?: boolean }) {
   const t = useTranslations("hr");
-  const list = useQuery({ queryKey: ["hr", "leaves", "list"], queryFn: () => api.get<LeaveView[]>("/hr/leaves") });
+  const list = useQuery({ queryKey: ["hr", "leaves", office ? "office" : "list"], queryFn: () => api.get<LeaveView[]>(office ? "/hr/leaves/office" : "/hr/leaves") });
   const [month, setMonth] = useState(today().slice(0, 7));
-  const cal = useQuery({ queryKey: ["hr", "leaves", "cal", month], queryFn: () => api.get<LeaveCalendarView>(`/hr/leaves/calendar?month=${month}`) });
+  const cal = useQuery({ queryKey: ["hr", "leaves", "cal", month], queryFn: () => api.get<LeaveCalendarView>(`/hr/leaves/calendar?month=${month}`), enabled: !office });
   const [reject, setReject] = useState<LeaveView | null>(null);
   const run = useAction();
   const refresh = useRefresh();
-  if (!list.data) return <Empty text={t("common.loading")} icon="clock" />;
+  if (!list.data) return office ? null : <Empty text={t("common.loading")} icon="clock" />;
   const approve = (l: LeaveView) => run(async () => { await api.post(`/hr/leaves/${l.id}/approve`); await refresh(); }, l.canDecide === "tl" ? t("common.approvedToHr") : t("leaves.recordedOk"));
   const openDoc = (l: LeaveView) => run(async () => { window.open((await api.get<{ url: string }>(`/hr/leaves/${l.id}/document`)).url, "_blank", "noopener"); });
   const mine = list.data.filter((l) => l.canDecide), rest = list.data.filter((l) => !l.canDecide);
-  const row = (l: LeaveView) => [<b key="n">{l.name}</b>, serverText(l.type), range(l), l.days, <span key="r">{l.reason ?? "—"}{l.hasDocument && <button type="button" className="btn ghost sm" onClick={() => void openDoc(l)}><Icon name="download" />{t("leaves.doc")}</button>}</span>,
+  const row = (l: LeaveView) => [<b key="n">{l.name}</b>, serverText(l.type), range(l), l.days, <span key="r">{l.reason ?? "—"}{l.hasDocument && !office && <button type="button" className="btn ghost sm" onClick={() => void openDoc(l)}><Icon name="download" />{t("leaves.doc")}</button>}</span>,
     <span key="s"><Chip tone={TONE[l.status]}>{serverText(l.statusLabel)}</Chip>{l.rejectReason && <span className="sub">{t("leaves.rejectedBecause", { reason: l.rejectReason })}</span>}</span>,
-    l.canDecide ? <span key="a" className="row"><button className="btn sm" onClick={() => void approve(l)}>{l.canDecide === "tl" ? t("common.approve") : t("leaves.record")}</button>{l.canDecide === "tl" && <button className="btn ghost sm" onClick={() => setReject(l)}>{t("common.reject")}</button>}</span> : ""];
+    l.canDecide ? <span key="a" className="row"><button className="btn sm" onClick={() => void approve(l)}>{l.canDecide === "hr" ? t("leaves.record") : t("common.approve")}</button>{l.canDecide !== "hr" && <button className="btn ghost sm" onClick={() => setReject(l)}>{t("common.reject")}</button>}</span> : ""];
   const head = [t("common.employee"), t("common.type"), t("leaves.duration"), t("leaves.daysShort"), t("common.reason"), t("common.status"), ""];
   return (
     <>
       {mine.length > 0 && <Card title={t("leaves.awaiting")} icon="calendar" className="attn" extra={<Chip tone="warn">{mine.length}</Chip>} sub={t("leaves.awaitingSub")}>
         <Table head={head} rows={mine.map(row)} /></Card>}
-      <ExcusesCard />
-      <div className="cols wide">
+      <ExcusesCard office={office} />
+      {!office && <div className="cols wide">
         <Card title={t("leaves.requests")} icon="list"><Table head={head} empty={t("leaves.noRequests")} rows={rest.map(row)} /></Card>
         <Card title={t("leaves.offToday")} icon="users">
           <div className="row">{cal.data?.today.length ? cal.data.today.map((x) => <Chip key={x.employeeId} tone="warn">{t("leaves.offUntil", { name: x.name, type: serverText(x.type), to: x.to })}</Chip>) : <span className="hint">{t("leaves.nobody")}</span>}</div>
           <div className="row"><input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("common.month")} /></div>
           {cal.data && <MonthGrid month={month} byDay={cal.data.byDay} />}
         </Card>
-      </div>
+      </div>}
       {reject && (
         <Modal title={t("leaves.rejectTitle")} onClose={() => setReject(null)}>
           <form className="grid" onSubmit={onFormSubmit(async (f) => run(async () => { await api.post(`/hr/leaves/${reject.id}/reject`, { reason: f.get("reason") }); await refresh(); setReject(null); }, t("leaves.rejectedOk")))}>

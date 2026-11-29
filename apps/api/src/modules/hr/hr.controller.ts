@@ -163,20 +163,29 @@ export class HrController {
     return this.leaves.list(me);
   }
 
+  /** The Office Manager: HR employees' own requests waiting for her (client 29/11); empty for anyone else. */
+  @Get("leaves/office")
+  @SignedIn()
+  officeLeaves(@Me() me: CurrentUser) {
+    return this.leaves.officeList(me);
+  }
+
   @Get("leaves/:id/document")
   @Requires("hr", "view")
   leaveDocument(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.leaves.documentUrl(me, id);
   }
 
+  /** Decided by whose turn it is (the service's `canDecide`): the assigned TL, HR, or — for an HR employee's own request — the
+   *  Office Manager, who has no `hr` permission (client 29/11). The service refuses everyone else (403). */
   @Post("leaves/:id/approve")
-  @Requires("hr", "approve")
+  @SignedIn()
   approve(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.leaves.approve(me, id, this.run);
   }
 
   @Post("leaves/:id/reject")
-  @Requires("hr", "approve")
+  @SignedIn()
   reject(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(LeaveReject)) body: { reason: string }) {
     return this.leaves.reject(me, id, body.reason, this.run);
   }
@@ -319,14 +328,22 @@ export class HrController {
     return this.excuses.list(me);
   }
 
+  @Get("excuses/office")
+  @SignedIn()
+  officeExcuses(@Me() me: CurrentUser) {
+    return this.excuses.officeList(me);
+  }
+
+  /** Decided by whose turn it is (the service's `canDecide`): the assigned TL, HR, or — for an HR employee's own request — the
+   *  Office Manager, who has no `hr` permission (client 29/11). The service refuses everyone else (403). */
   @Post("excuses/:id/approve")
-  @Requires("hr", "approve")
+  @SignedIn()
   approveExcuse(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.excuses.approve(me, id, this.run);
   }
 
   @Post("excuses/:id/reject")
-  @Requires("hr", "approve")
+  @SignedIn()
   rejectExcuse(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(LeaveReject)) body: { reason: string }) {
     return this.excuses.reject(me, id, body.reason, this.run);
   }

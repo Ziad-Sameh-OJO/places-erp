@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { type Prisma, type PrismaClient, onLeave } from "@places/db";
 import type { BalancesQuery, LeaveAsk, LeaveBalance, LeaveBalancesView, LeaveCalendarView, LeaveStatusKey, LeaveView, MyLeaves } from "@places/contracts";
-import { afterReturn, daysWithin, isOutsideRequest, leaveDays, leaveProblem, localDate, OUTSIDE_REQUESTS } from "@places/domain";
+import { afterReturn, daysWithin, decisionTurn, HR_REQUESTS_APPROVER, isOutsideRequest, leaveDays, leaveProblem, localDate, OUTSIDE_REQUESTS } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -16,8 +16,10 @@ const STATUS: Record<LeaveStatusKey, string> = { PENDING_TL: "مستني الـ 
 const COUNTED: LeaveStatusKey[] = ["APPROVED_BY_TL", "CLOSED_BY_HR"];
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const ROW = { include: { employee: { select: { id: true, name: true, userId: true, department: true } } } } as const;
+const ROW = { include: { employee: { select: { id: true, name: true, userId: true, department: true, user: { select: { roles: { select: { role: { select: { key: true } } } } } } } } } } as const;
 type Row = Prisma.LeaveRequestGetPayload<typeof ROW>;
+/** The owner is an HR employee: her own requests go to the Office Manager (client 29/11). */
+const ownerIsHr = (r: Row) => r.employee.user.roles.some((x) => x.role.key === "hr");
 /** Serialises one person's requests: the balance is read and spent under this lock. */
 const lock = (tx: Tx, employeeId: string) => tx.$queryRaw`SELECT id FROM hr."Employee" WHERE id = ${employeeId} FOR UPDATE`;
 /** Moves the request only from the status it was read in: a second click (or a second person) at the same moment loses. */
@@ -63,8 +65,8 @@ export class LeavesService {
 
   private view(r: Row, me: CurrentUser | null): LeaveView {
     const st = r.status as LeaveStatusKey;
-    const hr = !!me && me.grants.scope === "all" && me.grants.can("hr", "approve");
-    const canDecide = !me ? null : st === "PENDING_TL" && (r.tlUserId === me.id || (!r.tlUserId && hr)) ? "tl" : st === "APPROVED_BY_TL" && hr ? "hr" : null;
+    const canDecide = !me ? null : decisionTurn({ stage: st === "PENDING_TL" ? "tl" : st === "APPROVED_BY_TL" ? "hr" : null, ownerUserId: r.employee.userId, ownerIsHr: ownerIsHr(r), tlUserId: r.tlUserId },
+      { id: me.id, hr: me.grants.scope === "all" && me.grants.can("hr", "approve"), officeManager: me.roles.includes(HR_REQUESTS_APPROVER) });
     return { id: r.id, employeeId: r.employeeId, name: r.employee.name, type: r.type, from: iso(r.fromDay), to: iso(r.toDay), days: r.days, reason: r.reason, status: st, statusLabel: STATUS[st],
       rejectReason: r.rejectReason, hasDocument: !!r.documentId, createdAt: r.createdAt.toISOString(), canDecide };
   }
@@ -98,13 +100,25 @@ export class LeavesService {
       await this.audit.record({ module: "hr", entity: "LeaveRequest", entityId: r.id, action: "create", userId: me.id, after: { type: a.type, from: a.from, to: a.to, days: r.days } }, tx);
       return r;
     });
-    await this.notifications.notify({ event: "hr.leave_request", link: "/hr", text: `طلب إجازة ${saved.type} من ${saved.employee.name} · ${saved.days} يوم (${iso(saved.fromDay)} ← ${iso(saved.toDay)})`,
-      ...(saved.tlUserId ? { userIds: [saved.tlUserId] } : { userIds: await this.hrUsers() }) });
+    const office = ownerIsHr(saved); // client 29/11: an HR employee's own request goes to the Office Manager («حسابي»)
+    await this.notifications.notify({ event: "hr.leave_request", link: office ? "/profile" : "/hr", text: `طلب إجازة ${saved.type} من ${saved.employee.name} · ${saved.days} يوم (${iso(saved.fromDay)} ← ${iso(saved.toDay)})`,
+      userIds: office ? await this.usersWithRole(HR_REQUESTS_APPROVER) : saved.tlUserId ? [saved.tlUserId] : await this.hrUsers() });
     return this.view(saved, me);
   }
 
-  private async hrUsers() {
-    return (await this.db.user.findMany({ where: { status: "ACTIVE", roles: { some: { role: { key: "hr" } } } }, select: { id: true } })).map((u) => u.id);
+  private hrUsers() {
+    return this.usersWithRole("hr");
+  }
+
+  private async usersWithRole(key: string) {
+    return (await this.db.user.findMany({ where: { status: "ACTIVE", roles: { some: { role: { key } } } }, select: { id: true } })).map((u) => u.id);
+  }
+
+  /** The Office Manager's list: HR employees' own requests waiting for her (client 29/11); empty for anyone else. */
+  async officeList(me: CurrentUser): Promise<LeaveView[]> {
+    if (!me.roles.includes(HR_REQUESTS_APPROVER)) return [];
+    const rows = await this.db.leaveRequest.findMany({ where: { status: "PENDING_TL", employee: { user: { roles: { some: { role: { key: "hr" } } } } } }, ...ROW, orderBy: { createdAt: "desc" }, take: 200 });
+    return rows.map((r) => this.view(r, me));
   }
 
   /** The requests in scope: a TL sees his team's and the ones waiting for him; HR (scope all) sees everyone's. */
@@ -138,11 +152,13 @@ export class LeavesService {
       const e = await tx.employee.findUniqueOrThrow({ where: { id: r.employeeId }, select: { id: true, leaveBalance: true } });
       const bal = (await this.balances(e, iso(r.fromDay).slice(0, 4), tx, { except: r.id })).find((b) => b.type === r.type);
       if (bal && !isOutsideRequest(r.type) && r.days > bal.left) throw new BadRequestException(`رصيد ${r.type} فاضل فيه ${bal.left} يوم بس والطلب ${r.days} يوم`);
-      const data: Prisma.LeaveRequestUpdateInput = turn === "tl" ? { status: "APPROVED_BY_TL", tlDecidedAt: new Date(), ...(r.tlUserId ? {} : { tlUserId: me.id }) } : { status: "CLOSED_BY_HR", hrUserId: me.id, closedAt: new Date() };
+      // the Office Manager decides an HR employee's request in one step: she is both deciders (client 29/11)
+      const data: Prisma.LeaveRequestUpdateInput = turn === "tl" ? { status: "APPROVED_BY_TL", tlDecidedAt: new Date(), ...(r.tlUserId ? {} : { tlUserId: me.id }) }
+        : { status: "CLOSED_BY_HR", hrUserId: me.id, closedAt: new Date(), ...(turn === "office" ? { tlUserId: me.id, tlDecidedAt: new Date() } : {}) };
       await claim(tx, id, r.status);
       const out = await tx.leaveRequest.update({ where: { id }, data, ...ROW });
       // 7.3: outside work / an excused absence HR confirmed → those days without a deduction, even if the fingerprint says otherwise
-      if (turn === "hr" && isOutsideRequest(r.type)) await tx.attendanceDay.updateMany({ where: { employeeId: r.employeeId, day: { gte: r.fromDay, lte: r.toDay } }, data: { kind: "OUTSIDE_APPROVED", deduction: 0 } });
+      if (turn !== "tl" && isOutsideRequest(r.type)) await tx.attendanceDay.updateMany({ where: { employeeId: r.employeeId, day: { gte: r.fromDay, lte: r.toDay } }, data: { kind: "OUTSIDE_APPROVED", deduction: 0 } });
       await this.audit.record({ module: "hr", entity: "LeaveRequest", entityId: id, action: turn === "tl" ? "approve" : "close", userId: me.id, before: { status: r.status }, after: { status: out.status } }, tx);
       return out;
     });
@@ -156,7 +172,8 @@ export class LeavesService {
     const r = await run(async (tx) => {
       const r = await tx.leaveRequest.findUnique({ where: { id }, ...ROW });
       if (!r) throw new NotFoundException("الطلب مش موجود");
-      if (this.view(r, me).canDecide !== "tl") throw new ForbiddenException("الطلب ده مش مستنيك");
+      const turn = this.view(r, me).canDecide;
+      if (turn !== "tl" && turn !== "office") throw new ForbiddenException("الطلب ده مش مستنيك");
       await claim(tx, id, r.status);
       const out = await tx.leaveRequest.update({ where: { id }, data: { status: "REJECTED", rejectReason: reason, tlDecidedAt: new Date() }, ...ROW });
       await this.audit.record({ module: "hr", entity: "LeaveRequest", entityId: id, action: "reject", userId: me.id, before: { status: r.status }, after: { status: "REJECTED", reason } }, tx);

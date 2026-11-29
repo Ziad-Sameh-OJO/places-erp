@@ -40,10 +40,13 @@ function hideCard(w: Who, v: KpiCardView): KpiCardView {
 /** «2026-11»: the Cairo month the «الشهر» view reads. */
 const thisMonth = () => localDate(new Date()).slice(0, 7);
 
-/** `noScore` / `noPlan` / `fixedMoney` / `fixedPlan`: the person's M-09 field rules on the card (`noMoney` covers them too). */
-export interface Who { me: CurrentUser; watcher: boolean; edit: boolean; approve: boolean; all: boolean; noMoney: boolean; noSalary: boolean; noScore: boolean; noPlan: boolean; fixedMoney: boolean; fixedPlan: boolean }
+/** `noScore` / `noPlan` / `fixedMoney` / `fixedPlan`: the person's M-09 field rules on the card (`noMoney` covers them too).
+ *  `sheetMoney`: the quarter's PDF sheet (11.7) keeps its rule from before client 29/11 (everyone but the watcher) — open question. */
+export interface Who { me: CurrentUser; watcher: boolean; edit: boolean; approve: boolean; all: boolean; noMoney: boolean; sheetMoney: boolean; noSalary: boolean; noScore: boolean; noPlan: boolean; fixedMoney: boolean; fixedPlan: boolean }
 type Quarter = { id: string; status: string; sheetsAt?: Date | null; sheetsById?: string | null };
 
+/** Money settings are written only by whoever sees money: the Super Admin (client 29/11), unless M-09 locks it. */
+const moneyLocked = (w: Who) => w.fixedMoney || w.noMoney;
 const piasters = (d: Prisma.Decimal | null) => (d == null ? 0 : fromDecimal(d.toFixed(2)));
 const num = (d: Prisma.Decimal | null) => (d == null ? null : Number(d));
 /** where each band starts: what the page's scale draws (the percentages of money stay out) */
@@ -81,9 +84,12 @@ export class KpisService {
   async who(me: CurrentUser): Promise<Who> {
     const watcher = (await this.watchers()).includes(me.id);
     const edit = me.grants.can("kpis", "edit"), approve = me.grants.can("kpis", "approve");
-    // M-09 field permissions only hide more: a hidden «money» is the watcher's view of it (11.14), everywhere money goes
+    // client 29/11 «نسب بس … محدش يشوف فلوس»: on the KPI screens only percentages, for everyone. The Super Admin is the
+    // one exception: someone has to set each card's pay (PATCH /kpis/cards/:id/pay), the bands and the sheet's awards.
+    // M-09 field permissions only hide more (a hidden «money» hides it from the Super Admin too).
     const hidden = me.fields.hidden("kpis"), fixed = me.fields.fixed("kpis");
-    return { me, watcher, edit, approve, all: edit || approve || watcher, noMoney: (watcher && !edit && !approve) || hidden.has("money"),
+    return { me, watcher, edit, approve, all: edit || approve || watcher, noMoney: !me.roles.includes("admin") || hidden.has("money"),
+      sheetMoney: !(watcher && !edit && !approve) && !hidden.has("money"),
       // HR's «salary» field rule (M-09) hides it here too, as on the quarterly sheet (sheetHidden)
       noSalary: me.fields.hidden("hr").has("salary"),
       noScore: hidden.has("score"), noPlan: hidden.has("plan"), fixedMoney: fixed.has("money"), fixedPlan: fixed.has("plan") };
@@ -261,7 +267,7 @@ export class KpisService {
           canDeliver: open && mine && it.method === "report" && !it.report && it.deliveries.length < (it.required ?? 0),
         };
       }),
-      can: { manage, approve: open && follower && !c.approvedAt, plan: open && follower && !w.fixedPlan, pay: open && w.edit && !w.fixedMoney, admin: open && (w.edit || w.watcher), sheet: this.canSheet(w, q) },
+      can: { manage, approve: open && follower && !c.approvedAt, plan: open && follower && !w.fixedPlan, pay: open && w.edit && !w.fixedMoney && !w.noMoney, admin: open && (w.edit || w.watcher), sheet: this.canSheet(w, q) },
       options: manage ? { people: people.map((p) => ({ id: p.id, userId: p.userId, name: p.name })), roles } : null,
     });
   }
@@ -416,7 +422,7 @@ export class KpisService {
   /** 11.4: salary or quarter bonus, monthly or per quarter, and the bonus (null = one month's salary). Money: «kpis: edit». */
   async setPay(me: CurrentUser, id: string, input: KpiPayInput) {
     const w = await this.who(me);
-    if (w.fixedMoney) throw new ForbiddenException(NO_MONEY); // M-09: read only or hidden for this person
+    if (w.fixedMoney || w.noMoney) throw new ForbiddenException(NO_MONEY); // M-09 read only / hidden, or not the Super Admin (client 29/11)
     const { c } = await this.openCard(w, id);
     await this.db.$transaction(async (tx) => {
       await tx.kpiCard.update({ where: { id }, data: { payBase: input.base, payPeriod: input.period, payAmount: input.amount } });
@@ -431,7 +437,7 @@ export class KpisService {
 
   /** 11.4: one set of bands for everyone. */
   async setBands(me: CurrentUser, input: KpiBandsInput) {
-    if ((await this.who(me)).fixedMoney) throw new ForbiddenException(NO_MONEY);
+    if (moneyLocked(await this.who(me))) throw new ForbiddenException(NO_MONEY);
     const data = { top: input.top, full: input.full, partial: input.partial, low: input.low, rewardPct: input.rewardPercent, cutPct: input.cutPercent };
     await this.db.$transaction(async (tx) => {
       const before = await this.repo.bands(tx);
@@ -450,7 +456,7 @@ export class KpisService {
 
   /** 11.18 «الخانات اللي في الورقة»: applies to every sheet made from now on. */
   async setSheetFields(me: CurrentUser, fields: SheetField[]) {
-    if ((await this.who(me)).fixedMoney) throw new ForbiddenException(NO_MONEY);
+    if (moneyLocked(await this.who(me))) throw new ForbiddenException(NO_MONEY);
     const sheetFields = SHEET_FIELD_KEYS.filter((k) => fields.includes(k));
     await this.db.$transaction(async (tx) => {
       const before = (await this.repo.bands(tx)).sheetFields;
@@ -461,7 +467,7 @@ export class KpisService {
 
   /** 11.18 «الجوايز»: «لو حقق X% من التارجت ← جايزة». */
   async addBonus(me: CurrentUser, input: KpiBonusInput) {
-    if ((await this.who(me)).fixedMoney) throw new ForbiddenException(NO_MONEY);
+    if (moneyLocked(await this.who(me))) throw new ForbiddenException(NO_MONEY);
     return this.db.$transaction(async (tx) => {
       const r = await tx.kpiBonusRule.create({ data: { minPct: input.minPct, amount: input.amount } });
       await this.audit.record({ module: MODULE, entity: "KpiBonusRule", entityId: r.id, action: "create", userId: me.id,
@@ -471,7 +477,7 @@ export class KpisService {
   }
 
   async removeBonus(me: CurrentUser, id: string) {
-    if ((await this.who(me)).fixedMoney) throw new ForbiddenException(NO_MONEY);
+    if (moneyLocked(await this.who(me))) throw new ForbiddenException(NO_MONEY);
     await this.db.$transaction(async (tx) => {
       const r = await tx.kpiBonusRule.findUnique({ where: { id } });
       if (!r) throw new NotFoundException("الجايزة دي مش موجودة");
@@ -635,7 +641,7 @@ export class KpisService {
 
   /** 11.7: the sheet of a closed quarter, before the Office Manager's approval only for the KPI admins. */
   private canSheet(w: Who, q: Quarter) {
-    return q.status === "closed" && !w.noMoney && !w.noScore && !w.noPlan && (!!q.sheetsAt || w.approve || w.edit);
+    return q.status === "closed" && w.sheetMoney && !w.noScore && !w.noPlan && (!!q.sheetsAt || w.approve || w.edit);
   }
 
   /**

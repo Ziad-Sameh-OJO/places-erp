@@ -114,7 +114,7 @@ export interface LeaveView {
   id: string; employeeId: string; name: string; type: string; from: string; to: string; days: number; reason: string | null;
   status: LeaveStatusKey; statusLabel: string; rejectReason: string | null; hasDocument: boolean; createdAt: string;
   /** what the person looking can do now */
-  canDecide: "tl" | "hr" | null;
+  canDecide: "tl" | "hr" | "office" | null;
 }
 export interface LeaveBalance { type: string; total: number; used: number; left: number }
 export interface MyLeaves { items: LeaveView[]; balances: LeaveBalance[]; types: { name: string; afterReturn: boolean }[] }
@@ -173,5 +173,5 @@ export type ExcuseAsk = z.infer<typeof ExcuseAsk>;
 export type ExcuseStatus = "pending_tl" | "approved_tl" | "confirmed" | "rejected" | "refused";
 export interface ExcuseView {
   id: string; employeeId: string; name: string; day: string; reason: string; number: number; status: ExcuseStatus; statusLabel: string;
-  cost: string; rejectReason: string | null; ticket: string | null; canDecide: "tl" | "hr" | null;
+  cost: string; rejectReason: string | null; ticket: string | null; canDecide: "tl" | "hr" | "office" | null;
 }

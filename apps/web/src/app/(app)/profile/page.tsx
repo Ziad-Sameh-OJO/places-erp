@@ -7,7 +7,7 @@ import { serverText } from "@/lib/server-text";
 import { day, dayTime } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Card, Chip, Field, onFormSubmit, useAction } from "@/components/ui";
-import { MyLeavesCard } from "@/features/hr/leaves";
+import { Leaves, MyLeavesCard } from "@/features/hr/leaves";
 import { MyExcusesCard } from "@/features/hr/excuses";
 import { PushCard } from "@/features/notifications/push";
 
@@ -54,6 +54,7 @@ export default function ProfilePage() {
       </Card>
       <MyLeavesCard />
       <MyExcusesCard />
+      <Leaves office />
     </div>
   );
 }

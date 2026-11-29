@@ -56,14 +56,12 @@ test("L10 · «سلّم» twice at once: one hand-in, the item stays at 100%", a
 });
 
 test("S13 · HR's hidden salary isn't on the card, nor the reward or deduction that gives it away", async () => {
-  const cards = (await call("/kpis/board?scope=all", { cookie: hidden })).body as { cards: { id: string }[]; seesMoney: boolean };
-  assert.equal(cards.seesMoney, true);
+  // client 29/11: only the Super Admin sees KPI money, so a «kpis: edit» role gets none of it at all
+  const cards = (await call("/kpis/board?scope=all", { cookie: hidden })).body as { cards: { id: string; money: string | null }[]; seesMoney: boolean };
+  assert.equal(cards.seesMoney, false);
+  assert.ok(cards.cards.every((c) => c.money === null));
   const id = cards.cards[0]!.id;
-  const row = await prisma.kpiCard.findUniqueOrThrow({ where: { id }, select: { payBase: true, payAmount: true } });
-  const onSalary = row.payBase === "salary" || row.payAmount == null;
-  const mine = (await call(`/kpis/cards/${id}`, { cookie: hidden })).body as { pay: { salary: string | null; delta: string | null } };
-  assert.equal(mine.pay.salary, null);
-  assert.equal(mine.pay.delta === null, onSalary);
+  assert.equal((await call(`/kpis/cards/${id}`, { cookie: hidden })).body.pay, null);
   const theirs = (await call(`/kpis/cards/${id}`, { cookie: admin })).body as { pay: { salary: string | null; delta: string | null } };
   assert.notEqual(theirs.pay.salary, null);
   assert.notEqual(theirs.pay.delta, null);
