@@ -179,6 +179,10 @@
     "downPayment": "Down payment",
     "count": "Number of installments",
     "everyMonths": "Pay every (months)"
+,
+    "payment": "Payment",
+    "cashShort": "Cash",
+    "installments": "Installments"
   },
   "party": {
     "company": "Company name",
