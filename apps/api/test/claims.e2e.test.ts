@@ -98,7 +98,7 @@ test("9.17 the whole claim: requested → issued → client approved → e-invoi
   assert.equal((await call(`/claims/${id}/client-approved`, { method: "POST", cookie: admin })).status, 404); // not the one who asked
   assert.equal((await call(`/claims/${id}/client-approved`, { method: "POST", cookie: sales })).status, 204);
   assert.equal((await call(`/claims/${id}/einvoice`, { method: "POST", cookie: sales, body: { no: "EG-1", date: "2026-11-01" } })).status, 403);
-  assert.equal((await call(`/claims/${id}/einvoice`, { method: "POST", cookie: acc, body: { no: "EG-2026-001245", date: "2026-11-01" } })).status, 204);
+  assert.equal((await call(`/claims/${id}/einvoice`, { method: "POST", cookie: acc, body: { no: "EG-2026-001245", date: "2026-11-01" } })).status, 200);
   assert.equal((await call(`/claims/${id}/ask-receipt`, { method: "POST", cookie: sales })).status, 204);
   assert.equal((await pdf(`/claims/${id}/pdf?doc=receipt`, sales)).status, 400); // not collected yet
 
@@ -126,6 +126,27 @@ test("9.17 the whole claim: requested → issued → client approved → e-invoi
   // the admin (finance view) sees it; the steps were audited
   assert.ok((await call("/claims?status=all", { cookie: admin })).body.items.some((x: { id: string }) => x.id === id));
   assert.equal(await prisma.auditLog.count({ where: { entity: "Claim", entityId: id } }), 6);
+});
+
+test("9.17 an e-invoice number already on another claim is saved with a warning, not refused (client 29/11 «نحذر بس»)", async () => {
+  const claim = { company: `${P} شركة مكررة`, unit: "U-7", unitInfo: "Mivida · مبنى A1", amount: "5000", side: "client", kind: "عمولة بيع", entityId: "places" };
+  const invoice = `EG-${START.getTime()}`;
+  const ids: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const c = await call("/claims", { method: "POST", cookie: sales, body: claim });
+    assert.equal(c.status, 201);
+    ids.push(c.body.id);
+    assert.equal((await call(`/claims/${c.body.id}/issue`, { method: "POST", cookie: acc })).status, 204);
+  }
+  const first = await call(`/claims/${ids[0]}/einvoice`, { method: "POST", cookie: acc, body: { no: invoice, date: "2026-11-01" } });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.warning, undefined);
+  const firstNo = (await prisma.claim.findUniqueOrThrow({ where: { id: ids[0]! } })).no;
+  const second = await call(`/claims/${ids[1]}/einvoice`, { method: "POST", cookie: acc, body: { no: invoice, date: "2026-11-01" } });
+  assert.equal(second.status, 200);
+  assert.equal(second.body.warning, `رقم الفاتورة ده متسجّل قبل كده على المطالبة CL-${firstNo}`);
+  assert.equal((await prisma.claim.findUniqueOrThrow({ where: { id: ids[1]! } })).einvoiceNo, invoice); // saved anyway
+  assert.equal((await call(`/claims/${ids[1]}/einvoice`, { method: "POST", cookie: sales, body: { no: invoice, date: "2026-11-01" } })).status, 403);
 });
 
 test("9.17 two different claims collected at the same moment: both go through with two receipt numbers (no 500)", async () => {

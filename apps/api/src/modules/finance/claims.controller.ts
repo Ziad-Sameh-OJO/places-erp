@@ -47,7 +47,7 @@ export class ClaimsController {
   @Post(":id/ask-receipt") @Requires("deals", "create") @HttpCode(204)
   askReceipt(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.claims.askReceipt(me, id, this.run); }
 
-  @Post(":id/einvoice") @Requires("finance", "edit") @HttpCode(204)
+  @Post(":id/einvoice") @Requires("finance", "edit") @HttpCode(200)
   einvoice(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(ClaimEinvoice)) b: ClaimEinvoice) { return this.claims.einvoice(me, id, b, this.run); }
 
   @Post(":id/collect") @Requires("finance", "create") @HttpCode(204)

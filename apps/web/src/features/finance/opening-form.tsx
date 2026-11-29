@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AccountNode } from "@places/contracts";
-import { DateInput, Field, Modal, Note, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Field, Modal, Note, onFormSubmit, useAction, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
 import { flatten, SYSTEM_CODES, useRefreshFinance } from "./use-finance";
@@ -13,13 +13,19 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/C
 export function OpeningForm({ roots, onClose }: { roots: AccountNode[]; onClose: () => void }) {
   const t = useTranslations("finance");
   const run = useAction();
+  const toast = useToast();
   const refresh = useRefreshFinance();
   const [busy, setBusy] = useState(false);
   const leaves = flatten(roots).filter(({ leaf, node }) => leaf && !SYSTEM_CODES.has(node.code) && !node.code.startsWith("4") && !node.code.startsWith("5"));
   const submit = onFormSubmit(async (d) => {
     const lines = leaves.map(({ node }) => ({ accountId: node.id, amount: String(d.get(node.id) ?? "").trim() })).filter((l) => l.amount && Number(l.amount) > 0);
     setBusy(true);
-    await run(async () => { await api.post("/finance/opening", { date: d.get("date"), lines }); await refresh(); onClose(); }, t("opening.saved"));
+    // client 29/11 «علي دفعات»: every save is one more batch; an account opened before comes back as a warning
+    await run(async () => {
+      const r = await api.post<{ warning?: string }>("/finance/opening", { date: d.get("date"), lines });
+      await refresh(); onClose();
+      toast(r.warning ?? t("opening.saved"));
+    });
     setBusy(false);
   });
   return (
