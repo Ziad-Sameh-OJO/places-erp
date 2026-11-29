@@ -4,10 +4,11 @@ import { PRISMA } from "../../core/database/database.module";
 
 export const COLUMN = { id: true, name: true, type: true } as const;
 export const ROW = { id: true, cells: true } as const;
-/** The Company Profile's versions are File rows on this one record (client 29/11: one file, newest wins). */
-export const PROFILE = { entity: "SheetProfile", entityId: "company" } as const;
+/** The Company Profile's and the Availability's versions are File rows on one record each, keyed by SHEET_FILES
+ * (client 29/11: one file, newest wins). */
+export const PROFILE = { entity: "SheetProfile" } as const;
 
-/** «شيتس»: data access only. */
+/** «Seats»: data access only. */
 @Injectable()
 export class SheetsRepository {
   constructor(@Inject(PRISMA) readonly db: PrismaClient) {}
@@ -47,7 +48,7 @@ export class SheetsRepository {
     return tx.file.count({ where: { entity: "SheetFolder", entityId: folderId } });
   }
   profileVersions() {
-    return this.db.file.count({ where: { ...PROFILE, status: "READY" } });
+    return this.db.file.count({ where: { ...PROFILE, entityId: "company", status: "READY" } });
   }
 
   /** Names by access.User id (who uploaded). */

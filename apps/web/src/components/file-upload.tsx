@@ -28,7 +28,7 @@ export function put(t: UploadTicket, file: Blob, onProgress: (pct: number) => vo
  * Pick → preview → progress bar → done. The file goes straight to storage with a short link from the API, which checks
  * the type and size before (here and on the server) and after the upload.
  */
-/** `sheets`: «شيتس» (client 29/11) takes PDF, Word or an image in one picker (purpose "sheets"); `kind` is then the icon. */
+/** `sheets`: «Seats» (client 29/11) takes PDF, Word or an image in one picker (purpose "sheets"); `kind` is then the icon. */
 export function FileUpload({ kind, label, onUploaded, sheets }: { kind: FileKind; label?: string; onUploaded?: (f: StoredFile) => void; sheets?: boolean }) {
   const kinds: FileKind[] = sheets ? ["pdf", "word", "image"] : [kind];
   const toast = useToast();

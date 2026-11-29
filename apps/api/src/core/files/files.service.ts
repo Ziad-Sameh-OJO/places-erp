@@ -23,7 +23,7 @@ const finalKey = (id: string, ext: string, at: Date) => `${at.getUTCFullYear()}/
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "image/vnd.dwg": "dwg", "image/vnd.dxf": "dxf", "video/mp4": "mp4", "video/quicktime": "mov", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx" };
 /** «المستندات»: a Word file only ever belongs to a document template or a document issued from one. */
 const WORD = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-/** «شيتس» (client 29/11): a folder's files and the Company Profile are PDF, Word or images, nothing else. */
+/** «Seats» (client 29/11): a folder's files and the Company Profile are PDF, Word or images, nothing else. */
 const SHEETS = ["SheetFolder", "SheetProfile"];
 const SHEET_MIMES = [...FILE_KINDS.pdf.mimes, ...WORD, ...FILE_KINDS.image.mimes];
 /** 4.21 · videos only ever belong to a Content plan post. */

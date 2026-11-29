@@ -1899,7 +1899,7 @@ model OfficeBoyShift {
   @@schema("ops")
 }
 
-/// «شيتس · الحسابات» (client 29/11): a column of the accountant's free grid, which he names and types himself.
+/// «Seats · الحسابات» (client 29/11): a column of the accountant's free grid, which he names and types himself.
 model SheetColumn {
   id          String   @id @default(cuid())
   name        String
@@ -1924,7 +1924,7 @@ model SheetRow {
   @@schema("ops")
 }
 
-/// «شيتس · الفولدرز» (client 29/11): one level of folders; their files are File rows with entity "SheetFolder".
+/// «Seats · الفولدرز» (client 29/11): one level of folders; their files are File rows with entity "SheetFolder".
 model SheetFolder {
   id          String   @id @default(cuid())
   name        String

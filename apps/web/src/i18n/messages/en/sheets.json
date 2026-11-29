@@ -10,7 +10,11 @@
     "noRows": "No rows",
     "columnName": "Column name",
     "columnType": "Type",
-    "types": { "text": "Text", "number": "Number", "date": "Date" },
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date"
+    },
     "columnTitle": "Column «{name}»",
     "columnTools": "Settings of column {name}",
     "saveName": "Save name",
@@ -54,13 +58,19 @@
   },
   "profile": {
     "loading": "Loading…",
-    "title": "Company profile",
-    "sub": "One company file · everyone sees and downloads it",
     "none": "Not uploaded yet",
     "updated": "Last updated {day} · {by}",
     "download": "Download",
     "upload": "Upload a new version",
     "uploaded": "The new version is up",
-    "previous": "{n} earlier versions kept"
+    "previous": "{n} earlier versions kept",
+    "profile": {
+      "title": "Company profile",
+      "sub": "One company file · everyone sees and downloads it"
+    },
+    "availability": {
+      "title": "Availability",
+      "sub": "The available units file · everyone sees and downloads it"
+    }
   }
 }

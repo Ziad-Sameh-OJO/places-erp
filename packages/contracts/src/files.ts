@@ -28,7 +28,7 @@ export const UploadRequest = z.object({
   size: z.number({ invalid_type_error: "حجم الملف ناقص" }).int().positive("الملف فاضي"),
   /** 2.35 · the only place a DWG / DXF may go */
   folder: z.literal("layout").optional(),
-  /** what it's for: "post" also allows a video (4.21); "profile" a PDF up to 80 MB (M-04 Company Profile); "sheets" a Word file too («شيتس», client 29/11) */
+  /** what it's for: "post" also allows a video (4.21); "profile" a PDF up to 80 MB (M-04 Company Profile); "sheets" a Word file too («Seats», client 29/11) */
   purpose: z.enum(["post", "profile", "template", "sheets"]).optional(),
 }).superRefine((f, ctx) => {
   const kind = fileKind(f.mime);

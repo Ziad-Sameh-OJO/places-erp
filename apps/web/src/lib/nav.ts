@@ -24,7 +24,7 @@ export const NAV: Record<NavKey, { code: string; icon: IconName; section: NavSec
   tasks: { code: "Tasks", icon: "check", section: "ops" },
   marketing: { code: "M-04", icon: "megaphone", section: "ops" },
   finance: { code: "M-07", icon: "wallet", section: "admin" },
-  sheets: { code: "Sheets", icon: "list", section: "admin" }, // «شيتس» (client 29/11): on its own; each part opens from the matrix (sheets_*)
+  sheets: { code: "Seats", icon: "list", section: "admin" }, // «Seats» (client 29/11): on its own; each part opens from the matrix (sheets_*)
   procurement: { code: "M-08", icon: "cart", section: "admin" },
   hr: { code: "M-05", icon: "id", section: "admin" },
   reports: { code: "M-12", icon: "chart", section: "admin" },
