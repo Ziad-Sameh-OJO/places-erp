@@ -18,6 +18,7 @@ import { AccessModule } from "./modules/access/access.module";
 import { HandoverModule } from "./modules/access/handover.module";
 import { SettingsModule } from "./modules/settings/settings.module";
 import { PapersModule } from "./modules/papers/papers.module";
+import { SheetsModule } from "./modules/sheets/sheets.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
 import { FinanceModule } from "./modules/finance/finance.module";
 import { ProcurementModule } from "./modules/procurement/procurement.module";
@@ -41,7 +42,7 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module";
     // rate limits protect production; locally they'd only get in the way of the e2e tests
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }], skipIf: () => process.env.NODE_ENV !== "production" }),
     DatabaseModule, MailModule, AuthModule, AuthzModule, AuditModule, BusinessTimeModule, NotificationsModule, FilesModule, DocumentsModule,
-    AccessModule, HandoverModule, SettingsModule, LeadsModule, InventoryModule, FinanceModule, ProcurementModule, HrModule, TicketsModule, KpisModule, MarketingModule, DealsModule, ContractsModule, ClientsModule, ImportsModule, SearchModule, DashboardModule, PapersModule,
+    AccessModule, HandoverModule, SettingsModule, LeadsModule, InventoryModule, FinanceModule, ProcurementModule, HrModule, TicketsModule, KpisModule, MarketingModule, DealsModule, ContractsModule, ClientsModule, ImportsModule, SearchModule, DashboardModule, PapersModule, SheetsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

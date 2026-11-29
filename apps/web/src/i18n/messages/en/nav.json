@@ -120,6 +120,11 @@
       "label": "Documents",
       "short": "Documents",
       "sub": "Contracts, receipts, mandates · pick one, fill it in, download it"
+    },
+    "sheets": {
+      "label": "Sheets",
+      "short": "Sheets",
+      "sub": "Accounts, folders and the company profile"
     }
   }
 }

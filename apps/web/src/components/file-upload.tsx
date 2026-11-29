@@ -28,7 +28,9 @@ export function put(t: UploadTicket, file: Blob, onProgress: (pct: number) => vo
  * Pick → preview → progress bar → done. The file goes straight to storage with a short link from the API, which checks
  * the type and size before (here and on the server) and after the upload.
  */
-export function FileUpload({ kind, label, onUploaded }: { kind: FileKind; label?: string; onUploaded?: (f: StoredFile) => void }) {
+/** `sheets`: «شيتس» (client 29/11) takes PDF, Word or an image in one picker (purpose "sheets"); `kind` is then the icon. */
+export function FileUpload({ kind, label, onUploaded, sheets }: { kind: FileKind; label?: string; onUploaded?: (f: StoredFile) => void; sheets?: boolean }) {
+  const kinds: FileKind[] = sheets ? ["pdf", "word", "image"] : [kind];
   const toast = useToast();
   const t = useTranslations("ui.upload");
   const [preview, setPreview] = useState<string | null>(null);
@@ -40,13 +42,13 @@ export function FileUpload({ kind, label, onUploaded }: { kind: FileKind; label?
     if (!file) return;
     // a Word file is only ever a document template («المستندات»)
     const mime = uploadMime(file.name, file.type); // a .docx some phones give no type
-    const req = { name: file.name, mime, size: file.size, ...(kind === "word" ? { purpose: "template" as const } : {}) };
+    const req = { name: file.name, mime, size: file.size, ...(sheets ? { purpose: "sheets" as const } : kind === "word" ? { purpose: "template" as const } : {}) };
     const check = UploadRequest.safeParse(req);
-    if (!check.success || !(FILE_KINDS[kind].mimes as readonly string[]).includes(mime)) {
-      return toast(check.success ? t(kind === "image" ? "needImage" : kind === "word" ? "needWord" : "needPdf") : check.error.issues[0]!.message, "bad");
+    if (!check.success || !kinds.some((k) => (FILE_KINDS[k].mimes as readonly string[]).includes(mime))) {
+      return toast(check.success ? t(sheets ? "needSheet" : kind === "image" ? "needImage" : kind === "word" ? "needWord" : "needPdf") : check.error.issues[0]!.message, "bad");
     }
     setDone(null);
-    setPreview(kind === "image" ? URL.createObjectURL(file) : null);
+    setPreview(kind === "image" && !sheets ? URL.createObjectURL(file) : null);
     setPct(0);
     try {
       const t = await api.post<UploadTicket>("/files/uploads", req);
@@ -65,7 +67,7 @@ export function FileUpload({ kind, label, onUploaded }: { kind: FileKind; label?
     <div className="upload">
       <label className="btn ghost">
         <Icon name={kind === "image" ? "camera" : "file"} />{label ?? (kind === "image" ? t("image") : kind === "word" ? t("word") : t("pdf"))}
-        <input type="file" hidden accept={[...FILE_KINDS[kind].mimes, ...(kind === "word" ? [".docx"] : [])].join(",")} disabled={pct !== null} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
+        <input type="file" hidden accept={[...kinds.flatMap((k) => FILE_KINDS[k].mimes), ...(kinds.includes("word") ? [".docx"] : [])].join(",")} disabled={pct !== null} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       <span className="hint">{t("max", { max: serverText(FILE_KINDS[kind].max) })}</span>
       {preview && <img src={preview} alt="" style={{ display: "block", maxWidth: 220, maxHeight: 160, borderRadius: 10, marginTop: 10, objectFit: "cover" }} />}

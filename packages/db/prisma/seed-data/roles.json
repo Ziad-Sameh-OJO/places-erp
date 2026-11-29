@@ -165,6 +165,23 @@
         "delete",
         "import",
         "export"
+      ],
+      "sheets_accounts": [
+        "view",
+        "create",
+        "edit",
+        "delete",
+        "export"
+      ],
+      "sheets_folders": [
+        "view",
+        "create",
+        "edit",
+        "delete"
+      ],
+      "sheets_profile": [
+        "view",
+        "edit"
       ]
     }
   },
@@ -226,6 +243,23 @@
         "delete",
         "import",
         "export"
+      ],
+      "sheets_accounts": [
+        "view",
+        "create",
+        "edit",
+        "delete",
+        "export"
+      ],
+      "sheets_folders": [
+        "view",
+        "create",
+        "edit",
+        "delete"
+      ],
+      "sheets_profile": [
+        "view",
+        "edit"
       ]
     }
   },
@@ -290,6 +324,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -347,6 +384,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -383,6 +423,9 @@
         "view"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -423,6 +466,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -447,6 +493,9 @@
         "edit"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -486,6 +535,9 @@
         "view"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -537,6 +589,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -570,6 +625,9 @@
         "edit"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -616,6 +674,10 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view",
+        "edit"
       ]
     }
   },
@@ -639,6 +701,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -661,6 +726,9 @@
         "edit"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -701,6 +769,9 @@
         "create"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -753,6 +824,16 @@
       ],
       "clients": [
         "view"
+      ],
+      "sheets_accounts": [
+        "view",
+        "create",
+        "edit",
+        "delete",
+        "export"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -776,6 +857,9 @@
         "edit"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }
@@ -803,6 +887,9 @@
       ],
       "kpis": [
         "view"
+      ],
+      "sheets_profile": [
+        "view"
       ]
     }
   },
@@ -823,6 +910,9 @@
         "view"
       ],
       "kpis": [
+        "view"
+      ],
+      "sheets_profile": [
         "view"
       ]
     }

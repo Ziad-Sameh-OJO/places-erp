@@ -1,0 +1,266 @@
+"use client";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
+import { SHEET_COLUMN_TYPES, nextSort, sortOrder, type SortDir } from "@places/domain";
+import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction } from "@/components/ui";
+import { FileUpload } from "@/components/file-upload";
+import { api } from "@/lib/api";
+import { amount, day, fullDay } from "@/lib/format";
+import { useMe } from "@/lib/me";
+
+const GRID = ["sheets", "accounts"], FOLDERS = ["sheets", "folders"], PROFILE = ["sheets", "profile"];
+const download = async (path: string) => { const { url } = await api.get<{ url: string }>(path); window.location.href = url; };
+const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/**
+ * «شيتس» (client 29/11): on its own, tied to nothing else. The accounts grid on top, the folders under it, the Company
+ * Profile last — each only for whoever has its part in the matrix (the API checks every call).
+ */
+export function SheetsPage() {
+  const { can } = useMe();
+  return (
+    <>
+      {can("sheets_accounts") && <AccountsCard />}
+      {can("sheets_folders") && <FoldersCard />}
+      {can("sheets_profile") && <ProfileCard />}
+    </>
+  );
+}
+
+// ── «الحسابات»: a free grid, like Excel (client 29/11) ──
+
+const shown = (c: SheetColumnView, v: string | undefined) => (!v ? "" : c.type === "number" ? amount(v) : c.type === "date" ? fullDay(v) : v);
+
+function AccountsCard() {
+  const t = useTranslations("sheets.accounts");
+  const { can } = useMe();
+  const qc = useQueryClient();
+  const run = useAction();
+  const q = useQuery({ queryKey: GRID, queryFn: () => api.get<SheetGrid>("/sheets/accounts") });
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<{ col: string; dir: SortDir } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [tools, setTools] = useState<SheetColumnView | null>(null);
+  const [editing, setEditing] = useState<{ row: string; col: string } | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: GRID });
+  const edits = can("sheets_accounts", "edit"), removes = can("sheets_accounts", "delete");
+  const cols = q.data?.columns ?? [];
+  const needle = search.trim().toLowerCase();
+  const rows = (q.data?.rows ?? []).filter((r) => !needle || cols.some((c) => shown(c, r.cells[c.id]).toLowerCase().includes(needle) || (r.cells[c.id] ?? "").includes(needle)));
+  const sortCol = cols.find((c) => c.id === sort?.col);
+  // raw values sort right: numbers by value, ISO dates and text in order (domain sortOrder)
+  const order = sortCol && sort ? sortOrder(rows.map((r) => r.cells[sortCol.id] ?? ""), sort.dir, new Date()).map((i) => rows[i]!) : rows;
+  const addRow = () => void run(async () => { await api.post("/sheets/accounts/rows"); await refresh(); }, t("added"));
+  const removeRow = (r: SheetRowView) => confirm(t("confirmRow")) && void run(async () => { await api.del(`/sheets/accounts/rows/${r.id}`); await refresh(); }, t("deleted"));
+  const save = (r: SheetRowView, c: SheetColumnView, value: string) => {
+    setEditing(null);
+    if (value.trim() === (r.cells[c.id] ?? "")) return;
+    void run(async () => { await api.patch(`/sheets/accounts/rows/${r.id}`, { columnId: c.id, value }); await refresh(); });
+  };
+  return (
+    <Card title={t("title")} icon="list" sub={t("sub")} extra={
+      <div className="row">
+        {can("sheets_accounts", "create") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" />{t("newColumn")}</button>}
+        {can("sheets_accounts", "create") && cols.length > 0 && <button className="btn sm" onClick={addRow}><Icon name="plus" />{t("newRow")}</button>}
+        <ExportButton module="sheets_accounts" path="/sheets/accounts/export" filename="الحسابات.xlsx" />
+      </div>}>
+      {!q.data ? <Empty text={t("loading")} icon="clock" /> : !cols.length ? <Empty text={t("noColumns")} icon="list" /> : (
+        <>
+          <div className="row"><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></div>
+          <div className="tbl-wrap">
+            <table>
+              <thead><tr>
+                {cols.map((c) => (
+                  <SortTh key={c.id} label={c.name} dir={sort?.col === c.id ? sort.dir : null} onSort={() => setSort(nextSort(sort, c.id))} />
+                ))}
+                {removes && <th />}
+              </tr>
+              {(edits || removes) && <tr>
+                {cols.map((c) => <th key={c.id}><button className="link" onClick={() => setTools(c)} aria-label={t("columnTools", { name: c.name })}>⋯ {t(`types.${c.type}`)}</button></th>)}
+                {removes && <th />}
+              </tr>}
+              </thead>
+              <tbody>
+                {order.length ? order.map((r, i) => (
+                  <tr key={r.id}>
+                    {cols.map((c) => {
+                      const open = editing?.row === r.id && editing.col === c.id;
+                      return (
+                        <td key={c.id} className={edits ? "click" : ""} onClick={edits && !open ? () => setEditing({ row: r.id, col: c.id }) : undefined}>
+                          {open ? <CellInput column={c} value={r.cells[c.id] ?? ""} label={t("cell", { col: c.name, n: i + 1 })} onSave={(v) => save(r, c, v)} onCancel={() => setEditing(null)} />
+                            : shown(c, r.cells[c.id]) || "—"}
+                        </td>
+                      );
+                    })}
+                    {removes && <td><button className="icon-btn" onClick={() => removeRow(r)} aria-label={t("deleteRow")} title={t("deleteRow")}>✕</button></td>}
+                  </tr>
+                )) : <tr><td colSpan={cols.length + 1}><Empty text={t("noRows")} /></td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {adding && <NewColumn onClose={() => setAdding(false)} onSaved={refresh} />}
+      {tools && <ColumnTools column={tools} first={cols[0]?.id === tools.id} last={cols.at(-1)?.id === tools.id} onClose={() => setTools(null)} onSaved={refresh} />}
+    </Card>
+  );
+}
+
+/** A cell being typed in: by its column's type; Enter or leaving it saves, Escape drops the change. */
+function CellInput({ column, value, label, onSave, onCancel }: { column: SheetColumnView; value: string; label: string; onSave: (v: string) => void; onCancel: () => void }) {
+  const p = {
+    defaultValue: value, autoFocus: true, "aria-label": label,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => onSave(e.currentTarget.value),
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === "Enter") e.currentTarget.blur();
+      if (e.key === "Escape") onCancel();
+    },
+  };
+  if (column.type === "date") return <DateInput {...p} />;
+  return <input {...p} {...(column.type === "number" ? { inputMode: "decimal" as const, dir: "ltr" } : {})} />;
+}
+
+function NewColumn({ onClose, onSaved }: { onClose: () => void; onSaved: () => Promise<unknown> }) {
+  const t = useTranslations("sheets.accounts");
+  const run = useAction();
+  const add = (d: FormData) => void run(async () => {
+    await api.post("/sheets/accounts/columns", { name: String(d.get("name") ?? ""), type: String(d.get("type") ?? "text") });
+    await onSaved();
+    onClose();
+  }, t("added"));
+  return (
+    <Modal title={t("newColumn")} onClose={onClose}>
+      <form className="grid" onSubmit={onFormSubmit(add)}>
+        <Field label={t("columnName")} req><input name="name" required maxLength={60} /></Field>
+        <Field label={t("columnType")} req>
+          <select name="type" defaultValue="text">{SHEET_COLUMN_TYPES.map((x) => <option key={x} value={x}>{t(`types.${x}`)}</option>)}</select>
+        </Field>
+        <div className="row end wide"><button className="btn"><Icon name="plus" />{t("newColumn")}</button></div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Rename, move one step, or delete (after a confirm) a column. Its type stays: the cells were checked against it. */
+function ColumnTools({ column, first, last, onClose, onSaved }: { column: SheetColumnView; first: boolean; last: boolean; onClose: () => void; onSaved: () => Promise<unknown> }) {
+  const t = useTranslations("sheets.accounts");
+  const { can } = useMe();
+  const run = useAction();
+  const rename = (d: FormData) => void run(async () => { await api.patch(`/sheets/accounts/columns/${column.id}`, { name: String(d.get("name") ?? "") }); await onSaved(); onClose(); }, t("saved"));
+  const move = (by: -1 | 1) => void run(async () => { await api.post(`/sheets/accounts/columns/${column.id}/move`, { by }); await onSaved(); onClose(); });
+  const remove = () => confirm(t("confirmColumn", { name: column.name })) && void run(async () => { await api.del(`/sheets/accounts/columns/${column.id}`); await onSaved(); onClose(); }, t("deleted"));
+  return (
+    <Modal title={t("columnTitle", { name: column.name })} onClose={onClose}>
+      {can("sheets_accounts", "edit") && (
+        <form className="grid" onSubmit={onFormSubmit(rename)}>
+          <Field label={t("columnName")} req wide><input name="name" required maxLength={60} defaultValue={column.name} /></Field>
+          <div className="row end wide">
+            {/* RTL: the first column is on the right, so «يمين» is a step back */}
+            {!first && <button type="button" className="btn ghost" onClick={() => move(-1)}>{t("moveRight")}</button>}
+            {!last && <button type="button" className="btn ghost" onClick={() => move(1)}>{t("moveLeft")}</button>}
+            <button className="btn">{t("saveName")}</button>
+          </div>
+        </form>
+      )}
+      {can("sheets_accounts", "delete") && <div className="row end"><button className="btn ghost" onClick={remove}><Icon name="x" />{t("deleteColumn")}</button></div>}
+    </Modal>
+  );
+}
+
+// ── «الفولدرز» ──
+
+function FoldersCard() {
+  const t = useTranslations("sheets.folders");
+  const { can } = useMe();
+  const qc = useQueryClient();
+  const run = useAction();
+  const q = useQuery({ queryKey: FOLDERS, queryFn: () => api.get<SheetFolderView[]>("/sheets/folders") });
+  const [open, setOpen] = useState<SheetFolderView | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const folders = q.data ?? [];
+  const add = (d: FormData) => void run(async () => {
+    await api.post("/sheets/folders", { name: String(d.get("name") ?? "") });
+    await qc.invalidateQueries({ queryKey: FOLDERS });
+    setFormKey((k) => k + 1);
+  }, t("created"));
+  return (
+    <Card title={t("title")} icon="folder" sub={t("sub")}>
+      <Table head={[t("name"), t("files")]} empty={q.isPending ? t("loading") : t("none")} onRow={(i) => setOpen(folders[i] ?? null)}
+        rows={folders.map((f) => [<span key="n"><Icon name="folder" /> {f.name}</span>, t("count", { n: f.files })])} />
+      {can("sheets_folders", "create") && (
+        <form key={formKey} className="row" onSubmit={onFormSubmit(add)}>
+          <input name="name" required maxLength={80} placeholder={t("name")} aria-label={t("name")} />
+          <button className="btn ghost sm"><Icon name="plus" />{t("new")}</button>
+        </form>
+      )}
+      {open && <FolderFiles folder={open} onClose={() => setOpen(null)} />}
+    </Card>
+  );
+}
+
+/** One folder: its files (download, delete), upload into it, rename it, delete it once it's empty. */
+function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: () => void }) {
+  const t = useTranslations("sheets.folders");
+  const { can } = useMe();
+  const qc = useQueryClient();
+  const run = useAction();
+  const key = [...FOLDERS, folder.id];
+  const q = useQuery({ queryKey: key, queryFn: () => api.get<SheetFileView[]>(`/sheets/folders/${folder.id}/files`) });
+  const files = q.data ?? [];
+  const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: FOLDERS, exact: true })]);
+  const base = `/sheets/folders/${folder.id}`;
+  const rename = (d: FormData) => void run(async () => { await api.patch(base, { name: String(d.get("name") ?? "") }); await refresh(); }, t("saved"));
+  const removeFolder = () => confirm(t("confirmFolder", { name: folder.name })) && void run(async () => { await api.del(base); await refresh(); onClose(); }, t("deleted"));
+  const removeFile = (f: SheetFileView) => confirm(t("confirmFile", { name: f.name })) && void run(async () => { await api.del(`${base}/files/${f.id}`); await refresh(); }, t("deleted"));
+  return (
+    <Modal title={folder.name} onClose={onClose}>
+      <Table head={[t("file"), t("size"), t("by"), t("at"), ""]} empty={q.isPending ? t("loading") : t("empty")}
+        rows={files.map((f) => [f.name, <span key="s" dir="ltr">{size(f.size)}</span>, f.by || "—", day(f.at),
+          <div key="a" className="row">
+            <button className="btn ghost sm" onClick={() => void run(() => download(`${base}/files/${f.id}`))}><Icon name="download" />{t("download")}</button>
+            {can("sheets_folders", "delete") && <button className="icon-btn" onClick={() => removeFile(f)} aria-label={t("deleteFile")} title={t("deleteFile")}>✕</button>}
+          </div>])} />
+      {can("sheets_folders", "create") && (
+        <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.post(`${base}/files`, { fileIds: [f.id] }); await refresh(); }, t("uploaded"))} />
+      )}
+      {can("sheets_folders", "edit") && (
+        <form className="row" onSubmit={onFormSubmit(rename)}>
+          <input name="name" required maxLength={80} defaultValue={folder.name} aria-label={t("name")} />
+          <button className="btn ghost sm">{t("rename")}</button>
+        </form>
+      )}
+      {can("sheets_folders", "delete") && (
+        <div className="row end">
+          <button className="btn ghost" disabled={files.length > 0} title={files.length ? t("emptyFirst") : undefined} onClick={removeFolder}><Icon name="x" />{t("deleteFolder")}</button>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ── «الكومباني بروفايل»: one file; marketing puts up a new version, everyone downloads it ──
+
+function ProfileCard() {
+  const t = useTranslations("sheets.profile");
+  const { can } = useMe();
+  const qc = useQueryClient();
+  const run = useAction();
+  const q = useQuery({ queryKey: PROFILE, queryFn: () => api.get<SheetProfileView>("/sheets/profile") });
+  const cur = q.data?.current;
+  return (
+    <Card title={t("title")} icon="file" sub={t("sub")}>
+      {!q.data ? <Empty text={t("loading")} icon="clock" /> : (
+        <div className="row">
+          <span className="who"><b>{q.data.label}</b>{cur ? <small>{cur.name} · {t("updated", { day: day(cur.at), by: cur.by || "—" })}</small> : <small>{t("none")}</small>}</span>
+          {cur && <button className="btn" onClick={() => void run(() => download("/sheets/profile/file"))}><Icon name="download" />{t("download")}</button>}
+        </div>
+      )}
+      {q.data && q.data.previous > 0 && <p className="hint">{t("previous", { n: q.data.previous })}</p>}
+      {can("sheets_profile", "edit") && (
+        <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.put("/sheets/profile", { fileId: f.id }); await qc.invalidateQueries({ queryKey: PROFILE }); }, t("uploaded"))} />
+      )}
+    </Card>
+  );
+}
