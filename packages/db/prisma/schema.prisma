@@ -1036,6 +1036,10 @@ model Unit {
   websiteAdAt       DateTime?   // 4.13 «Website Ads»: when marketing marked the ad posted on the website (null = No)
   websiteAdById     String?     // the user who marked it (the tooltip; the Audit Log has every switch)
   createdById       String?     // the user who entered it (Manar / Randa activity)
+  // client 29/11: a rented Rent side's end day and Manar's alarm day (6 months before by default); cleared when it reopens
+  rentedUntil       DateTime?   @db.Date
+  rentAlertOn       DateTime?   @db.Date
+  rentAlertSentAt   DateTime?   // the worker sent the alarm (once); changing the alarm day clears it
   deals             Deal[]
   locks             UnitLock[]
   photos            UnitPhoto[]

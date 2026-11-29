@@ -4,6 +4,7 @@
  */
 import type { Piasters } from "./money.ts";
 import type { Grants } from "./permissions.ts";
+import { addMonths } from "./contracts.ts";
 
 /** The unit sheets (M-03 3.1). Primary has the common columns only until the client sends its own. */
 export const UNIT_TYPES = ["Rent", "Resale", "Income", "Primary"] as const;
@@ -156,6 +157,39 @@ export const closeConfirmer = (type: UnitType): "inventory" | "resale" => (type 
 
 /** Q16: Manar confirms a rent close, Randa a resale / income one; the Super Admin can stand in for either. */
 export const confirmsClose = (roles: readonly string[], type: UnitType): boolean => roles.includes("admin") || roles.includes(closeConfirmer(type));
+
+/**
+ * Client 29/11 (M-03): a rented Rent unit carries the day it falls free («مؤجرة لحد»), and Manar gets an alarm before
+ * it — 6 months before by default, or as many months before as she sets («الألارم قبلها بـ 6 شهور»). Days are Cairo
+ * calendar days ("YYYY-MM-DD").
+ */
+export const RENT_ALERT_MONTHS = 6;
+export const RENT_ALERT_MAX_MONTHS = 24;
+/** The alarm day: the same day `months` earlier (31 Aug − 6 → 28/29 Feb). It moves with «مؤجرة لحد». */
+export const rentAlertDay = (until: string, months: number = RENT_ALERT_MONTHS): string => addMonths(until, -months);
+/** How many months before «مؤجرة لحد» the stored alarm day is (the edit form opens on it). */
+export const rentAlertMonths = (until: string, alertOn: string): number =>
+  (Number(until.slice(0, 4)) - Number(alertOn.slice(0, 4))) * 12 + Number(until.slice(5, 7)) - Number(alertOn.slice(5, 7));
+
+/** The Rent side of the unit is rented (its own type, or the second one, Q17). */
+export const rentRented = (u: UnitSides): boolean => {
+  const side = sideFor(u, "Rent");
+  return !!side && (side === "type" ? u.status : u.alsoStatus) === "rented";
+};
+
+/** The alarm is due: the Rent side is still rented, the alarm day has come, and it wasn't sent yet. */
+export const rentAlertDue = (u: UnitSides & { rentAlertOn: string | null; rentAlertSentAt: Date | null }, today: string): boolean =>
+  rentRented(u) && !!u.rentAlertOn && u.rentAlertOn <= today && !u.rentAlertSentAt;
+
+/**
+ * Why the dates can't be saved (Arabic, shown as is), or null: the end day is in the future, the alarm 1 to 24 whole
+ * months before it. An alarm day already past isn't refused: the next run sends it (client 29/11).
+ */
+export function rentDatesProblem(d: { rentedUntil: string; alertMonthsBefore: number }, today: string): string | null {
+  if (d.rentedUntil <= today) return "«مؤجرة لحد» لازم يبقى بعد النهارده";
+  if (!Number.isInteger(d.alertMonthsBefore) || d.alertMonthsBefore < 1 || d.alertMonthsBefore > RENT_ALERT_MAX_MONTHS) return "الألارم من شهر لـ 24 شهر قبلها";
+  return null;
+}
 
 /**
  * M-03 2.2 · 3.2: the unit's PDF and slide are made by the system from its sheet and photos, and go to the sales and

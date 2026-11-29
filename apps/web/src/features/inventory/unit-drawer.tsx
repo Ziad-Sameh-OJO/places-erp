@@ -5,6 +5,7 @@ import type { UnitDetail } from "@places/contracts";
 import { Drawer } from "@/components/blocks";
 import { Chip, Empty, Note, Tabs } from "@/components/ui";
 import { CloseRequests } from "./close-requests";
+import { RentStatus } from "./rent-dates";
 import { UnitFolder } from "./unit-photos";
 import { UnitLayoutFolder } from "./unit-layout";
 import { UnitPdfTab } from "./unit-pdf-tab";
@@ -56,6 +57,7 @@ export function UnitDrawer({ ids, id, insider, canConfirm, unit, error, onGo, on
       <Tabs value={tab} onChange={setTab} items={[["data", t("drawer.data")], ["pdf", "PDF & slide"], ...(tasksTab ? [tasksTab] : [])]} />
       {tab === "tasks" ? <UnitTasks u={u} /> : tab === "pdf" ? <UnitPdfTab u={u} canConfirm={canConfirm} /> : <>
       <CloseRequests unit={u} />
+      <RentStatus u={u} />
       {u.missing.length > 0 && <Note kind="warn"><b>{t("drawer.missingTitle", { count: u.missing.length })}</b> {u.missing.map(serverText).join(t("today.sep"))}{t("drawer.missingBody")}{" "}
         {onComplete && <button className="btn sm" onClick={onComplete}>{t("drawer.complete")}</button>}</Note>}
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

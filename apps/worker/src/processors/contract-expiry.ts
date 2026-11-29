@@ -22,7 +22,7 @@ export async function contractExpiryTick(now = new Date()): Promise<void> {
       const unit = await tx.unit.findUniqueOrThrow({ where: { id: c.deal.unitId }, select: { type: true, status: true, alsoType: true, alsoStatus: true } });
       const side = sideFor(unit, lock.type);
       await tx.unitLock.delete({ where: { id: lock.id } });
-      if (lock.status === "locked" && side) await tx.unit.update({ where: { id: c.deal.unitId }, data: side === "type" ? { status: "available" } : { alsoStatus: "available" } });
+      if (lock.status === "locked" && side) await tx.unit.update({ where: { id: c.deal.unitId }, data: { ...(side === "type" ? { status: "available" as const } : { alsoStatus: "available" as const }), ...(lock.type === "Rent" ? { rentedUntil: null, rentAlertOn: null, rentAlertSentAt: null } : {}) } }); // client 29/11: a reopened Rent side drops its «مؤجرة لحد»
       await tx.auditLog.create({ data: { module: "inventory", entity: "Unit", entityId: c.deal.unitId, action: "release", userId: null, before: { dealId: c.deal.id, type: lock.type, status: lock.status } } });
     });
   }
