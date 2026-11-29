@@ -209,7 +209,7 @@ test("5.5 · M-02 6.2: the approved deal locks its unit; Manar confirms and the 
   assert.equal(lock!.type, "Rent");
   assert.equal((await prisma.unitLock.count({ where: { unitId: unit2Id } })), 0); // the rejected deal locks nothing
   const manar = await session("manar.ahmed@places.com");
-  const ok = await call(`/inventory/units/${unitId}/locks/${dealId}/confirm`, { method: "POST", cookie: manar });
+  const ok = await call(`/inventory/units/${unitId}/locks/${dealId}/confirm`, { method: "POST", cookie: manar, body: { rentedUntil: "2099-05-12" } });
   assert.ok(ok.status < 300, JSON.stringify(ok.body));
   assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "rented");
   const units = await call(`/deals/units?q=${encodeURIComponent(`${C} مشروع`)}`, { cookie: mohsen });

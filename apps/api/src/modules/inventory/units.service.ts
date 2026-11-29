@@ -1,12 +1,13 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { UnitLockView } from "@places/contracts";
-import { type UnitSide, type UnitType, closeConfirmer, closedStatus, confirmsClose, sideFor, sideOpen } from "@places/domain";
+import type { ConfirmCloseInput, UnitLockView } from "@places/contracts";
+import { type UnitType, closeConfirmer, closedStatus, confirmsClose, sideFor, sideOpen } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { InventoryRepository } from "./inventory.repository";
+import { RENT_CLEARED, rentDays, sideStatus } from "./rent-days";
 
 type Tx = Prisma.TransactionClient;
 const NO_UNIT = "الوحدة مش موجودة";
@@ -71,7 +72,8 @@ export class UnitsService {
       const u = await t.unit.findUniqueOrThrow({ where: { id: unitId }, select: { type: true, status: true, alsoType: true, alsoStatus: true } });
       const side = sideFor(u, lock.type);
       await t.unitLock.delete({ where: { id: lock.id } });
-      if (lock.status === "locked" && side) await t.unit.update({ where: { id: unitId }, data: sideStatus(side, "available") });
+      // client 29/11: a Rent side open again has no «مؤجرة لحد» or alarm
+      if (lock.status === "locked" && side) await t.unit.update({ where: { id: unitId }, data: { ...sideStatus(side, "available"), ...(lock.type === "Rent" ? RENT_CLEARED : {}) } });
       await this.audit.record({ module: "inventory", entity: "Unit", entityId: unitId, action: "release", userId: by.userId, before: { dealId, type: lock.type, status: lock.status } }, t);
     };
     if (tx) await work(tx);
@@ -79,7 +81,7 @@ export class UnitsService {
   }
 
   /** Q16: Manar (Rent) or Randa (Resale / Income) confirms: that side is rented / sold, the other side stays open (Q17). */
-  async confirm(me: CurrentUser, unitId: string, dealId: string): Promise<void> {
+  async confirm(me: CurrentUser, unitId: string, dealId: string, dates: ConfirmCloseInput = {}): Promise<void> {
     await this.db.$transaction(async (tx) => {
       await this.repo.lockRow(unitId, tx);
       const lock = await this.repo.lockOf(unitId, dealId, tx);
@@ -92,9 +94,11 @@ export class UnitsService {
       // the type was edited off the unit since the deal: Manar / Randa put it back first (Q17: only they change it)
       if (!side || !sideOpen(u, side)) throw new BadRequestException(`${u.code} مش متاحة ${lock.type} دلوقتي`);
       const status = closedStatus(lock.type);
+      // client 29/11: Manar writes until when it's rented (Rent only); the alarm is 6 months before unless she sets it
+      const rent = lock.type === "Rent" ? rentDays(dates) : {};
       await tx.unitLock.update({ where: { id: lock.id }, data: { status: "locked", lockedAt: new Date(), lockedById: me.id } });
-      await tx.unit.update({ where: { id: unitId }, data: sideStatus(side, status) });
-      await this.audit.record({ module: "inventory", entity: "Unit", entityId: unitId, action: "close", userId: me.id, before: { [side === "type" ? "status" : "alsoStatus"]: "available" }, after: { dealId, type: lock.type, status } }, tx);
+      await tx.unit.update({ where: { id: unitId }, data: { ...sideStatus(side, status), ...rent } });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: unitId, action: "close", userId: me.id, before: { [side === "type" ? "status" : "alsoStatus"]: "available" }, after: { dealId, type: lock.type, status, ...rent } }, tx);
     });
   }
 
@@ -116,5 +120,3 @@ export class UnitsService {
     return held ? `الـ ${held.type} عليه Done Deal ${held.deal.code} · مينفعش يتشال من الوحدة` : null;
   }
 }
-
-const sideStatus = (side: UnitSide, status: "available" | "rented" | "sold") => (side === "type" ? { status } : { alsoStatus: status });

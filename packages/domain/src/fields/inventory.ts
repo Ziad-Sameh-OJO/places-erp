@@ -23,6 +23,7 @@ export const inventory: readonly FieldDef[] = [
   { key: "layout", label: "Layout" },
   { key: "comment", label: "Comment" },
   { key: "divisible", label: "Divisible (تنفع تتقسم)", covers: ["minSplit", "splitNote"] },
+  { key: "rentedUntil", label: "Rented until (مؤجرة لحد)", covers: ["rentAlertOn"] }, // client 29/11
   { key: "lastOwnerUpdateAt", label: "Last update", covers: ["lastUpdate", "stale"] },
   { key: "delivery", label: "Delivery date" },
   { key: "upfront", label: "Upfront rent" },

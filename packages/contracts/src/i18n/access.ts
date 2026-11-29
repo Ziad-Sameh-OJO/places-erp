@@ -81,6 +81,7 @@ export default [
   ["Contact (المالك)", "Contact (owner)"],
   ["Number (رقم المالك)", "Number (owner's)"],
   ["Divisible (تنفع تتقسم)", "Divisible"],
+  ["Rented until (مؤجرة لحد)", "Rented until"],
   ["الحقل ده مش موجود", "There's no such field"],
   ["«{label}» لازم يفضل ظاهر", "«{label}» must stay shown"],
   ["«{label}» إجباري في الإضافة: الدور ده بيضيف، فمينفعش يتخفى عنه", "«{label}» is required to add one, and this role adds: it can't be hidden from it"],

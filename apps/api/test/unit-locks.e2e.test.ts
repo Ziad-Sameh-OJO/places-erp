@@ -68,7 +68,9 @@ const unit = async (cookie: string) => {
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return r.body as { status: string; alsoType: string | null; alsoStatus: string | null; locks: Array<{ dealId: string; type: string; status: string; canConfirm: boolean; lockedAt: string | null }> };
 };
-const confirm = (cookie: string, dealId: string) => call(`/inventory/units/${unitId}/locks/${dealId}/confirm`, { method: "POST", cookie });
+// client 29/11: a Rent close carries «مؤجرة لحد» (the alarm 6 months before by default)
+const RENT = { rentedUntil: "2099-05-12" };
+const confirm = (cookie: string, dealId: string, body?: object) => call(`/inventory/units/${unitId}/locks/${dealId}/confirm`, { method: "POST", cookie, ...(body ? { body } : {}) });
 const status = (n: number) => (e: unknown) => (e as { getStatus?: () => number }).getStatus?.() === n;
 const codesIn = async (query: string) => ((await call(`/inventory/units?q=${encodeURIComponent(P)}${query}`, { cookie: manar })).body as { items: Array<{ code: string }> }).items.map((u) => u.code);
 
@@ -107,19 +109,26 @@ test("a second deal on the same side, a type the unit isn't, or an unknown unit 
 });
 
 test("only Manar confirms the Rent close (Q16): Randa 403, sales 403; then the Rent side is Rented, Resale still open (Q17)", async () => {
-  assert.equal((await confirm(randa, deals.rent)).status, 403);
-  assert.equal((await confirm(sales, deals.rent)).status, 403);
-  assert.equal((await confirm(manar, deals.rent)).status, 204);
+  assert.equal((await confirm(randa, deals.rent, RENT)).status, 403);
+  assert.equal((await confirm(sales, deals.rent, RENT)).status, 403);
+  // client 29/11: Manar writes until when it's rented, in the future
+  const noDay = await confirm(manar, deals.rent);
+  assert.equal(noDay.status, 400);
+  assert.match(JSON.stringify(noDay.body), /مؤجرة لحد/);
+  assert.equal((await confirm(manar, deals.rent, { rentedUntil: "2020-01-01" })).status, 400, "a past day");
+  assert.equal((await confirm(manar, deals.rent, RENT)).status, 204);
   const u = await unit(manar);
   assert.equal(u.status, "rented");
+  const dates = u as unknown as { rentedUntil: string; rentAlertOn: string; alertMonthsBefore: number };
+  assert.deepEqual([dates.rentedUntil, dates.rentAlertOn, dates.alertMonthsBefore], ["2099-05-12", "2098-11-12", 6]);
   assert.equal(u.alsoStatus, "available");
   assert.ok(u.locks[0]!.lockedAt);
-  assert.equal((await confirm(manar, deals.rent)).status, 400, "confirmed once");
+  assert.equal((await confirm(manar, deals.rent, RENT)).status, 400, "confirmed once");
   assert.ok((await codesIn("&view=closed")).includes(code), "on the rented / sold sheet");
   assert.ok((await codesIn("&type=Resale")).includes(code), "still offered as Resale");
   assert.ok(!(await codesIn("&type=Rent")).includes(code), "no longer offered as Rent");
   const audit = await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "close" } });
-  assert.deepEqual(audit?.after, { dealId: deals.rent, type: "Rent", status: "rented" });
+  assert.deepEqual(audit?.after, { dealId: deals.rent, type: "Rent", status: "rented", rentedUntil: "2099-05-12T00:00:00.000Z", rentAlertOn: "2098-11-12T00:00:00.000Z", rentAlertSentAt: null });
   // a closed side takes no new deal
   await assert.rejects(units.lock(unitId, deals.rent2, { type: "Rent", userId: manarId }), status(400));
 });
