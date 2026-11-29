@@ -33,6 +33,14 @@ export type CancelReason = (typeof CANCEL_REASONS)[number];
 export const needsCancelReason = (stage: string): boolean => stage === "Cancellation";
 
 /**
+ * Client 29/11 («تعتبر انها القاهرة الجديدة»): a lead that comes in with no area (bulk entry, an old-leads sheet with the
+ * cell blank) is a New Cairo lead.
+ */
+export const DEFAULT_LEAD_AREA = "القاهرة الجديدة";
+/** The lead's area as typed, or New Cairo when it's blank. */
+export const leadAreaOrDefault = (area: string | null | undefined): string => area?.trim() || DEFAULT_LEAD_AREA;
+
+/**
  * The Kanban's lanes: the pickable stages in their order, then a lane of a stage no longer picked only while leads
  * are still in it (so none disappears); nothing can be dropped there.
  */

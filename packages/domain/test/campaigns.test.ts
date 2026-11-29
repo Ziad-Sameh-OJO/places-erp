@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { campaignBudget, campaignDays, spentInPeriod, channelTree, costPer, costPerLead, countByReason, dealsByLeadArrival, type DealOfLead, isCampaignLive, lastSalesAct, leadsByPost, pageNameProblem, qualificationRate } from "../src/campaigns.ts";
+import { campaignBudget, campaignDays, spentInPeriod, channelTree, costPer, costPerLead, costPerLeadCount, countByReason, dealsByLeadArrival, type DealOfLead, isCampaignLive, lastSalesAct, leadsByPost, pageNameProblem, qualificationRate } from "../src/campaigns.ts";
 import { fromDecimal, toDecimal } from "../src/money.ts";
 
 test("M-04 3.2: qualification rate = Qualified ÷ Total × 100 (campaign «X» 120 leads, 30 Qualified → 25%)", () => {
@@ -12,6 +12,16 @@ test("M-04 3.2: qualification rate = Qualified ÷ Total × 100 (campaign «X» 1
 test("cost of one lead: 20,000 spent on 120 leads → 166.67; no leads → none", () => {
   assert.equal(toDecimal(costPerLead(fromDecimal("20000"), 120)!), "166.67");
   assert.equal(costPerLead(fromDecimal("5000"), 0), null);
+});
+
+test("client 29/11: CPL leaves out duplicates and cancelled leads — 10,000 on 5 arrivals, 1 duplicate and 1 cancelled → 3,333.33", () => {
+  const arrivals = [
+    { duplicate: false, stage: "Fresh" }, { duplicate: false, stage: "Interested" }, { duplicate: false, stage: "Done Deal" },
+    { duplicate: true, stage: "Fresh" }, { duplicate: false, stage: "Cancellation" },
+  ];
+  assert.equal(costPerLeadCount(arrivals), 3);
+  assert.equal(toDecimal(costPerLead(fromDecimal("10000"), costPerLeadCount(arrivals))!), "3333.33");
+  assert.equal(costPerLead(fromDecimal("10000"), costPerLeadCount([{ duplicate: true, stage: "Fresh" }])), null);
 });
 
 test("a campaign is running between its first and last day, both included", () => {

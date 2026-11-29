@@ -1359,7 +1359,9 @@ model Ticket {
   firstReplyAt DateTime?     // the department's first reply (M-06 3.2: response time)
   resolvedAt   DateTime?     // settled (Resolved, or Closed straight away): «اتقفلت في الـ SLA»
   closedAt     DateTime?
-  escalatedAt  DateTime?     // M-06 2.4: the late ticket was escalated (once)
+  escalatedAt  DateTime?     // M-06 2.4: the late ticket was escalated (once per department: a move clears it)
+  slaStartAt   DateTime?     // client 29/11: moved to another department → its SLA starts over from here (null = createdAt)
+  deptReplyAt  DateTime?     // the current department's first reply after slaStartAt (firstReplyAt stays the original)
   forDepartment Boolean      @default(true) // 15 Nov: false = sent to named people (assignees), not to the whole department
   assignees    TicketAssignee[]
   events       TicketEvent[]

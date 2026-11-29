@@ -34,7 +34,7 @@ export function TicketDrawer({ id, onClose }: { id: string; onClose: () => void 
   ];
   return (
     <Drawer title={t.title} sub={`${t.code} · ${serverText(t.department)}`} chips={<TicketChips t={t} />} onClose={onClose}>
-      {t.late && <Note kind="warn"><b>{tr("late.label")}</b> {tr(t.type === "dispute" ? "late.dispute" : "late.other", { hours: Math.floor((Date.now() - Date.parse(t.createdAt)) / 3_600_000), department: serverText(t.department) })}</Note>}
+      {t.late && <Note kind="warn"><b>{tr("late.label")}</b> {tr(t.type === "dispute" ? "late.dispute" : "late.other", { hours: Math.floor((Date.now() - Date.parse(t.slaStartAt)) / 3_600_000), department: serverText(t.department) })}</Note>}
       <Stepper stages={TICKET_STATUSES} current={t.status} done={t.status === "Closed"} />
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <h4 className="mini-h">Audit Trail</h4>

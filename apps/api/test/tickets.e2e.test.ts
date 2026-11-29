@@ -120,6 +120,35 @@ test("SLA (M-06 2.4 · 7.1): no reply in 24 working hours → escalated to Inven
   assert.equal(await prisma.ticketEvent.count({ where: { ticketId: req.id, kind: "escalate" } }), 1);
 });
 
+test("client 29/11: a late ticket moved to another department starts its SLA over there, and is escalated there on its own", async () => {
+  const t = await open(sales, { type: "request", department: "Inventory", title: "E2E اتحوّلت متأخرة" });
+  await prisma.ticket.update({ where: { id: t.id }, data: { createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+  await ticketSlaTick(new Date());
+  const escalations = () => prisma.ticketEvent.count({ where: { ticketId: t.id, kind: "escalate" } });
+  assert.equal(await escalations(), 1);
+  assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: manar, body: { text: "مش عندنا" } })).status, 200);
+  const firstReplyAt = (await prisma.ticket.findUniqueOrThrow({ where: { id: t.id } })).firstReplyAt;
+
+  const movedAt = Date.now();
+  assert.equal((await call(`/tickets/${t.id}/transfer`, { method: "POST", cookie: manar, body: { department: "Marketing" } })).status, 200);
+  const fresh = (await call(`/tickets/${t.id}`, { cookie: rahma })).body;
+  assert.equal(fresh.late, false); // a fresh clock at Marketing
+  assert.ok(Date.parse(fresh.slaStartAt) >= movedAt - 1000, fresh.slaStartAt);
+  assert.ok(!(await call("/tickets?view=late&pageSize=100", { cookie: rahma })).body.items.some((x: { id: string }) => x.id === t.id));
+  await ticketSlaTick(new Date());
+  assert.equal(await escalations(), 1); // not escalated again before Marketing's own SLA passes
+
+  // Marketing's 24 working hours pass with no reply from Marketing (Inventory's reply doesn't count) → late, escalated again
+  await prisma.ticket.update({ where: { id: t.id }, data: { slaStartAt: new Date(Date.now() - 10 * 86_400_000) } });
+  assert.equal((await call(`/tickets/${t.id}`, { cookie: rahma })).body.late, true);
+  await ticketSlaTick(new Date());
+  assert.equal(await escalations(), 2);
+  // Marketing answers: no longer late; the response report keeps the ticket's original first reply
+  const answered = (await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: rahma, body: { text: "بنشوفها" } })).body;
+  assert.equal(answered.late, false);
+  assert.equal(answered.firstReplyAt, firstReplyAt!.toISOString());
+});
+
 test("15 Nov: a ticket to a person in another department — they see it, reply and transfer it to a person; others don't see it", async () => {
   const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, employee: { select: { name: true } } } });
   const [marwa, sara, abdo] = await Promise.all(["marwa.mostafa@places.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map(user));

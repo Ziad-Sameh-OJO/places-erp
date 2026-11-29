@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import type { AssignTicket, CreateTicket, Paged, SlaReport, SlaReportQuery, TicketDetail, TicketFilters, TicketOptions, TicketReply, TicketRow, TicketSummary, TodayLine, TransferTicket } from "@places/contracts";
 import {
-  OPEN_TICKET_STATUSES, TICKET_TYPES, type TicketViewer, type WorkCalendar, dayStart, handlesTicket, isTicketLate, localDate, slaReport, statusAfterReply,
+  OPEN_TICKET_STATUSES, TICKET_TYPES, type TicketViewer, type WorkCalendar, dayStart, handlesTicket, isTicketLate, localDate, slaReport, slaStart, statusAfterReply,
   ticketDepartment, ticketType,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -20,6 +20,11 @@ const code = (n: number) => `TK-${n}`;
 /** A system type (the Excuse, the List request) is decided in its own flow, so its status never moves from the tickets screen. */
 const SYSTEM_TICKET = "الطلب ده بيتقرر من شاشته (الـ Excuse من الـ HR، والـ List من الانفنتوري)";
 const link = (id: string) => `/tickets?id=${id}`;
+/**
+ * client 29/11 «يبدأ من الاول عند كل حد حسب الوقت اللي محطوطله»: moved to another department, the ticket's SLA starts
+ * over there with its type's SLA; the new department waits for its own reply and is escalated on its own.
+ */
+const slaRestart = (from: string, to: string) => (from === to ? {} : { slaStartAt: new Date(), deptReplyAt: null, escalatedAt: null });
 
 /** M-06 use cases. The rules (routes, SLAs, lateness, the report) live in @places/domain. */
 @Injectable()
@@ -162,9 +167,11 @@ export class TicketsService {
     if (input.status && ticketType(t.type)?.system) throw new BadRequestException(SYSTEM_TICKET);
     const now = new Date();
     const status = statusAfterReply(t.status, handler, input.status);
-    const firstReply = handler && t.fromUserId !== me.id && !t.firstReplyAt; // M-06 3.2: the department's first reply
+    const handlerReply = handler && t.fromUserId !== me.id;
+    const firstReply = handlerReply && !t.firstReplyAt; // M-06 3.2: the department's first reply
+    const deptReply = handlerReply && !t.deptReplyAt; // client 29/11: the current department's own first reply, for its SLA
     await this.db.$transaction(async (tx) => {
-      const data = { status, ...(firstReply ? { firstReplyAt: now } : {}), ...(status === "Resolved" ? { resolvedAt: now } : {}) };
+      const data = { status, ...(firstReply ? { firstReplyAt: now } : {}), ...(deptReply ? { deptReplyAt: now } : {}), ...(status === "Resolved" ? { resolvedAt: now } : {}) };
       if ((await this.repo.update(tx, t.id, t.status, data)).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
       await this.repo.addEvent(tx, t.id, "reply", input.text, me.id);
       if (status !== t.status) await this.repo.addEvent(tx, t.id, "status", `الحالة بقت ${status}`, me.id);
@@ -182,7 +189,7 @@ export class TicketsService {
     if (!(await this.departments()).includes(input.department)) throw new BadRequestException("القسم ده مش في قايمة أقسام التذاكر");
     const before = t.assignees.map((a) => a.userId), from = await this.holder(t);
     await this.db.$transaction(async (tx) => {
-      if ((await this.repo.update(tx, t.id, t.status, { department: input.department, forDepartment: true })).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
+      if ((await this.repo.update(tx, t.id, t.status, { department: input.department, forDepartment: true, ...slaRestart(t.department, input.department) })).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
       await this.repo.assign(tx, t.id, []);
       await this.repo.addEvent(tx, t.id, "transfer", `اتحوّلت من ${from} لـ ${input.department}`, me.id);
       await this.audit.record({ module: "tickets", entity: "Ticket", entityId: t.id, action: "transfer", userId: me.id, before: { department: t.department, assignees: before }, after: { department: input.department, assignees: [] } }, tx);
@@ -223,7 +230,7 @@ export class TicketsService {
     const added = after.filter((u) => !before.includes(u));
     const text = add ? `اتضاف ${label(added)}` : `اتحوّلت من ${await this.holder(t)} لـ ${label(after)}`;
     await this.db.$transaction(async (tx) => {
-      if ((await this.repo.update(tx, t.id, t.status, data)).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
+      if ((await this.repo.update(tx, t.id, t.status, { ...data, ...slaRestart(t.department, data.department) })).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
       await this.repo.assign(tx, t.id, after);
       await this.repo.addEvent(tx, t.id, "transfer", text, me.id);
       await this.audit.record({ module: "tickets", entity: "Ticket", entityId: t.id, action, userId: me.id, before: { department: t.department, assignees: before }, after: { ...data, assignees: after } }, tx);
@@ -337,6 +344,6 @@ function toRow(t: TicketRecord, names: Map<string, string>, now: Date, cal: Work
     id: t.id, code: code(t.number), type: t.type, typeLabel: ticketType(t.type)?.label ?? t.type, department: t.department, title: t.title,
     priority: t.priority, status: t.status, from: { id: t.fromUserId, name: names.get(t.fromUserId) ?? "—" },
     forDepartment: t.forDepartment, assignees: t.assignees.map((a) => ({ id: a.userId, name: names.get(a.userId) ?? "—" })), createdAt: t.createdAt.toISOString(),
-    firstReplyAt: t.firstReplyAt?.toISOString() ?? null, late: isTicketLate(t, now, cal), events: t._count.events,
+    firstReplyAt: t.firstReplyAt?.toISOString() ?? null, slaStartAt: slaStart(t).toISOString(), late: isTicketLate(t, now, cal), events: t._count.events,
   };
 }

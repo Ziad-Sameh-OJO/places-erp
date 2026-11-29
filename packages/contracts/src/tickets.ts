@@ -58,6 +58,8 @@ export interface TicketRow {
   assignees: Array<{ id: string; name: string }>;
   createdAt: string;
   firstReplyAt: string | null;
+  /** client 29/11: when the SLA of the current department started (createdAt, or the move to another department) */
+  slaStartAt: string;
   late: boolean;
   events: number;
 }

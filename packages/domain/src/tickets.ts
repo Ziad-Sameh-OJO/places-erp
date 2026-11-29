@@ -66,20 +66,27 @@ export interface TicketClock {
   readonly createdAt: Date;
   readonly firstReplyAt: Date | null;
   readonly resolvedAt: Date | null;
+  /** client 29/11: set when the ticket moves to another department, its SLA starts over there; null = createdAt */
+  readonly slaStartAt?: Date | null;
+  /** the current department's first reply, after slaStartAt (firstReplyAt stays the original, for the response report) */
+  readonly deptReplyAt?: Date | null;
 }
+
+/** client 29/11 «يبدأ من الاول عند كل حد حسب الوقت اللي محطوطله»: the clock runs from the move to the current department. */
+export const slaStart = (t: TicketClock): Date => t.slaStartAt ?? t.createdAt;
 
 /** Late = still open, the awaited thing (first reply / settling) hasn't happened, and the type's SLA has passed. */
 export function isTicketLate(t: TicketClock, now: Date, cal: WorkCalendar = PLACES_CALENDAR): boolean {
   const type = ticketType(t.type);
   if (!type || !OPEN_TICKET_STATUSES.includes(t.status)) return false;
-  if (type.measure === "reply" && t.firstReplyAt) return false;
-  return slaElapsed(type, t.createdAt, now, cal) > slaMinutes(type, t.priority);
+  if (type.measure === "reply" && (t.slaStartAt ? t.deptReplyAt : t.firstReplyAt)) return false;
+  return slaElapsed(type, slaStart(t), now, cal) > slaMinutes(type, t.priority);
 }
 
 /** «اتقفلت في الـ SLA» (M-06 6.1): settled, and settled within the type's SLA. */
 export function closedInSla(t: TicketClock, cal: WorkCalendar = PLACES_CALENDAR): boolean {
   const type = ticketType(t.type);
-  return !!type && !!t.resolvedAt && slaElapsed(type, t.createdAt, t.resolvedAt, cal) <= slaMinutes(type, t.priority);
+  return !!type && !!t.resolvedAt && slaElapsed(type, slaStart(t), t.resolvedAt, cal) <= slaMinutes(type, t.priority);
 }
 
 /**
