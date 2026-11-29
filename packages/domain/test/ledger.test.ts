@@ -62,6 +62,19 @@ test("opening balances close against retained earnings so the entry balances (M-
   assert.deepEqual(re, { accountId: "33", debit: 0, credit: egp(1_686_000) });
 });
 
+test("opening balances in batches: each batch balances on its own and the balances add up (client 29/11 «علي دفعات»)", () => {
+  const first = openingLines([{ accountId: "11101", nature: "dr", amount: egp(412_000) }, { accountId: "31", nature: "cr", amount: egp(1_500_000) }], "33");
+  const second = openingLines([{ accountId: "11101", nature: "dr", amount: egp(88_000) }, { accountId: "11201", nature: "dr", amount: egp(2_860_000) }], "33");
+  assert.equal(entryProblem(first), null);
+  assert.equal(entryProblem(second), null);
+  const sum = (id: string, nature: "dr" | "cr") => [...first, ...second].filter((l) => l.accountId === id).reduce((s, l) => s + balanceOf(nature, l.debit, l.credit), 0);
+  assert.equal(sum("11101", "dr"), egp(500_000));
+  assert.equal(sum("11201", "dr"), egp(2_860_000));
+  assert.equal(sum("31", "cr"), egp(1_500_000));
+  // retained earnings takes both differences: 1,088,000 debit then 2,948,000 credit → 1,860,000 credit
+  assert.equal(sum("33", "cr"), egp(1_860_000));
+});
+
 test("periods: the open month follows today, the month before closes by itself, a hand close holds (9.8, 4 Nov)", async () => {
   const { periodStatus, closedProblem, monthLabel } = await import("../src/index.ts");
   const none = new Map();

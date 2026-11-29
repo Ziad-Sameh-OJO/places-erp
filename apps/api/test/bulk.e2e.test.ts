@@ -88,6 +88,7 @@ test("10 new numbers on 3 salespeople → 4 / 3 / 3; the 2 we have count as dupl
   assert.equal(made.length, 10);
   assert.deepEqual(three.map((id) => made.filter((l) => l.assignedToId === id).length), [4, 3, 3]);
   assert.ok(made.every((l) => l.stage === "FRESH" && l.assignedAt && l.channel === "Facebook" && /^L-\d+$/.test(l.code)));
+  assert.ok(made.every((l) => l.area === "القاهرة الجديدة")); // no area typed: New Cairo (client 29/11)
   assert.equal(made[0]!.activities[0]!.text, "اتوزع من إدخال جماعي بموافقة الأوبريشن");
   assert.equal(made[0]!.arrivals.length, 1);
   assert.equal(await prisma.lead.count({ where: { phones: { has: num(11) } } }), 1); // still only the old lead

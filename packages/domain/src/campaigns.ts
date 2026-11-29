@@ -11,6 +11,14 @@ export const qualificationRate = (qualified: number, total: number): number | nu
 /** What one lead cost: spent ÷ leads, to the piaster (rounded half up); null with no leads. */
 export const costPerLead = (spent: Piasters, leads: number): Piasters | null => (leads ? Math.round(spent / leads) : null);
 
+/**
+ * Client 29/11 («من غير المكرر و الملغي»): what a lead cost is divided by the arrivals that are neither a duplicate nor on
+ * a lead now in Cancellation. The lead counts shown stay every arrival (Q22); only the CPL's divisor drops these.
+ */
+export const countsForCostPerLead = (a: { readonly duplicate: boolean; readonly stage: string }): boolean => !a.duplicate && a.stage !== "Cancellation";
+/** How many of these arrivals a CPL is divided by. */
+export const costPerLeadCount = (arrivals: readonly { readonly duplicate: boolean; readonly stage: string }[]): number => arrivals.filter(countsForCostPerLead).length;
+
 /** One time a lead reached us (every arrival counts, the duplicates too — Q22), with its lead's sticky Qualified mark. */
 export interface Arrival { readonly channel: string; readonly campaignId: string | null; readonly qualified: boolean; readonly post: string | null }
 

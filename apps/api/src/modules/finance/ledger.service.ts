@@ -370,12 +370,14 @@ export class LedgerService {
     });
   }
 
-  /** The opening balances on the start date (9.5): one entry, the difference against retained earnings; only once. */
+  /**
+   * The opening balances on the start date (9.5), in batches (client 29/11 «علي دفعات»): each batch is its own entry,
+   * the difference against retained earnings. An account that already has an opening balance is warned about, not refused.
+   */
   async opening(me: CurrentUser, input: OpeningBalances, run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>) {
     return run(async (tx) => {
-      // a second save (another tab, the form opened again) would double every balance; two at once can't both pass
+      // one batch at a time, so the warning about accounts opened before is true when the batch posts
       await this.repo.lock("finance-opening", tx);
-      if (await this.repo.openingEntry(tx)) throw new BadRequestException("الأرصدة الافتتاحية اتسجّلت قبل كده · أي تصحيح بقيد يدوي");
       const accounts = await this.repo.accounts(tx);
       const byId = new Map(accounts.map((a) => [a.id, a]));
       const retained = accounts.find((a) => a.code === RETAINED_EARNINGS);
@@ -385,7 +387,10 @@ export class LedgerService {
         if (!a) throw new BadRequestException(NO_ACCOUNT);
         return { accountId: a.id, nature: a.nature as Nature, amount: fromDecimal(l.amount) };
       });
-      return this.post(me, { date: input.date, nature: "رصيد افتتاحي", source: "opening", memo: "الأرصدة الافتتاحية", lines: openingLines(rows, retained.id) }, tx);
+      const opened = await this.repo.opened(rows.map((r) => r.accountId), tx);
+      const entry = await this.post(me, { date: input.date, nature: "رصيد افتتاحي", source: "opening", memo: "الأرصدة الافتتاحية", lines: openingLines(rows, retained.id) }, tx);
+      const again = rows.filter((r) => opened.has(r.accountId)).map((r) => byId.get(r.accountId)!.code);
+      return again.length ? { ...entry, warning: `الحسابات دي كان ليها رصيد افتتاحي قبل كده واتضاف عليه: ${again.join(" · ")}` } : entry;
     });
   }
 

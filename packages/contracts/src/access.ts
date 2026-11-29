@@ -37,15 +37,19 @@ export type UserInput = z.infer<typeof UserInput>;
 export const UserUpdate = UserInput.extend({ email: UserInput.shape.email.optional(), department: UserInput.shape.department.optional() });
 export type UserUpdate = z.infer<typeof UserUpdate>;
 
+/** LOCKED is shown while a 15-minute lock lasts (client 29/11); the account itself stays ACTIVE. */
+export const UserStatus = z.enum(["INVITED", "ACTIVE", "LOCKED", "DISABLED"]);
+export type UserStatus = z.infer<typeof UserStatus>;
+
 export const UserFilters = Page.extend({
   q: z.string().max(80).optional(),
-  status: z.enum(["INVITED", "ACTIVE", "LOCKED", "DISABLED"]).optional(),
+  status: UserStatus.optional(),
   role: Id.optional(),
   department: z.string().trim().max(60).optional(), // M-09 5.2: search by department
 });
 export type UserFilters = z.infer<typeof UserFilters>;
 /** 12.13 · accounts per status, for the cards over «المستخدمين». */
-export type UserStatusCounts = Record<"ACTIVE" | "INVITED" | "LOCKED" | "DISABLED", number>;
+export type UserStatusCounts = Record<UserStatus, number>;
 
 /** Per-person exceptions: a module set here replaces what the person's roles give; null removes the exception. */
 export const Overrides = z.record(z.enum(MODULES), ModuleActions.nullable());

@@ -20,6 +20,7 @@ export default [
   ["{name}: {company} دفع {amount} وطالب إيصال استلام نقدية ({no}) · سجّل التحصيل", "{name}: {company} paid {amount} and asked for a cash receipt ({no}) · record the collection"],
   ["مينفعش تاريخ بعد النهارده", "The date can't be after today"],
   ["الفاتورة الإلكترونية للمطالبة {no} اترفعت ({invoice}) · ابلغ العميل", "The e-invoice for claim {no} was uploaded ({invoice}) · tell the client"],
+  ["رقم الفاتورة ده متسجّل قبل كده على المطالبة {no}", "This invoice number is already on claim {no}"],
   ["تحصيل المطالبة {no} · {kind} · {unit}", "Claim {no} collection · {kind} · {unit}"],
   ["تحويل بنكي", "Bank transfer"],
   ["إيصال استلام النقدية RC-{receiptNo} جاهز · {company} · {amount}", "Cash receipt RC-{receiptNo} is ready · {company} · {amount}"],

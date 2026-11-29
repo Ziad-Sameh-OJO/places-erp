@@ -103,6 +103,9 @@ export class ClaimsService {
     if (e.date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
     const c = await this.step(me, id, "einvoice", run, async () => ({ einvoiceNo: e.no, einvoiceDate: new Date(`${e.date}T00:00:00Z`) }));
     await this.tell(c, `الفاتورة الإلكترونية للمطالبة ${no(c)} اترفعت (${e.no}) · ابلغ العميل`);
+    // client 29/11 «نحذر بس»: a number already on another claim is saved anyway, with a warning (no unique constraint)
+    const dup = await this.repo.find({ einvoiceNo: e.no, id: { not: id } });
+    return dup ? { warning: `رقم الفاتورة ده متسجّل قبل كده على المطالبة ${no(dup)}` } : {};
   }
 
   /** «اتحصّلت · اعمل الإيصال»: the receive voucher on the claim's amount, then the receipt's serial, in one transaction. */

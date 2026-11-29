@@ -49,14 +49,14 @@ test("Rahma adds a campaign → leads and Qualified per campaign, every arrival 
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const id = r.body.id as string;
   campaigns.push(id);
-  // two leads from it, one Qualified; the second one came twice (a duplicate counts again, Q22)
-  for (const [n, qualified, times] of [[1, true, 1], [2, false, 2]] as const) {
-    const lead = await prisma.lead.create({ data: { code: `L-C${stamp}${n}`, name: `E2E ${stamp} ${n}`, phones: [`0102${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel, campaignId: id, qualified, createdById: "e2e" } });
+  // three leads from it, one Qualified; the second one came twice (a duplicate counts again, Q22); the third is cancelled
+  for (const [n, qualified, times, stage] of [[1, true, 1, "FRESH"], [2, false, 2, "FRESH"], [8, false, 1, "CANCELLATION"]] as const) {
+    const lead = await prisma.lead.create({ data: { code: `L-C${stamp}${n}`, name: `E2E ${stamp} ${n}`, phones: [`0102${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel, campaignId: id, qualified, stage, createdById: "e2e" } });
     for (let i = 0; i < times; i++) await prisma.leadArrival.create({ data: { leadId: lead.id, channel, campaignId: id, duplicate: i > 0 } });
   }
   const row = async () => (await call("/marketing/campaigns", { cookie: rahma })).body.find((c: { id: string }) => c.id === id);
   let c = await row();
-  assert.equal(c.leads, 3);
+  assert.equal(c.leads, 4);
   assert.equal(c.qualified, 1);
   assert.equal(c.costPerLead, "0.00");
   assert.equal(c.budget, "20000.00");
@@ -65,7 +65,7 @@ test("Rahma adds a campaign → leads and Qualified per campaign, every arrival 
   assert.equal(edited.status, 200, JSON.stringify(edited.body));
   c = await row();
   assert.equal(c.spent, "1500.00");
-  assert.equal(c.costPerLead, "500.00"); // 1,500 ÷ 3 arrivals
+  assert.equal(c.costPerLead, "750.00"); // client 29/11: 1,500 ÷ 2 — the duplicate and the cancelled lead left out of the 4
   assert.equal(c.endsOn, "2026-12-15");
   const audit = await prisma.auditLog.findFirst({ where: { entity: "Campaign", entityId: id, action: "update" } });
   assert.equal((audit!.before as { spent: string }).spent, "0.00");
@@ -76,16 +76,17 @@ test("Rahma adds a campaign → leads and Qualified per campaign, every arrival 
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   const dash = await call(`/marketing/campaigns/dashboard?campaignId=${id}&from=${today}&to=${today}`, { cookie: rahma });
   assert.equal(dash.status, 200, JSON.stringify(dash.body));
-  assert.deepEqual(dash.body.total, { leads: 3, qualified: 1, rate: 33.3, deals: 0 });
+  assert.deepEqual(dash.body.total, { leads: 4, qualified: 1, rate: 25, deals: 0 });
   // Q6: «النهارده» carries one day's share of the 1,500 (spread over 1 Nov → today), not all of it
   const last = today < "2026-12-15" ? today : "2026-12-15";
   const ran = (Date.parse(last) - Date.parse("2026-11-01")) / 86_400_000 + 1;
   const share = today <= "2026-12-15" ? (Math.round(150_000 / ran) / 100).toFixed(2) : "0.00";
   assert.equal(dash.body.spent, share);
   assert.equal(dash.body.costPerQualified, share);
-  assert.equal((await call(`/marketing/campaigns/dashboard?campaignId=${id}`, { cookie: rahma })).body.spent, "1500.00"); // no period: all of it
+  const all = (await call(`/marketing/campaigns/dashboard?campaignId=${id}`, { cookie: rahma })).body;
+  assert.deepEqual([all.spent, all.costPerLead], ["1500.00", "750.00"]); // no period: all of it, ÷ 2 (client 29/11)
   const node = dash.body.channels.find((x: { channel: string }) => x.channel === channel);
-  assert.deepEqual(node.campaigns.map((x: { id: string; leads: number; qualified: number }) => [x.id, x.leads, x.qualified]), [[id, 3, 1]]);
+  assert.deepEqual(node.campaigns.map((x: { id: string; leads: number; qualified: number }) => [x.id, x.leads, x.qualified]), [[id, 4, 1]]);
   assert.deepEqual(dash.body.posts, [{ post: `E2E بوست ${stamp}`, leads: 1 }]);
   const yesterday = new Date(Date.now() - 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   assert.equal((await call(`/marketing/campaigns/dashboard?campaignId=${id}&from=${yesterday}&to=${yesterday}`, { cookie: rahma })).body.total.leads, 0);
@@ -95,6 +96,9 @@ test("Rahma adds a campaign → leads and Qualified per campaign, every arrival 
   assert.equal((await call(`/marketing/campaigns/${id}`, { method: "DELETE", cookie: sales })).status, 403);
   assert.equal((await call(`/marketing/campaigns/${id}`, { method: "DELETE", cookie: rahma })).status, 204);
   assert.equal(await row(), undefined);
+  // client 29/11: an archived campaign's spend stays in the dashboard's totals
+  const archived = (await call(`/marketing/campaigns/dashboard?campaignId=${id}`, { cookie: rahma })).body;
+  assert.deepEqual([archived.spent, archived.campaignCount], ["1500.00", 1]);
   assert.equal((await call(`/marketing/campaigns/${id}`, { method: "PUT", cookie: rahma, body: body() })).status, 404);
   assert.equal(await prisma.auditLog.count({ where: { entity: "Campaign", entityId: id } }), 3);
 });

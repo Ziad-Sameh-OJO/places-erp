@@ -28,9 +28,14 @@ export class CampaignsRepository {
     return new Map(all.map((r) => [r.campaignId!, { leads: r._count._all, qualified: q.get(r.campaignId) ?? 0 }]));
   }
 
-  /** The dashboard: every arrival in the filter (duplicates too, Q22), with its lead's Qualified mark and post. */
+  /** These campaigns' arrivals, each a duplicate or not and its lead's stage: what the CPL is divided by (client 29/11). */
+  costArrivals(ids: string[]) {
+    return this.db.leadArrival.findMany({ where: { campaignId: { in: ids } }, select: { campaignId: true, duplicate: true, lead: { select: { stage: true } } } });
+  }
+
+  /** The dashboard: every arrival in the filter (duplicates too, Q22), with its lead's Qualified mark, post and stage. */
   arrivals(where: Prisma.LeadArrivalWhereInput) {
-    return this.db.leadArrival.findMany({ where, select: { channel: true, campaignId: true, lead: { select: { qualified: true, post: true } } } });
+    return this.db.leadArrival.findMany({ where, select: { channel: true, campaignId: true, duplicate: true, lead: { select: { qualified: true, post: true, stage: true } } } });
   }
 
   /**
@@ -65,9 +70,9 @@ export class CampaignsRepository {
     return this.db.campaign.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, target: true, spent: true, startsOn: true, endsOn: true } });
   }
 
-  /** The campaigns the filter covers, for «صرف الكامبينز». */
+  /** The campaigns the filter covers, for «صرف الكامبينز»: archived ones too, their spend stays in the reports (client 29/11). */
   covered(where: Prisma.CampaignWhereInput) {
-    return this.db.campaign.findMany({ where: { AND: [where, { archivedAt: null }] }, select: { id: true, spent: true, startsOn: true, endsOn: true } });
+    return this.db.campaign.findMany({ where, select: { id: true, spent: true, startsOn: true, endsOn: true } });
   }
 
   /**

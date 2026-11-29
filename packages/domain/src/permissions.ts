@@ -90,10 +90,25 @@ export function accountEnded(endDate: Date | null, now: Date): boolean {
 export const keepsAccessAdmin = (after: Grants): boolean => after.can("access", "edit");
 
 /**
- * 12.13 · a reset link goes to an account that has a password: an active one, or one locked after 5 wrong tries (the new
+ * 12.13 · a reset link goes to an account that has a password: an active one, or one in its 15-minute lock (the new
  * password opens it again — demo admin.js «باسورد» for active or locked). An invited one gets its invite again instead.
  */
 export const canSendReset = (status: string): boolean => status === "ACTIVE" || status === "LOCKED";
+
+/**
+ * Client 29/11 «كله»: the Super Admin and the Office Manager read the whole Audit Log, every module and every field.
+ * Everyone else sees only the modules they may open, without the fields hidden from them (M-09 4.1).
+ */
+export const readsWholeAuditLog = (roles: readonly string[]): boolean => roles.includes("admin") || roles.includes("officemgr");
+
+/** M-09 2.4: 5 wrong tries (password, sign-in code, or current password) in a row lock the account. */
+export const MAX_FAILED_SIGN_INS = 5;
+/** Client 29/11 «يقفل ربع ساعه و بعدين يتفتح»: the lock opens by itself after 15 minutes. */
+export const LOCK_MINUTES = 15;
+/** When a lock that starts at `now` opens again. */
+export const lockedUntil = (now: Date): Date => new Date(now.getTime() + LOCK_MINUTES * 60_000);
+/** Locked while the lock's end is still ahead. */
+export const isLocked = (until: Date | null | undefined, now: Date): boolean => !!until && until.getTime() > now.getTime();
 
 /** M-09 2.4: a new sign-in code can be asked for one minute after the last one was sent. */
 export const OTP_RESEND_SECONDS = 60;
