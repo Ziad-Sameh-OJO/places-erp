@@ -142,7 +142,9 @@ test("contracts: the payments are gone from the list, the drawer, the tiles and 
 });
 
 test("contracts: a new contract starts with what the person may not set empty; a hidden file can't be opened", async () => {
-  const r = await call("/contracts", { method: "POST", cookie: person, body: { dealId: deal2, startsOn: "2026-11-01", endsOn: "2027-10-31", value: "60000", escalation: 15, fileId: pdf, schedule: { count: 2, everyMonths: 6 } } });
+  // client 29/11: the contract is asked for (Operations uploads it); a request sets no single yearly increase
+  const terms = { kind: "rent", signedOn: "2026-11-01", startsOn: "2026-11-01", years: 1, months: 0, monthlyRent: "5000", everyMonths: 6 };
+  const r = await call("/contracts", { method: "POST", cookie: person, body: { dealId: deal2, language: "ar", currency: "EGP", terms } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const made = await prisma.contract.findFirstOrThrow({ where: { dealId: deal2 } });
   assert.deepEqual([made.value.toFixed(2), Number(made.escalation)], ["60000.00", 0]);

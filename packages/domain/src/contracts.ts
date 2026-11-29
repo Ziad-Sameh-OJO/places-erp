@@ -5,7 +5,8 @@
  */
 import { type Piasters, allocate, percentOf } from "./money.ts";
 
-export const CONTRACT_STATUSES = ["Active", "Renewed", "Ended", "Terminated"] as const;
+/** «طلب جديد» (client 29/11): asked by the salesperson, waiting for Operations to upload the written contract. */
+export const CONTRACT_STATUSES = ["Requested", "Active", "Renewed", "Ended", "Terminated"] as const;
 export type ContractStatus = (typeof CONTRACT_STATUSES)[number];
 /** M-11 3.3 «قرّب يخلص»: 90 days or less left (2.4: the first renewal alert). */
 export const RENEWAL_WINDOW_DAYS = 90;
@@ -35,17 +36,135 @@ export function installmentPlan(value: Piasters, startsOn: string, count: number
   return allocate(value, count).map((amount, k) => ({ dueOn: addMonths(startsOn, k * everyMonths), amount }));
 }
 
-/** What's wrong with a contract and its table (Arabic, shown as is), or null. A custom table must add up to the value. */
-export function contractProblem(c: { value: Piasters; startsOn: string; endsOn: string; escalation: number; plan: readonly InstallmentLine[] }): string | null {
-  if (c.value <= 0) return "قيمة العقد لازم تبقى أكبر من صفر";
-  if (c.endsOn <= c.startsOn) return "نهاية العقد لازم تبقى بعد بدايته";
-  if (c.escalation < 0 || c.escalation > 100) return "الزيادة السنوية بين 0 و 100%";
-  if (!c.plan.length) return "جدول الأقساط فاضي";
-  if (c.plan.some((x) => x.amount <= 0)) return "كل قسط لازم يبقى أكبر من صفر";
-  if (c.plan.some((x) => x.dueOn < c.startsOn || x.dueOn > c.endsOn)) return "ميعاد القسط لازم يبقى جوه مدة العقد";
-  if (c.plan.reduce((s, x) => s + x.amount, 0) !== c.value) return "مجموع الأقساط لازم يساوي قيمة العقد";
+// ───────────── «طلب عقد» (client 29/11, Nancy): the salesperson asks, Operations writes and uploads it ─────────────
+
+export const CONTRACT_KINDS = ["rent", "sale"] as const;
+export type ContractKind = (typeof CONTRACT_KINDS)[number];
+/** «عربي» or «عربي / إنجليزي»: the language Operations writes the contract in. */
+export const CONTRACT_LANGUAGES = ["ar", "ar-en"] as const;
+/** Dollar contracts are paid in pounds at the rate entered on the collection day (client 29/11). */
+export const CONTRACT_CURRENCIES = ["EGP", "USD"] as const;
+export type ContractCurrency = (typeof CONTRACT_CURRENCIES)[number];
+/**
+ * A table line: a regular installment, the rent paid in advance («المقدم»), the deposit («التأمين»: collected, held
+ * and refunded at the end, never rent), or a sale's down payment.
+ */
+export const INSTALLMENT_KINDS = ["installment", "advance", "deposit", "down"] as const;
+export type InstallmentKind = (typeof INSTALLMENT_KINDS)[number];
+export interface PlanLine extends InstallmentLine { readonly kind: InstallmentKind }
+
+/** «الزيادة السنوية من سنة X لسنة Y: Z%» (client 29/11); a year no range covers goes up 0%. */
+export interface EscalationRange { readonly from: number; readonly to: number; readonly percent: number }
+export interface RentTerms {
+  readonly signedOn: string;
+  readonly startsOn: string;
+  /** «مدة العقد» in months (years × 12 + months) */
+  readonly months: number;
+  readonly monthlyRent: Piasters;
+  /** «الدفع كل كام شهر» (default 1) */
+  readonly everyMonths: number;
+  /** «المقدم»: the first n months of rent, due at signing */
+  readonly advanceMonths: number;
+  /** «التأمين»: n × the monthly rent, due at signing and refunded at the end */
+  readonly depositMonths: number;
+  readonly escalations: readonly EscalationRange[];
+}
+export interface SaleTerms {
+  readonly signedOn: string;
+  readonly price: Piasters;
+  /** «كاش»: one payment of the whole price at signing */
+  readonly cash: boolean;
+  readonly downPayment: Piasters;
+  readonly count: number;
+  readonly everyMonths: number;
+}
+
+const addDays = (day: string, n: number): string => toDay(new Date(utc(day).getTime() + n * DAY_MS));
+const yearsOf = (months: number) => Math.ceil(months / 12);
+
+/** The rent's last day: «مدة العقد» from its start (1/3/2027 + 7 years → 28/2/2034). */
+export const rentEndsOn = (startsOn: string, months: number): string => addDays(addMonths(startsOn, months), -1);
+
+/** «فترة السماح»: whole months and the days left over from signing to the rent's start (1/1 → 1/3 = 2 months 0 days). */
+export function gracePeriod(signedOn: string, startsOn: string): { months: number; days: number } {
+  let months = 0;
+  while (addMonths(signedOn, months + 1) <= startsOn) months++;
+  return { months, days: daysBetween(addMonths(signedOn, months), startsOn) };
+}
+
+/** What's wrong with a rent request (Arabic, shown as is), or null. */
+export function rentProblem(t: RentTerms): string | null {
+  if (t.monthlyRent <= 0) return "القيمة الإيجارية لازم تبقى أكبر من صفر";
+  if (t.months < 1) return "مدة العقد شهر على الأقل";
+  if (t.startsOn < t.signedOn) return "بداية العقد لازم تبقى يوم الإمضاء أو بعده";
+  if (t.everyMonths < 1 || t.everyMonths > t.months) return "الدفع كل كام شهر لازم يبقى جوه مدة العقد";
+  if (t.advanceMonths < 0 || t.advanceMonths > t.months) return "شهور المقدم أكتر من مدة العقد";
+  if (t.depositMonths < 0) return "شهور التأمين مايبقاش بالسالب";
+  const years = yearsOf(t.months);
+  for (const r of t.escalations) {
+    if (r.percent < 0 || r.percent > 100) return "الزيادة السنوية بين 0 و 100%";
+    if (r.from < 2 || r.to < r.from) return "الزيادة بتبدأ من السنة التانية، و«لسنة» مش قبل «من سنة»";
+    if (r.to > years) return "سنين الزيادة لازم تبقى جوه مدة العقد";
+  }
+  const sorted = [...t.escalations].sort((a, b) => a.from - b.from);
+  if (sorted.some((r, i) => i > 0 && r.from <= sorted[i - 1]!.to)) return "سنين الزيادة متداخلة";
   return null;
 }
+
+/** Each year's monthly rent: the previous year's × (1 + that year's %), compounding (client 29/11: 10,000 → 11,000 → 12,100…). */
+export function yearlyRents(t: Pick<RentTerms, "months" | "monthlyRent" | "escalations">): Piasters[] {
+  const rents: Piasters[] = [t.monthlyRent];
+  for (let y = 2; y <= yearsOf(t.months); y++) {
+    const pct = t.escalations.find((r) => y >= r.from && y <= r.to)?.percent ?? 0;
+    rents.push(nextYearValue(rents[y - 2]!, pct));
+  }
+  return rents;
+}
+
+/**
+ * The rent's table (client 29/11): the advance (the first n months' rent) and the deposit at signing; then one
+ * installment every `everyMonths` months from the first month the advance doesn't cover, each the sum of the months it
+ * covers at their year's rent. The contract's value is the rent lines' sum — the deposit is kept apart.
+ */
+export function rentPlan(t: RentTerms): PlanLine[] {
+  const rents = yearlyRents(t);
+  const sum = (from: number, to: number) => {
+    let s = 0;
+    for (let m = from; m < to; m++) s += rents[Math.floor(m / 12)]!;
+    return s;
+  };
+  const lines: PlanLine[] = [];
+  if (t.advanceMonths > 0) lines.push({ kind: "advance", dueOn: t.signedOn, amount: sum(0, t.advanceMonths) });
+  if (t.depositMonths > 0) lines.push({ kind: "deposit", dueOn: t.signedOn, amount: t.depositMonths * t.monthlyRent });
+  for (let m = t.advanceMonths; m < t.months; m += t.everyMonths) {
+    lines.push({ kind: "installment", dueOn: addMonths(t.startsOn, m), amount: sum(m, Math.min(m + t.everyMonths, t.months)) });
+  }
+  return lines;
+}
+
+/** What's wrong with a sale request (Arabic), or null. */
+export function saleProblem(t: SaleTerms): string | null {
+  if (t.price <= 0) return "سعر البيع لازم يبقى أكبر من صفر";
+  if (t.cash) return null;
+  if (t.downPayment < 0 || t.downPayment >= t.price) return "المقدم لازم يبقى أقل من سعر البيع";
+  if (t.count < 1 || t.count > 120) return "عدد الأقساط من 1 لـ 120";
+  if (t.everyMonths < 1 || t.everyMonths > 24) return "الدفع كل كام شهر من 1 لـ 24";
+  return null;
+}
+
+/** The sale's table: cash = the price at signing; else the down payment at signing and the rest ÷ count, the first `everyMonths` after signing. */
+export function salePlan(t: SaleTerms): PlanLine[] {
+  if (t.cash) return [{ kind: "installment", dueOn: t.signedOn, amount: t.price }];
+  const down: PlanLine[] = t.downPayment > 0 ? [{ kind: "down", dueOn: t.signedOn, amount: t.downPayment }] : [];
+  const rest = installmentPlan(t.price - t.downPayment, addMonths(t.signedOn, t.everyMonths), t.count, t.everyMonths);
+  return [...down, ...rest.map((l) => ({ ...l, kind: "installment" as const }))];
+}
+
+/** The contract's value: what the table holds without the deposit (it's held, not rent). */
+export const planValue = (plan: readonly PlanLine[]): Piasters => plan.reduce((s, l) => s + (l.kind === "deposit" ? 0 : l.amount), 0);
+
+/** A dollar payment in pounds at the rate entered that day (client 29/11), to the piaster. */
+export const atRate = (amount: Piasters, rate: number): Piasters => Math.round(amount * rate);
 
 /** M-11 3.2: next year's rent = this year's × (1 + the yearly increase). */
 export const nextYearValue = (value: Piasters, escalationPercent: number): Piasters => value + percentOf(value, escalationPercent);

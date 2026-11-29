@@ -27,14 +27,13 @@ before(async () => {
     code: `D-Q${stamp}`, leadId: lead.id, unitId: unit.id, type: "Rent", space: 200, location: `${C} موقع`, company: `${C} شركة`, source: "Facebook",
     status: "APPROVED", commissionOwner: "10000", commissionClient: "0", closedAt: new Date(), createdById: "e2e", participants: { create: [{ employeeId: emp.id, side: "BUYER" }] },
   } });
-  const file = await prisma.file.create({ data: { key: `e2e/${stamp}-q.pdf`, name: `${C}.pdf`, mime: "application/pdf", size: 100, status: "READY", uploadedById: mohsenUser } });
-  const r = await call("/contracts", { method: "POST", cookie: mohsen, body: {
-    dealId: deal.id, startsOn: "2026-10-01", endsOn: "2027-09-30", value: "20000", escalation: 0, fileId: file.id,
-    schedule: { lines: [{ dueOn: "2026-10-01", amount: "10000" }, { dueOn: "2026-12-10", amount: "10000" }] },
-  } });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
-  code = r.body.code;
-  [first, second] = r.body.installments.map((i: { id: string }) => i.id);
+  // an active contract with two installments on these days (the request → upload flow is contracts.e2e's)
+  const c = await prisma.contract.create({ data: {
+    code: `C-Q${stamp}`, dealId: deal.id, startsOn: new Date("2026-10-01"), endsOn: new Date("2027-09-30"), value: "20000", createdById: mohsenUser,
+    installments: { create: [{ dueOn: new Date("2026-10-01"), amount: "10000" }, { dueOn: new Date("2026-12-10"), amount: "10000" }] },
+  }, include: { installments: { orderBy: { dueOn: "asc" } } } });
+  code = c.code;
+  [first, second] = c.installments.map((i) => i.id);
 });
 
 after(async () => {

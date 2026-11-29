@@ -208,7 +208,8 @@
         "view"
       ],
       "contracts": [
-        "view"
+        "view",
+        "import"
       ],
       "reports": [
         "view",
@@ -539,6 +540,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "contracts": [
+        "view",
+        "import"
       ]
     }
   },

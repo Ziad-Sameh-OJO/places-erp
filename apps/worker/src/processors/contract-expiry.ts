@@ -9,7 +9,7 @@ import { localDate, sideFor } from "@places/domain";
 export async function contractExpiryTick(now = new Date()): Promise<void> {
   const today = localDate(now);
   const due = await prisma.contract.findMany({
-    where: { status: "ACTIVE", endsOn: { lt: new Date(today) } },
+    where: { status: "ACTIVE", kind: "rent", endsOn: { lt: new Date(today) } }, // a sale's unit stays sold after its last installment (client 29/11)
     select: { id: true, endsOn: true, deal: { select: { id: true, unitId: true } } },
   });
   for (const c of due) {

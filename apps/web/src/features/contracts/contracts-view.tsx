@@ -6,12 +6,12 @@ import type { ContractCalendar, ContractSummary } from "@places/contracts";
 import { Card, Chip, Icon, Table, Tabs } from "@/components/ui";
 import { Fab, KpiTile } from "@/components/blocks";
 import { useFields, useMe } from "@/lib/me";
-import { day, money, num } from "@/lib/format";
+import { day, money, moneyIn, num } from "@/lib/format";
 import { useCalendar, useCollections, useContracts, useSummary, statusChip } from "./use-contracts";
 import { ContractDrawer } from "./contract-drawer";
 import { ContractForm } from "./contract-form";
 
-type Tab = "list" | "calendar" | "collections";
+type Tab = "list" | "requests" | "calendar" | "collections";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 /** M-11 · the demo's contracts screen (clients.js V.contracts): tiles, renewals coming up, the contracts and the Aging, plus the calendar (5.3). */
@@ -32,21 +32,21 @@ export function ContractsView() {
   }, [linked, router]);
   const [form, setForm] = useState(false);
   const fields = useFields("contracts");
-  // M-09: a contract can't be uploaded without its value, table and PDF, so a role that may not set them doesn't get the form
-  const uploader = can("contracts", "create") && ["value", "installments", "file"].every((k) => fields.edits(k));
+  // M-09: a contract can't be asked for without its value and table, so a role that may not set them doesn't get the form
+  const uploader = can("contracts", "create") && ["value", "installments"].every((k) => fields.edits(k));
   return (
     <>
       {s.data && <Kpis s={s.data} />}
       {s.data && s.data.renewals.length > 0 && <Renewals s={s.data} onOpen={setOpen} />}
       <div className="row">
-        <Tabs items={[["list", t("tabs.list")], ["calendar", t("tabs.calendar")], ["collections", t("tabs.collections")]]} value={tab} onChange={setTab} />
+        <Tabs items={[["list", t("tabs.list")], ["requests", t("tabs.requests")], ["calendar", t("tabs.calendar")], ["collections", t("tabs.collections")]]} value={tab} onChange={setTab} />
         <span className="spacer" />
         {uploader && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("newContract")}</button>}
       </div>
-      {tab === "list" ? <List aging={s.data?.aging} onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
+      {tab === "list" ? <List aging={s.data?.aging} onOpen={setOpen} /> : tab === "requests" ? <List key="requests" status="Requested" onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
       {uploader && <Fab onClick={() => setForm(true)} label={t("newContract")} />}
       {open && <ContractDrawer id={open} onClose={() => setOpen(null)} />}
-      {form && <ContractForm onClose={() => setForm(false)} onCreated={(id) => { setForm(false); setOpen(id); }} />}
+      {form && <ContractForm onClose={() => setForm(false)} onSaved={(id) => { setForm(false); setOpen(id); }} />}
     </>
   );
 }
@@ -79,12 +79,13 @@ function Renewals({ s, onOpen }: { s: ContractSummary; onOpen: (id: string) => v
   );
 }
 
-function List({ aging, onOpen }: { aging: ContractSummary["aging"] | undefined; onOpen: (id: string) => void }) {
+/** The contracts, or (`status` "Requested") the «طلبات العقود» queue Operations works from (client 29/11). */
+function List({ aging, onOpen, status }: { aging?: ContractSummary["aging"] | undefined; onOpen: (id: string) => void; status?: string }) {
   const t = useTranslations("contracts");
   const [q, setQ] = useState("");
   const [ending, setEnding] = useState(false);
   const [page, setPage] = useState(1);
-  const list = useContracts(q.trim(), ending, page);
+  const list = useContracts(q.trim(), ending, page, status);
   const items = list.data?.items ?? [];
   const fields = useFields("contracts"); // M-09: a hidden field's column is gone
   const shown = (k: string) => fields.shows(k);
@@ -92,17 +93,17 @@ function List({ aging, onOpen }: { aging: ContractSummary["aging"] | undefined; 
     <>
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input type="search" placeholder={t("list.search")} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /></label>
-        <label className="tog"><input type="checkbox" checked={ending} onChange={(e) => { setEnding(e.target.checked); setPage(1); }} /><span>{t("list.endingOnly")}</span></label>
+        {!status && <label className="tog"><input type="checkbox" checked={ending} onChange={(e) => { setEnding(e.target.checked); setPage(1); }} /><span>{t("list.endingOnly")}</span></label>}
       </div>
       <div className="cols wide">
         <div>
-          <Table head={[t("list.contract"), t("fields.client"), t("fields.unit"), t("list.period"), ...(shown("value") ? [t("fields.value")] : []), ...(shown("paid") && shown("value") ? [t("list.collected")] : []), t("fields.status")]} empty={list.isPending ? t("loading") : t("list.empty")} onRow={(i) => onOpen(items[i]!.id)}
+          <Table head={[t("list.contract"), t("fields.client"), t("fields.unit"), t("list.period"), ...(shown("value") ? [t("fields.value")] : []), ...(shown("paid") && shown("value") ? [t("list.collected")] : []), t("fields.status")]} empty={list.isPending ? t("loading") : t(status ? "list.noRequests" : "list.empty")} onRow={(i) => onOpen(items[i]!.id)}
             rows={items.map((c) => {
               const pct = Number(c.value) ? Math.round((Number(c.paid) / Number(c.value)) * 100) : 0;
-              const [tone, label] = statusChip(c, t("endingSoon"));
+              const [tone, label] = statusChip(c, t("endingSoon"), t("requested"));
               return [
-                <span key="c" className="mono">{c.code}</span>, c.client, <span key="u" className="mono">{c.unitCode}</span>,
-                `${day(c.startsOn)} → ${day(c.endsOn)}`, ...(shown("value") ? [<span key="v" className="n">{money(c.value)}</span>] : []),
+                <span key="c"><span className="mono">{c.code}</span> <small className="hint">{t(`kind.${c.kind}`)}</small></span>, c.client, <span key="u" className="mono">{c.unitCode}</span>,
+                `${day(c.startsOn)} → ${day(c.endsOn)}`, ...(shown("value") ? [<span key="v" className="n">{moneyIn(c.value, c.currency)}</span>] : []),
                 // the collected % needs both the payments and the value
                 ...(shown("paid") && shown("value") ? [<div key="p" className="cell-bar"><span className="num">{pct}%</span><div className="bar"><i style={{ width: `${pct}%` }} /></div></div>] : []),
                 <Chip key="s" tone={tone}>{label}</Chip>,
@@ -165,7 +166,7 @@ function Collections({ onOpen }: { onOpen: (id: string) => void }) {
         <Table head={[t("collections.paidOn"), t("list.contract"), t("fields.client"), t("fields.unit"), t("collections.dueOn"), t("fields.amount"), ""]} empty={r.isPending ? t("loading") : t("collections.empty")} onRow={(i) => onOpen(items[i]!.contractId)}
           rows={items.map((x) => [
             day(x.paidOn), <span key="c" className="mono">{x.code}</span>, x.client, <span key="u" className="mono">{x.unitCode}</span>, day(x.dueOn),
-            <span key="a" className="n">{money(x.amount)}</span>,
+            <span key="a" className="n">{x.currency === "USD" ? `${moneyIn(x.amount, x.currency)} · ${money(x.amountEgp)}` : money(x.amount)}</span>,
             <a key="r" className="btn ghost sm" href={`/api/v1/contracts/payments/${x.paymentId}/receipt`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Icon name="file" />{t("receipt", { no: x.receiptNo })}</a>,
           ])} />
       </Card>

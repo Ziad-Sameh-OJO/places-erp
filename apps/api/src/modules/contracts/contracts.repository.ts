@@ -6,18 +6,22 @@ import { PRISMA } from "../../core/database/database.module";
 export const CONTRACT_ROW = {
   id: true, code: true, startsOn: true, endsOn: true, value: true, escalation: true, status: true, fileId: true, createdAt: true,
   endedOn: true, endReason: true, penalty: true, pendingValue: true, pendingReason: true, pendingById: true, pendingAt: true,
-  deal: { select: { id: true, code: true, company: true, unit: { select: { id: true, code: true } } } },
+  kind: true, language: true, currency: true, signedOn: true, terms: true, parties: true, address: true, space: true, activatedAt: true, createdById: true,
+  deal: { select: { id: true, code: true, company: true, leadId: true, unit: { select: { id: true, code: true } } } },
   installments: {
-    select: { id: true, dueOn: true, amount: true, paid: true, payments: { select: { id: true, amount: true, paidOn: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] } },
+    select: {
+      id: true, dueOn: true, amount: true, paid: true, kind: true,
+      payments: { select: { id: true, amount: true, paidOn: true, rate: true, amountEgp: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+    },
     orderBy: [{ dueOn: "asc" }, { id: "asc" }],
   },
 } satisfies Prisma.ContractSelect;
 const PAYMENT = {
-  id: true, amount: true, paidOn: true,
+  id: true, amount: true, paidOn: true, amountEgp: true,
   installment: {
     select: {
       id: true, dueOn: true, payments: { select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
-      contract: { select: { id: true, code: true, installments: { select: { id: true }, orderBy: [{ dueOn: "asc" }, { id: "asc" }] }, deal: { select: { company: true, location: true, unit: { select: { code: true } } } } } },
+      contract: { select: { id: true, code: true, currency: true, installments: { select: { id: true }, orderBy: [{ dueOn: "asc" }, { id: "asc" }] }, deal: { select: { company: true, location: true, unit: { select: { code: true } } } } } },
     },
   },
 } satisfies Prisma.InstallmentPaymentSelect;
@@ -53,7 +57,8 @@ export class ContractsRepository {
         where: { dueOn: { gte: from, lte: to }, contract: scope },
         select: { dueOn: true, amount: true, paid: true, contract: { select: { id: true, code: true, deal: { select: { company: true } } } } }, orderBy: { dueOn: "asc" },
       }),
-      this.db.contract.findMany({ where: { AND: [scope, { endsOn: { gte: from, lte: to } }] }, select: { id: true, code: true, endsOn: true, deal: { select: { company: true } } } }),
+      // a sale has no end to renew (client 29/11): only rent ends are on the calendar
+      this.db.contract.findMany({ where: { AND: [scope, { kind: "rent", endsOn: { gte: from, lte: to } }] }, select: { id: true, code: true, endsOn: true, deal: { select: { company: true } } } }),
     ]);
   }
 
@@ -86,9 +91,18 @@ export class ContractsRepository {
     return tx.contract.create({ data, select: { id: true, code: true } });
   }
 
+  /** «ارفع العقد»: REQUESTED → ACTIVE only if nobody uploaded it meanwhile. */
+  activate(tx: Prisma.TransactionClient, id: string, data: Prisma.ContractUncheckedUpdateManyInput) {
+    return tx.contract.updateMany({ where: { id, status: "REQUESTED" }, data: { ...data, status: "ACTIVE" } });
+  }
+
+  addInstallments(tx: Prisma.TransactionClient, data: Prisma.InstallmentCreateManyInput[]) {
+    return tx.installment.createMany({ data });
+  }
+
   /** An installment in scope, with what the payment and its audit need (read inside the payment's transaction). */
   installment(tx: Prisma.TransactionClient, scope: Prisma.ContractWhereInput, id: string) {
-    return tx.installment.findFirst({ where: { id, contract: scope }, select: { id: true, dueOn: true, amount: true, paid: true, contractId: true } });
+    return tx.installment.findFirst({ where: { id, contract: scope }, select: { id: true, dueOn: true, amount: true, paid: true, contractId: true, contract: { select: { currency: true } } } });
   }
 
   /** paid += amount, only if nobody paid meanwhile (two clicks never add the same payment twice). */

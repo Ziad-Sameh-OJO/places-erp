@@ -1,9 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { CalendarItem, CollectionReport, ContractCalendar, ContractDetail, ContractFilters, ContractForm, ContractRow, ContractSummary, CreateContract, DecideValue, Paged, ProposeValue, RecordPayment, TerminateContract, TodayLine } from "@places/contracts";
+import { z } from "zod";
 import {
-  type ContractStatus, type InstallmentLine, RENEWAL_WINDOW_DAYS, agingBuckets, contractProblem, daysBetween, endingSoon, fromDecimal,
-  formatEGP, installmentPlan, installmentState, localDate, nextYearValue, paymentProblem, renewalOnBoard, respread, terminationProblem, toDecimal,
+  type CalendarItem, type CollectionReport, type ContractCalendar, type ContractDetail, type ContractFilters, type ContractForm, type ContractRow,
+  type ContractSummary, type DecideValue, type EditContract, type InstallmentRow, type Paged, type ProposeValue, type RecordPayment,
+  type RequestContract, type TerminateContract, type TodayLine, type UploadContract, ContractParty, ContractTerms, requestPlan,
+} from "@places/contracts";
+import {
+  type ContractCurrency, type ContractKind, type ContractStatus, type InstallmentKind, type PlanLine, RENEWAL_WINDOW_DAYS, agingBuckets, atRate,
+  daysBetween, endingSoon, fromDecimal, formatEGP, gracePeriod, installmentState, localDate, nextYearValue, paymentProblem, renewalOnBoard,
+  planValue, respread, terminationProblem, toDecimal,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -24,6 +30,10 @@ const LOCKED = "الحقل ده مقفول عليك";
 /** ACTIVE ↔ «Active»: the API speaks the statuses as the screens show them. */
 const label = (s: string) => (s[0] + s.slice(1).toLowerCase()) as ContractStatus;
 const day = (d: Date) => d.toISOString().slice(0, 10);
+/** A request's attachments (client 29/11: السجل التجاري، بطاقة الممثل، عقد الملكية…), apart from the contract PDF. */
+const ATTACHMENTS = "ContractAttachment";
+const Parties = z.object({ first: ContractParty.optional(), second: ContractParty.optional() }).catch({});
+const KIND: Record<ContractKind, string> = { rent: "إيجار", sale: "بيع" };
 
 /**
  * M-11 · a Done Deal's contract and its installment table (2.1 steps 1–2). Recording payments, receipts and the
@@ -50,8 +60,9 @@ export class ContractsService {
 
   async list(me: CurrentUser, f: ContractFilters, now = new Date()): Promise<Paged<ContractRow>> {
     const today = localDate(now);
-    const ending: Prisma.ContractWhereInput = f.ending ? { status: "ACTIVE", endsOn: { gte: new Date(today), lte: new Date(addDays(today, RENEWAL_WINDOW_DAYS)) } } : {};
-    const [rows, total] = await this.repo.list(this.scope(me), f, { ...(f.status ? { status: f.status.toUpperCase() as never } : {}), ...ending });
+    // a sale doesn't end to be renewed (client 29/11: no renewal alerts on a sale)
+    const ending: Prisma.ContractWhereInput = f.ending ? { status: "ACTIVE", kind: "rent", endsOn: { gte: new Date(today), lte: new Date(addDays(today, RENEWAL_WINDOW_DAYS)) } } : {};
+    const [rows, total] = await this.repo.list(this.scope(me), f, { ...(f.status ? { status: f.status.toUpperCase() as never } : {}), ...(f.kind ? { kind: f.kind } : {}), ...ending });
     const hidden = me.fields.hidden("contracts");
     return { items: rows.map((r) => hideRow(toRow(r, today), hidden)), total, page: f.page, pageSize: f.pageSize };
   }
@@ -66,20 +77,32 @@ export class ContractsService {
     const c = await this.repo.detail(this.scope(me), id);
     if (!c) throw new NotFoundException(NO_CONTRACT);
     const today = localDate(now);
-    const pendingBy = c.pendingById ? await this.repo.userName(c.pendingById) : null;
+    const [pendingBy, requestedBy, attachments] = await Promise.all([
+      c.pendingById ? this.repo.userName(c.pendingById) : null, this.repo.userName(c.createdById), this.files.of(ATTACHMENTS, c.id),
+    ]);
+    const terms = c.terms ? ContractTerms.parse(c.terms) : null;
+    const parties = Parties.parse(c.parties ?? {});
+    const installments = c.status === "REQUESTED" ? preview(terms, today) : c.installments.map((i, k): InstallmentRow => {
+      const amount = fromDecimal(i.amount.toFixed(2)), paid = fromDecimal(i.paid.toFixed(2));
+      return {
+        id: i.id, dueOn: day(i.dueOn), amount: toDecimal(amount), paid: toDecimal(paid), state: installmentState({ dueOn: day(i.dueOn), amount, paid }, today),
+        kind: i.kind as InstallmentKind,
+        payments: i.payments.map((p, n) => ({ id: p.id, amount: p.amount.toFixed(2), paidOn: day(p.paidOn), receiptNo: receiptNo(c.code, k, n), rate: p.rate?.toString() ?? null, amountEgp: p.amountEgp?.toFixed(2) ?? null })),
+      };
+    });
     return hideDetail({
       ...toRow(c, today), createdAt: c.createdAt.toISOString(),
       endedOn: c.endedOn ? day(c.endedOn) : null, endReason: c.endReason, penalty: c.penalty?.toFixed(2) ?? null,
       pending: c.pendingValue && c.pendingAt ? { value: c.pendingValue.toFixed(2), reason: c.pendingReason ?? "", by: pendingBy, at: c.pendingAt.toISOString(), mine: c.pendingById === me.id } : null,
       nextYearValue: toDecimal(nextYearValue(fromDecimal(c.value.toFixed(2)), Number(c.escalation))),
       file: c.fileId ? await this.repo.file(c.fileId).then((f) => f && { id: f.id, name: f.name }) : null,
-      installments: c.installments.map((i, k) => {
-        const amount = fromDecimal(i.amount.toFixed(2)), paid = fromDecimal(i.paid.toFixed(2));
-        return {
-          id: i.id, dueOn: day(i.dueOn), amount: toDecimal(amount), paid: toDecimal(paid), state: installmentState({ dueOn: day(i.dueOn), amount, paid }, today),
-          payments: i.payments.map((p, n) => ({ id: p.id, amount: p.amount.toFixed(2), paidOn: day(p.paidOn), receiptNo: receiptNo(c.code, k, n) })),
-        };
-      }),
+      installments,
+      language: c.language, signedOn: c.signedOn ? day(c.signedOn) : null, address: c.address, space: c.space ? Number(c.space) : null,
+      first: parties.first ?? {}, second: parties.second ?? {}, terms,
+      grace: terms?.kind === "rent" ? gracePeriod(terms.signedOn, terms.startsOn) : null,
+      deposit: toDecimal(installments.filter((i) => i.kind === "deposit").reduce((s, i) => s + fromDecimal(i.amount), 0)),
+      attachments: attachments.map((f) => ({ id: f.id, name: f.name, mime: f.mime })),
+      requestedBy, activatedAt: c.activatedAt?.toISOString() ?? null,
     }, me.fields.hidden("contracts"), today);
   }
 
@@ -132,12 +155,14 @@ export class ContractsService {
       const i = await this.repo.installment(tx, this.scope(me), installmentId);
       if (!i) throw new NotFoundException("القسط ده مش موجود");
       const before = fromDecimal(i.paid.toFixed(2));
-      const problem = paymentProblem(amount, fromDecimal(i.amount.toFixed(2)) - before, paidOn, today);
+      const problem = paymentProblem(amount, fromDecimal(i.amount.toFixed(2)) - before, paidOn, today) ?? rateProblem(i.contract.currency, input.rate);
       if (problem) throw new BadRequestException(problem);
       if (!(await this.repo.setPaid(tx, i.id, i.paid, toDecimal(before + amount))).count) throw new ConflictException("القسط اتعدّل دلوقتي، جرّب تاني");
-      const p = await this.repo.addPayment(tx, { installmentId: i.id, amount: toDecimal(amount), paidOn: new Date(paidOn), createdById: me.id });
+      // client 29/11: a dollar installment is paid in pounds at the rate entered that day; both are kept
+      const egp = input.rate ? { rate: input.rate, amountEgp: toDecimal(atRate(amount, Number(input.rate))) } : {};
+      const p = await this.repo.addPayment(tx, { installmentId: i.id, amount: toDecimal(amount), paidOn: new Date(paidOn), createdById: me.id, ...egp });
       await this.audit.record({ module: "contracts", entity: "InstallmentPayment", entityId: p.id, action: "create", userId: me.id,
-        before: { installmentId: i.id, paid: toDecimal(before) }, after: { installmentId: i.id, amount: toDecimal(amount), paidOn, paid: toDecimal(before + amount) } }, tx);
+        before: { installmentId: i.id, paid: toDecimal(before) }, after: { installmentId: i.id, amount: toDecimal(amount), paidOn, paid: toDecimal(before + amount), ...egp } }, tx);
       return i.contractId;
     });
     return this.get(me, contractId, now);
@@ -150,10 +175,12 @@ export class ContractsService {
     const h = me.fields.hidden("contracts"); // M-09: what fell due is the installments', what came in the payments'
     return {
       month, due: h.has("installments") ? "" : toDecimal(fromDecimal((due._sum.amount ?? 0).toFixed(2))), aging,
-      collected: h.has("collected") ? "" : toDecimal(payments.reduce((s, p) => s + fromDecimal(p.amount.toFixed(2)), 0)),
+      // what came in, in pounds: a dollar payment at its day's rate (client 29/11)
+      collected: h.has("collected") ? "" : toDecimal(payments.reduce((s, p) => s + fromDecimal(inPounds(p)), 0)),
       items: (h.has("payments") ? [] : payments).map((p) => ({
         paymentId: p.id, contractId: p.installment.contract.id, code: p.installment.contract.code, client: p.installment.contract.deal.company,
-        unitCode: p.installment.contract.deal.unit.code, dueOn: day(p.installment.dueOn), paidOn: day(p.paidOn), amount: p.amount.toFixed(2), receiptNo: paymentReceiptNo(p),
+        unitCode: p.installment.contract.deal.unit.code, dueOn: day(p.installment.dueOn), paidOn: day(p.paidOn), amount: p.amount.toFixed(2),
+        currency: p.installment.contract.currency as ContractCurrency, amountEgp: inPounds(p), receiptNo: paymentReceiptNo(p),
       })),
     };
   }
@@ -168,7 +195,7 @@ export class ContractsService {
     const [entity] = await this.docs.entities();
     const { title, html } = await this.docs.render("installment", {
       no, date: day(p.paidOn), entityId: entity?.id ?? "", company: c.deal.company, unit: c.deal.unit.code, unitInfo: c.deal.location,
-      amount: p.amount.toFixed(2), kind: "", claimNo: "", contractNo: c.code,
+      amount: inPounds(p), kind: "", claimNo: "", contractNo: c.code,
       installment: `القسط ${c.installments.findIndex((x) => x.id === p.installment.id) + 1} من ${c.installments.length}`,
     });
     return { name: `${title} ${no}.pdf`, html };
@@ -228,18 +255,19 @@ export class ContractsService {
       if (!c.pendingValue) throw new BadRequestException("مفيش طلب تغيير قيمة على العقد ده");
       if (c.status !== "ACTIVE") throw new BadRequestException("العقد ده مش شغال"); // an ended or terminated contract keeps its value
       if (c.pendingById === me.id) throw new ForbiddenException("الموافقة لحد غير اللي طلب التغيير");
-      const lines = c.installments.map((i) => ({ amount: fromDecimal(i.amount.toFixed(2)), paid: fromDecimal(i.paid.toFixed(2)) }));
+      const rent = c.installments.filter((i) => i.kind !== "deposit"); // the deposit is held, not part of the value (client 29/11)
+      const lines = rent.map((i) => ({ amount: fromDecimal(i.amount.toFixed(2)), paid: fromDecimal(i.paid.toFixed(2)) }));
       const spread = input.decision === "approve" ? respread(lines, fromDecimal(c.pendingValue.toFixed(2))) : null;
       if (spread && "problem" in spread) throw new BadRequestException(spread.problem);
       if (spread && "amounts" in spread) {
         await this.repo.update(tx, id, { value: c.pendingValue!.toFixed(2), ...clear });
-        for (const [k, i] of c.installments.entries()) {
+        for (const [k, i] of rent.entries()) {
           const amount = toDecimal(spread.amounts[k]!);
           if (amount !== i.amount.toFixed(2)) await this.repo.setInstallmentAmount(tx, i.id, amount);
         }
       } else await this.repo.update(tx, id, clear);
       await this.audit.record({ module: "contracts", entity: "Contract", entityId: id, action: input.decision === "approve" ? "value" : "value-refused", userId: me.id,
-        before: { value: c.value.toFixed(2), installments: c.installments.map((i) => i.amount.toFixed(2)) },
+        before: { value: c.value.toFixed(2), installments: rent.map((i) => i.amount.toFixed(2)) },
         after: spread && "amounts" in spread ? { value: c.pendingValue!.toFixed(2), installments: spread.amounts.map(toDecimal) } : { refused: c.pendingValue!.toFixed(2) } }, tx);
     });
     return this.get(me, id);
@@ -258,41 +286,99 @@ export class ContractsService {
     return this.files.downloadUrl(c.fileId);
   }
 
+  /** A request's attachment: whoever may see the contract. */
+  async attachmentUrl(me: CurrentUser, id: string, fileId: string) {
+    await this.load(me, id);
+    if (!(await this.files.of(ATTACHMENTS, id)).some((f) => f.id === fileId)) throw new NotFoundException("الملف مش موجود");
+    return this.files.downloadUrl(fileId);
+  }
+
+  /** The request's table and its first and last day, or 400 with what's wrong (Arabic). */
+  private planOf(terms: ContractTerms) {
+    const made = requestPlan(terms);
+    if ("problem" in made) throw new BadRequestException(made.problem);
+    return made;
+  }
+
   /**
-   * M-11 2.1 steps 1–2: the contract is uploaded on an approved deal of the caller's (one per deal), with its PDF; the
-   * system builds the installment table (value ÷ count, M-11 3.2) unless it's written line by line.
+   * «عقد جديد» (client 29/11 — replaces uploading it, M-11 2.1 step 1): the salesperson asks for the contract of an
+   * approved deal of theirs (one per deal): rent or sale, the language, the data and attachments. Operations is told;
+   * the table is built when they upload the written contract.
    */
-  async create(me: CurrentUser, sent: CreateContract): Promise<ContractDetail> {
-    // M-09: the value, the table and the PDF make the contract, so a person who may not set one can't upload it; a
-    // yearly increase they may not set starts at 0
+  async request(me: CurrentUser, input: RequestContract): Promise<ContractDetail> {
+    // M-09: the value and the table make the contract, so a person who may not set them can't ask for one
     const fixed = me.fields.fixed("contracts");
-    if (["value", "installments", "file"].some((k) => fixed.has(k))) throw new ForbiddenException(LOCKED);
-    const input = fixed.has("escalation") ? { ...sent, escalation: 0 } : sent;
+    if (["value", "installments"].some((k) => fixed.has(k))) throw new ForbiddenException(LOCKED);
     const deal = await this.deals.forContract(me, input.dealId);
     if (!deal) throw new NotFoundException("الصفقة دي مش موجودة أو لسه ماتوافقش عليها");
     if (await this.repo.existsForDeal(deal.id)) throw new ConflictException("الصفقة دي ليها عقد بالفعل");
-    const value = fromDecimal(input.value);
-    const plan: InstallmentLine[] = "lines" in input.schedule
-      ? input.schedule.lines.map((l) => ({ dueOn: l.dueOn, amount: fromDecimal(l.amount) }))
-      : installmentPlan(value, input.startsOn, input.schedule.count, input.schedule.everyMonths);
-    const problem = contractProblem({ value, startsOn: input.startsOn, endsOn: input.endsOn, escalation: input.escalation, plan });
-    if (problem) throw new BadRequestException(problem);
-    const file = await this.repo.file(input.fileId);
-    if (file?.mime !== PDF) throw new BadRequestException("ملف العقد لازم يبقى PDF");
+    const made = this.planOf(input.terms);
 
     const created = await this.db.$transaction(async (tx) => {
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
-      const data = {
-        code: `C-${n}`, dealId: deal.id, startsOn: new Date(input.startsOn), endsOn: new Date(input.endsOn), value: toDecimal(value),
-        escalation: input.escalation, fileId: input.fileId, createdById: me.id,
-      };
-      const c = await this.repo.create(tx, { ...data, installments: { create: plan.map((x) => ({ dueOn: new Date(x.dueOn), amount: toDecimal(x.amount) })) } });
-      await this.files.attach(me, [input.fileId], FILE_ENTITY, c.id, tx);
-      await this.audit.record({ module: "contracts", entity: "Contract", entityId: c.id, action: "create", userId: me.id,
-        after: { ...data, startsOn: input.startsOn, endsOn: input.endsOn, installments: plan.map((x) => ({ dueOn: x.dueOn, amount: toDecimal(x.amount) })) } }, tx);
+      const data = { code: `C-${n}`, dealId: deal.id, status: "REQUESTED" as const, ...requestData(input, made), createdById: me.id };
+      const c = await this.repo.create(tx, data);
+      await this.files.attach(me, input.attachments ?? [], ATTACHMENTS, c.id, tx);
+      await this.audit.record({ module: "contracts", entity: "Contract", entityId: c.id, action: "request", userId: me.id,
+        after: { ...data, attachments: input.attachments ?? [] } }, tx);
+      return c;
+    });
+    await this.notifications.notify({ event: "contract.request", link: `/contracts?open=${created.id}`,
+      text: `طلب عقد جديد على الصفقة ${deal.code} (${deal.company}) · ${KIND[input.terms.kind]} · ${created.code}` });
+    return this.get(me, created.id);
+  }
+
+  /**
+   * Fixing the data (client 29/11: «عشان ما يجيش بعد كده … يقول لا احنا عدّينا الحتة دي»): the requester while it's a
+   * request; Operations / the Office Manager also after the upload — but then the money (terms, currency) stays with
+   * «تغيير قيمة العقد» and management's approval (M-11 2.2). Audited with what it was.
+   */
+  async edit(me: CurrentUser, id: string, input: EditContract, by: "requester" | "operations"): Promise<ContractDetail> {
+    await this.db.$transaction(async (tx) => {
+      const c = await this.load(me, id, tx);
+      const requested = c.status === "REQUESTED";
+      if (!requested && (by === "requester" || c.status !== "ACTIVE")) throw new BadRequestException(by === "requester" ? "العقد اترفع خلاص، التعديل من الأوبريشن" : "العقد ده مش شغال");
+      const stored = c.terms ? ContractTerms.parse(c.terms) : null;
+      const terms = input.terms ?? stored;
+      if (!requested && (JSON.stringify(terms) !== JSON.stringify(stored) || (input.currency && input.currency !== c.currency))) {
+        throw new BadRequestException("تعديل الفلوس بعد رفع العقد بيروح للإدارة من «تغيير قيمة العقد»");
+      }
+      const parties = Parties.parse(c.parties ?? {});
+      const data = requested && terms
+        ? requestData({ ...input, terms, currency: input.currency ?? (c.currency as ContractCurrency), first: input.first ?? parties.first, second: input.second ?? parties.second }, this.planOf(terms))
+        : { language: input.language, address: input.address ?? null, space: input.space ?? null, parties: { first: input.first ?? parties.first ?? {}, second: input.second ?? parties.second ?? {} } };
+      await this.repo.update(tx, id, data);
+      await this.files.attach(me, input.attachments ?? [], ATTACHMENTS, id, tx);
+      await this.audit.record({ module: "contracts", entity: "Contract", entityId: id, action: "update", userId: me.id,
+        before: { language: c.language, currency: c.currency, address: c.address, space: c.space?.toString() ?? null, parties: c.parties ?? null, terms: stored, value: c.value.toFixed(2) },
+        after: { ...data, attachments: input.attachments ?? [] } }, tx);
+    });
+    return this.get(me, id);
+  }
+
+  /**
+   * «ارفع العقد» (client 29/11): Operations uploads the contract they wrote; it becomes active with the table its
+   * request makes, and goes back to the salesperson. A renewal lead's deal renews the old contract (M-11 3.3).
+   */
+  async upload(me: CurrentUser, id: string, input: UploadContract): Promise<ContractDetail> {
+    if (me.fields.fixed("contracts").has("file")) throw new ForbiddenException(LOCKED);
+    const file = await this.repo.file(input.fileId);
+    if (file?.mime !== PDF) throw new BadRequestException("ملف العقد لازم يبقى PDF");
+    const c = await this.db.$transaction(async (tx) => {
+      const c = await this.load(me, id, tx);
+      if (c.status !== "REQUESTED" || !c.terms) throw new ConflictException("العقد ده اترفع بالفعل");
+      const { plan, startsOn, endsOn } = this.planOf(ContractTerms.parse(c.terms));
+      const value = toDecimal(planValue(plan));
+      if (!(await this.repo.activate(tx, id, { fileId: input.fileId, activatedAt: new Date(), startsOn: new Date(startsOn), endsOn: new Date(endsOn), value })).count) {
+        throw new ConflictException("العقد ده اترفع بالفعل");
+      }
+      await this.repo.addInstallments(tx, plan.map((x) => ({ contractId: id, dueOn: new Date(x.dueOn), amount: toDecimal(x.amount), kind: x.kind })));
+      await this.files.attach(me, [input.fileId], FILE_ENTITY, id, tx);
+      await this.audit.record({ module: "contracts", entity: "Contract", entityId: id, action: "upload", userId: me.id, before: { status: c.status },
+        after: { status: "ACTIVE", fileId: input.fileId, value, installments: plan.map((x) => ({ dueOn: x.dueOn, amount: toDecimal(x.amount), kind: x.kind })) } }, tx);
       // M-11 3.3 «اتجدد: اتعمل عقد جديد»: the deal came from the renewal lead an old contract's alert opened (7.1), so
       // that contract is renewed — out of «تجديدات قريبة», no more renewal alerts, and it doesn't «خلص» by itself
-      const old = deal.leadId ? await this.repo.renewedBy(tx, deal.leadId) : null;
+      const old = c.deal.leadId ? await this.repo.renewedBy(tx, c.deal.leadId) : null;
       if (old) {
         await this.repo.update(tx, old.id, { status: "RENEWED" });
         await this.audit.record({ module: "contracts", entity: "Contract", entityId: old.id, action: "renewed", userId: me.id,
@@ -300,7 +386,9 @@ export class ContractsService {
       }
       return c;
     });
-    return this.get(me, created.id);
+    await this.notifications.notify({ event: "contract.uploaded", link: `/contracts?open=${id}`, userIds: [c.createdById],
+      text: `العقد بتاع ${c.deal.code} (${c.deal.company}) اترفع · ${c.code}` });
+    return this.get(me, id);
   }
 }
 
@@ -324,20 +412,52 @@ function hideDetail(d: ContractDetail, h: ReadonlySet<string>, today: string): C
     ...hideRow(d, h),
     nextYearValue: h.has("nextYearValue") ? "" : d.nextYearValue, pending: h.has("pending") ? null : d.pending,
     file: h.has("file") ? null : d.file, penalty: h.has("penalty") ? null : d.penalty,
+    // the request's numbers are the value's and the table's
+    terms: h.has("value") || h.has("installments") ? null : d.terms, deposit: h.has("installments") ? "" : d.deposit,
     installments: h.has("installments") ? [] : h.has("paid")
       // «اتدفع» / «جزء» would tell what was collected: by its date alone
       ? d.installments.map((i) => ({ ...i, paid: "", payments: [], state: installmentState({ dueOn: i.dueOn, amount: fromDecimal(i.amount), paid: 0 }, today) })) : d.installments,
   };
 }
 
+/** The columns a request sets from its data and the table it makes (the value is the rent / price, never the deposit). */
+function requestData(input: Omit<RequestContract, "dealId">, made: { plan: PlanLine[]; startsOn: string; endsOn: string }) {
+  return {
+    kind: input.terms.kind, language: input.language, currency: input.currency, signedOn: new Date(input.terms.signedOn),
+    startsOn: new Date(made.startsOn), endsOn: new Date(made.endsOn), value: toDecimal(planValue(made.plan)), escalation: 0,
+    terms: input.terms as Prisma.InputJsonValue, parties: { first: input.first ?? {}, second: input.second ?? {} } as Prisma.InputJsonValue,
+    address: input.address ?? null, space: input.space ?? null,
+  };
+}
+
+/** On a request the table is what the upload will make: the preview, nothing paid. */
+function preview(terms: ContractTerms | null, today: string): InstallmentRow[] {
+  const made = terms ? requestPlan(terms) : null;
+  if (!made || "problem" in made) return [];
+  return made.plan.map((l) => ({ id: "", dueOn: l.dueOn, amount: toDecimal(l.amount), paid: "0.00", kind: l.kind, payments: [], state: installmentState({ ...l, paid: 0 }, today) }));
+}
+
+/** What a payment brought in, in pounds: a dollar one at its day's rate (client 29/11). */
+const inPounds = (p: { amount: Prisma.Decimal; amountEgp: Prisma.Decimal | null }) => (p.amountEgp ?? p.amount).toFixed(2);
+
+/** client 29/11: a dollar installment needs the day's rate; a pound one has none. */
+function rateProblem(currency: string, rate: string | undefined): string | null {
+  if (currency === "USD") return rate && Number(rate) > 0 ? null : "اكتب سعر الدولار النهارده";
+  return rate ? "العقد ده بالجنيه، مفيش سعر صرف" : null;
+}
+
 const addDays = (today: string, n: number) => day(new Date(new Date(`${today}T00:00:00Z`).getTime() + n * 86_400_000));
 
 function toRow(c: ContractRecord, today: string): ContractRow {
   const status = label(c.status), endsOn = day(c.endsOn);
-  const paid = c.installments.reduce((s, i) => s + fromDecimal(i.paid.toFixed(2)), 0);
+  // the deposit collected is held, not rent (client 29/11): «اتحصّل» is of the value
+  const paid = c.installments.reduce((s, i) => s + (i.kind === "deposit" ? 0 : fromDecimal(i.paid.toFixed(2))), 0);
+  const kind = c.kind as ContractKind;
   return {
     id: c.id, code: c.code, dealId: c.deal.id, dealCode: c.deal.code, client: c.deal.company, unitCode: c.deal.unit.code,
     startsOn: day(c.startsOn), endsOn, value: c.value.toFixed(2), escalation: Number(c.escalation), status,
-    endingSoon: endingSoon(status, endsOn, today), daysLeft: daysBetween(today, endsOn), paid: toDecimal(paid),
+    // a sale isn't renewed: never «قرّب يخلص» (client 29/11)
+    endingSoon: kind === "rent" && endingSoon(status, endsOn, today), daysLeft: daysBetween(today, endsOn), paid: toDecimal(paid),
+    kind, currency: c.currency as ContractCurrency,
   };
 }

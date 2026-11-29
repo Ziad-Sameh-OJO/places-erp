@@ -119,7 +119,7 @@ export class DealsRepository {
   contractable(scope: Prisma.DealWhereInput, onSheet: string[]) {
     return this.db.deal.findMany({
       where: { AND: [scope, { status: { in: onSheet as never }, contract: null }] },
-      select: { id: true, code: true, company: true, unit: { select: { code: true } } }, orderBy: { closedAt: "desc" }, take: 200,
+      select: { id: true, code: true, company: true, type: true, space: true, location: true, unit: { select: { code: true } } }, orderBy: { closedAt: "desc" }, take: 200,
     });
   }
 

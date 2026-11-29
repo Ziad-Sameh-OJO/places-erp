@@ -85,6 +85,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "paper.issued", label: "حد طلّع مستند", to: "اللي بيتبلغوا من القالب", toRoles: [], channels: ["app"], important: false },
   { key: "finance.claim_ready", label: "مطالبتك اتعملت / اترفضت / إيصالها جاهز", to: "اللي طلب المطالبة", toRoles: [], channels: ["app", "push"], important: false }, // M-07 9.17
   { key: "contract.value", label: "تغيير قيمة عقد مستني موافقة", to: "الإدارة", toRoles: ["admin"], channels: ["app", "email"], important: false }, // M-11 2.2
+  // client 29/11: the salesperson asks for the contract, Operations writes and uploads it and it goes back to them
+  { key: "contract.request", label: "طلب عقد جديد", to: "الأوبريشن", toRoles: ["ops"], channels: ["app", "push"], important: false },
+  { key: "contract.uploaded", label: "العقد اترفع", to: "اللي طلب العقد", toRoles: [], channels: ["app", "push"], important: false },
   { key: "contract.renewal", label: "تجديد عقد (90/60/30)", to: "السيلز · المالية", toRoles: ["accountant"], channels: ["app", "email"], important: false },
   // M-11 2.1 step 3 · 2.4 · 7.1 and M-02 2.4 (the sales manager hears when collected < due after the day)
   { key: "contract.installment_due", label: "قسط ميعاده بعد 3 أيام", to: "السيلز · المالية", toRoles: ["accountant"], channels: ["app"], important: false },

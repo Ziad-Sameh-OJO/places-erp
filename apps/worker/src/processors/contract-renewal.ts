@@ -18,7 +18,7 @@ export async function contractRenewalTick(now = new Date()): Promise<void> {
   if (!today) return;
   const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 90 * 86_400_000);
   const contracts = await prisma.contract.findMany({
-    where: { status: "ACTIVE", endsOn: { gte: new Date(today), lte: horizon } },
+    where: { status: "ACTIVE", kind: "rent", endsOn: { gte: new Date(today), lte: horizon } }, // a sale isn't renewed (client 29/11)
     select: {
       id: true, code: true, endsOn: true, value: true, escalation: true, renewalAlerts: true, renewalLeadId: true,
       deal: { select: { company: true, type: true, space: true, unit: { select: { code: true } }, participants: { where: { side: "BUYER" }, select: { employee: { select: { id: true, userId: true } } } },
