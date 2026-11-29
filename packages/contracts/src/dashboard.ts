@@ -109,7 +109,8 @@ export interface AhmedDashboard {
   /** the Near to Close line's days (setting dashboardStaleNearClose) */
   staleDays: number;
   /** null = may not see the contracts' installments */
-  money: { collected: string; due: string; receivables: string | null; nextWeek: { count: number; amount: string } } | null;
+  /** `due` and `nextWeek.amount` in pounds; the dollar contracts' apart in `usd` (client 29/11: never added to pounds) */
+  money: { collected: string; due: string; receivables: string | null; nextWeek: { count: number; amount: string }; usd: { due: string; nextWeek: string } | null } | null;
   inventory: { rent: number; sale: number; types: { type: string; count: number }[]; newThisWeek: number; closedThisMonth: number } | null;
   marketing: {
     today: { channel: string; leads: number }[];

@@ -198,7 +198,10 @@ export class DashboardService {
     const [report, ...cals] = await Promise.all([this.contracts.collections(me, month, now), ...months.map((m) => this.contracts.calendar(me, m, now))]);
     const due = cals.flatMap((c) => Object.entries(c.byDay)).filter(([d]) => d >= today && d <= end)
       .flatMap(([, items]) => items.filter((i) => i.kind === "installment" && i.state !== "paid"));
-    return { collected: report.collected, due: report.due, nextWeek: { count: due.length, amount: toDecimal(due.reduce((s, i) => s + fromDecimal(i.amount ?? "0"), 0)) } };
+    // client 29/11: dollars are never added to pounds
+    const total = (usd: boolean) => toDecimal(due.filter((i) => (i.currency === "USD") === usd).reduce((s, i) => s + fromDecimal(i.amount ?? "0"), 0));
+    const usd = report.dueUsd && Number(report.dueUsd) > 0 || due.some((i) => i.currency === "USD") ? { due: report.dueUsd, nextWeek: total(true) } : null;
+    return { collected: report.collected, due: report.due, nextWeek: { count: due.length, amount: total(false) }, usd };
   }
 
   /** «Marketing»: today's leads by channel, the period's cost per Qualified (14.13's rule), the campaigns running or not. */

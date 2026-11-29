@@ -152,6 +152,7 @@
       "title": "Money",
       "collected": "Collected this month",
       "expected": "Expected {amount}",
+      "expectedUsd": "and dollar contracts {amount} (not in the pounds)",
       "receivables": "Receivables (clients account)",
       "nextWeek": "Installments due in the next 7 days ({count})"
     },

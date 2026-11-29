@@ -1528,6 +1528,7 @@ model Purchase {
 
 /// M-11 3.3: Active → (قرّب يخلص is computed: 90 days or less left) → Renewed · Ended · Terminated.
 enum ContractStatus {
+  REQUESTED // «طلب جديد» (client 29/11): waiting for Operations to upload the written contract
   ACTIVE
   RENEWED
   ENDED
@@ -1556,6 +1557,16 @@ model Contract {
   pendingReason String?
   pendingById   String?
   pendingAt     DateTime?
+  // «طلب عقد» (client 29/11): what the salesperson asked for; the table is built from `terms` when the PDF is uploaded
+  kind          String         @default("rent") // rent · sale
+  language      String         @default("ar") // ar · ar-en
+  currency      String         @default("EGP") // EGP · USD (paid in pounds at the day's rate)
+  signedOn      DateTime?      @db.Date
+  terms         Json?          // the rent / sale inputs (packages/contracts ContractTerms)
+  parties       Json?          // «الطرف الأول / التاني»: company, representative, register, national ID, email (all optional)
+  address       String?
+  space         Decimal?       @db.Decimal(10, 2) // m²
+  activatedAt   DateTime?      // Operations uploaded the contract
   installments Installment[]
   createdById  String
   createdAt    DateTime       @default(now())
@@ -1573,6 +1584,7 @@ model Installment {
   amount     Decimal   @db.Decimal(14, 2)
   paid       Decimal   @default(0) @db.Decimal(14, 2)
   alerts     String[]  @default([]) // which of reminder / late / escalated went out (M-11 2.4)
+  kind       String    @default("installment") // installment · advance · deposit (held, not rent) · down
   payments   InstallmentPayment[]
 
   @@index([contractId, dueOn])
@@ -1587,6 +1599,8 @@ model InstallmentPayment {
   installment   Installment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
   amount        Decimal     @db.Decimal(14, 2)
   paidOn        DateTime    @db.Date
+  rate          Decimal?    @db.Decimal(12, 4) // a dollar installment: the rate entered that day (client 29/11)
+  amountEgp     Decimal?    @db.Decimal(14, 2) // …and what came in, in pounds
   createdById   String
   createdAt     DateTime    @default(now())
 

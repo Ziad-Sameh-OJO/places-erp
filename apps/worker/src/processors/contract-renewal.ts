@@ -6,7 +6,7 @@
  */
 import { prisma } from "@places/db";
 import { pushEvent } from "../push.ts";
-import { eventByKey, fromDecimal, nextYearValue, renewalAlert, toDecimal } from "@places/domain";
+import { eventByKey, fromDecimal, renewalAlert, renewalBudget, toDecimal } from "@places/domain";
 import { workingDay } from "../calendar.ts";
 import { tellEvent } from "../notify.ts";
 
@@ -18,9 +18,9 @@ export async function contractRenewalTick(now = new Date()): Promise<void> {
   if (!today) return;
   const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 90 * 86_400_000);
   const contracts = await prisma.contract.findMany({
-    where: { status: "ACTIVE", endsOn: { gte: new Date(today), lte: horizon } },
+    where: { status: "ACTIVE", kind: "rent", endsOn: { gte: new Date(today), lte: horizon } }, // a sale isn't renewed (client 29/11)
     select: {
-      id: true, code: true, endsOn: true, value: true, escalation: true, renewalAlerts: true, renewalLeadId: true,
+      id: true, code: true, endsOn: true, value: true, escalation: true, terms: true, renewalAlerts: true, renewalLeadId: true,
       deal: { select: { company: true, type: true, space: true, unit: { select: { code: true } }, participants: { where: { side: "BUYER" }, select: { employee: { select: { id: true, userId: true } } } },
         lead: { select: { name: true, companyId: true, phones: true, area: true } } } },
     },
@@ -49,13 +49,13 @@ export async function contractRenewalTick(now = new Date()): Promise<void> {
 }
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-type DueContract = { id: string; code: string; endsOn: Date; value: { toFixed(n: number): string }; escalation: { toString(): string };
+type DueContract = { id: string; code: string; endsOn: Date; value: { toFixed(n: number): string }; escalation: { toString(): string }; terms: unknown;
   deal: { company: string; type: string; space: number; lead: { name: string; companyId: string | null; phones: string[]; area: string } | null } };
 
-/** The renewal lead (demo ctRenew): the same client with the deal's salesperson, budget = next year's value (M-11 3.2). */
+/** The renewal lead (demo ctRenew): the same client with the deal's salesperson, budget = next year's value (M-11 3.2; a request's rent by its year ranges, client 29/11). */
 async function openRenewalLead(tx: Tx, c: DueContract, salesId: string, now: Date) {
   const [seq] = await tx.$queryRaw<Array<{ n: bigint }>>`SELECT nextval('sales.lead_code_seq') AS n`;
-  const budget = nextYearValue(fromDecimal(c.value.toFixed(2)), Number(c.escalation.toString()));
+  const budget = renewalBudget({ value: fromDecimal(c.value.toFixed(2)), escalation: Number(c.escalation.toString()), terms: c.terms });
   const lead = await tx.lead.create({
     data: {
       code: `L-${seq!.n}`, name: c.deal.lead!.name, companyId: c.deal.lead!.companyId, phones: c.deal.lead!.phones, area: c.deal.lead!.area,

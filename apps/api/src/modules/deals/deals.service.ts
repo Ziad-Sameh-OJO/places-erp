@@ -113,7 +113,7 @@ export class DealsService {
   /** «عقد جديد» (M-11): the caller's approved deals with no contract yet. */
   async contractable(me: CurrentUser) {
     const rows = await this.repo.contractable(this.scope(me), ["APPROVED", "PARTIALLY_COLLECTED", "FULLY_COLLECTED"]);
-    return rows.map((d) => ({ id: d.id, code: d.code, company: d.company, unitCode: d.unit.code }));
+    return rows.map((d) => ({ id: d.id, code: d.code, company: d.company, unitCode: d.unit.code, type: d.type, space: d.space, location: d.location }));
   }
 
   /** «سجّل صفقة»: the caller's leads (with their company, 4 Nov meeting) and the salespeople for «حد معاك في الديل Buyer؟». */
