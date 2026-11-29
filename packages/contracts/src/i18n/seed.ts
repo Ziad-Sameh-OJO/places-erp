@@ -13,6 +13,7 @@ export default [
   ["العاصمة الإدارية", "New Administrative Capital"],
   ["المعادي", "Maadi"],
   ["مدينة نصر", "Nasr City"],
+  ["القاهرة الجديدة", "New Cairo"], // a lead with no area (client 29/11)
   // leave types
   ["سنوية", "Annual"],
   ["عارضة", "Casual"],

@@ -68,13 +68,13 @@ test("units: template, preview with a duplicate and an error, confirm adds the n
   assert.deepEqual(await (await upload("units", csv, manar)).json(), { imported: 0, duplicates: 3, skipped: 2, merged: 0 });
 });
 
-test("old leads: duplicate by any mobile (sheet and database), dated, unassigned; sales 403", async () => {
+test("old leads: duplicate by any mobile (sheet and database), dated, unassigned, a blank area is New Cairo; sales 403", async () => {
   const m = (n: number) => `015${String(Number(stamp) + n).padStart(8, "0").slice(-8)}`;
   const head = "الاسم,الموبايل,الشركة,Area,Type,المساحة,البادجت,Channel,التاريخ,ملاحظة";
   const csv = [head,
     `${P} أحمد,"${m(1)}، ${m(2)}",,التجمع الخامس,Rent,120,"50,000",Facebook,2025-03-01,عميل قديم`,
     `${P} أحمد تاني,${m(2)},,التجمع الخامس,Rent,,,Facebook,,`,
-    `${P} منى,${m(3)},,الشيخ زايد,Resale,,,Instagram,,`,
+    `${P} منى,${m(3)},,,Resale,,,Instagram,,`, // no area: New Cairo (client 29/11)
     `${P} غلط,0123,,الشيخ زايد,Resale,,,Instagram,,`,
   ].join("\n");
   assert.equal((await upload("leads/preview", csv, sales)).status, 403);
@@ -83,28 +83,32 @@ test("old leads: duplicate by any mobile (sheet and database), dated, unassigned
 
   assert.deepEqual(await (await upload("leads", csv, admin)).json(), { imported: 2, duplicates: 1, skipped: 1 });
   const saved = await prisma.lead.findMany({ where: { name: { startsWith: P } }, orderBy: { name: "asc" } });
-  assert.deepEqual(saved.map((l) => [l.phones, l.stage, l.assignedToId]), [[[m(1), m(2)], "FRESH", null], [[m(3)], "FRESH", null]]);
+  assert.deepEqual(saved.map((l) => [l.phones, l.stage, l.assignedToId, l.area]), [[[m(1), m(2)], "FRESH", null, "التجمع الخامس"], [[m(3)], "FRESH", null, "القاهرة الجديدة"]]);
   assert.equal(saved[0]!.createdAt.toISOString().slice(0, 10), "2025-03-01");
   assert.equal(saved[0]!.budget?.toFixed(2), "50000.00");
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", action: "import", entityId: { in: saved.map((l) => l.id) } } }), 2);
   assert.deepEqual(await (await upload("leads", csv, admin)).json(), { imported: 0, duplicates: 3, skipped: 1 });
 });
 
-test("companies: duplicate by name (any case) and number; sales 403", async () => {
+test("companies: duplicate by the same name (any case or spelling) OR the same number (client 29/11); sales 403", async () => {
   const head = "اسم الشركة,الكاتيجوري,الرقم,اسم المسؤول,الوظيفة,الإيميل,المكان الحالي,المساحة الحالية,بداية العقد,نهاية العقد,متوسط الإيجار,الزيادة السنوية %,الفيدباك";
+  const [n1, n2, n3] = ["02", "03", "04"].map((x) => `${x}${stamp}`);
   const csv = [head,
-    `${P} Acme,IT,0222,أ. سامي,CEO,sami@example.com,المعادي,300,2024-01-01,2027-01-01,"200,000",10,`,
-    `${P} ACME,IT,0222,,,,,,,,,,`,
-    `${P} Acme,IT,0333,,,,,,,,,,`,
+    `${P} Acme,IT,${n1},أ. سامي,CEO,sami@example.com,المعادي,300,2024-01-01,2027-01-01,"200,000",10,`,
+    `${P} ACME,IT,${n2},,,,,,,,,,`, // same name, another number
+    `${P} Beta,IT,${n1},,,,,,,,,,`, // another name, same number
+    `${P} إعمار,IT,${n3},,,,,,,,,,`,
+    `${P} اعمار,IT,,,,,,,,,,,`, // the same name spelled the other way
     `${P} NoCat,,,,,,,,,,,,`,
   ].join("\n");
   assert.equal((await upload("companies", csv, sales)).status, 403);
   const p = await (await upload("companies/preview", csv, admin)).json();
-  assert.deepEqual([p.valid, p.duplicates, p.errors.length], [2, 1, 1]);
-  assert.deepEqual(await (await upload("companies", csv, admin)).json(), { imported: 2, duplicates: 1, skipped: 1 });
-  const acme = await prisma.company.findFirstOrThrow({ where: { name: `${P} Acme`, number: "0222" } });
+  assert.deepEqual([p.valid, p.duplicates, p.errors.length], [2, 3, 1]);
+  assert.deepEqual(await (await upload("companies", csv, admin)).json(), { imported: 2, duplicates: 3, skipped: 1 });
+  const acme = await prisma.company.findFirstOrThrow({ where: { name: `${P} Acme`, number: n1 } });
   assert.deepEqual([acme.currentSpace, acme.averageRent?.toFixed(2), acme.contractEnd?.toISOString().slice(0, 10)], [300, "200000.00", "2027-01-01"]);
-  assert.deepEqual(await (await upload("companies", csv, admin)).json(), { imported: 0, duplicates: 3, skipped: 1 });
+  assert.equal(await prisma.company.count({ where: { name: { startsWith: P } } }), 2);
+  assert.deepEqual(await (await upload("companies", csv, admin)).json(), { imported: 0, duplicates: 5, skipped: 1 });
 });
 
 test("an .xlsx that unpacks past 50 MB (a zip bomb) is refused before ExcelJS reads it (S8)", async () => {
