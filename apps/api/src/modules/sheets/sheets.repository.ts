@@ -1,0 +1,58 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { Prisma, PrismaClient } from "@places/db";
+import { PRISMA } from "../../core/database/database.module";
+
+export const COLUMN = { id: true, name: true, type: true } as const;
+export const ROW = { id: true, cells: true } as const;
+/** The Company Profile's versions are File rows on this one record (client 29/11: one file, newest wins). */
+export const PROFILE = { entity: "SheetProfile", entityId: "company" } as const;
+
+/** «شيتس»: data access only. */
+@Injectable()
+export class SheetsRepository {
+  constructor(@Inject(PRISMA) readonly db: PrismaClient) {}
+
+  columns(tx: Pick<PrismaClient, "sheetColumn"> = this.db) {
+    return tx.sheetColumn.findMany({ select: COLUMN, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+  }
+  column(tx: Pick<PrismaClient, "sheetColumn">, id: string) {
+    return tx.sheetColumn.findUnique({ where: { id }, select: { ...COLUMN, position: true } });
+  }
+  rows() {
+    return this.db.sheetRow.findMany({ select: ROW, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+  }
+  row(tx: Pick<PrismaClient, "sheetRow">, id: string) {
+    return tx.sheetRow.findUnique({ where: { id }, select: ROW });
+  }
+  /** The next place at the end of the columns / rows. */
+  async nextColumn(tx: Prisma.TransactionClient) {
+    return ((await tx.sheetColumn.aggregate({ _max: { position: true } }))._max.position ?? 0) + 1;
+  }
+  async nextRow(tx: Prisma.TransactionClient) {
+    return ((await tx.sheetRow.aggregate({ _max: { position: true } }))._max.position ?? 0) + 1;
+  }
+
+  folders() {
+    return this.db.sheetFolder.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+  }
+  folder(tx: Pick<PrismaClient, "sheetFolder">, id: string) {
+    return tx.sheetFolder.findUnique({ where: { id }, select: { id: true, name: true } });
+  }
+  /** Files per folder, for the folder cards. */
+  fileCounts() {
+    return this.db.file.groupBy({ by: ["entityId"], where: { entity: "SheetFolder", status: "READY" }, _count: true })
+      .then((rows) => new Map(rows.map((r) => [r.entityId, r._count])));
+  }
+  countFiles(tx: Pick<PrismaClient, "file">, folderId: string) {
+    return tx.file.count({ where: { entity: "SheetFolder", entityId: folderId } });
+  }
+  profileVersions() {
+    return this.db.file.count({ where: { ...PROFILE, status: "READY" } });
+  }
+
+  /** Names by access.User id (who uploaded). */
+  names(userIds: string[]) {
+    return this.db.employee.findMany({ where: { userId: { in: userIds } }, select: { userId: true, name: true } })
+      .then((rows) => new Map(rows.map((r) => [r.userId, r.name])));
+  }
+}

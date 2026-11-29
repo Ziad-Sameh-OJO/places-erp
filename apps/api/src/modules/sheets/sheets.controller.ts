@@ -1,0 +1,84 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Res } from "@nestjs/common";
+import type { Response } from "express";
+import { FolderInput, Id, SheetCellInput, SheetColumnInput, SheetColumnMove, SheetColumnRename, SheetFileId, SheetFileIds, type SheetRowView } from "@places/contracts";
+import { ZodPipe } from "../../core/http/zod.pipe";
+import { sendXlsx } from "../../core/http/excel";
+import { Requires } from "../../core/authz/requires.decorator";
+import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
+import { SheetsService } from "./sheets.service";
+
+/** «شيتس» over HTTP (client 29/11): each part checks its own module in the M-09 matrix. */
+@Controller("sheets")
+export class SheetsController {
+  constructor(private readonly sheets: SheetsService) {}
+
+  // «الحسابات»: the accountant's free grid
+  @Get("accounts") @Requires("sheets_accounts", "view")
+  grid() { return this.sheets.grid(); }
+
+  @Get("accounts/export") @Requires("sheets_accounts", "export")
+  async export(@Me() me: CurrentUser, @Res() res: Response) {
+    const { columns, rows } = await this.sheets.exportGrid(me);
+    await sendXlsx(res, "الحسابات.xlsx", columns.map((c) => ({
+      header: c.name, width: 18,
+      // numbers go out as numbers so Excel can add them up; dates and text as typed
+      value: (r: SheetRowView) => (c.type === "number" && r.cells[c.id] ? Number(r.cells[c.id]) : r.cells[c.id]),
+    })), rows, "الحسابات");
+  }
+
+  @Post("accounts/columns") @Requires("sheets_accounts", "create")
+  addColumn(@Me() me: CurrentUser, @Body(new ZodPipe(SheetColumnInput)) body: SheetColumnInput) { return this.sheets.addColumn(me, body); }
+
+  @Patch("accounts/columns/:id") @Requires("sheets_accounts", "edit")
+  renameColumn(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetColumnRename)) body: SheetColumnRename) { return this.sheets.renameColumn(me, id, body.name); }
+
+  @Post("accounts/columns/:id/move") @Requires("sheets_accounts", "edit") @HttpCode(200)
+  moveColumn(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetColumnMove)) body: SheetColumnMove) { return this.sheets.moveColumn(me, id, body.by); }
+
+  @Delete("accounts/columns/:id") @Requires("sheets_accounts", "delete") @HttpCode(204)
+  removeColumn(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.sheets.removeColumn(me, id); }
+
+  @Post("accounts/rows") @Requires("sheets_accounts", "create")
+  addRow(@Me() me: CurrentUser) { return this.sheets.addRow(me); }
+
+  @Patch("accounts/rows/:id") @Requires("sheets_accounts", "edit")
+  setCell(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetCellInput)) body: SheetCellInput) { return this.sheets.setCell(me, id, body); }
+
+  @Delete("accounts/rows/:id") @Requires("sheets_accounts", "delete") @HttpCode(204)
+  removeRow(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.sheets.removeRow(me, id); }
+
+  // «الفولدرز»
+  @Get("folders") @Requires("sheets_folders", "view")
+  folders() { return this.sheets.folders(); }
+
+  @Post("folders") @Requires("sheets_folders", "create")
+  addFolder(@Me() me: CurrentUser, @Body(new ZodPipe(FolderInput)) body: FolderInput) { return this.sheets.addFolder(me, body); }
+
+  @Patch("folders/:id") @Requires("sheets_folders", "edit")
+  renameFolder(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(FolderInput)) body: FolderInput) { return this.sheets.renameFolder(me, id, body); }
+
+  @Delete("folders/:id") @Requires("sheets_folders", "delete") @HttpCode(204)
+  removeFolder(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.sheets.removeFolder(me, id); }
+
+  @Get("folders/:id/files") @Requires("sheets_folders", "view")
+  folderFiles(@Param("id", new ZodPipe(Id)) id: string) { return this.sheets.folderFiles(id); }
+
+  @Post("folders/:id/files") @Requires("sheets_folders", "create")
+  addFiles(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetFileIds)) body: SheetFileIds) { return this.sheets.addFiles(me, id, body.fileIds); }
+
+  @Get("folders/:id/files/:fileId") @Requires("sheets_folders", "view")
+  fileLink(@Param("id", new ZodPipe(Id)) id: string, @Param("fileId", new ZodPipe(Id)) fileId: string) { return this.sheets.fileLink(id, fileId); }
+
+  @Delete("folders/:id/files/:fileId") @Requires("sheets_folders", "delete") @HttpCode(204)
+  removeFile(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Param("fileId", new ZodPipe(Id)) fileId: string) { return this.sheets.removeFile(me, id, fileId); }
+
+  // «الكومباني بروفايل»: everyone sees and downloads it; marketing (and the heads) put up a new version
+  @Get("profile") @Requires("sheets_profile", "view")
+  profile() { return this.sheets.profile(); }
+
+  @Put("profile") @Requires("sheets_profile", "edit")
+  uploadProfile(@Me() me: CurrentUser, @Body(new ZodPipe(SheetFileId)) body: SheetFileId) { return this.sheets.uploadProfile(me, body.fileId); }
+
+  @Get("profile/file") @Requires("sheets_profile", "view")
+  profileLink() { return this.sheets.profileLink(); }
+}

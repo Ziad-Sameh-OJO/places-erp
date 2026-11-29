@@ -71,6 +71,7 @@
     "progress": "Upload",
     "done": "Uploaded · {name}",
     "needWord": "Upload a Word file (.docx)",
+    "needSheet": "PDF, Word or images only",
     "word": "Upload a Word file"
   },
   "holidays": {

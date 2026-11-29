@@ -1,0 +1,215 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { SHEET_CELL, type FolderInput, type SheetCellInput, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
+import { COMPANY_PROFILE_LABEL, type SheetColumnType } from "@places/domain";
+import { AuditService } from "../../core/audit/audit.service";
+import { FilesService } from "../../core/files/files.service";
+import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { COLUMN, PROFILE, ROW, SheetsRepository } from "./sheets.repository";
+
+const NO_COLUMN = "العمود ده مش موجود";
+const NO_ROW = "الصف ده مش موجود";
+const NO_FOLDER = "الفولدر مش موجود";
+const NO_FILE = "الملف مش موجود";
+const FOLDER = "SheetFolder";
+const ACCOUNTS = "sheets_accounts";
+
+const columnView = (c: { id: string; name: string; type: string }): SheetColumnView => ({ id: c.id, name: c.name, type: c.type as SheetColumnType });
+const rowView = (r: { id: string; cells: unknown }): SheetRowView => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> });
+
+/**
+ * «شيتس» (client 29/11): a page on its own, tied to nothing else, in three parts each opened from the M-09 matrix
+ * (sheets_accounts, sheets_folders, sheets_profile). Everything is company-wide: whoever has a part sees all of it.
+ * Every change is audited in its own transaction under its part's module.
+ */
+@Injectable()
+export class SheetsService {
+  constructor(private readonly repo: SheetsRepository, private readonly files: FilesService, private readonly audit: AuditService) {}
+
+  // ── «الحسابات»: the accountant's free grid (client 29/11: his own columns and rows, nothing calculated) ──
+
+  async grid(): Promise<SheetGrid> {
+    const [columns, rows] = await Promise.all([this.repo.columns(), this.repo.rows()]);
+    return { columns: columns.map(columnView), rows: rows.map(rowView) };
+  }
+
+  /** «تصدير Excel»: the grid as it stands, audited like every export. */
+  async exportGrid(me: CurrentUser) {
+    const grid = await this.grid();
+    await this.audit.record({ module: ACCOUNTS, entity: "SheetRow", entityId: "export", action: "export", userId: me.id, after: { rows: grid.rows.length } });
+    return grid;
+  }
+
+  addColumn(me: CurrentUser, input: SheetColumnInput): Promise<SheetColumnView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const col = await tx.sheetColumn.create({ data: { ...input, position: await this.repo.nextColumn(tx), createdById: me.id }, select: COLUMN });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: col.id, action: "create", userId: me.id, after: input }, tx);
+      return columnView(col);
+    });
+  }
+
+  renameColumn(me: CurrentUser, id: string, name: string): Promise<SheetColumnView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.column(tx, id);
+      if (!before) throw new NotFoundException(NO_COLUMN);
+      const col = await tx.sheetColumn.update({ where: { id }, data: { name }, select: COLUMN });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { name: before.name }, after: { name } }, tx);
+      return columnView(col);
+    });
+  }
+
+  /** One step right or left: the columns are renumbered in their new order. */
+  async moveColumn(me: CurrentUser, id: string, by: -1 | 1): Promise<SheetGrid> {
+    await this.repo.db.$transaction(async (tx) => {
+      const cols = await this.repo.columns(tx);
+      const i = cols.findIndex((c) => c.id === id);
+      if (i < 0) throw new NotFoundException(NO_COLUMN);
+      const j = i + by;
+      if (j < 0 || j >= cols.length) return;
+      [cols[i], cols[j]] = [cols[j]!, cols[i]!];
+      for (const [position, c] of cols.entries()) await tx.sheetColumn.update({ where: { id: c.id }, data: { position } });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { position: i }, after: { position: j } }, tx);
+    });
+    return this.grid();
+  }
+
+  /** Off the grid; its values stay in the rows' JSON (unseen) and the audit line keeps the column. */
+  async removeColumn(me: CurrentUser, id: string) {
+    await this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.column(tx, id);
+      if (!before) throw new NotFoundException(NO_COLUMN);
+      await tx.sheetColumn.delete({ where: { id } });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "delete", userId: me.id, before }, tx);
+    });
+  }
+
+  addRow(me: CurrentUser): Promise<SheetRowView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const row = await tx.sheetRow.create({ data: { position: await this.repo.nextRow(tx), createdById: me.id }, select: ROW });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetRow", entityId: row.id, action: "create", userId: me.id, after: { cells: {} } }, tx);
+      return rowView(row);
+    });
+  }
+
+  /** One cell typed in, checked against its column's type; an empty value clears it. */
+  setCell(me: CurrentUser, id: string, input: SheetCellInput): Promise<SheetRowView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const [row, col] = await Promise.all([this.repo.row(tx, id), this.repo.column(tx, input.columnId)]);
+      if (!row) throw new NotFoundException(NO_ROW);
+      if (!col) throw new NotFoundException(NO_COLUMN);
+      const before = rowView(row).cells;
+      const cells = Object.fromEntries(Object.entries(before).filter(([k]) => k !== col.id));
+      if (input.value.trim()) {
+        const v = SHEET_CELL[col.type as SheetColumnType].safeParse(input.value.trim());
+        if (!v.success) throw new BadRequestException(v.error.issues[0]!.message);
+        cells[col.id] = v.data;
+      }
+      const saved = await tx.sheetRow.update({ where: { id }, data: { cells }, select: ROW });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetRow", entityId: id, action: "update", userId: me.id, before: { cells: before }, after: { cells } }, tx);
+      return rowView(saved);
+    });
+  }
+
+  async removeRow(me: CurrentUser, id: string) {
+    await this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.row(tx, id);
+      if (!before) throw new NotFoundException(NO_ROW);
+      await tx.sheetRow.delete({ where: { id } });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetRow", entityId: id, action: "delete", userId: me.id, before: { cells: rowView(before).cells } }, tx);
+    });
+  }
+
+  // ── «الفولدرز» ──
+
+  async folders(): Promise<SheetFolderView[]> {
+    const [rows, counts] = await Promise.all([this.repo.folders(), this.repo.fileCounts()]);
+    return rows.map((f) => ({ ...f, files: counts.get(f.id) ?? 0 }));
+  }
+
+  addFolder(me: CurrentUser, input: FolderInput): Promise<SheetFolderView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const row = await tx.sheetFolder.create({ data: { name: input.name, createdById: me.id }, select: { id: true, name: true } });
+      await this.audit.record({ module: "sheets_folders", entity: FOLDER, entityId: row.id, action: "create", userId: me.id, after: input }, tx);
+      return { ...row, files: 0 };
+    });
+  }
+
+  renameFolder(me: CurrentUser, id: string, input: FolderInput) {
+    return this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.folder(tx, id);
+      if (!before) throw new NotFoundException(NO_FOLDER);
+      const row = await tx.sheetFolder.update({ where: { id }, data: { name: input.name }, select: { id: true, name: true } });
+      await this.audit.record({ module: "sheets_folders", entity: FOLDER, entityId: id, action: "update", userId: me.id, before, after: input }, tx);
+      return row;
+    });
+  }
+
+  /** Only an empty folder goes: its files are deleted one by one first, so nothing is lost by a slip. */
+  async removeFolder(me: CurrentUser, id: string) {
+    await this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.folder(tx, id);
+      if (!before) throw new NotFoundException(NO_FOLDER);
+      if (await this.repo.countFiles(tx, id)) throw new ConflictException("الفولدر فيه ملفات · امسحها الأول");
+      await tx.sheetFolder.delete({ where: { id } });
+      await this.audit.record({ module: "sheets_folders", entity: FOLDER, entityId: id, action: "delete", userId: me.id, before }, tx);
+    });
+  }
+
+  async folderFiles(id: string): Promise<SheetFileView[]> {
+    if (!(await this.repo.folder(this.repo.db, id))) throw new NotFoundException(NO_FOLDER);
+    return this.fileViews(await this.files.of(FOLDER, id));
+  }
+
+  /** The caller's finished uploads (PDF, Word, images only: FilesService.attach) go into the folder. */
+  async addFiles(me: CurrentUser, id: string, fileIds: string[]) {
+    await this.repo.db.$transaction(async (tx) => {
+      const folder = await this.repo.folder(tx, id);
+      if (!folder) throw new NotFoundException(NO_FOLDER);
+      await this.files.attach(me, fileIds, FOLDER, id, tx);
+      await this.audit.record({ module: "sheets_folders", entity: FOLDER, entityId: id, action: "update", userId: me.id, after: { folder: folder.name, added: fileIds } }, tx);
+    });
+    return this.folderFiles(id);
+  }
+
+  async fileLink(id: string, fileId: string) {
+    if (!(await this.files.of(FOLDER, id)).some((f) => f.id === fileId)) throw new NotFoundException(NO_FILE);
+    return this.files.downloadUrl(fileId, false);
+  }
+
+  async removeFile(me: CurrentUser, id: string, fileId: string) {
+    const drop = await this.repo.db.$transaction(async (tx) => {
+      const gone = await this.files.remove(fileId, FOLDER, id, tx);
+      await this.audit.record({ module: "sheets_folders", entity: FOLDER, entityId: id, action: "update", userId: me.id, after: { removed: fileId } }, tx);
+      return gone;
+    });
+    await drop();
+  }
+
+  // ── «الكومباني بروفايل» ──
+
+  async profile(): Promise<SheetProfileView> {
+    const versions = await this.files.of(PROFILE.entity, PROFILE.entityId);
+    const [current] = await this.fileViews(versions.slice(-1));
+    return { label: COMPANY_PROFILE_LABEL, current: current ?? null, previous: Math.max(0, versions.length - 1) };
+  }
+
+  /** A new version replaces the shown one; the older ones stay as File rows on the record (and in the audit trail). */
+  async uploadProfile(me: CurrentUser, fileId: string): Promise<SheetProfileView> {
+    await this.repo.db.$transaction(async (tx) => {
+      await this.files.attach(me, [fileId], PROFILE.entity, PROFILE.entityId, tx);
+      await this.audit.record({ module: "sheets_profile", entity: PROFILE.entity, entityId: PROFILE.entityId, action: "update", userId: me.id, after: { fileId } }, tx);
+    });
+    return this.profile();
+  }
+
+  async profileLink() {
+    const versions = await this.files.of(PROFILE.entity, PROFILE.entityId);
+    const current = versions.at(-1);
+    if (!current) throw new NotFoundException(NO_FILE);
+    return this.files.downloadUrl(current.id, false);
+  }
+
+  private async fileViews(rows: Awaited<ReturnType<FilesService["of"]>>): Promise<SheetFileView[]> {
+    const names = await this.repo.names([...new Set(rows.map((r) => r.uploadedById))]);
+    return rows.map((r) => ({ id: r.id, name: r.name, mime: r.mime, size: r.size, by: names.get(r.uploadedById) ?? "", at: r.createdAt.toISOString() }));
+  }
+}

@@ -8,7 +8,7 @@ import type nav from "@/i18n/messages/ar/nav.json";
  */
 export type NavSection = "" | "sales" | "ops" | "admin" | "system";
 /** A page in the menu: one with words in nav.modules — a module, or «companies» (the companies sheet, 1.20). */
-export type NavKey = keyof typeof nav.modules & (ModuleKey | "companies" | "events" | "dashboard" | "papers");
+export type NavKey = keyof typeof nav.modules & (ModuleKey | "companies" | "events" | "dashboard" | "papers" | "sheets");
 export const NAV: Record<NavKey, { code: string; icon: IconName; section: NavSection }> = {
   home: { code: "Today", icon: "home", section: "" },
   dashboard: { code: "M-00", icon: "chart", section: "" }, // management's first page (14.1); everyone signed in has his role's
@@ -24,6 +24,7 @@ export const NAV: Record<NavKey, { code: string; icon: IconName; section: NavSec
   tasks: { code: "Tasks", icon: "check", section: "ops" },
   marketing: { code: "M-04", icon: "megaphone", section: "ops" },
   finance: { code: "M-07", icon: "wallet", section: "admin" },
+  sheets: { code: "Sheets", icon: "list", section: "admin" }, // «شيتس» (client 29/11): on its own; each part opens from the matrix (sheets_*)
   procurement: { code: "M-08", icon: "cart", section: "admin" },
   hr: { code: "M-05", icon: "id", section: "admin" },
   reports: { code: "M-12", icon: "chart", section: "admin" },

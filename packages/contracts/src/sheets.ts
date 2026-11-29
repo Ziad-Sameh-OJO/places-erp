@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { SHEET_COLUMN_TYPES, type SheetColumnType } from "@places/domain";
+import { CalendarDay, Id } from "./common.ts";
+
+/** «شيتس» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
+const columnName = z.string({ required_error: "اكتب اسم العمود" }).trim().min(1, "اكتب اسم العمود").max(60, "اسم العمود طويل");
+export const SheetColumnInput = z.object({
+  name: columnName,
+  type: z.enum(SHEET_COLUMN_TYPES, { errorMap: () => ({ message: "اختار نوع العمود: كلام أو رقم أو تاريخ" }) }),
+});
+export type SheetColumnInput = z.infer<typeof SheetColumnInput>;
+export const SheetColumnRename = z.object({ name: columnName });
+export type SheetColumnRename = z.infer<typeof SheetColumnRename>;
+/** One step right (-1) or left (1) in the column order. */
+export const SheetColumnMove = z.object({ by: z.union([z.literal(-1), z.literal(1)]) });
+export type SheetColumnMove = z.infer<typeof SheetColumnMove>;
+
+/** One cell typed in; an empty value clears it. Checked against its column's type with SHEET_CELL. */
+export const SheetCellInput = z.object({ columnId: Id, value: z.string().max(1000, "الخانة طويلة") });
+export type SheetCellInput = z.infer<typeof SheetCellInput>;
+/** What a filled cell may hold, by its column's type: a number is a decimal string, a date a calendar day. */
+export const SHEET_CELL: Record<SheetColumnType, z.ZodType<string>> = {
+  text: z.string().trim().max(500, "الخانة طويلة"),
+  number: z.string().trim().regex(/^-?\d{1,15}(\.\d{1,6})?$/, "العمود ده أرقام بس"),
+  date: CalendarDay,
+};
+
+export interface SheetColumnView { id: string; name: string; type: SheetColumnType }
+export interface SheetRowView { id: string; cells: Record<string, string> }
+export interface SheetGrid { columns: SheetColumnView[]; rows: SheetRowView[] }
+
+export const FolderInput = z.object({ name: z.string({ required_error: "اكتب اسم الفولدر" }).trim().min(1, "اكتب اسم الفولدر").max(80, "اسم الفولدر طويل") });
+export type FolderInput = z.infer<typeof FolderInput>;
+export const SheetFileIds = z.object({ fileIds: z.array(Id).min(1, "ارفع ملف الأول").max(20) });
+export type SheetFileIds = z.infer<typeof SheetFileIds>;
+export const SheetFileId = z.object({ fileId: Id });
+export type SheetFileId = z.infer<typeof SheetFileId>;
+
+export interface SheetFolderView { id: string; name: string; files: number }
+export interface SheetFileView { id: string; name: string; mime: string; size: number; by: string; at: string }
+/** The Company Profile: its newest version, and how many came before it (kept, not shown). */
+export interface SheetProfileView { label: string; current: SheetFileView | null; previous: number }

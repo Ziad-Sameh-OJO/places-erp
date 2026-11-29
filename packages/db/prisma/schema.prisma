@@ -1885,6 +1885,42 @@ model OfficeBoyShift {
   @@schema("ops")
 }
 
+/// «شيتس · الحسابات» (client 29/11): a column of the accountant's free grid, which he names and types himself.
+model SheetColumn {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // text · number · date (SHEET_COLUMN_TYPES)
+  position    Int
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@schema("ops")
+}
+
+/// A row of that grid: its cells by column id, each a string (a number as a decimal string, a date as YYYY-MM-DD).
+model SheetRow {
+  id          String   @id @default(cuid())
+  cells       Json     @default("{}")
+  position    Int
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@schema("ops")
+}
+
+/// «شيتس · الفولدرز» (client 29/11): one level of folders; their files are File rows with entity "SheetFolder".
+model SheetFolder {
+  id          String   @id @default(cuid())
+  name        String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@schema("ops")
+}
+
 /// M-07 · one treasury voucher (9.2, 9.3, 9.11): pay · receive · transfer · advance · custody · settle, with its journal entry.
 model TreasuryMove {
   id          String   @id @default(cuid())

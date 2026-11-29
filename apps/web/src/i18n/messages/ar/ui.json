@@ -71,6 +71,7 @@
     "progress": "الرفع",
     "done": "اترفع · {name}",
     "needWord": "ارفع ملف Word (.docx)",
+    "needSheet": "PDF أو Word أو صور بس",
     "word": "ارفع ملف Word"
   },
   "holidays": {

@@ -28,13 +28,13 @@ export const UploadRequest = z.object({
   size: z.number({ invalid_type_error: "حجم الملف ناقص" }).int().positive("الملف فاضي"),
   /** 2.35 · the only place a DWG / DXF may go */
   folder: z.literal("layout").optional(),
-  /** what it's for: "post" also allows a video (4.21); "profile" a PDF up to 80 MB (M-04 Company Profile) */
-  purpose: z.enum(["post", "profile", "template"]).optional(),
+  /** what it's for: "post" also allows a video (4.21); "profile" a PDF up to 80 MB (M-04 Company Profile); "sheets" a Word file too («شيتس», client 29/11) */
+  purpose: z.enum(["post", "profile", "template", "sheets"]).optional(),
 }).superRefine((f, ctx) => {
   const kind = fileKind(f.mime);
   if (kind === "video" && f.purpose !== "post") return ctx.addIssue({ code: "custom", path: ["mime"], message: "نوع الملف مش مسموح · صور jpg/png/webp أو PDF" });
   if (!kind) return ctx.addIssue({ code: "custom", path: ["mime"], message: "نوع الملف مش مسموح · صور jpg/png/webp أو PDF" });
-  if (kind === "word" && f.purpose !== "template") return ctx.addIssue({ code: "custom", path: ["mime"], message: "ملفات الوورد لقوالب المستندات بس" });
+  if (kind === "word" && f.purpose !== "template" && f.purpose !== "sheets") return ctx.addIssue({ code: "custom", path: ["mime"], message: "ملفات الوورد لقوالب المستندات بس" });
   if (kind === "drawing" && f.folder !== "layout") return ctx.addIssue({ code: "custom", path: ["mime"], message: "ملفات الـ DWG / DXF لفولدر الـ Layout بس" });
   if (kind === "pdf" && f.purpose === "profile") {
     if (f.size > PROFILE_PDF_MAX.maxBytes) ctx.addIssue({ code: "custom", path: ["size"], message: `الملف أكبر من ${PROFILE_PDF_MAX.max}` });

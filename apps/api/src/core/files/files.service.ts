@@ -23,6 +23,9 @@ const finalKey = (id: string, ext: string, at: Date) => `${at.getUTCFullYear()}/
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "image/vnd.dwg": "dwg", "image/vnd.dxf": "dxf", "video/mp4": "mp4", "video/quicktime": "mov", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx" };
 /** «المستندات»: a Word file only ever belongs to a document template or a document issued from one. */
 const WORD = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
+/** «شيتس» (client 29/11): a folder's files and the Company Profile are PDF, Word or images, nothing else. */
+const SHEETS = ["SheetFolder", "SheetProfile"];
+const SHEET_MIMES = [...FILE_KINDS.pdf.mimes, ...WORD, ...FILE_KINDS.image.mimes];
 /** 4.21 · videos only ever belong to a Content plan post. */
 const VIDEO = ["video/mp4", "video/quicktime"];
 /** An ISO-BMFF box type at bytes 4–8: mp4 starts with «ftyp»; a QuickTime file may start with any of these. */
@@ -160,16 +163,16 @@ export class FilesService implements OnModuleInit {
   async attach(me: CurrentUser, ids: string[], entity: string, entityId: string, tx: Prisma.TransactionClient) {
     const unique = [...new Set(ids)];
     if (!unique.length) return;
-    const kind = entity === "Post" ? { mime: { notIn: WORD } } : entity === "WordTemplate" ? { mime: { in: WORD } } : { mime: { notIn: [...VIDEO, ...WORD] } };
-    // M-04: a PDF past the usual 20 MB (purpose "profile") is the Company Profile's file and nothing else's
-    const size = entity === "CompanyProfileBase" ? {} : { NOT: { mime: "application/pdf", size: { gt: FILE_KINDS.pdf.maxBytes } } };
+    const kind = entity === "Post" ? { mime: { notIn: WORD } } : entity === "WordTemplate" ? { mime: { in: WORD } } : SHEETS.includes(entity) ? { mime: { in: SHEET_MIMES } } : { mime: { notIn: [...VIDEO, ...WORD] } };
+    // M-04: a PDF past the usual 20 MB (purpose "profile") is a Company Profile's file and nothing else's
+    const size = entity === "CompanyProfileBase" || entity === "SheetProfile" ? {} :{ NOT: { mime: "application/pdf", size: { gt: FILE_KINDS.pdf.maxBytes } } };
     const n = await tx.file.updateMany({ where: { id: { in: unique }, uploadedById: me.id, status: "READY", entity: null, ...kind, ...size }, data: { entity, entityId } });
     if (n.count !== unique.length) throw new BadRequestException("فيه مرفق مش موجود أو لسه مترفعش");
   }
 
   /** The files tied to a record, oldest first. */
   of(entity: string, entityId: string) {
-    return this.db.file.findMany({ where: { entity, entityId, status: "READY" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, uploadedById: true, createdAt: true } });
+    return this.db.file.findMany({ where: { entity, entityId, status: "READY" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, uploadedById: true, createdAt: true } });
   }
 
   /** Takes a record's file away for good: the row inside the caller's transaction, the object after it (best effort). */
