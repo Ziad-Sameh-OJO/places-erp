@@ -1,5 +1,5 @@
 /**
- * «شيتس» (client 29/11): a page on its own, tied to nothing else. «الحسابات» is the accountant's own grid, like an Excel
+ * «Seats» (client 29/11): a page on its own, tied to nothing else. «الحسابات» is the accountant's own grid, like an Excel
  * sheet: he adds the columns and rows he wants and types the data; the system calculates nothing.
  */
 export const SHEET_COLUMN_TYPES = ["text", "number", "date"] as const;

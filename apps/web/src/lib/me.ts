@@ -15,7 +15,7 @@ export function useMe() {
   const can = (m: ModuleKey, a: Action = "view") => !!q.data?.permissions[m]?.includes(a);
   /** M-13 4.1: may change this setting (its department's manager, the Super Admin) — the API checks the same rule. */
   const canSet = (key: string) => !!q.data && canEditSetting(key, { roles: q.data.roles, masterEdit: can("master", "edit"), accessEdit: can("access", "edit") });
-  /** A page in the menu: a module's page by its «view»; «شيتس» by the view of any of its three parts; «شيت الشركات» (1.20) is the sheet's keepers' and the lead importers' */
+  /** A page in the menu: a module's page by its «view»; «Seats» by the view of any of its three parts; «شيت الشركات» (1.20) is the sheet's keepers' and the lead importers' */
   const opens = (page: string) => (page === "sheets" ? can("sheets_accounts") || can("sheets_folders") || can("sheets_profile") : page === "events" || page === "dashboard" || page === "papers" ? !!q.data : page === "companies" ? keepsCompaniesSheet(q.data?.roles ?? []) || can("leads", "import") : can(page as ModuleKey));
   return { me: q.data, can, canSet, opens, loading: q.isPending };
 }

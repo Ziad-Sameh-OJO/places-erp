@@ -17,7 +17,7 @@ const columnView = (c: { id: string; name: string; type: string }): SheetColumnV
 const rowView = (r: { id: string; cells: unknown }): SheetRowView => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> });
 
 /**
- * «شيتس» (client 29/11): a page on its own, tied to nothing else, in three parts each opened from the M-09 matrix
+ * «Seats» (client 29/11): a page on its own, tied to nothing else, in three parts each opened from the M-09 matrix
  * (sheets_accounts, sheets_folders, sheets_profile). Everything is company-wide: whoever has a part sees all of it.
  * Every change is audited in its own transaction under its part's module.
  */
