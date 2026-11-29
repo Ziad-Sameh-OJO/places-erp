@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 import assert from "node:assert/strict";
-import { CANCEL_REASONS, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
+import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
 
 const cairo = (iso: string) => new Date(`${iso}+03:00`);
 const fresh = (assignedAt: Date) => ({ stage: "Fresh" as const, touched: false, ownedByTelesales: false, assignedAt });
@@ -191,4 +191,12 @@ test("Cancellation needs a reason from the client's list (22 Nov); no other stag
   assert.deepEqual([...CANCEL_REASONS], ["Not Interested", "Low Budget", "Destination", "No Answer", "Rent Outside", "Buy Outside"]);
   assert.equal(needsCancelReason("Cancellation"), true);
   for (const s of ["Fresh", "Not Interested", "No Answer", "Hold", "Done Deal"]) assert.equal(needsCancelReason(s), false, s);
+});
+
+test("client 29/11: a lead with no area is New Cairo; a typed area stays", () => {
+  assert.equal(DEFAULT_LEAD_AREA, "القاهرة الجديدة");
+  assert.equal(leadAreaOrDefault(""), "القاهرة الجديدة");
+  assert.equal(leadAreaOrDefault("   "), "القاهرة الجديدة");
+  assert.equal(leadAreaOrDefault(undefined), "القاهرة الجديدة");
+  assert.equal(leadAreaOrDefault("الشيخ زايد"), "الشيخ زايد");
 });

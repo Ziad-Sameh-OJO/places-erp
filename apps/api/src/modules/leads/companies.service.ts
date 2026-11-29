@@ -69,8 +69,8 @@ export class CompaniesService {
     return q ? this.matchingIds(q) : Promise.resolve(undefined);
   }
 
-  /** The same company: its name spelled either way, or its number. */
-  private async findSame(name: string, number: string | null, tx: Prisma.TransactionClient, exceptId?: string) {
+  /** The same company: its name spelled either way, or its number (client 29/11: «نفس اسم الشركة او نفس الرقم»). */
+  async findSame(name: string, number: string | null, tx: Prisma.TransactionClient, exceptId?: string) {
     const byName = (await this.repo.nameList(tx)).find((c) => c.id !== exceptId && sameName(c.name, name));
     return byName ?? (number ? await this.repo.byNumber(number, tx, exceptId) : null);
   }

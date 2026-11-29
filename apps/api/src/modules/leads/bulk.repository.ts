@@ -1,5 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
+import { DEFAULT_LEAD_AREA } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
@@ -51,14 +52,14 @@ export class LeadBulkRepository {
     return new Map(rows.map((r) => [r.id, r.userId]));
   }
 
-  /** The new leads, their arrival for the channel / campaign and the first Activity line, in one go. */
+  /** The new leads (no area typed: New Cairo, client 29/11), their arrival for the channel / campaign and the first Activity line, in one go. */
   async createLeads(tx: Prisma.TransactionClient, items: Array<{ phone: string; to: string }>, d: { name: string; channel: string; campaignId: string | null; byUserId: string }) {
     if (!items.length) return [];
     const codes = await tx.$queryRaw<Array<{ n: bigint }>>`SELECT nextval('sales.lead_code_seq') AS n FROM generate_series(1, ${items.length}::int)`;
     const now = new Date();
     const leads = await tx.lead.createManyAndReturn({
       data: items.map((x, i) => ({
-        code: `L-${codes[i]!.n}`, name: d.name, phones: [x.phone], area: "", type: "", channel: d.channel, campaignId: d.campaignId,
+        code: `L-${codes[i]!.n}`, name: d.name, phones: [x.phone], area: DEFAULT_LEAD_AREA, type: "", channel: d.channel, campaignId: d.campaignId,
         assignedToId: x.to, assignedAt: now, createdById: d.byUserId, note: "إدخال جماعي",
       })),
       select: { id: true },

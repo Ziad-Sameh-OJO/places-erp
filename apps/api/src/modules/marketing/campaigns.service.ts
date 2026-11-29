@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Prisma, PrismaClient } from "@places/db";
 import { NOT_QUALIFIED_ROWS, type CampaignInput, type CampaignRow, type CampaignUnitOption, type DashboardQuery, type MarketingDashboard, type NotQualifiedQuery, type NotQualifiedView, type PageNameRow } from "@places/contracts";
 import {
-  LEAD_STAGES, allowedValue, campaignBudget, campaignDays, channelTree, countByReason, qualificationRate, costPer, costPerLead, dayStart, dealsByLeadArrival, fromDecimal, isCampaignLive, lastSalesAct, leadsByPost, localDate, pageNameProblem, spentInPeriod, toDecimal,
+  LEAD_STAGES, allowedValue, campaignBudget, campaignDays, channelTree, countByReason, qualificationRate, costPer, costPerLead, costPerLeadCount, dayStart, dealsByLeadArrival, fromDecimal, isCampaignLive, lastSalesAct, leadsByPost, localDate, pageNameProblem, spentInPeriod, toDecimal,
   type CostCounts, type CostMetric, type Piasters,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -47,9 +47,11 @@ export class CampaignsService {
 
   async list(me: CurrentUser, now = new Date()): Promise<CampaignRow[]> {
     const rows = await this.repo.list();
-    const counts = await this.repo.counts(rows.map((c) => c.id));
+    const ids = rows.map((c) => c.id);
+    const [counts, costArrivals] = await Promise.all([this.repo.counts(ids), this.repo.costArrivals(ids)]);
+    const costLeads = (id: string) => costPerLeadCount(costArrivals.filter((a) => a.campaignId === id).map((a) => ({ duplicate: a.duplicate, stage: STAGE_LABEL.get(a.lead.stage) ?? a.lead.stage })));
     const today = localDate(now), hidden = me.fields.hidden("marketing");
-    return rows.map((c) => hideFields(toRow(c, counts.get(c.id) ?? { leads: 0, qualified: 0 }, today), hidden));
+    return rows.map((c) => hideFields(toRow(c, { ...(counts.get(c.id) ?? { leads: 0, qualified: 0 }), costLeads: costLeads(c.id) }, today), hidden));
   }
 
   /**
@@ -63,7 +65,7 @@ export class CampaignsService {
       spentInPeriod({ startsOn: day(c.startsOn), endsOn: c.endsOn ? day(c.endsOn) : null, spent: fromDecimal(money(c.spent)) }, q, today);
     const hidden = me.fields.hidden("marketing"), h = (k: string) => hidden.has(k);
     const rows = await this.repo.arrivals(arrivalsIn(q));
-    const arrivals = rows.map((r) => ({ channel: r.channel, campaignId: r.campaignId, qualified: r.lead.qualified, post: r.lead.post }));
+    const arrivals = rows.map((r) => ({ channel: r.channel, campaignId: r.campaignId, qualified: r.lead.qualified, post: r.lead.post, duplicate: r.duplicate, stage: STAGE_LABEL.get(r.lead.stage) ?? r.lead.stage }));
     const tree = channelTree(arrivals);
     const camps = new Map((await this.repo.byIds(tree.flatMap((c) => c.campaigns.map((x) => x.campaignId)))).map((c) => [c.id, c]));
     const scope = q.campaignId ? { id: q.campaignId } : q.channel ? { channel: q.channel } : {};
@@ -81,11 +83,12 @@ export class CampaignsService {
     };
     return {
       total,
-      spent: h("spent") ? "" : toDecimal(spent), ...costs(spent, total), campaignCount: covered.length,
+      // client 29/11: the CPL is divided by the leads without the duplicated and the cancelled ones; the counts shown stay all
+      spent: h("spent") ? "" : toDecimal(spent), ...costs(spent, { ...total, leads: costPerLeadCount(arrivals) }), campaignCount: covered.length,
       channels: tree.map((c) => ({
         channel: c.channel, leads: c.leads, qualified: c.qualified, rate: c.rate, noCampaign: c.noCampaign,
         campaigns: c.campaigns.map((x) => {
-          const info = camps.get(x.campaignId), n = { ...x, deals: deals.get(x.campaignId) ?? 0 };
+          const info = camps.get(x.campaignId), n = { ...x, deals: deals.get(x.campaignId) ?? 0, leads: costPerLeadCount(arrivals.filter((a) => a.campaignId === x.campaignId)) };
           const none = { costPerLead: null, costPerQualified: null, costPerDeal: null };
           return {
             id: x.campaignId, name: info?.name ?? "—", target: h("target") ? null : info?.target ?? null, leads: x.leads, qualified: x.qualified, rate: x.rate, deals: n.deals,
@@ -255,8 +258,9 @@ const plain = (c: Campaign) => ({
   units: c.units.map((x) => x.unit),
 });
 
-function toRow(c: Campaign, n: { leads: number; qualified: number }, today: string): CampaignRow {
-  const cost = costPerLead(fromDecimal(money(c.spent)), n.leads);
+/** `costLeads`: the arrivals the CPL is divided by, no duplicates or cancelled leads (client 29/11). */
+function toRow(c: Campaign, n: { leads: number; qualified: number; costLeads: number }, today: string): CampaignRow {
+  const cost = costPerLead(fromDecimal(money(c.spent)), n.costLeads);
   const p = plain(c), period = { startsOn: p.startsOn, endsOn: p.endsOn };
   const budget = campaignBudget({ ...period, dailyBudget: p.dailyBudget === null ? null : fromDecimal(p.dailyBudget), budget: fromDecimal(p.budget) }, today);
   return {
