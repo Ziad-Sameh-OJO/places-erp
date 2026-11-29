@@ -11,8 +11,8 @@
     "demo:data": "node --env-file=../../.env scripts/demo-data.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1172.0",
-    "@aws-sdk/s3-request-presigner": "3.1172.0",
+    "@aws-sdk/client-s3": "3.1178.0",
+    "@aws-sdk/s3-request-presigner": "3.1178.0",
     "@casl/ability": "^6.8.4",
     "@fontsource/ibm-plex-sans-arabic": "5.3.0",
     "@nestjs/common": "^10.4.15",
@@ -23,7 +23,7 @@
     "@places/contracts": "workspace:*",
     "@places/db": "workspace:*",
     "@places/domain": "workspace:*",
-    "bullmq": "^5.34.0",
+    "bullmq": "^5.81.6",
     "cookie-parser": "^1.4.7",
     "exceljs": "4.4.0",
     "helmet": "^8.0.0",
