@@ -26,6 +26,20 @@ test("M-06 7.1: sales opens a ticket to Inventory, nobody answers in 24 working 
   assert.equal(isTicketLate({ ...t, firstReplyAt: at("2026-11-10T10:00:00Z") }, at("2026-11-11T09:01:00Z")), false); // answered in time
 });
 
+test("client 29/11: moved to another department → its SLA starts over there, with the type's SLA; a reply before the move doesn't count", () => {
+  // opened Sun 8 Nov 11:00 and answered by the first department
+  const t = ticket({ createdAt: at("2026-11-08T09:00:00Z"), firstReplyAt: at("2026-11-08T10:00:00Z") });
+  // moved Wed 11 Nov 11:00 Cairo: the new department hasn't replied yet, and its own 24 working hours start now
+  const moved = { ...t, slaStartAt: at("2026-11-11T09:00:00Z"), deptReplyAt: null };
+  assert.equal(isTicketLate(moved, at("2026-11-11T09:01:00Z")), false); // past 24h on the old clock, fresh on the new one
+  assert.equal(isTicketLate(moved, at("2026-11-14T16:59:00Z")), false); // Wed 8h + Thu 8h + Sat 7h59 (Fri off) = 1439
+  assert.equal(isTicketLate(moved, at("2026-11-15T09:01:00Z")), true); // Sun 11:01: 1441
+  assert.equal(isTicketLate({ ...moved, deptReplyAt: at("2026-11-12T09:00:00Z") }, at("2026-11-15T09:01:00Z")), false); // the new department answered
+  // settled Sat 14 Nov 12:00: 6 days after opening, but 17 working hours after the move
+  assert.equal(closedInSla({ ...moved, status: "Resolved", resolvedAt: at("2026-11-14T10:00:00Z") }), true);
+  assert.equal(closedInSla({ ...t, status: "Resolved", resolvedAt: at("2026-11-14T10:00:00Z") }), false); // never moved: from opening
+});
+
 test("high priority: 4 working hours, a Friday doesn't count (M-06 2.4)", () => {
   const t = ticket({ priority: "high", createdAt: at("2026-11-12T15:00:00Z") }); // Thu 17:00 → 2h Thu, Fri off, 2h Sat
   assert.equal(isTicketLate(t, at("2026-11-13T16:00:00Z")), false); // Friday 18:00
