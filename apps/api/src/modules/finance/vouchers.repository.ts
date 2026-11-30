@@ -109,4 +109,17 @@ export class VouchersRepository {
   movesByIds(ids: string[]) {
     return this.db.treasuryMove.findMany({ where: { id: { in: ids } }, select: { id: true, no: true } });
   }
+
+  /** «خزنة الدولار» (client 29/11): every movement, newest first. */
+  usdMoves(tx: Tx | PrismaClient = this.db) {
+    return tx.usdMove.findMany({ orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+  }
+
+  createUsdMove(data: Prisma.UsdMoveUncheckedCreateInput, tx: Tx) {
+    return tx.usdMove.create({ data });
+  }
+
+  names(userIds: string[]) {
+    return this.db.employee.findMany({ where: { userId: { in: userIds } }, select: { userId: true, name: true } });
+  }
 }

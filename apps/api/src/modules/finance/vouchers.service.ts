@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove } from "@places/contracts";
+import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView } from "@places/contracts";
 import {
   ADVANCES_PARENT, BUDGET_PERIODS, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate,
-  periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
+  periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdMoveProblem, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { esc, layout } from "../../core/documents/documents.service";
@@ -237,6 +237,33 @@ export class VouchersService {
       if (c === "alert") crossed = { line: line.name, ownerId: bud.ownerId, text: `بند «${line.name}» وصل ${Math.round((now * 100) / b)}% من البادجت · فاضل ${formatEGP(b - now)}` };
     }
     return { saved: { move: this.view(move, entry.no, me.name), effect }, crossed };
+  }
+
+  /**
+   * «خزنة الدولار» (client 29/11): the dollars the accountant keeps, apart from the pounds ledger. Contract payments in
+   * dollars aren't added: that money reaches the company already converted to pounds.
+   */
+  async usdBox(): Promise<UsdBoxView> {
+    const moves = await this.repo.usdMoves();
+    const names = new Map((await this.repo.names([...new Set(moves.map((m) => m.createdById))])).map((n) => [n.userId, n.name]));
+    return {
+      balance: toDecimal(usdBalance(moves.map((m) => ({ direction: m.direction as UsdMoveView["direction"], amount: dec(m.amount) })))),
+      moves: moves.map((m) => ({ id: m.id, date: m.date.toISOString().slice(0, 10), direction: m.direction as UsdMoveView["direction"], amount: m.amount.toFixed(2), note: m.note, by: names.get(m.createdById) ?? "" })),
+    };
+  }
+
+  async addUsdMove(me: CurrentUser, input: NewUsdMove, run: Run): Promise<UsdBoxView> {
+    if (input.date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
+    await run(async (tx) => {
+      await this.ledger.lock("usd-box", tx); // two «صرف» at once would both see the same balance
+      const moves = await this.repo.usdMoves(tx);
+      const balance = usdBalance(moves.map((m) => ({ direction: m.direction as UsdMoveView["direction"], amount: dec(m.amount) })));
+      const problem = usdMoveProblem(balance, { direction: input.direction, amount: fromDecimal(input.amount) });
+      if (problem) throw new BadRequestException(problem);
+      const m = await this.repo.createUsdMove({ date: day(input.date), direction: input.direction, amount: input.amount, note: input.note, createdById: me.id }, tx);
+      await this.audit.record({ module: "finance", entity: "UsdMove", entityId: m.id, action: "create", userId: me.id, after: { date: input.date, direction: input.direction, amount: input.amount, note: input.note } }, tx);
+    });
+    return this.usdBox();
   }
 
   async list(f: MoveFilters): Promise<MovesView> {

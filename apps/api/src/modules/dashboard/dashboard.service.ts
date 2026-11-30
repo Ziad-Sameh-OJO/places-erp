@@ -275,14 +275,14 @@ export class DashboardService {
    * the broken budget lines.
    */
   private async finance() {
-    const [cash, budget, { accounts, balance }, holders] = await Promise.all([this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES)]);
+    const [cash, budget, { accounts, balance }, holders, usd] = await Promise.all([this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES), this.vouchers.usdBox()]);
     const of = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? toDecimal(balance.get(a.id) ?? 0) : null; };
     return {
       today: cash.today,
       receivables: of(CLIENTS_PARENT) ?? "0.00",
       balances: {
         company: toDecimal(cash.accounts.filter((a) => a.code !== CHARITY_ACCOUNT).reduce((s, a) => s + fromDecimal(a.balance), 0)),
-        usd: null, // shortcut: the chart has no dollar account yet (needs-client); show it once one exists
+        usd: usd.balance, // «خزنة الدولار» the accountant keeps (client 29/11)
         charity: of(CHARITY_ACCOUNT),
         custody: holders.map((u) => ({ name: u.employee?.name ?? "", balance: cash.custody.find((h) => h.userId === u.id)?.balance ?? "0.00" })),
       },

@@ -1995,13 +1995,27 @@ model TreasuryMove {
   @@schema("finance")
 }
 
-/// M-07 · a month closed by hand (9.8): «اقفل الشهر» / «اقفل الربع». Months before today's close by themselves.
+/// M-07 · a month closed by hand (9.8): «اقفل الشهر» / «اقفل الربع». Only these are closed (client 29/11).
 model FinancePeriod {
   month       String   @id // 2026-11
   status      String   // month · quarter
   closedById  String
   closedAt    DateTime @default(now())
 
+  @@schema("finance")
+}
+
+/// «خزنة الدولار» (client 29/11): the company's dollars, a movement at a time; the ledger stays in pounds.
+model UsdMove {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  direction   String   // in · out
+  amount      Decimal  @db.Decimal(14, 2) // USD
+  note        String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  @@index([date])
   @@schema("finance")
 }
 

@@ -75,15 +75,45 @@ test("opening balances in batches: each batch balances on its own and the balanc
   assert.equal(sum("33", "cr"), egp(1_860_000));
 });
 
-test("periods: the open month follows today, the month before closes by itself, a hand close holds (9.8, 4 Nov)", async () => {
+test("periods: past months stay open (client 29/11), only a hand close holds (9.8)", async () => {
   const { periodStatus, closedProblem, monthLabel } = await import("../src/index.ts");
   const none = new Map();
-  assert.equal(periodStatus("2026-11", "2026-11-04", none), "open");
-  assert.equal(periodStatus("2026-10", "2026-11-04", none), "month");
-  assert.equal(periodStatus("2026-11", "2026-11-30", new Map([["2026-11", "quarter" as const]])), "quarter");
-  assert.equal(closedProblem("2026-11-02", "2026-11-04", none), null);
-  assert.equal(closedProblem("2026-10-31", "2026-11-04", none), "شهر أكتوبر 2026 مقفول · مينفعش تسجّل حركة فيه");
+  assert.equal(periodStatus("2026-11", none), "open");
+  assert.equal(periodStatus("2025-03", none), "open");
+  const byHand = new Map([["2026-10", "month" as const], ["2026-11", "quarter" as const]]);
+  assert.equal(periodStatus("2026-11", byHand), "quarter");
+  assert.equal(closedProblem("2025-03-31", none), null);
+  assert.equal(closedProblem("2026-10-31", byHand), "شهر أكتوبر 2026 مقفول · مينفعش تسجّل حركة فيه");
   assert.equal(monthLabel("2026-12"), "ديسمبر 2026");
+});
+
+test("year close: the year's profit moves 34 → 33, and 34 then shows only the open year (client 29/11)", async () => {
+  const { yearNet, yearCloseLines, yearStatus, rollUp, entryProblem } = await import("../src/index.ts");
+  // 2025: revenue 1,000, expenses 300 → profit 700; 2026: revenue 200, expenses 50 → 150
+  const y2025 = [{ code: "4101", debit: 0, credit: 1_000_00 }, { code: "5201", debit: 300_00, credit: 0 }, { code: "11101", debit: 700_00, credit: 0 }];
+  assert.equal(yearNet(y2025), 700_00);
+  assert.equal(yearNet([{ code: "4101", debit: 0, credit: 100_00 }, { code: "5201", debit: 250_00, credit: 0 }]), -150_00);
+  const close = yearCloseLines(700_00, "33", "34");
+  assert.equal(entryProblem(close), null);
+  assert.deepEqual(close, [{ accountId: "34", debit: 700_00, credit: 0 }, { accountId: "33", debit: 0, credit: 700_00 }]);
+  assert.deepEqual(yearCloseLines(-150_00, "33", "34"), [{ accountId: "33", debit: 150_00, credit: 0 }, { accountId: "34", debit: 0, credit: 150_00 }]);
+  // the live 34: its own lines (the close) + revenue − expenses of all time (1,200 − 350) = 150 = 2026 only; 33 = 700
+  const accounts = [{ id: "3", parentId: null, nature: "cr" as const }, { id: "33", parentId: "3", nature: "cr" as const }, { id: "34", parentId: "3", nature: "cr" as const }];
+  const b = rollUp(accounts, new Map([["33", { debit: 0, credit: 700_00 }], ["34", { debit: 700_00, credit: 0 }]]));
+  assert.equal(b.get("34")! + (1_200_00 - 350_00), 150_00);
+  assert.equal(b.get("33"), 700_00);
+  assert.equal(yearStatus(700_00, null), "open");
+  assert.equal(yearStatus(700_00, 700_00), "closed");
+  assert.equal(yearStatus(900_00, 700_00), "stale"); // a 2025 entry edited after the close
+});
+
+test("the dollar box: balance = in − out; no more out than it holds (client 29/11)", async () => {
+  const { usdBalance, usdMoveProblem } = await import("../src/index.ts");
+  const bal = usdBalance([{ direction: "in", amount: 1_000_00 }, { direction: "out", amount: 250_00 }]);
+  assert.equal(bal, 750_00);
+  assert.equal(usdMoveProblem(bal, { direction: "out", amount: 750_00 }), null);
+  assert.equal(usdMoveProblem(bal, { direction: "out", amount: 750_01 }), "رصيد خزنة الدولار مش مكفّي");
+  assert.equal(usdMoveProblem(bal, { direction: "in", amount: 0 }), "المبلغ لازم يبقى أكبر من صفر");
 });
 
 test("income statement stages: revenue − commissions − selling − admin − other = net = account 34 (9.7)", async () => {

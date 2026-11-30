@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { AccountLedger, AccountNode, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView } from "@places/contracts";
+import type { AccountLedger, AccountNode, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
 import {
   PERIOD_STATUS_LABEL, RETAINED_EARNINGS, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
-  toDecimal, nextQuarter, quarterDays, quarterLabel, type EntryLine, type Nature, type PeriodStatus, type Piasters,
+  toDecimal, nextQuarter, quarterDays, quarterLabel, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -41,7 +41,7 @@ export class LedgerService {
     if (input.date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
     // opening balances sit on the start date; everything else needs an open month (9.8)
     if (input.source !== "opening") {
-      const closed = closedProblem(input.date, localDate(new Date()), await this.closed(tx));
+      const closed = closedProblem(input.date, await this.closed(tx));
       if (closed) throw new BadRequestException(closed);
     }
     const accounts = new Map((await this.repo.accounts(tx)).map((a) => [a.id, a]));
@@ -111,18 +111,62 @@ export class LedgerService {
     const today = localDate(new Date()), closed = await this.closed();
     const months: string[] = [];
     for (let d = new Date(`${monthOf(today)}-01T00:00:00Z`), i = 0; i < 6; i++, d.setUTCMonth(d.getUTCMonth() - 1)) months.push(d.toISOString().slice(0, 7));
-    return months.reverse().map((m) => { const st = periodStatus(m, today, closed); return { month: m, label: monthLabel(m), status: st, statusLabel: PERIOD_STATUS_LABEL[st] }; });
+    return months.reverse().map((m) => { const st = periodStatus(m, closed); return { month: m, label: monthLabel(m), status: st, statusLabel: PERIOD_STATUS_LABEL[st] }; });
   }
 
   /** «اقفل الشهر» / «اقفل الربع» (9.8): closes the current month by hand; nothing posts in it after that. */
   async closePeriod(me: CurrentUser, kind: "month" | "quarter", run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>) {
     return run(async (tx) => {
       const month = monthOf(localDate(new Date()));
-      const before = periodStatus(month, localDate(new Date()), await this.closed(tx));
+      const before = periodStatus(month, await this.closed(tx));
       if (before === kind || before === "quarter") throw new BadRequestException(`${monthLabel(month)} ${PERIOD_STATUS_LABEL[before]} قبل كده`);
       await this.repo.closeMonth(month, kind, me.id, tx);
       await this.audit.record({ module: "finance", entity: "FinancePeriod", entityId: month, action: "close", userId: me.id, before: { status: before }, after: { status: kind } }, tx);
       return { month, label: monthLabel(month), status: kind, statusLabel: PERIOD_STATUS_LABEL[kind] };
+    });
+  }
+
+  /** «إقفال السنة» (client 29/11): every past year since the first entry, its result now and what its close moved to 33. */
+  async years(tx?: Tx): Promise<YearCloseView[]> {
+    const first = await this.repo.firstEntry(), thisYear = Number(localDate(new Date()).slice(0, 4));
+    const [accounts, closes] = await Promise.all([this.repo.accounts(tx), this.repo.yearCloses(tx)]);
+    const code = new Map(accounts.map((a) => [a.id, a.code]));
+    const out: YearCloseView[] = [];
+    for (let y = first ? first.date.getUTCFullYear() : thisYear; y < thisYear; y++) {
+      const sums = await this.repo.sumsSince(new Date(`${y}-01-01T00:00:00Z`), tx, new Date(`${y + 1}-01-01T00:00:00Z`));
+      const net = yearNet(sums.map((s) => ({ code: code.get(s.accountId) ?? "", debit: dec(s._sum.debit), credit: dec(s._sum.credit) })));
+      const close = closes.find((e) => e.sourceId === String(y));
+      // what the close moved: the credit to 33 (a loss debits it)
+      const closed = close ? close.lines.filter((l) => code.get(l.accountId) === RETAINED_EARNINGS).reduce((s, l) => s + dec(l.credit) - dec(l.debit), 0) : null;
+      out.push({ year: String(y), net: toDecimal(net), closed: closed === null ? null : toDecimal(closed), status: yearStatus(net, closed), entryId: close?.id ?? null });
+    }
+    return out.reverse();
+  }
+
+  /**
+   * «اقفل السنة» (client 29/11): one closing entry per year, dated its last day, moving its result into 33. Re-running
+   * after the old year was edited rewrites that same entry to the new result (audited before → after). The year stays
+   * open for edits, and a month closed by hand doesn't stop it (it is the system's entry, not a new movement).
+   */
+  async closeYear(me: CurrentUser, year: string, run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>): Promise<YearCloseView> {
+    return run(async (tx) => {
+      await this.repo.lock(`year-close:${year}`, tx);
+      const y = (await this.years(tx)).find((x) => x.year === year);
+      if (!y) throw new BadRequestException("السنة دي لسه مخلصتش أو مفيهاش حركة");
+      if (y.status === "closed") throw new BadRequestException(`سنة ${year} مقفولة بنفس النتيجة قبل كده`);
+      const net = fromDecimal(y.net);
+      if (!net && !y.entryId) throw new BadRequestException(`سنة ${year} مفيهاش ربح ولا خسارة`);
+      const [re, yr] = await Promise.all([this.repo.accountByCode(RETAINED_EARNINGS, tx), this.repo.accountByCode(YEAR_RESULT, tx)]);
+      if (!re || !yr) throw new BadRequestException(NO_ACCOUNT);
+      // shortcut: a re-run to a zero result leaves a zero-line entry out — the entry is removed instead, audited the same way
+      const lines = net ? yearCloseLines(net, re.id, yr.id).map((l) => ({ accountId: l.accountId, debit: toDecimal(l.debit), credit: toDecimal(l.credit) })) : [];
+      const data = { date: new Date(`${year}-12-31T00:00:00Z`), memo: net >= 0 ? `إقفال سنة ${year} · صافي ربح ${toDecimal(net)} لأرباح مرحلة` : `إقفال سنة ${year} · صافي خسارة ${toDecimal(-net)} من أرباح مرحلة` };
+      const id = y.entryId
+        ? lines.length ? (await this.repo.replaceEntry(y.entryId, data, lines, tx)).id : (await this.repo.deleteEntry(y.entryId, tx)).id
+        : (await this.repo.createEntry({ ...data, nature: "إقفال سنة", source: YEAR_CLOSE, sourceId: year, createdById: me.id }, lines, tx)).id;
+      await this.audit.record({ module: "finance", entity: "JournalEntry", entityId: id, action: y.entryId ? "update" : "post", userId: me.id,
+        ...(y.entryId && { before: { year, closed: y.closed } }), after: { year, closed: y.net, lines } }, tx);
+      return { ...y, closed: lines.length ? y.net : null, status: lines.length ? "closed" : "open", entryId: lines.length ? id : null };
     });
   }
 
@@ -143,12 +187,12 @@ export class LedgerService {
       if (!old) throw new NotFoundException("القيد مش موجود");
       if (old.source !== "manual") throw new BadRequestException("القيود الأوتوماتيك بتتعدّل من السند بتاعها · اعمل قيد تسوية");
       const today = localDate(new Date()), closed = await this.closed(tx);
-      const shut = closedProblem(dayOf(old.date), today, closed);
+      const shut = closedProblem(dayOf(old.date), closed);
       if (shut) throw new BadRequestException(shut);
       const lines = this.lines(input);
       const problem = entryProblem(lines);
       if (problem) throw new BadRequestException(problem);
-      const shut2 = closedProblem(input.date, today, closed);
+      const shut2 = closedProblem(input.date, closed);
       if (shut2) throw new BadRequestException(shut2);
       if (input.date > today) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
       const accounts = await this.repo.accounts(tx), parents = new Set(accounts.map((a) => a.parentId));
@@ -197,7 +241,8 @@ export class LedgerService {
     const [accounts, sums] = await Promise.all([this.repo.accounts(tx), this.repo.sums(tx)]);
     const own = new Map(sums.map((s) => [s.accountId, { debit: dec(s._sum.debit), credit: dec(s._sum.credit) }]));
     const balance = rollUp(accounts.map((a) => ({ id: a.id, parentId: a.parentId, nature: a.nature as Nature })), own);
-    // 34 «أرباح وخسائر العام» = revenue − expenses (no closing entries during the year), carried up to equity
+    // 34 «أرباح وخسائر العام» = its own lines (the year closes moving closed years to 33) + revenue − expenses of all time,
+    // i.e. the result of the years not closed yet (client 29/11), carried up to equity
     const byCode = new Map(accounts.map((a) => [a.code, a]));
     const result = (balance.get(byCode.get("4")?.id ?? "") ?? 0) - (balance.get(byCode.get("5")?.id ?? "") ?? 0);
     for (let a = byCode.get(YEAR_RESULT); a; a = a.parentId ? accounts.find((x) => x.id === a!.parentId) : undefined) balance.set(a.id, (balance.get(a.id) ?? 0) + result);

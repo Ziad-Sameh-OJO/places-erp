@@ -5,7 +5,7 @@ import { sendXlsx } from "../../core/http/excel";
 import { BillsService } from "./bills.service";
 import { PayrollService } from "./payroll.service";
 import type { PrismaClient } from "@places/db";
-import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, IncomeQuery, LedgerQuery, PayDay, periodOf, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances } from "@places/contracts";
+import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -173,6 +173,33 @@ export class FinanceController {
   @Requires("finance", "approve")
   closePeriod(@Me() me: CurrentUser, @Body(new ZodPipe(ClosePeriod)) body: ClosePeriod) {
     return this.ledger.closePeriod(me, body.kind, this.run);
+  }
+
+  /** «إقفال السنة» (client 29/11): the accountant (finance «approve», like closing a month). */
+  @Get("years")
+  @Requires("finance", "view")
+  years() {
+    return this.ledger.years();
+  }
+
+  @Post("years/close")
+  @Requires("finance", "approve")
+  closeYear(@Me() me: CurrentUser, @Body(new ZodPipe(CloseYear)) body: CloseYear) {
+    return this.ledger.closeYear(me, body.year, this.run);
+  }
+
+  /** «خزنة الدولار» (client 29/11). */
+  @Get("usd")
+  @Requires("finance", "view")
+  async usdBox(@Me() me: CurrentUser) {
+    return show(me, await this.vouchers.usdBox());
+  }
+
+  @Post("usd")
+  @Requires("finance", "create")
+  addUsdMove(@Me() me: CurrentUser, @Body(new ZodPipe(NewUsdMove)) body: NewUsdMove) {
+    if (fixed(me).has("amount")) throw notYours(AMOUNT);
+    return this.vouchers.addUsdMove(me, body, this.run);
   }
 
   @Get("bills")

@@ -14,6 +14,7 @@ import { Voucher, VoucherById } from "./voucher";
 import { LedgerModal } from "./ledger-modal";
 import { DueBillsCard } from "./bills";
 import { SettledPurchasesCard } from "../procurement/settled-card";
+import { UsdBox } from "./usd-box";
 import { fromDecimal, toDecimal } from "@places/domain";
 
 const ACCOUNT_KINDS = ["treasury", "bank", "wallet"] as const;
@@ -69,6 +70,7 @@ export function Cash() {
       {form && <MoveForm kind={form} cash={c} onClose={() => setForm(null)} onSaved={(s) => { setForm(null); setSaved(s); }} />}
       {saved && <Voucher move={saved.move} effect={saved.effect} onClose={() => setSaved(null)} />}
       {open && <VoucherById id={open} onClose={() => setOpen(null)} />}
+      <UsdBox /> {/* client 29/11: the dollars, apart from the pounds above */}
       {statement && <LedgerModal id={statement} onClose={() => setStatement(null)} />}
     </>
   );

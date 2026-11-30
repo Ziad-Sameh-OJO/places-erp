@@ -162,6 +162,17 @@ export interface PeriodView { month: string; label: string; status: "open" | "mo
 export const ClosePeriod = z.object({ kind: z.enum(["month", "quarter"]) });
 export type ClosePeriod = z.infer<typeof ClosePeriod>;
 
+/** «إقفال السنة» (client 29/11): each past year's result, what its closing entry moved to 33, and whether it changed since. */
+export interface YearCloseView { year: string; net: string; closed: string | null; status: "open" | "closed" | "stale"; entryId: string | null }
+export const CloseYear = z.object({ year: z.string().regex(/^\d{4}$/, "اختار السنة") });
+export type CloseYear = z.infer<typeof CloseYear>;
+
+/** «خزنة الدولار» (client 29/11): amounts in USD. */
+export const NewUsdMove = z.object({ date: CalendarDay, direction: z.enum(["in", "out"]), amount: Money, note: z.string().trim().min(2, "اكتب البيان").max(200) });
+export type NewUsdMove = z.infer<typeof NewUsdMove>;
+export interface UsdMoveView { id: string; date: string; direction: "in" | "out"; amount: string; note: string; by: string }
+export interface UsdBoxView { balance: string; moves: UsdMoveView[] }
+
 /* ---- 9.7 · the income statement ---- */
 export const IncomeQuery = z.object({ range: z.enum(["month", "year"]).default("month"), ...PeriodQuery.shape });
 export type IncomeQuery = z.infer<typeof IncomeQuery>;

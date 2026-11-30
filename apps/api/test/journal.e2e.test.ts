@@ -1,7 +1,7 @@
 /**
  * 9.13 · manual journal entries and 9.8 · periods (M-07, the accountant's meeting 4 Nov): «قيد يومية جديد» posts
  * JV-M… with «قيد يدوي», moves the tree and shows its effect; refused unless balanced, two lines, an open month;
- * editing a posted manual entry needs finance «approve» and is audited (43). Closing the month is approve-only.
+ * editing a posted manual entry needs finance «approve» and is audited (43). Closing the month is approve-only; past months stay open unless closed by hand (client 29/11).
  * (The close itself isn't run here: test files run in parallel and a closed month would stop the others.)
  */
 import { after, before, test } from "node:test";
@@ -46,16 +46,16 @@ test("a manual entry: JV-M…, «قيد يدوي», the tree moves, the effect s
   assert.ok(ledger.lines.some((l: { entryId: string; no: string }) => l.entryId === r.body.entry.id && l.no.startsWith("JV-M")));
 });
 
-test("refusals: unbalanced, one line, a line both sides, a parent, a closed month (last month), no permission", async () => {
+test("refusals: unbalanced, one line, a line both sides, a parent, no permission; last month is still open (client 29/11)", async () => {
   const c = await chart(), a = safe.id, b = exp.id;
   assert.equal((await entry({ lines: [{ accountId: b, debit: "100", credit: "0" }, { accountId: a, debit: "0", credit: "90" }] })).body.error, "القيد مش متوازن: المدين لازم يساوي الدائن");
   assert.equal((await entry({ lines: [{ accountId: b, debit: "100", credit: "0" }] })).status, 400);
   assert.equal((await entry({ lines: [{ accountId: b, debit: "100", credit: "100" }, { accountId: a, debit: "0", credit: "0" }] })).status, 400);
   assert.equal((await entry({ lines: [{ accountId: find(c, "52")!.id, debit: "10", credit: "0" }, { accountId: a, debit: "0", credit: "10" }] })).status, 400);
   const d = new Date(`${today().slice(0, 7)}-01T00:00:00Z`); d.setUTCDate(0); // the last day of last month
-  const closed = await entry({ date: d.toISOString().slice(0, 10), lines: [{ accountId: b, debit: "10", credit: "0" }, { accountId: a, debit: "0", credit: "10" }] });
-  assert.equal(closed.status, 400);
-  assert.match(closed.body.error, /مقفول/);
+  const last = await entry({ date: d.toISOString().slice(0, 10), lines: [{ accountId: b, debit: "10", credit: "0" }, { accountId: a, debit: "0", credit: "10" }] });
+  const shut = await prisma.financePeriod.findUnique({ where: { month: d.toISOString().slice(0, 7) } }); // only a hand close shuts it
+  assert.equal(last.status, shut ? 400 : 201, JSON.stringify(last.body));
   assert.equal((await entry({ lines: [{ accountId: b, debit: "10", credit: "0" }, { accountId: a, debit: "0", credit: "10" }] }, sales)).status, 403);
   assert.equal((await entry({ lines: [{ accountId: b, debit: "10", credit: "0" }, { accountId: a, debit: "0", credit: "10" }] }, admin)).status, 403);
 });
@@ -77,11 +77,11 @@ test("editing a manual entry: finance «approve» only, same number, audited bef
   assert.equal((await call(`/finance/journal/${opening.id}`, { method: "PUT", cookie: ahmed, body })).status, 400);
 });
 
-test("periods: this month open, last month closed by itself; closing is approve-only (9.8)", async () => {
+test("periods: this month open, last month open unless closed by hand (client 29/11); closing is approve-only (9.8)", async () => {
   const p = (await call("/finance/periods", { cookie: ahmed })).body;
   assert.equal(p.length, 6);
   assert.equal(p.at(-1).status, "open");
-  assert.equal(p.at(-2).status, "month");
+  assert.equal(p.at(-2).status, (await prisma.financePeriod.findUnique({ where: { month: p.at(-2).month } }))?.status ?? "open");
   assert.equal((await call("/finance/periods", { cookie: sales })).status, 403);
   assert.equal((await call("/finance/periods/close", { method: "POST", cookie: admin, body: { kind: "month" } })).status, 403);
   assert.equal((await call("/finance/periods/close", { method: "POST", cookie: mokhtar, body: { kind: "month" } })).status, 403);

@@ -124,18 +124,49 @@ export type PeriodStatus = "open" | "month" | "quarter";
 export const PERIOD_STATUS_LABEL: Record<PeriodStatus, string> = { open: "مفتوح", month: "مقفول شهرياً", quarter: "مقفول ربع سنوي" };
 
 /**
- * A month's status: the open month follows today (a new month opens by itself and the one before closes monthly);
- * the accountant can close the current month (or the quarter) early. `closed` = the months closed by hand.
+ * A month's status: only a month the accountant closed by hand (the month or its quarter) is closed. Client 29/11
+ * («منقفلش التعديلات على السنة القديمة»): past months no longer close by themselves. `closed` = the months closed by hand.
  */
-export function periodStatus(month: string, today: string, closed: ReadonlyMap<string, PeriodStatus>): PeriodStatus {
-  const byHand = closed.get(month);
-  if (byHand && byHand !== "open") return byHand;
-  return month < monthOf(today) ? "month" : "open";
+export function periodStatus(month: string, closed: ReadonlyMap<string, PeriodStatus>): PeriodStatus {
+  return closed.get(month) ?? "open";
 }
 
 /** Why nothing can post on this day, or null. Opening balances sit on the start date and are exempt. */
-export function closedProblem(day: string, today: string, closed: ReadonlyMap<string, PeriodStatus>): string | null {
-  return periodStatus(monthOf(day), today, closed) === "open" ? null : `شهر ${monthLabel(monthOf(day))} مقفول · مينفعش تسجّل حركة فيه`;
+export function closedProblem(day: string, closed: ReadonlyMap<string, PeriodStatus>): string | null {
+  return periodStatus(monthOf(day), closed) === "open" ? null : `شهر ${monthLabel(monthOf(day))} مقفول · مينفعش تسجّل حركة فيه`;
+}
+
+/* ---- «إقفال السنة» (client 29/11: the accountant closes the year; the old year stays editable) ---- */
+export const YEAR_CLOSE = "year-close";
+export type YearStatus = "open" | "closed" | "stale";
+
+/** A year's result from its lines: revenue (4) − expenses (5) = Σ credit − debit over both roots. */
+export const yearNet = (lines: readonly { code: string; debit: Piasters; credit: Piasters }[]): Piasters =>
+  lines.reduce((s, l) => s + (/^[45]/.test(l.code) ? l.credit - l.debit : 0), 0);
+
+/**
+ * The closing entry: the year's profit moves from 34 to retained earnings (Dr 34 · Cr 33), a loss the other way. 34's
+ * live figure is revenue − expenses of all time plus its own lines, so after this entry it shows only the years not
+ * closed yet: a closed year is never counted twice, and the balance sheet keeps balancing.
+ */
+export function yearCloseLines(net: Piasters, retainedEarningsId: string, yearResultId: string): EntryLine[] {
+  const a = Math.abs(net);
+  return net > 0
+    ? [{ accountId: yearResultId, debit: a, credit: 0 }, { accountId: retainedEarningsId, debit: 0, credit: a }]
+    : [{ accountId: retainedEarningsId, debit: a, credit: 0 }, { accountId: yearResultId, debit: 0, credit: a }];
+}
+
+/** Not closed, closed, or changed after its close (an edit to the old year: «السنة اتعدّلت بعد الإقفال · اقفلها تاني»). */
+export const yearStatus = (net: Piasters, closedNet: Piasters | null): YearStatus => (closedNet === null ? "open" : closedNet === net ? "closed" : "stale");
+
+/* ---- «خزنة الدولار» (client 29/11): the company's dollars, kept apart from the pounds ledger ---- */
+export interface UsdMove { readonly direction: "in" | "out"; readonly amount: Piasters }
+/** The dollar box's balance in cents: Σ in − Σ out. */
+export const usdBalance = (moves: readonly UsdMove[]): Piasters => moves.reduce((s, m) => s + (m.direction === "in" ? m.amount : -m.amount), 0);
+/** Why a movement can't be recorded, or null: a positive amount, and no more out than the box holds. */
+export function usdMoveProblem(balance: Piasters, move: UsdMove): string | null {
+  if (!Number.isInteger(move.amount) || move.amount <= 0) return "المبلغ لازم يبقى أكبر من صفر";
+  return move.direction === "out" && move.amount > balance ? "رصيد خزنة الدولار مش مكفّي" : null;
 }
 
 /* ---- the income statement (M-07 9.7): the stages Dr. Ali reads, from the chart ---- */
