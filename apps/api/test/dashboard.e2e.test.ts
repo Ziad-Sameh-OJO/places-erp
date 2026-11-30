@@ -14,6 +14,7 @@ const T = `DSH${Date.now().toString(36)}`;
 const SALES = "anas@places.com", MARKETING = "rahma.hassan@places.com";
 const CHANNEL = `E2E ${T}`;
 let ahmed: string, safwat: string, sales: string, marketing: string, salesEmployeeId: string, leadId: string, unitId: string, dealId: string, contractId: string;
+const blockLeads: string[] = [];
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
 before(async () => {
@@ -45,6 +46,10 @@ after(async () => {
   await prisma.unit.deleteMany({ where: { id: unitId } });
   await prisma.lead.deleteMany({ where: { id: leadId } });
   await prisma.adCount.deleteMany({ where: { channel: CHANNEL } });
+  if (blockLeads.length) {
+    await prisma.auditLog.deleteMany({ where: { entity: "Lead", entityId: { in: blockLeads } } });
+    await prisma.lead.deleteMany({ where: { id: { in: blockLeads } } });
+  }
   await prisma.$disconnect();
 });
 
@@ -122,7 +127,7 @@ test("client 29/11 · today: the strip, the two funnels, the ranking, the balanc
   assert.ok(d.ranking.rows.every((r, i) => i === 0 || Number(d.ranking.rows[i - 1]!.achieved) >= Number(r.achieved)));
   assert.ok(d.teams.length >= 4 && d.teams.every((t, i) => i === 0 || (d.teams[i - 1]!.percent ?? 0) >= (t.percent ?? 0)));
   assert.equal(d.staleDays, 7);
-  assert.deepEqual(d.attention.map((a) => a.key), ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "units", "budget"]);
+  assert.deepEqual(d.attention.map((a) => a.key), ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "units", "budget"]);
   const line = (k: string) => d.attention.find((a) => a.key === k)!;
   assert.ok(line("bigDeals").items!.some((x) => x.text === `${T} شركة` && x.href === `/deals?open=${dealId}`)); // 600 m²
   assert.ok(line("installments").items!.some((x) => x.text === `${T} شركة`)); // overdue since 2020, and today's
@@ -168,4 +173,43 @@ test("client 29/11 · «عدد الإعلانات»: marketing types it, a sales
   assert.equal((await call(`/marketing/ad-counts/${row.id}`, { method: "DELETE", cookie: marketing })).status, 204);
   const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
   assert.equal(old.marketing!.ads.find((x) => x.channel === CHANNEL), undefined); // not in that period
+});
+
+test("client 29/11 · «Block leads»: Operations hands 2 leads at once to a salesperson; one lead alone isn't a block", async () => {
+  const heba = await session("heba.salah@places.com");
+  const [from, hebaEmp] = await Promise.all([
+    prisma.employee.findFirstOrThrow({ where: { user: { email: "ziad.medhat@places.com" } }, select: { id: true } }),
+    prisma.employee.findFirstOrThrow({ where: { user: { email: "heba.salah@places.com" } }, select: { name: true } }),
+  ]);
+  for (let n = 1; n <= 3; n++) {
+    blockLeads.push((await prisma.lead.create({ data: {
+      code: `L-${T}B${n}`, name: `${T} بلوك ${n}`, phones: [], area: "التجمع الخامس", type: "Rent", channel: "Facebook", stage: "FRESH", assignedToId: from.id, assignedAt: new Date(), createdById: "e2e",
+    } })).id);
+  }
+  // the hand assignments use up his turns (Q2): put them back, so other files' rotations aren't moved
+  const skips = async () => ((await prisma.setting.findUnique({ where: { key: "routing" } }))?.value as { skipTurns?: Record<string, number> } | undefined)?.skipTurns?.[salesEmployeeId];
+  const skipBefore = await skips();
+  try {
+    assert.equal((await call("/leads/batch", { method: "POST", cookie: sales, body: { ids: blockLeads.slice(0, 2), to: salesEmployeeId } })).status, 403); // a salesperson doesn't hand out
+    const r = await call("/leads/batch", { method: "POST", cookie: heba, body: { ids: blockLeads.slice(0, 2), to: salesEmployeeId } });
+    assert.deepEqual(r.body, { done: 2, failed: [] });
+    assert.equal((await call(`/leads/${blockLeads[2]}/assign`, { method: "POST", cookie: heba, body: { to: salesEmployeeId } })).status, 200);
+  } finally {
+    await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", ARRAY['skipTurns', ${salesEmployeeId}], ${JSON.stringify(skipBefore ?? 0)}::jsonb) WHERE "key" = 'routing'`;
+  }
+  const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  const line = d.attention.find((a) => a.key === "blocks")!;
+  const day = cairoDay();
+  const mine = line.items!.filter((x) => x.href === `/leads?assignedToId=${salesEmployeeId}&assignedFrom=${day}&assignedTo=${day}` && x.block?.by === hebaEmp.name);
+  assert.equal(mine.length, 1); // the batch is one block; the lead handed alone isn't one
+  assert.equal(mine[0]!.block!.leads, 2);
+  assert.equal(mine[0]!.sub, day);
+  assert.ok(line.count >= 1 && line.count <= line.items!.length); // salespeople, not blocks
+  const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.equal(old.attention.find((a) => a.key === "blocks")!.count, 0); // not in that period
+});
+
+test("client 29/11 · migration new_cairo_area: «القاهرة الجديدة» (a lead with no area) is in the areas list", async () => {
+  const s = await get<{ areas: { value: string; active: boolean }[] }>("/settings", ahmed);
+  assert.equal(s.areas.filter((a) => a.value === "القاهرة الجديدة").length, 1);
 });

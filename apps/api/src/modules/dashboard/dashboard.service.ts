@@ -4,7 +4,7 @@ import type {
 } from "@places/contracts";
 import {
   CHARITY_ACCOUNT, CLIENTS_PARENT, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
-  conversionRate, dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, isCampaignLive, lateWithoutExcuse, localDate, monthBounds,
+  conversionRate, dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, isCampaignLive, lateWithoutExcuse, leadBlocks, localDate, monthBounds,
   opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, targetPace, targetProgress,
   teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
 } from "@places/domain";
@@ -192,10 +192,17 @@ export class DashboardService {
     ]);
     const owner = (b: unknown) => (b && typeof b === "object" && !Array.isArray(b) && typeof (b as { assignedToId?: unknown }).assignedToId === "string" ? (b as { assignedToId: string }).assignedToId : null);
     const pulled = (moves ?? []).flatMap((m) => { const a = owner(m.before), b = owner(m.after); return a && b && a !== b ? [{ ...m, from: a, to: b }] : []; });
+    // client 29/11 «Block leads»: the hand reassigns of one bulk-bar action (the batch id on their audit rows), 2+ to one salesperson
+    const batchOf = (a: unknown) => (a && typeof a === "object" && !Array.isArray(a) && typeof (a as { batch?: unknown }).batch === "string" ? (a as { batch: string }).batch : null);
+    const blocks = moves && leadBlocks(moves.flatMap((m) => {
+      const batch = batchOf(m.after), to = owner(m.after);
+      return m.action === "reassign" && batch && to && m.userId ? [{ batch, toId: to, byUserId: m.userId, at: m.at }] : [];
+    }));
     const leadRows = [...(stale?.[1] ?? []), ...(idle?.[1] ?? [])];
-    const [names, pulledLeads] = await Promise.all([
-      this.repo.names([...new Set([...leadRows.flatMap((l) => (l.assignedToId ? [l.assignedToId] : [])), ...pulled.flatMap((m) => [m.from, m.to])])]),
+    const [names, pulledLeads, handers] = await Promise.all([
+      this.repo.names([...new Set([...leadRows.flatMap((l) => (l.assignedToId ? [l.assignedToId] : [])), ...pulled.flatMap((m) => [m.from, m.to]), ...(blocks ?? []).map((b) => b.toId)])]),
       this.repo.leadsByIds([...new Set(pulled.map((m) => m.entityId))]),
+      this.repo.userNames([...new Set((blocks ?? []).map((b) => b.byUserId))]),
     ]);
     const who = (id: string | null) => (id && names.get(id)) || "—";
     const lead = (l: (typeof leadRows)[number]): AttentionItem => ({ text: l.company?.name ? `${l.name} · ${l.company.name}` : l.name, sub: `${l.code} · ${who(l.assignedToId)}`, href: `/leads?open=${l.id}` });
@@ -212,6 +219,11 @@ export class DashboardService {
         const l = pulledLeads.find((x) => x.id === m.entityId);
         return { text: l ? `${l.code} · ${l.name}` : m.entityId, sub: localDate(m.at), href: `/leads?open=${m.entityId}`, move: { from: who(m.from), to: who(m.to) } };
       })),
+      // the count is the salespeople, the list one row per block; a row opens his leads that reached him that day
+      blocks && list("blocks", blocks.map((b) => {
+        const day = localDate(b.at);
+        return { text: who(b.toId), sub: day, href: `/leads?assignedToId=${b.toId}&assignedFrom=${day}&assignedTo=${day}`, block: { leads: b.leads, by: handers.get(b.byUserId) ?? "—" } };
+      }), new Set(blocks.map((b) => b.toId)).size),
       units ? { key: "units", count: units.missing, href: "/inventory?missing=1", items: null } : null,
     ];
     return lines.filter((x): x is AttentionLine => !!x);

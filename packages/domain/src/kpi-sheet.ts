@@ -16,6 +16,14 @@ export type SheetField = (typeof SHEET_FIELDS)[number][0];
 export const SHEET_FIELD_KEYS: readonly SheetField[] = SHEET_FIELDS.map(([k]) => k);
 /** The demo's starting choice (data.js pdfFields). */
 export const DEFAULT_SHEET_FIELDS: readonly SheetField[] = ["salary", "target", "achieved", "scheme", "commission", "bonus"];
+/** The lines that are an EGP amount («دخل في التارجت» is an amount and a percentage: without money, the percentage only). */
+export const SHEET_MONEY_FIELDS: readonly SheetField[] = ["salary", "target", "commission", "bonus"];
+/**
+ * The lines on a reader's copy: the ones management picked, minus his hidden ones (M-09), minus every EGP amount unless
+ * he sees money — client 29/11 «كله يشوف نسب، محدش يشوف فلوس»: only the Super Admin.
+ */
+export const sheetLinesFor = (picked: readonly string[], hidden: ReadonlySet<SheetField>, money: boolean): SheetField[] =>
+  SHEET_FIELD_KEYS.filter((k) => picked.includes(k) && !hidden.has(k) && (money || !SHEET_MONEY_FIELDS.includes(k)));
 
 export interface BonusRule { readonly minPct: number; readonly amount: Piasters }
 
