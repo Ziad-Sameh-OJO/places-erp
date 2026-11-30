@@ -57,7 +57,7 @@ test("refusals: the same days twice, annual in the past, above the balance, sick
   assert.equal((await call("/hr/leaves", { method: "POST", cookie: mohsen, body: { type: "سنوية", from: plus(-3), to: plus(-2) } })).body.error, "الطلب بيتعمل قبل الإجازة");
   assert.match((await call("/hr/leaves", { method: "POST", cookie: mohsen, body: { type: "سنوية", from: plus(20), to: plus(60) } })).body.error, /الرصيد/);
   assert.equal((await call("/hr/leaves", { method: "POST", cookie: mohsen, body: { type: "مرضية", from: plus(-2), to: plus(-1) } })).body.error, "الإجازة مرضية بتتسجّل بمستند");
-  const r = await call("/hr/leaves", { method: "POST", cookie: mohsen, body: { type: "سنوية", from: plus(14), to: plus(14) } });
+  const r = await call("/hr/leaves", { method: "POST", cookie: mohsen, body: { type: "سنوية", from: at(30), to: at(30) } }); // a Tuesday clear of the other requests (plus(14) hit at(1) on Mondays)
   assert.equal((await call(`/hr/leaves/${r.body.id}/reject`, { method: "POST", cookie: tlA, body: { reason: "ضغط شغل" } })).body.status, "REJECTED");
   assert.equal((await call(`/hr/leaves/${r.body.id}/approve`, { method: "POST", cookie: basant })).status, 403); // final
 });
