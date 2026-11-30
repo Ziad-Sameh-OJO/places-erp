@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
+import { YEAR_CLOSE } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 export type Tx = Prisma.TransactionClient;
@@ -162,5 +163,18 @@ export class LedgerRepository {
 
   names(userIds: string[]) {
     return this.db.employee.findMany({ where: { userId: { in: userIds } }, select: { userId: true, name: true } });
+  }
+
+  /** «إقفال السنة» (client 29/11): every year's closing entry, with its lines. */
+  yearCloses(tx: Tx | PrismaClient = this.db) {
+    return tx.journalEntry.findMany({ where: { source: YEAR_CLOSE }, include: { lines: true } });
+  }
+
+  deleteEntry(id: string, tx: Tx) {
+    return tx.journalEntry.delete({ where: { id }, select: { id: true } });
+  }
+
+  firstEntry() {
+    return this.db.journalEntry.findFirst({ orderBy: { date: "asc" }, select: { date: true } });
   }
 }

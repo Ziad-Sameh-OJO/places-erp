@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { EntrySaved, MoveEffect, PeriodView } from "@places/contracts";
+import type { EntrySaved, MoveEffect, PeriodView, YearCloseView } from "@places/contracts";
 import { DateInput, Chip, Empty, Icon, Modal, Note, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -31,6 +31,7 @@ export function Journal() {
   return (
     <>
       <Periods />
+      <Years />
       <div className="row">
         {fields.shows("memo") && <input type="search" placeholder={t("journal.search")} onChange={(e) => set("q", e.target.value)} />}
         <label className="hint">{t("common.from")} <DateInput onChange={(e) => set("from", e.target.value)} /></label>
@@ -78,6 +79,30 @@ function Periods() {
         <button className="btn ghost sm" onClick={() => void close("month")}><Icon name="lock" />{t("journal.closeMonth")}</button>
         <button className="btn ghost sm" onClick={() => void close("quarter")}><Icon name="lock" />{t("journal.closeQuarter")}</button>
       </>}
+    </div>
+  );
+}
+
+/**
+ * «إقفال السنة» (client 29/11): each past year's result and its close into «أرباح مرحلة» (33). Closing doesn't lock
+ * the year; an edit afterwards shows «اتعدّلت بعد الإقفال» and the year can be closed again.
+ */
+function Years() {
+  const t = useTranslations("finance.years");
+  const { can } = useMe();
+  const run = useAction();
+  const refresh = useRefreshFinance();
+  const q = useQuery({ queryKey: ["finance", "years"], queryFn: () => api.get<YearCloseView[]>("/finance/years") });
+  if (!q.data?.length) return null;
+  const close = (y: YearCloseView) => window.confirm(t("confirm", { year: y.year, net: money(y.net) })) && run(async () => { await api.post("/finance/years/close", { year: y.year }); await refresh(); }, t("done", { year: y.year }));
+  return (
+    <div className="row">
+      {q.data.map((y) => (
+        <span key={y.year} className="row">
+          <Chip tone={y.status === "closed" ? "ok" : y.status === "stale" ? "bad" : "warn"}>{y.year} · {t(y.status)} · {money(y.net)}</Chip>
+          {can("finance", "approve") && y.status !== "closed" && <button className="btn ghost sm" disabled={run.busy} onClick={() => void close(y)}><Icon name="lock" />{y.status === "stale" ? t("closeAgain") : t("close")}</button>}
+        </span>
+      ))}
     </div>
   );
 }

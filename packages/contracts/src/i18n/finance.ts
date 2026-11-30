@@ -44,6 +44,15 @@ export default [
   ["اه", "Yes"],
   ["لأ", "No"],
   // ledger
+  // the year close and the dollar box (client 29/11)
+  ["السنة دي لسه مخلصتش أو مفيهاش حركة", "This year isn't over yet or has no movements"],
+  ["سنة {year} مقفولة بنفس النتيجة قبل كده", "{year} is already closed with the same result"],
+  ["سنة {year} مفيهاش ربح ولا خسارة", "{year} has no profit or loss"],
+  ["إقفال سنة {year} · صافي ربح {amount} لأرباح مرحلة", "Closing {year} · net profit {amount} to retained earnings"],
+  ["إقفال سنة {year} · صافي خسارة {amount} من أرباح مرحلة", "Closing {year} · net loss {amount} from retained earnings"],
+  ["إقفال سنة", "Year close"],
+  ["رصيد خزنة الدولار مش مكفّي", "The dollar box doesn't hold enough"],
+  ["اختار السنة", "Pick the year"],
   ["الحساب مش موجود", "The account doesn't exist"],
   ["«{name}» حساب رئيسي · القيد بيتعمل على الحسابات الفرعية", "«{name}» is a parent account · entries go on its sub-accounts"],
   ["أرباح وخسائر العام بتتحسب لوحدها من الإيرادات والمصروفات", "The year's profit and loss is calculated automatically from revenue and expenses"],

@@ -127,7 +127,7 @@ test("client 29/11 · today: the strip, the two funnels, the ranking, the balanc
   assert.ok(line("bigDeals").items!.some((x) => x.text === `${T} شركة` && x.href === `/deals?open=${dealId}`)); // 600 m²
   assert.ok(line("installments").items!.some((x) => x.text === `${T} شركة`)); // overdue since 2020, and today's
   assert.ok(d.balances && d.advances);
-  assert.equal(d.balances.usd, null); // no dollar account in the chart yet
+  assert.match(d.balances.usd!, /^-?\d+\.\d{2}$/); // «خزنة الدولار» (client 29/11)
   assert.match(d.balances.charity!, /^-?\d+\.\d{2}$/); // «حساب لله» (migration dashboard_v2)
   assert.equal(d.balances.custody.length, 2); // the Office Manager's and Procurement's
   assert.ok(d.marketing && !("costPerQualified" in d.marketing));
