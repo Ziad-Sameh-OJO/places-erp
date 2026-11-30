@@ -158,7 +158,7 @@ export class InventoryService {
 
   private scope(me: CurrentUser, now = new Date()): UnitScope {
     const hidden = me.fields.hidden("inventory");
-    return { insider: keepsInventory(me.grants), staleBefore: staleBefore(now), hidden, owners: { name: !hidden.has("ownerName"), phone: !hidden.has("ownerPhone") } };
+    return { insider: keepsInventory(me.grants), ownerData: me.ownerData, staleBefore: staleBefore(now), hidden, owners: { name: !hidden.has("ownerName"), phone: !hidden.has("ownerPhone") } };
   }
 
   async list(me: CurrentUser, filters: UnitFilters): Promise<Paged<UnitRow>> {
@@ -536,7 +536,7 @@ export class InventoryService {
     return {
       id: u.id, code: u.code, type: u.type, alsoType: u.alsoType, status: u.status, alsoStatus: u.alsoStatus,
       project: u.project, area: u.area, space: u.space, condition: u.condition, floor: u.floor, building: u.building, parking: u.parking,
-      ownerName: s.insider ? u.ownerName : null, ownerPhone: s.insider ? u.ownerPhone : null,
+      ownerName: s.insider || s.ownerData ? u.ownerName : null, ownerPhone: s.insider || s.ownerData ? u.ownerPhone : null, // client 29/11: or Manar opened it to them
       pricePerSqm: money(u.pricePerSqm), totalPrice: money(u.totalPrice), leasePerSqm: money(u.leasePerSqm),
       maintenance: u.maintenance, commission: u.commission, paymentMethod: u.paymentMethod, layout: u._count.layouts > 0, layoutCount: u._count.layouts, comment: u.comment,
       divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId,

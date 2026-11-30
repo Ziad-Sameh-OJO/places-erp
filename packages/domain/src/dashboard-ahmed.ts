@@ -130,3 +130,24 @@ export const overdueFirst = <T extends { dueOn: string; state: string }>(rows: r
 /** client 29/11 «ترتيب السيلز»: every salesperson by the money he brought in, most first (then by his target %). */
 export const rankByAchieved = <T extends { achieved: Piasters; percent: number | null }>(rows: readonly T[]): T[] =>
   [...rows].sort((a, b) => b.achieved - a.achieved || (b.percent ?? -1) - (a.percent ?? -1));
+
+/**
+ * client 29/11 «عدد السيلز اللي أخدوا Block leads», as RECA reads it (to be confirmed by the client): a block is a batch
+ * of leads handed to one salesperson by hand in one action (the leads list's bulk «حوّل لسيلز…»), never the rotation;
+ * one lead moved alone isn't a block.
+ */
+export const BLOCK_MIN_LEADS = 2;
+/** One lead of a hand batch (its audit row): the batch it came in, the salesperson it went to, who moved it, when. */
+export interface BatchMove { batch: string; toId: string; byUserId: string; at: Date }
+export interface LeadBlock { toId: string; byUserId: string; at: Date; leads: number }
+
+/** The blocks among the batch moves (2+ leads to the same salesperson in one action), newest first. */
+export function leadBlocks(moves: readonly BatchMove[]): LeadBlock[] {
+  const blocks = new Map<string, LeadBlock>();
+  for (const m of moves) {
+    const key = `${m.batch} ${m.toId}`, b = blocks.get(key);
+    if (!b) blocks.set(key, { toId: m.toId, byUserId: m.byUserId, at: m.at, leads: 1 });
+    else { b.leads++; if (m.at < b.at) b.at = m.at; }
+  }
+  return [...blocks.values()].filter((b) => b.leads >= BLOCK_MIN_LEADS).sort((a, b) => b.at.getTime() - a.at.getTime());
+}

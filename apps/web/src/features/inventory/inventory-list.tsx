@@ -2,7 +2,7 @@
 import { useNewParam } from "@/lib/new-param";
 import { useEffect, useState, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { INVENTORY_MANAGER, UNIT_TYPES, keepsInventory, seesInventoryTiles, seesWebsiteAds } from "@places/domain";
+import { INVENTORY_MANAGER, UNIT_TYPES, grantsOwnerData, keepsInventory, seesInventoryTiles, seesWebsiteAds } from "@places/domain";
 import { UNIT_SORTS } from "@places/contracts";
 import { WebsiteAdCell } from "./website-ad";
 import { Fab, KpiTile } from "@/components/blocks";
@@ -22,6 +22,7 @@ import { DailyReportModal } from "./daily-report";
 import { InventoryKpis } from "@/features/kpis/kpis-page";
 import { ListOfOptionsBar } from "./list-of-options";
 import { ListRequestsModal, useListRequests } from "./list-requests";
+import { OwnerDataAccess } from "./owner-data-access";
 import { type UnitQuery, toParams, useAreaTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
 import { serverText } from "@/lib/server-text";
 import { SavedFilters } from "@/components/saved-filters";
@@ -107,7 +108,7 @@ export function InventoryList() {
   const fields = useFields("inventory");
   // 4.13 · marketing's «Website Ads» right after the code, in view without scrolling (demo pub())
   const marketing = seesWebsiteAds(me.me?.roles ?? []);
-  const base = columnsFor(tab === "all" ? "all" : tab, insider, t, fields.hidden);
+  const base = columnsFor(tab === "all" ? "all" : tab, insider, t, fields.hidden, !!me.me?.ownerData);
   const at = base.findIndex(([k]) => k === "code") + 1;
   const cols: [string, string][] = marketing && tab !== "closed" ? [...base.slice(0, at), ["webAd", "Website Ads"], ...base.slice(at)] : base;
   const onClosed = (k: keyof typeof closedBy) => (e: { target: { value: string } }) => { setClosedBy({ ...closedBy, [k]: e.target.value || undefined }); setPage(1); };
@@ -145,6 +146,7 @@ export function InventoryList() {
         {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
         {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setReport(true)}><Icon name="file" />{t("list.dailyReport")}</button>}
         {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setTeamTask(true)}><Icon name="check" />{t("list.teamTask")}</button>}
+        {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
         {prepares && <button className="btn ghost" onClick={() => setLists(true)}><Icon name="list" />{t("list.listRequests")}</button>}
         {/* 2.28: the sheet as filtered now, every page (the API drops what the reader may not see) */}
         <ExportButton module="inventory" path="/inventory/units/export" query={toParams(sorted, 1, PAGE)} filename={t("list.exportFile")} label={t("list.export")} />
@@ -153,7 +155,7 @@ export function InventoryList() {
       </div>
       <SavedFilters page="inventory" value={savedValue} onPick={pickSaved} />
       <div className="toolbar">
-        <label className="search"><Icon name="search" /><input type="search" placeholder={insider && fields.shows("ownerName") ? t("list.searchInsider") : t("list.search")} value={f.q ?? ""} onChange={on("q")} aria-label={t("list.searchLabel")} /></label>
+        <label className="search"><Icon name="search" /><input type="search" placeholder={(insider || me.me?.ownerData) && fields.shows("ownerName") ? t("list.searchInsider") : t("list.search")} value={f.q ?? ""} onChange={on("q")} aria-label={t("list.searchLabel")} /></label>
         {fields.shows("area") && <select value={f.area ?? ""} onChange={on("area")} aria-label="Area">
           <option value="">{t("list.allAreas")}</option>{options?.areas.map(({ value }) => <option key={value} value={value}>{serverText(value)}</option>)}
         </select>}

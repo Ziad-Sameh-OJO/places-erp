@@ -185,3 +185,8 @@ test("M-11 2.2 · 3.2: a new value is spread over what isn't paid yet; paid inst
   assert.deepEqual(respread(lines, egp(40_000)), { problem: "القيمة الجديدة أقل من اللي اتدفع بالفعل" });
   assert.deepEqual(respread([{ amount: egp(10), paid: egp(10) }], egp(20)), { problem: "مفيش أقساط لسه ماتدفعتش تشيل الفرق" });
 });
+
+test("a sale signed on the 29th keeps the 29th after February (each due day counts from the signing day)", () => {
+  const plan = salePlan({ signedOn: "2026-11-29", price: egp(300_000), cash: false, downPayment: egp(60_000), count: 8, everyMonths: 3 });
+  assert.deepEqual(plan.map((l) => l.dueOn), ["2026-11-29", "2027-02-28", "2027-05-29", "2027-08-29", "2027-11-29", "2028-02-29", "2028-05-29", "2028-08-29", "2028-11-29"]);
+});

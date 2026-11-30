@@ -92,4 +92,10 @@ export default [
   ["{codes} مش مؤكدة (عدّى عليها شهر من غير ابديت). تبعتها برضه؟", "{codes} not confirmed (a month without an update). Send anyway?"],
   ["طلب List من {name}: {text}", "List request from {name}: {text}"],
   ["الـ List بتاعة «{text}» جاهزة: {codes}", "The List «{text}» is ready: {codes}"],
-  ["الـ List اتبعتت: {codes}", "List sent: {codes}"],] satisfies Pair[];
+  ["الـ List اتبعتت: {codes}", "List sent: {codes}"],
+  // client 29/11 · who sees the owners' data
+  ["ده لمنار بس", "This is for Manar only"],
+  ["{name} بقى يشوف بيانات الملاك", "{name} now sees the owners' data"],
+  ["{name} مبقاش يشوف بيانات الملاك", "{name} no longer sees the owners' data"],
+  ["{name} سمحتلك تشوف بيانات الملاك", "{name} let you see the owners' data"],
+  ["{name} قفلت عليك بيانات الملاك", "{name} closed the owners' data to you"],] satisfies Pair[];

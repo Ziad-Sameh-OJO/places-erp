@@ -1,0 +1,69 @@
+/**
+ * M-03 · client 29/11 «منار فقط اللي بتشوف [بيانات الملاك] وهي بتتحكم في البرميشن مين يشوفها تاني»: Manar opens the
+ * owners' data to Sara (inventory_staff), Sara sees the owner's name and phone on a unit, it's audited and she's told;
+ * Manar closes it and they're hidden again. Sales and the inventory staff can't open it to anyone (403).
+ */
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { prisma } from "@places/db";
+import type { OwnerDataAccessView } from "@places/contracts";
+import { call, session } from "./helpers.ts";
+
+const START = new Date();
+const P = `E2E owner data ${START.getTime()}`;
+let manar: string, sara: string, sales: string, saraId: string, unitId: string;
+
+before(async () => {
+  [manar, sara, sales] = await Promise.all(["manar.ahmed@places.com", "sara.abdelhalim@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  saraId = (await prisma.user.findUniqueOrThrow({ where: { email: "sara.abdelhalim@places.com" } })).id;
+  await prisma.ownerDataAccess.deleteMany({ where: { userId: saraId } });
+  const r = await call("/inventory/units", { method: "POST", cookie: manar, body: { type: "Rent", project: `${P} Mivida`, area: "التجمع الخامس", space: 95,
+    condition: "متشطب", pricePerSqm: "1100", ownerName: `${P} المالك`, ownerPhone: "01000000777" } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  unitId = (r.body as { id: string }).id;
+  await prisma.unit.update({ where: { id: unitId }, data: { pdfStatus: "confirmed" } }); // out of draft (Q15), so the staff see it
+});
+
+after(async () => {
+  await prisma.ownerDataAccess.deleteMany({ where: { userId: saraId } });
+  await prisma.auditLog.deleteMany({ where: { OR: [{ entity: "OwnerDataAccess", at: { gte: START } }, { entity: "Unit", entityId: unitId }] } });
+  await prisma.notification.deleteMany({ where: { OR: [{ text: { contains: "بيانات الملاك" }, createdAt: { gte: START } }, { text: { contains: P } }] } });
+  const owner = (await prisma.unit.findUnique({ where: { id: unitId }, select: { ownerId: true } }))?.ownerId;
+  await prisma.unit.deleteMany({ where: { id: unitId } });
+  if (owner) await prisma.client.deleteMany({ where: { id: owner } });
+  await prisma.$disconnect();
+});
+
+const unitAs = async (cookie: string) => {
+  const r = await call(`/inventory/units/${unitId}`, { cookie });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  return r.body as { ownerName?: string | null; ownerPhone?: string | null };
+};
+
+test("sales and the inventory staff can't see or change who sees the owners' data", async () => {
+  for (const cookie of [sales, sara]) {
+    assert.equal((await call("/inventory/owner-data-access", { cookie })).status, 403);
+    assert.equal((await call(`/inventory/owner-data-access/${saraId}`, { method: "PUT", cookie, body: { on: true } })).status, 403);
+  }
+});
+
+test("Manar opens the owners' data to Sara, then closes it", async () => {
+  assert.ok(!(await unitAs(sara)).ownerName, "hidden from inventory_staff by default (2.36)");
+
+  const list = (await call("/inventory/owner-data-access", { cookie: manar })).body as OwnerDataAccessView;
+  assert.ok(list.people.some((p) => p.userId === saraId));
+  assert.ok(!list.on.includes(saraId));
+
+  assert.equal((await call(`/inventory/owner-data-access/${saraId}`, { method: "PUT", cookie: manar, body: { on: true } })).status, 204);
+  const shown = await unitAs(sara);
+  assert.equal(shown.ownerName, `${P} المالك`);
+  assert.equal(shown.ownerPhone, "01000000777");
+  assert.ok(((await call("/inventory/owner-data-access", { cookie: manar })).body as OwnerDataAccessView).on.includes(saraId));
+  assert.equal(await prisma.auditLog.count({ where: { entity: "OwnerDataAccess", entityId: saraId, action: "grant", at: { gte: START } } }), 1);
+  assert.equal(await prisma.notification.count({ where: { userId: saraId, text: { contains: "سمحتلك تشوف بيانات الملاك" }, createdAt: { gte: START } } }), 1);
+
+  assert.equal((await call(`/inventory/owner-data-access/${saraId}`, { method: "PUT", cookie: manar, body: { on: false } })).status, 204);
+  assert.ok(!(await unitAs(sara)).ownerName);
+  assert.ok(!(await unitAs(sara)).ownerPhone);
+  assert.equal(await prisma.auditLog.count({ where: { entity: "OwnerDataAccess", entityId: saraId, action: "revoke", at: { gte: START } } }), 1);
+});

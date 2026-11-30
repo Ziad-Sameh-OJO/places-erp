@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, isBigDeal, overdueFirst, periodDays, quartersBetween, rankByAchieved, targetPace, teamTone, workingDays,
+  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, targetPace, teamTone, workingDays,
 } from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
@@ -113,4 +113,16 @@ test("client 29/11 · collections overdue first, then by day; sales by the money
   assert.deepEqual(overdueFirst(rows).map((r) => r.dueOn), ["2026-11-01", "2026-11-20", "2026-11-25", "2026-12-01"]);
   const sales = [{ n: "a", achieved: 300_000 * EGP, percent: 30 }, { n: "b", achieved: 500_000 * EGP, percent: 50 }, { n: "c", achieved: 0, percent: null }, { n: "d", achieved: 300_000 * EGP, percent: 60 }];
   assert.deepEqual(rankByAchieved(sales).map((r) => r.n), ["b", "d", "a", "c"]);
+});
+
+test("client 29/11 · «Block leads»: 2+ leads handed to one salesperson in one action; one lead alone isn't a block", () => {
+  const at = (min: number) => new Date(Date.UTC(2026, 10, 16, 10, min));
+  const moves = [
+    { batch: "b1", toId: "anas", byUserId: "ops", at: at(1) }, { batch: "b1", toId: "anas", byUserId: "ops", at: at(0) }, { batch: "b1", toId: "anas", byUserId: "ops", at: at(2) },
+    { batch: "b2", toId: "mona", byUserId: "tl", at: at(30) }, // one lead: no block
+    { batch: "b3", toId: "anas", byUserId: "tl", at: at(40) }, { batch: "b3", toId: "anas", byUserId: "tl", at: at(41) },
+  ];
+  assert.deepEqual(leadBlocks(moves), [{ toId: "anas", byUserId: "tl", at: at(40), leads: 2 }, { toId: "anas", byUserId: "ops", at: at(0), leads: 3 }]);
+  assert.equal(new Set(leadBlocks(moves).map((b) => b.toId)).size, 1); // the line counts salespeople, not blocks
+  assert.deepEqual(leadBlocks([]), []);
 });

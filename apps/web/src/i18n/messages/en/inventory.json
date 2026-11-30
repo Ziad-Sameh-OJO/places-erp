@@ -1,4 +1,5 @@
 {
+  "ownerData": {"button": "Who sees the owners' data ({n})", "title": "Who sees the owners' data", "note": "The owners' data (name, number and Agent) is yours only. Open it to anyone here; the change applies at once and is recorded in the Audit Log.", "search": "Search by name", "on": "{name} now sees the owners' data", "off": "{name} no longer sees the owners' data"},
   "common": {
     "cancel": "Cancel",
     "loading": "Loading…",

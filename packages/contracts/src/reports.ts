@@ -133,7 +133,8 @@ export interface TargetPlan {
   year: number;
   months: Array<{ month: string; lock: "closed" | "approval" | "open" }>;
   people: Array<{ employeeId: string; name: string; team: string | null; tl: string | null; cells: Record<string, TargetPlanCell> }>;
-  can: { edit: boolean; approve: boolean; value: boolean };
+  /** closed: the managers may change a closed month too (client 29/11) */
+  can: { edit: boolean; approve: boolean; closed: boolean; value: boolean };
 }
 export interface TargetPlanResult { saved: number; pending: number; skipped: number }
 export const TransactionsQuery = z.object({ from: day, to: day });

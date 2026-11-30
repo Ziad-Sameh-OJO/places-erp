@@ -327,3 +327,9 @@ export interface ListRequestRow {
 }
 /** The requests the person sees (a TL: their own · the inventory team: all), and what they may do. */
 export interface ListRequests { items: ListRequestRow[]; canAsk: boolean; canSend: boolean }
+
+/** Client 29/11 · «مين يشوف بيانات الملاك»: Manar (or the Super Admin) switches it on or off for one person. */
+export const OwnerDataAccessInput = z.object({ on: z.boolean() });
+export type OwnerDataAccessInput = z.infer<typeof OwnerDataAccessInput>;
+/** Everyone active she may open it to (not the Inventory Manager: she always sees it), and who has it now. */
+export interface OwnerDataAccessView { people: { userId: string; name: string; role: string }[]; on: string[] }
