@@ -122,9 +122,11 @@
       "bigDeals": "Deals over 500 m²",
       "late": "Late without an Excuse",
       "pulled": "Pulled leads",
+      "blocks": "Salespeople who got Block leads",
       "budget": "Expense lines over budget",
       "units": "Units missing data",
       "moved": "from {from} to {to}",
+      "block": "{n} leads · handed by {by}",
       "lateBy": "{minutes} min",
       "more": "and {n} more"
     },

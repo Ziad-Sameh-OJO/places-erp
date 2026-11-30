@@ -122,9 +122,11 @@
       "bigDeals": "صفقات فوق 500 متر",
       "late": "مين جه متأخر من غير Excuse",
       "pulled": "ليدز اتسحبت",
+      "blocks": "سيلز أخدوا Block leads",
       "budget": "بنود مصروفات عدّت البادجت",
       "units": "وحدات ناقصها بيانات",
       "moved": "من {from} لـ {to}",
+      "block": "{n} ليد · حوّلهم {by}",
       "lateBy": "{minutes} دقيقة",
       "more": "و{n} كمان"
     },

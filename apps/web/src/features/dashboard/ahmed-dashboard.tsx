@@ -281,6 +281,7 @@ function AttentionList({ line, title, onClose }: { line: AttentionLine; title: s
           <Link key={`${x.href}-${i}`} href={x.href} className="acct">
             <span className="spacer">{x.text}<small>{x.sub}</small></span>
             {x.move && <small className="hint">{t("moved", { from: x.move.from, to: x.move.to })}</small>}
+            {x.block && <small className="hint">{t("block", { n: x.block.leads, by: x.block.by })}</small>}
             {x.minutes != null && <Chip tone="warn">{t("lateBy", { minutes: x.minutes })}</Chip>}
           </Link>
         ))}

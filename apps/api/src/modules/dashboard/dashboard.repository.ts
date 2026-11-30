@@ -121,8 +121,15 @@ export class DashboardRepository {
   /** client 29/11 · the leads that moved from one salesperson to another in [from, to): the SLA's pulls and the hand reassigns. */
   moves(from: Date, to: Date) {
     return this.db.auditLog.findMany({
-      where: { entity: "Lead", action: { in: ["auto-pull", "reassign"] }, at: { gte: from, lt: to } }, select: { entityId: true, action: true, before: true, after: true, at: true }, orderBy: { at: "desc" },
+      where: { entity: "Lead", action: { in: ["auto-pull", "reassign"] }, at: { gte: from, lt: to } }, select: { entityId: true, action: true, before: true, after: true, at: true, userId: true }, orderBy: { at: "desc" },
     });
+  }
+
+  /** User id → his name (who did something in the audit log). */
+  async userNames(userIds: string[]): Promise<Map<string, string>> {
+    if (!userIds.length) return new Map();
+    const rows = await this.db.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true, employee: { select: { name: true } } } });
+    return new Map(rows.map((u) => [u.id, u.employee?.name ?? u.email]));
   }
 
   leadsByIds(ids: string[]) {

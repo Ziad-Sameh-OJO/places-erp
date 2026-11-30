@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
@@ -502,8 +503,9 @@ export class LeadsService {
    * the new salesperson is told on the channels of the lead rules' «ليد جديد اتوزع».
    * 14.7: the Team Leader moves his team's leads, to his team only; the one it was taken from loses it (scope) and
    * isn't told where it went; the earlier comments are hidden from the new holder unless `showOldComments`.
+   * `batch`: the bulk bar's action this lead came in, kept on the audit row (client 29/11 «Block leads» on the dashboard).
    */
-  async assign(me: CurrentUser, id: string, input: AssignLead) {
+  async assign(me: CurrentUser, id: string, input: AssignLead, batch?: string) {
     if (!transfersLeads(me.roles, me.grants.can("leads", "approve"))) throw new ForbiddenException("التحويل للأوبريشن ومدير المبيعات والإدارة والتيم ليدر بس");
     const to = (await this.repo.routingPeople()).find((p) => p.id === input.to);
     if (!to) throw new BadRequestException("اختار سيلز من القايمة");
@@ -528,7 +530,7 @@ export class LeadsService {
       const text = from ? `اتسحب يدوي من ${from.name} واتحوّل لـ ${to.name}` : `اتحوّل يدوي لـ ${to.name}`;
       await this.repo.addActivity(tx, id, "assign", text, me.id);
       await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "reassign", userId: me.id,
-        before: { assignedToId: lead.assignedToId, name: from?.name ?? null, commentsFrom: iso(lead.commentsFrom) }, after: { assignedToId: to.id, name: to.name, commentsFrom: iso(commentsFrom) } }, tx);
+        before: { assignedToId: lead.assignedToId, name: from?.name ?? null, commentsFrom: iso(lead.commentsFrom) }, after: { assignedToId: to.id, name: to.name, commentsFrom: iso(commentsFrom), ...(batch ? { batch } : {}) } }, tx);
       return { name: lead.name, from: from?.name ?? null };
     });
     const [rules, owner] = await Promise.all([this.rules.get(), this.repo.ownerAccounts(to.id)]);
@@ -605,10 +607,11 @@ export class LeadsService {
     // the same people as «حوّله» on one lead (14.7: the Team Leader too); assign() checks his team for each lead
     if (input.to && !transfersLeads(me.roles, me.grants.can("leads", "approve"))) throw new ForbiddenException("التحويل للأوبريشن ومدير المبيعات والإدارة والتيم ليدر بس");
     const now = await this.repo.batchState(leadScope(me) as never, input.ids);
+    const batch = randomUUID(); // one id on every lead moved by this action: the dashboard's «Block leads» (client 29/11)
     return this.eachLead(input.ids, async (id) => {
       const lead = now.get(id);
       if (!lead) throw new NotFoundException(NO_LEAD);
-      if (input.to && lead.assignedToId !== input.to) await this.assign(me, id, { to: input.to, showOldComments: false });
+      if (input.to && lead.assignedToId !== input.to) await this.assign(me, id, { to: input.to, showOldComments: false }, batch);
       if (input.stage && STAGE_LABEL.get(lead.stage) !== input.stage) await this.changeStage(me, id, { stage: input.stage });
     });
   }
