@@ -5,6 +5,8 @@ import { api } from "./api";
 
 export interface Me {
   id: string; employeeId: string | null; name: string; email: string; emailNotifications: boolean; roles: string[]; roleLabels: string[]; scope: string; permissions: Partial<Record<ModuleKey, Action[]>>; fields: FieldRules;
+  /** client 29/11: Manar opened the owners' data (owner name / phone) to this person */
+  ownerData: boolean;
   /** 12.15 «حسابي» */
   profile: { phone: string | null; department: string | null; teamLeader: string | null; lastLoginAt: string | null; passwordChangedAt: string | null };
 }

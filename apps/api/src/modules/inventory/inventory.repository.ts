@@ -24,7 +24,8 @@ export type UnitRecord = Prisma.UnitGetPayload<{ select: typeof UNIT_DETAIL }>;
 
 /** Who the list is for: drafts and owners' details are for the people who keep the inventory (domain keepsInventory). */
 /** `hidden`: the reader's hidden fields (M-09): not searched, not counted as missing. `owners`: the owner name / number the person may search by (2.36). */
-export interface UnitScope { insider: boolean; staleBefore: Date; hidden?: ReadonlySet<string>; owners?: { name: boolean; phone: boolean } }
+/** `ownerData`: client 29/11, Manar opened the owners' data to this person (the field rules still apply). */
+export interface UnitScope { insider: boolean; ownerData?: boolean; staleBefore: Date; hidden?: ReadonlySet<string>; owners?: { name: boolean; phone: boolean } }
 export type Tab = AreaRange & { id: string };
 /** The list's filters, with «ناقصها بيانات» (2.20) resolved to the units it names (the service works them out). */
 export type ListFilters = UnitFilters & { missingIds?: string[] };
@@ -328,8 +329,8 @@ function unitWhere(s: UnitScope, f: Omit<ListFilters, "page" | "pageSize">, tabs
       // a hidden field can't be searched either: the hits would tell its value
       ...(s.hidden?.has("area") ? [] : [{ area: q }]), ...(s.hidden?.has("building") ? [] : [{ building: q }]),
       // owners are searched only by the people who see them (a hidden field is never searched: a match would tell it)
-      ...(s.insider && s.owners?.name !== false ? [{ ownerName: q }] : []),
-      ...(s.insider && s.owners?.phone !== false && digits.length >= 4 ? [{ ownerPhone: { contains: digits } }] : []),
+      ...((s.insider || s.ownerData) && s.owners?.name !== false ? [{ ownerName: q }] : []),
+      ...((s.insider || s.ownerData) && s.owners?.phone !== false && digits.length >= 4 ? [{ ownerPhone: { contains: digits } }] : []),
     ] });
   }
   if (f.websiteAd) and.push({ websiteAdAt: f.websiteAd === "yes" ? { not: null } : null }); // 4.13 (the service drops it for non-marketing)

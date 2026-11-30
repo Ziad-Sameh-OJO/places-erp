@@ -24,13 +24,15 @@ import { NotActiveRepository } from "./not-active.repository";
 import { InventoryTodayController } from "./today.controller";
 import { ListRequestsController } from "./list-requests.controller";
 import { ListRequestsService } from "./list-requests.service";
+import { OwnerDataController } from "./owner-data.controller";
+import { OwnerDataService } from "./owner-data.service";
 import { TicketsModule } from "../tickets/tickets.module";
 
 /** M-03 · مخزون الوحدات: the units (2.1–2.7), Not Active sheets (2.14), closing them after a Done Deal (2.9). PDF and the team's work come with their tasks. */
 @Module({
   imports: [SettingsModule, ClientsModule, TicketsModule, KpisModule], // 4.15 a team task counted in the KPIs · the areas list (M-13) · the owner's file (M-10 2.1, 2.11) · a List request's ticket (2.32)
-  controllers: [AreaTabsController, UnitLocksController, UnitPhotosController, UnitLayoutsController, UnitAgreementController, UnitDocumentsController, UnitListsController, TeamTasksController, DailyReportController, InventoryController, NotActiveController, InventoryTodayController, ListRequestsController],
-  providers: [InventoryService, UnitsService, UnitPhotosService, UnitLayoutsService, UnitDocumentsService, TeamTasksService, DailyReportService, AreaTabsService, InventoryRepository, NotActiveService, NotActiveRepository, ListRequestsService],
+  controllers: [AreaTabsController, UnitLocksController, UnitPhotosController, UnitLayoutsController, UnitAgreementController, UnitDocumentsController, UnitListsController, TeamTasksController, DailyReportController, InventoryController, NotActiveController, InventoryTodayController, ListRequestsController, OwnerDataController],
+  providers: [InventoryService, UnitsService, UnitPhotosService, UnitLayoutsService, UnitDocumentsService, TeamTasksService, DailyReportService, AreaTabsService, InventoryRepository, NotActiveService, NotActiveRepository, ListRequestsService, OwnerDataService],
   // UnitsService.lock / release: the deals (5.5) and contracts (6.4) · UnitPhotosService: the Retouch task's folder (4.12)
   exports: [InventoryService, UnitsService, UnitPhotosService, UnitDocumentsService], // UnitDocumentsService: a lead's List of options (14.9)
 })

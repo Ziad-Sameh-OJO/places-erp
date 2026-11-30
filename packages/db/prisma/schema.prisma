@@ -51,6 +51,7 @@ model User {
   roles         UserRole[]
   overrides     PermissionOverride[]
   reportsAccess ReportsAccess?
+  ownerDataAccess OwnerDataAccess?
   sessions      Session[]
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -178,6 +179,16 @@ model ReportsAccess {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   grantedById String
   grantedAt   DateTime @default(now())
+
+  @@schema("access")
+}
+
+/// M-03 · client 29/11: someone Manar (or the Super Admin) opened the owners' data to (owner name / phone, Agent, the Not Active number)
+model OwnerDataAccess {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grantedById String
+  createdAt   DateTime @default(now())
 
   @@schema("access")
 }
