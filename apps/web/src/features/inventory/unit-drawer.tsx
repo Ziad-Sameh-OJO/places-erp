@@ -41,7 +41,7 @@ export function UnitDrawer({ ids, id, insider, canConfirm, unit, error, onGo, on
   if (!unit) return <Drawer title="…" onClose={onClose}><p className="hint">{t("common.loading")}</p></Drawer>;
   const u = unit;
   const entered = u.receivedAt ? hours(u.receivedAt, u.enteredAt) : null;
-  const cols = columnsFor(u.type, insider, t, fields.hidden).filter(([k]) => k !== "code");
+  const cols = columnsFor(u.type, insider, t, fields.hidden, !!me.me?.ownerData).filter(([k]) => k !== "code");
   const kv: [string, ReactNode][] = [
     // the region (Income's «Area» column is the unit's size, as in its sheet)
     ...(COLS[u.type].some(([k]) => k === "area") || !fields.shows("area") ? [] : [[t("drawer.region"), u.area ? serverText(u.area) : "—"] as [string, ReactNode]]),

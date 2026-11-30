@@ -55,6 +55,27 @@ export function defaultFieldRules(roleKey: string): { module: ModuleKey; field: 
   return roleKey === UNIT_PRIVATE_ROLE ? [] : UNIT_PRIVATE_FIELDS.map((field) => ({ module: "inventory", field, mode: "hide" }));
 }
 
+/**
+ * Client 29/11 «منار فقط اللي بتشوف [بيانات الملاك] وهي بتتحكم في البرميشن مين يشوفها تاني»: Manar (the Inventory
+ * Manager; the Super Admin too) opens the owners' data to a person, one by one. Who may give it:
+ */
+export const OWNER_DATA_GRANTORS = [UNIT_PRIVATE_ROLE, "admin"] as const;
+export const grantsOwnerData = (roles: readonly string[]): boolean => roles.some((r) => (OWNER_DATA_GRANTORS as readonly string[]).includes(r));
+
+/** The owner's fields that grant opens: the unit's owner and Agent (2.36), and the Not Active sheets' owner number. */
+export const OWNER_DATA_FIELDS: Partial<Record<ModuleKey, readonly string[]>> = { inventory: UNIT_PRIVATE_FIELDS, notactive: ["number"] };
+
+/** A person Manar opened the owners' data to: those fields show for them, whatever their roles' rules say. */
+export function withOwnerData(rules: FieldRules): FieldRules {
+  const out: Partial<Record<ModuleKey, Record<string, FieldMode>>> = {};
+  for (const [m, r] of Object.entries(rules) as [ModuleKey, Readonly<Record<string, FieldMode>>][]) {
+    const open = OWNER_DATA_FIELDS[m] ?? [];
+    const kept = Object.fromEntries(Object.entries(r).filter(([k]) => !open.includes(k)));
+    if (Object.keys(kept).length) out[m] = kept;
+  }
+  return out;
+}
+
 /** The rules that differ from «show», module by module: a role's, or a person's merged from their roles. */
 export type FieldRules = Partial<Record<ModuleKey, Readonly<Record<string, FieldMode>>>>;
 

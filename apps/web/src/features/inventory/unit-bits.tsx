@@ -44,8 +44,9 @@ const OWNER_KEYS = new Set(["ownerName", "ownerPhone", "deal"]);
 
 /** The columns this person sees: the owners' name and number only for the people who keep the inventory (API too). */
 /** `hidden`: the fields the person's role doesn't see (M-09 field permissions). */
-export const columnsFor = (type: UnitTypeName | "all" | "closed", insider: boolean, t: InventoryT, hidden: ReadonlySet<string> = new Set()): [key: string, label: string][] =>
-  COLS[type].filter(([k]) => (insider || !OWNER_KEYS.has(k)) && !hidden.has(k)).map(([k, l]) => [k, typeof l === "string" ? l : t(`cols.${l.w}`)]);
+/** `ownerData`: client 29/11, Manar opened the owner's name and number to this person (not the deal codes). */
+export const columnsFor = (type: UnitTypeName | "all" | "closed", insider: boolean, t: InventoryT, hidden: ReadonlySet<string> = new Set(), ownerData = false): [key: string, label: string][] =>
+  COLS[type].filter(([k]) => (insider || !OWNER_KEYS.has(k) || (ownerData && k !== "deal")) && !hidden.has(k)).map(([k, l]) => [k, typeof l === "string" ? l : t(`cols.${l.w}`)]);
 
 // English values sit in <bdi> so «1,5 Month» keeps its order in the RTL table; a value from a default list («كاش») in the reader's language
 const text = (v: unknown): ReactNode => (v == null || v === "" ? "—" : <bdi>{serverText(String(v))}</bdi>);

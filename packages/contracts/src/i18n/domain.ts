@@ -393,6 +393,8 @@ export default [
   ["وحدة اتنشرت للسيلز", "Unit published to sales"],
   ["التسويق · السيلز", "Marketing · Sales"],
   ["مهمة من منار", "Task from Manar"],
+  ["منار فتحتلك / قفلت عليك بيانات الملاك", "Manar opened / closed the owners' data to you"],
+  ["الشخص نفسه", "The person"],
   ["اللي المهمة ليه", "Whoever the task is for"],
   ["التقرير اليومي للانفنتوري", "Inventory daily report"],
   ["اللي بيستلموه في «التقارير ومواعيدها»", "Its recipients in «Reports and schedules»"],
