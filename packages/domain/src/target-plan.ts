@@ -4,6 +4,7 @@
  * any more keeps its value and the rest share what's left.
  */
 import { allocate } from "./money.ts";
+import { isReportsHead } from "./permissions.ts";
 
 /** What may be done to a month's target today (11.8): a past month is closed; the current one, after its first day,
  * changes only through an approval unless the person may approve; a coming month (or the 1st) changes at once. */
@@ -14,6 +15,10 @@ export function monthLock(month: string, today: string, canApprove: boolean): Mo
   if (month === now && today.slice(8, 10) !== "01" && !canApprove) return "approval";
   return "open";
 }
+
+/** Client 29/11 «لا، المدير فقط»: a closed month's target is changed only by the managers (REPORTS_HEADS: the Super Admin
+ * and the Office Manager), at once, no approval step; anyone else still can't. */
+export const editsClosedMonth = (roles: readonly string[]): boolean => isReportsHead(roles);
 
 export const yearMonths = (year: number): string[] => Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
 /** The year's four quarters as their months: [["2026-01","2026-02","2026-03"], …]. */

@@ -215,7 +215,7 @@
     "teamOf": "{team} · {tl}",
     "quarterTotal": "Q{q} total",
     "yearTotal": "{year} total",
-    "closed": "closed",
+    "closed": "Closed · only the manager edits",
     "needsApproval": "needs approval",
     "standing": "standing target",
     "pending": "waiting for approval · {by}",

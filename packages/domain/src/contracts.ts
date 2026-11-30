@@ -170,8 +170,9 @@ export function saleProblem(t: SaleTerms): string | null {
 export function salePlan(t: SaleTerms): PlanLine[] {
   if (t.cash) return [{ kind: "installment", dueOn: t.signedOn, amount: t.price }];
   const down: PlanLine[] = t.downPayment > 0 ? [{ kind: "down", dueOn: t.signedOn, amount: t.downPayment }] : [];
-  const rest = installmentPlan(t.price - t.downPayment, addMonths(t.signedOn, t.everyMonths), t.count, t.everyMonths);
-  return [...down, ...rest.map((l) => ({ ...l, kind: "installment" as const }))];
+  // each due day counts from the signing day itself: signed on the 29th, a February 28th doesn't drag the later ones to the 28th
+  const rest = allocate(t.price - t.downPayment, t.count).map((amount, k) => ({ kind: "installment" as const, dueOn: addMonths(t.signedOn, t.everyMonths * (k + 1)), amount }));
+  return [...down, ...rest];
 }
 
 /** The contract's value: what the table holds without the deposit (it's held, not rent). */

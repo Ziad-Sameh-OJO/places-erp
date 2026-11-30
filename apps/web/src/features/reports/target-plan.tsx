@@ -41,6 +41,8 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
   if (!p) return <Empty text={t("loading")} icon="clock" />;
 
   const lock = new Map(p.months.map((m) => [m.month, m.lock]));
+  // a closed month stays as it is, except for the managers (client 29/11 «لا، المدير فقط»)
+  const fixed = (m: string) => lock.get(m) === "closed" && !p.can.closed;
   const editable = p.can.edit && (metric !== "value" || p.can.value);
   const at = (emp: string, m: string) => edits.get(key(emp, m)) ?? unitsOf(metric, p.people.find((x) => x.employeeId === emp)!.cells[m]!);
   const sum = (emp: string, months: string[]) => months.reduce((s, m) => s + at(emp, m), 0);
@@ -50,9 +52,9 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
 
   /** Typing into a column: a month as it is, a total spread over its months. */
   const put = (next: Map<string, number>, emp: string, months: string[], units: number) => {
-    if (months.length === 1) { if (lock.get(months[0]!) !== "closed") next.set(key(emp, months[0]!), units); return; }
-    const spread = spreadTotal(units, months.map((m) => at(emp, m)), months.map((m) => lock.get(m) === "closed"));
-    months.forEach((m, i) => { if (lock.get(m) !== "closed") next.set(key(emp, m), spread[i]!); });
+    if (months.length === 1) { if (!fixed(months[0]!)) next.set(key(emp, months[0]!), units); return; }
+    const spread = spreadTotal(units, months.map((m) => at(emp, m)), months.map(fixed));
+    months.forEach((m, i) => { if (!fixed(m)) next.set(key(emp, m), spread[i]!); });
   };
   const type = (emp: string, months: string[], s: string) => { const next = new Map(edits); put(next, emp, months, parse(metric, s)); setEdits(next); };
   const forAll = (months: string[], s: string) => {
@@ -109,7 +111,7 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
                 <th>{t("forAll")}</th>
                 {columns.map((c) => (
                   <td key={c.id}><input inputMode="decimal" placeholder="—" aria-label={t("forAllOf", { col: c.title })}
-                    disabled={c.months.every((m) => lock.get(m) === "closed")}
+                    disabled={c.months.every(fixed)}
                     onKeyDown={(e) => { if (e.key === "Enter") { forAll(c.months, e.currentTarget.value); e.currentTarget.value = ""; } }}
                     onBlur={(e) => { forAll(c.months, e.currentTarget.value); e.currentTarget.value = ""; }} /></td>
                 ))}
@@ -124,7 +126,7 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
                   const units = c.months.length === 1 ? at(person.employeeId, c.months[0]!) : sum(person.employeeId, c.months);
                   const cell = c.months.length === 1 ? person.cells[c.months[0]!]! : null;
                   const dirty = c.months.some((m) => edits.has(key(person.employeeId, m)) && changed.some(([k]) => k === key(person.employeeId, m)));
-                  const closed = c.months.every((m) => lock.get(m) === "closed");
+                  const closed = c.months.every(fixed);
                   return (
                     <td key={c.id} className={`${c.total ? "tp-total" : ""} ${dirty ? "tp-dirty" : ""}`}>
                       {editable && !closed
