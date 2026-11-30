@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_SHEET_FIELDS, SHEET_FIELD_KEYS, bonusFor, quarterMonths, quarterTarget, sheetFigures } from "../src/kpi-sheet.ts";
+import { DEFAULT_SHEET_FIELDS, SHEET_FIELD_KEYS, bonusFor, sheetLinesFor, quarterMonths, quarterTarget, sheetFigures } from "../src/kpi-sheet.ts";
 import type { DealRow } from "../src/targets.ts";
 
 const at = (s: string) => new Date(s);
@@ -43,4 +43,11 @@ test("the quarter's target is its three months (review C2): monthly 300,000 → 
   assert.equal(Math.round((45_000_000 / quarterTarget("2026-Q4", [], 30_000_000)) * 100), 50);
   // a month with its own target replaces the standing one; another quarter's month doesn't count
   assert.equal(quarterTarget("2026-Q4", [{ month: "2026-11", value: 40_000_000 }, { month: "2027-01", value: 99_000_000 }], 30_000_000), 100_000_000);
+});
+
+test("the sheet without money (client 29/11 «محدش يشوف فلوس»): percentages and counts only; the Super Admin's copy has the amounts", () => {
+  const all = [...SHEET_FIELD_KEYS];
+  assert.deepEqual(sheetLinesFor(all, new Set(), false), ["achieved", "scheme", "transactions"]);
+  assert.deepEqual(sheetLinesFor(all, new Set(), true), all);
+  assert.deepEqual(sheetLinesFor(["salary", "bonus", "scheme"], new Set(["scheme"]), true), ["salary", "bonus"]);
 });

@@ -1,6 +1,6 @@
 /**
  * «خطة التارجت» (management, 25 Nov) against the real API and database: a year of every salesperson's monthly targets,
- * many cells saved at once, one metric at a time; a closed month is skipped; the other two metrics stay as they were.
+ * many cells saved at once, one metric at a time; the other two metrics stay as they were (a closed month: target-closed-month).
  * Done in a far year (2099) so no other test's month is touched.
  */
 import { after, before, test } from "node:test";
@@ -40,13 +40,13 @@ test("the plan: twelve open months of a coming year; nothing saved yet shows the
   assert.equal((await call("/reports/targets/plan?year=1999", { cookie: admin })).status, 400);
 });
 
-test("many cells at once, one metric; the other two stay; a closed month is skipped, not refused", async () => {
+test("many cells at once, one metric; the other two stay", async () => {
   const r = await save(admin, { metric: "value", cells: [
     { employeeId: mohsenId, month: `${YEAR}-01`, amount: "100000" }, { employeeId: mohsenId, month: `${YEAR}-02`, amount: "100000.50" },
-    { employeeId: amrId, month: `${YEAR}-01`, amount: "80000" }, { employeeId: amrId, month: "2025-01", amount: "1" },
+    { employeeId: amrId, month: `${YEAR}-01`, amount: "80000" },
   ] });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body as TargetPlanResult, { saved: 3, pending: 0, skipped: 1 });
+  assert.deepEqual(r.body as TargetPlanResult, { saved: 3, pending: 0, skipped: 0 });
   assert.equal((await save(admin, { metric: "deals", cells: [{ employeeId: mohsenId, month: `${YEAR}-01`, amount: "4" }] })).status, 200);
   const row = await prisma.salesTarget.findUniqueOrThrow({ where: { employeeId_month: { employeeId: mohsenId, month: `${YEAR}-01` } } });
   assert.deepEqual([row.value.toFixed(2), row.deals, row.visits], ["100000.00", 4, 0]); // deals changed, value kept
