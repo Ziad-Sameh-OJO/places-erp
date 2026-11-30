@@ -63,10 +63,11 @@ export interface AhmedPerson extends DashPerson { visits: number; meetings: numb
 export interface AhmedTeam { tlId: string; tl: string; team: string | null; percent: number | null; visits: number; meetings: number; deals: number; members: AhmedPerson[] }
 /**
  * One line of an «محتاج انتباهك» list: what it is, a detail (codes, days, amounts), the page that opens it, and for a
- * pulled lead the salesperson it left and the one it went to, for a late arrival his minutes.
+ * pulled lead the salesperson it left and the one it went to, for a late arrival his minutes, for a block of leads
+ * (client 29/11 «Block leads») how many leads and who handed them.
  */
-export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number }
-export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "budget", "units"] as const;
+export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number; block?: { leads: number; by: string } }
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units"] as const;
 /**
  * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
  * on the dashboard, the first 100). A line the person may not see is left out.
