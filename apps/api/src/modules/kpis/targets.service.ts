@@ -2,7 +2,7 @@ import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundExce
 import { Prisma, type PrismaClient } from "@places/db";
 import type { Achievements, TargetInput, TargetPlan, TargetPlanResult, TargetPlanSave, TargetsView, TeamRow, TransactionRow } from "@places/contracts";
 import {
-  behindPace, dayStart, monthLock, quarterLabel, yearMonths, dealRowOf, fromDecimal, localDate, monthBounds, monthLabel, periodFigures, quarterMonths, ranked, targetPercent, teamResult, tlTiersOf, toDecimal,
+  behindPace, dayStart, editsClosedMonth, monthLock, quarterLabel, yearMonths, dealRowOf, fromDecimal, localDate, monthBounds, monthLabel, periodFigures, quarterMonths, ranked, targetPercent, teamResult, tlTiersOf, toDecimal,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -122,7 +122,7 @@ export class TargetsService {
   }
 
   /**
-   * «التارجت»: a past month is closed; the current month after its first day changes only with approval (11.8) unless the
+   * «التارجت»: a past month is closed (only the managers change it, at once: client 29/11); the current month after its first day changes only with approval (11.8) unless the
    * one changing it may approve; a coming month changes at once.
    */
   async setTarget(me: CurrentUser, input: TargetInput) {
@@ -130,7 +130,7 @@ export class TargetsService {
     if (!p) throw new NotFoundException("السيلز ده مش موجود أو مش من حقك");
     const today = localDate(new Date(), await this.time.calendar());
     const lock = monthLock(input.month, today, me.grants.can("reports", "approve"));
-    if (lock === "closed") throw new ConflictException("الشهر ده خلص · مفيش تعديل");
+    if (lock === "closed" && !editsClosedMonth(me.roles)) throw new ConflictException("الشهر ده خلص · مفيش تعديل");
     const before = (await this.repo.targets(input.month, [p.id]))[0] ?? null;
     const waits = lock === "approval";
     const value = await this.db.$transaction((tx) => this.apply(tx, me, p, input.month, before, { value: input.value, deals: input.deals, visits: input.visits }, waits));
@@ -156,13 +156,13 @@ export class TargetsService {
           }];
         })),
       })),
-      can: { edit: me.grants.can("reports", "edit"), approve, value: !hidesValue && !me.fields.fixed(MODULE).has("value") },
+      can: { edit: me.grants.can("reports", "edit"), approve, closed: editsClosedMonth(me.roles), value: !hidesValue && !me.fields.fixed(MODULE).has("value") },
     };
   }
 
   /**
    * Many cells of one metric in one go, each by the month rule (11.8): a closed month or a value the person may not change
-   * is skipped, the current month waits for approval, the rest is saved; one audit line per cell, one notification.
+   * is skipped (unless a manager changes it: client 29/11), the current month waits for approval, the rest is saved; one audit line per cell, one notification.
    */
   async savePlan(me: CurrentUser, input: TargetPlanSave): Promise<TargetPlanResult> {
     if (input.metric === "value" && (me.fields.fixed(MODULE).has("value") || me.fields.hidden(MODULE).has("value"))) throw new ForbiddenException("مش من حقك تغيّر قيمة التارجت");
@@ -171,12 +171,13 @@ export class TargetsService {
     const today = localDate(new Date(), await this.time.calendar()), approve = me.grants.can("reports", "approve");
     const months = [...new Set(input.cells.map((c) => c.month))];
     const stored = await this.db.salesTarget.findMany({ where: { month: { in: months }, employeeId: { in: [...people.keys()] } } });
+    const manager = editsClosedMonth(me.roles);
     let saved = 0, skipped = 0;
     const waiting: string[] = [];
     await this.db.$transaction(async (tx) => {
       for (const c of input.cells) {
         const lock = monthLock(c.month, today, approve);
-        if (lock === "closed") { skipped++; continue; }
+        if (lock === "closed" && !manager) { skipped++; continue; }
         const p = people.get(c.employeeId)!, before = stored.find((s) => s.employeeId === p.id && s.month === c.month) ?? null;
         // the other two metrics stay as they are (or as they wait for approval)
         const base = pendingOf(before?.pending ?? null) ?? { value: (before?.value ?? p.target).toFixed(2), deals: before?.deals ?? 0, visits: before?.visits ?? 0 };

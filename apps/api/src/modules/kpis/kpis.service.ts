@@ -8,7 +8,7 @@ import {
 import {
   INVENTORY_DEPARTMENT, INVENTORY_MANAGER, canManageCard, invManagerMakesCard,
   type Bands, type LeadClocks, type MetricParams, type Method, bandOf, kpiTodayLines, leadClocks, bandLabel, bandTone, calcText, canEnterManual, closeAlert, dayStart, fromDecimal, itemAchievement, kpiPeriodStart, levelLabel, metricProblem, nextQuarter, payoutDelta, previousQuarter, quarterLabel, taskCardFollower, timedTasks, toDecimal, typedByHand, TASKS_ON_TIME_ITEM, type ActivityKind,
-  type SheetField, SHEET_FIELDS, SHEET_FIELD_KEYS, dealRowOf, monthBounds, quarterMonths, quarterTarget, sheetFigures, localDate, monthItem,
+  type SheetField, SHEET_FIELDS, SHEET_FIELD_KEYS, sheetLinesFor, dealRowOf, monthBounds, quarterMonths, quarterTarget, sheetFigures, localDate, monthItem,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -41,7 +41,8 @@ function hideCard(w: Who, v: KpiCardView): KpiCardView {
 const thisMonth = () => localDate(new Date()).slice(0, 7);
 
 /** `noScore` / `noPlan` / `fixedMoney` / `fixedPlan`: the person's M-09 field rules on the card (`noMoney` covers them too).
- *  `sheetMoney`: the quarter's PDF sheet (11.7) keeps its rule from before client 29/11 (everyone but the watcher) — open question. */
+ *  `sheetMoney`: who gets the quarter's PDF sheet (11.7) at all (everyone but the watcher); its EGP amounts follow `noMoney`
+ *  like the screens (client 29/11 «كله يشوف نسب، محدش يشوف فلوس»): only the Super Admin's copy has them. */
 export interface Who { me: CurrentUser; watcher: boolean; edit: boolean; approve: boolean; all: boolean; noMoney: boolean; sheetMoney: boolean; noSalary: boolean; noScore: boolean; noPlan: boolean; fixedMoney: boolean; fixedPlan: boolean }
 type Quarter = { id: string; status: string; sheetsAt?: Date | null; sheetsById?: string | null };
 
@@ -659,8 +660,8 @@ export class KpisService {
    * three months added up), what came in against it, the scheme, the commission, the Transactions, and the award the
    * biggest rule reached gives. `hidden`: the reader's M-09 field rules — a hidden salary isn't on his copy at all.
    */
-  private async sheetLines(c: CardRecord, quarter: string, fields: readonly string[], hidden: ReadonlySet<SheetField>) {
-    const keys = SHEET_FIELD_KEYS.filter((k) => fields.includes(k) && !hidden.has(k));
+  private async sheetLines(c: CardRecord, quarter: string, fields: readonly string[], hidden: ReadonlySet<SheetField>, money: boolean) {
+    const keys = sheetLinesFor(fields, hidden, money);
     if (!keys.length) return "";
     const months = quarterMonths(quarter), from = monthBounds(months[0]).from, to = monthBounds(months[2]).to;
     const [m, rules] = await Promise.all([this.repo.sheetMoney(c.employeeId, months, from, to), this.repo.bonusRules()]);
@@ -670,7 +671,7 @@ export class KpisService {
     const scheme = Number(m.commissionPct), f = sheetFigures(c.employeeId, deals, from, to, goal, scheme, rules.map((r) => ({ minPct: r.minPct, amount: piasters(r.amount) })));
     const egp = (p: number) => `<span class="num">${toDecimal(p)}</span> ج.م`;
     const value: Record<SheetField, string> = {
-      salary: egp(piasters(c.employee.salary)), target: goal ? egp(goal) : "—", achieved: goal ? `${egp(f.achieved)} · <span class="num">${Math.round(f.percent)}%</span>` : egp(f.achieved),
+      salary: egp(piasters(c.employee.salary)), target: goal ? egp(goal) : "—", achieved: !money ? (goal ? `<span class="num">${Math.round(f.percent)}%</span>` : "—") : goal ? `${egp(f.achieved)} · <span class="num">${Math.round(f.percent)}%</span>` : egp(f.achieved),
       scheme: `<span class="num">${scheme}%</span>`, commission: egp(f.commission), transactions: `<span class="num">${f.transactions}</span>`, bonus: f.bonus ? egp(f.bonus) : "—",
     };
     return `<h2>الورقة</h2><table>${keys.map((k) => `<tr><th>${SHEET_FIELDS.find(([x]) => x === k)![1]}</th><td>${value[k]}</td></tr>`).join("")}</table>`;
@@ -687,19 +688,22 @@ export class KpisService {
     return out;
   }
 
-  /** 11.7: the employee's quarterly sheet: the result, its tier and amount, and every item (+ 11.18 the picked lines). */
-  private async sheetHtml(c: CardRecord, quarter: string, hidden: ReadonlySet<SheetField> = new Set()) {
+  /**
+   * 11.7: the employee's quarterly sheet: the result, its tier and amount, and every item (+ 11.18 the picked lines).
+   * `money` false (everyone but the Super Admin, client 29/11): no EGP amount at all, the reward/deduction row included.
+   */
+  private async sheetHtml(c: CardRecord, quarter: string, hidden: ReadonlySet<SheetField>, money: boolean) {
     const bands = await this.repo.bands(), b = bandsOf(bands);
-    const lines = await this.sheetLines(c, quarter, bands.sheetFields, hidden);
+    const lines = await this.sheetLines(c, quarter, bands.sheetFields, hidden, money);
     const s = c.finalScore != null ? Number(c.finalScore) : this.score(c);
     const amount = c.finalAmount != null ? piasters(c.finalAmount) : this.delta(c, s, b);
-    const money = hidden.has("salary") && this.onSalary(c) ? "—" : `${amount > 0 ? "مكافأة" : amount < 0 ? "خصم" : "—"} <span class="num">${toDecimal(Math.abs(amount))}</span> ج.م`;
+    const amountCell = hidden.has("salary") && this.onSalary(c) ? "—" : `${amount > 0 ? "مكافأة" : amount < 0 ? "خصم" : "—"} <span class="num">${toDecimal(Math.abs(amount))}</span> ج.م`;
     const pct = (n: number) => `<span class="num">${Math.round(n * 10) / 10}%</span>`;
     const rows = c.items.map((it) => { const a = this.ach(it); return `<tr><td>${esc(it.title)}</td><td>${pct(it.weight)}</td><td>${esc(it.targetText)}</td><td>${pct(a * 100)}</td><td>${pct(it.weight * a)}</td></tr>`; }).join("");
     const title = `ورقة ${quarterLabel(quarter)} · ${c.employee.name}`;
     return { name: `${title}.pdf`, html: layout(title, `<h1>${esc(title)}</h1>
 <table><tr><th>الموظف</th><td>${esc(c.employee.name)} · ${esc(c.employee.jobTitle)}</td></tr><tr><th>المتابع</th><td>${esc(c.follower?.name ?? "الملاك")}</td></tr>
-<tr><th>نتيجة الربع</th><td>${pct(s)} · ${esc(bandLabel(s, b))}</td></tr><tr><th>المكافأة / الخصم</th><td>${money}</td></tr>
+<tr><th>نتيجة الربع</th><td>${pct(s)} · ${esc(bandLabel(s, b))}</td></tr>${money ? `<tr><th>المكافأة / الخصم</th><td>${amountCell}</td></tr>` : ""}
 ${c.plan ? `<tr><th>خطة التحسين</th><td>${esc(c.plan)}</td></tr>` : ""}</table>
 ${lines}<h2>البنود</h2><table><tr><th>البند</th><th>الوزن</th><th>المستهدف</th><th>التحقيق</th><th>في النتيجة</th></tr>${rows}</table>`) };
   }
@@ -708,7 +712,7 @@ ${lines}<h2>البنود</h2><table><tr><th>البند</th><th>الوزن</th><t
     const w = await this.who(me);
     const { c, q } = await this.visibleCard(w, id, true);
     if (!this.canSheet(w, q)) throw new ForbiddenException("ورقة الربع بتطلع بعد قفل الربع وموافقة الـ Office Manager");
-    const { name, html } = await this.sheetHtml(c, q.id, this.sheetHidden(me));
+    const { name, html } = await this.sheetHtml(c, q.id, this.sheetHidden(me), !w.noMoney);
     return { name, pdf: await this.docs.pdf(html) };
   }
 
@@ -724,7 +728,8 @@ ${lines}<h2>البنود</h2><table><tr><th>البند</th><th>الوزن</th><t
         after: { summary: `ورق ${quarterLabel(q.id)} اتوافق عليه واتبعت لـ ${cards.length} موظف`, cards: cards.length } }, tx);
     });
     for (const c of cards) {
-      const { name, html } = await this.sheetHtml(c, q.id);
+      // each employee's own copy: no money (client 29/11 «محدش يشوف فلوس»), as on his screen
+      const { name, html } = await this.sheetHtml(c, q.id, new Set(), false);
       await this.mail.send({ to: c.employee.user.email, subject: `ورقة ${quarterLabel(q.id)} · Places ERP`,
         text: `أهلاً ${c.employee.name}،\nمرفق ورقة نتيجة الـ KPIs بتاعتك عن ${quarterLabel(q.id)} بعد موافقة الـ Office Manager.`, attachments: [{ filename: name, content: await this.docs.pdf(html) }] });
     }

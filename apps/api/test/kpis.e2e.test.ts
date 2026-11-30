@@ -348,7 +348,11 @@ async function closeAndStartNext() {
   assert.match(mail.subject, /Q4 2026/);
   assert.ok(mail.attachments?.[0]?.filename.endsWith(".pdf") && mail.attachments[0].bytes > 1000);
   assert.equal((await call("/kpis/quarter/sheets", { method: "POST", cookie: nancy })).status, 409);
-  assert.equal((await fetch(`${API}/kpis/cards/${card}/sheet`, { headers: { cookie: youssef } })).status, 200);
+  // client 29/11 «كله يشوف نسب، محدش يشوف فلوس»: the employee's and the Office Manager's copies have no EGP amount (no
+  // reward/deduction row, no salary/target/commission/award lines); the Super Admin's copy of the same card has them
+  const bytes = async (cookie: string) => { const r = await fetch(`${API}/kpis/cards/${card}/sheet`, { headers: { cookie } }); assert.equal(r.status, 200); return (await r.arrayBuffer()).byteLength; };
+  const [own, office, owner] = [await bytes(youssef), await bytes(nancy), await bytes(admin)];
+  assert.ok(owner > own && owner > office, `the Super Admin's copy carries the money lines (${owner} vs ${own} / ${office})`);
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "KpiSheets", entityId: "2026-Q4", action: "approve" } }));
 
   assert.equal((await call("/kpis/quarter/next", { method: "POST", cookie: hadeer })).status, 403);

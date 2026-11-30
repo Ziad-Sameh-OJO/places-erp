@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthLock, spreadTotal, yearMonths, yearQuarters } from "../src/target-plan.ts";
+import { editsClosedMonth, monthLock, spreadTotal, yearMonths, yearQuarters } from "../src/target-plan.ts";
 
 test("a month's target: past closed; this month after its 1st needs approval unless you approve; coming months open (11.8)", () => {
   assert.equal(monthLock("2026-10", "2026-11-25", true), "closed");
@@ -8,6 +8,13 @@ test("a month's target: past closed; this month after its 1st needs approval unl
   assert.equal(monthLock("2026-11", "2026-11-25", true), "open");
   assert.equal(monthLock("2026-11", "2026-11-01", false), "open"); // the 1st: still the plan
   assert.equal(monthLock("2026-12", "2026-11-25", false), "open");
+});
+
+test("a closed month's target: only the managers change it (client 29/11 «لا، المدير فقط»)", () => {
+  assert.equal(editsClosedMonth(["admin"]), true);
+  assert.equal(editsClosedMonth(["officemgr"]), true);
+  assert.equal(editsClosedMonth(["tl", "sales"]), false);
+  assert.equal(editsClosedMonth(["salesdir"]), false);
 });
 
 test("the year's months and quarters", () => {

@@ -215,7 +215,7 @@
     "teamOf": "{team} · {tl}",
     "quarterTotal": "إجمالي Q{q}",
     "yearTotal": "إجمالي {year}",
-    "closed": "خلص",
+    "closed": "مقفول · المدير بس يعدّل",
     "needsApproval": "بموافقة",
     "standing": "التارجت الثابت",
     "pending": "مستني موافقة · {by}",
