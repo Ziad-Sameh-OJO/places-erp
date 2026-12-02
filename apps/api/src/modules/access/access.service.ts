@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
+import type { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
   ACTIONS, ACTION_LABEL, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
   type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, normalizeActions, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
@@ -145,6 +145,21 @@ export class AccessService {
   }
 
   /** The lock opens by itself after 15 minutes (client 29/11); the admin can open it sooner. */
+  /**
+   * client 2/12: the dashboard picked for the person (null = his role's: a TL gets his team's). A company page still
+   * opens only for whoever sees the whole company (domain dashboardLayout). Audited.
+   */
+  async setDashboard(me: CurrentUser, id: string, b: UserDashboardInput) {
+    await this.guardSuperAdmin(me, id);
+    await this.db.$transaction(async (tx) => {
+      const before = await tx.user.findUnique({ where: { id }, select: { dashboard: true } });
+      if (!before) throw new NotFoundException();
+      await tx.user.update({ where: { id }, data: { dashboard: b.dashboard } });
+      await this.audit.record({ module: "access", entity: "User", entityId: id, action: "update", userId: me.id, before: { dashboard: before.dashboard }, after: { dashboard: b.dashboard } }, tx);
+    });
+    return this.userFor(me, id);
+  }
+
   async unlock(me: CurrentUser, id: string) {
     await this.guardSuperAdmin(me, id);
     await this.db.$transaction(async (tx) => {

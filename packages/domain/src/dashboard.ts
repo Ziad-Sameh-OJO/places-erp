@@ -8,21 +8,25 @@ import type { LeadStage } from "./leads.ts";
 import type { Piasters } from "./money.ts";
 import { weekOf } from "./broadcasts.ts";
 
-export const DASHBOARD_LAYOUTS = ["ahmed", "nancy", "role"] as const;
+/** client 2/12: «tl» = the Team Leader's page: the owners' look with his own team's numbers only */
+export const DASHBOARD_LAYOUTS = ["ahmed", "nancy", "tl", "role"] as const;
 export type DashboardLayout = (typeof DASHBOARD_LAYOUTS)[number];
 /** client 2/12: «nancy» = the Office Manager's: Ahmed's page with today's attendance and her team's tasks on top */
 const COMPANY_LAYOUTS: readonly string[] = ["ahmed", "nancy"];
 
 /**
  * The layout a person gets: a company layout only for one who sees the whole company's targets (reports, every
- * record): its numbers are the company's. Anyone else, or a stored key that isn't known, gets his role's dashboard.
+ * record): its numbers are the company's. client 2/12 «الداشبوردس دي ممكن تبقى كبرميشن»: the admin / Office Manager
+ * picks it per person (`stored`); «tl» shows only his own team, so anyone may be given it; «role» = his role's on
+ * purpose. Nothing picked: a Team Leader gets «tl», anyone else his role's; an unknown key = his role's.
  */
-export function dashboardLayout(stored: string | null, who: { reportsView: boolean; scope: DataScope }): DashboardLayout {
-  if (stored && COMPANY_LAYOUTS.includes(stored) && who.reportsView && who.scope === "all") return stored as DashboardLayout;
-  return "role";
+export function dashboardLayout(stored: string | null, who: { reportsView: boolean; scope: DataScope; roles?: readonly string[] }): DashboardLayout {
+  if (stored && COMPANY_LAYOUTS.includes(stored)) return who.reportsView && who.scope === "all" ? (stored as DashboardLayout) : "role";
+  if (stored === "tl" || stored === "role") return stored;
+  return !stored && who.roles?.includes("tl") ? "tl" : "role";
 }
 
-/** 14.1: the company dashboards are the first page their people see; everyone else still opens on «مهامي النهارده». */
+/** 14.1: the company dashboards (client 2/12: and the Team Leader's) are the first page their people see; everyone else still opens on «مهامي النهارده». */
 export const opensOnDashboard = (layout: DashboardLayout): boolean => layout !== "role";
 
 /** 14.2 «الشركة حسب المرحلة»: the stages counted (Not Interested left out), in the funnel's order. */

@@ -8,6 +8,8 @@ const listed = (scope: Prisma.LeadWhereInput): Prisma.LeadWhereInput => ({ AND: 
 /** A Visit / Meeting that happened (or is still to be marked): one marked «ما اتعملتش» doesn't count. */
 const held: Prisma.LeadVisitWhereInput = { OR: [{ outcome: null }, { outcome: { not: "not_done" } }] };
 const live: Prisma.DealWhereInput = { status: { notIn: ["REJECTED", "CANCELLED"] } };
+/** client 2/12, the TL's page: a deal one of his team is on (buyer or seller side); no team = every deal. */
+const onTeam = (team?: readonly string[]): Prisma.DealWhereInput => (team ? { participants: { some: { employeeId: { in: [...team] } } } } : {});
 /** A lead on an «محتاج انتباهك» list (the first 100 of them). */
 const LINE = { select: { id: true, code: true, name: true, assignedToId: true, company: { select: { name: true } } }, take: 100 } as const;
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
@@ -149,8 +151,8 @@ export class DashboardRepository {
 
   /** Done Deals registered in [from, to): a rejected or cancelled one doesn't count. */
   /** Done Deals closed in [from, to) by type; no window = every one the company has (client 2/12). */
-  async dealsClosed(from?: Date, to?: Date) {
-    const rows = await this.db.deal.groupBy({ by: ["type"], where: { AND: [live, from && to ? { closedAt: { gte: from, lt: to } } : {}] }, _count: { _all: true } });
+  async dealsClosed(from?: Date, to?: Date, team?: readonly string[]) {
+    const rows = await this.db.deal.groupBy({ by: ["type"], where: { AND: [live, from && to ? { closedAt: { gte: from, lt: to } } : {}, onTeam(team)] }, _count: { _all: true } });
     return rows.map((r) => ({ type: r.type as string, count: r._count._all }));
   }
 
@@ -173,8 +175,9 @@ export class DashboardRepository {
     return { approach: n("Approach"), farming: n("Farming"), requests, units };
   }
 
-  async unitsAdded(from: Date, to: Date) {
-    const rows = await this.db.unit.groupBy({ by: ["type", "area"], where: { createdAt: { gte: from, lt: to }, archivedAt: null }, _count: { _all: true } });
+  /** …`team`: only the units these salespeople brought (Unit.agentId; client 2/12, the TL's page). */
+  async unitsAdded(from: Date, to: Date, team?: readonly string[]) {
+    const rows = await this.db.unit.groupBy({ by: ["type", "area"], where: { createdAt: { gte: from, lt: to }, archivedAt: null, ...(team ? { agentId: { in: [...team] } } : {}) }, _count: { _all: true } });
     return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));
   }
 
@@ -185,8 +188,8 @@ export class DashboardRepository {
   }
 
   /** client 29/11 · the sides rented / sold in [from, to): the closes Manar / Randa confirmed (M-03 2.10), by the deal's type. */
-  unitsClosed(from: Date, to: Date) {
-    return this.db.unitLock.groupBy({ by: ["type"], where: { status: "locked", lockedAt: { gte: from, lt: to } }, _count: { _all: true } });
+  unitsClosed(from: Date, to: Date, team?: readonly string[]) {
+    return this.db.unitLock.groupBy({ by: ["type"], where: { status: "locked", lockedAt: { gte: from, lt: to }, deal: onTeam(team) }, _count: { _all: true } });
   }
 
   /** Visits and Meetings in [from, to) by who made them (the teams' table). */

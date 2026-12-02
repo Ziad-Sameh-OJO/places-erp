@@ -215,6 +215,11 @@ export class InventoryService {
     return { available, pdfDraft, stale, divisible, missing: missing.length };
   }
 
+  /** client 2/12 «داشبورد التيم ليدر»: the units missing data that these salespeople brought (Unit.agentId), newest first. */
+  async missingBy(me: CurrentUser, agentIds: readonly string[]) {
+    return missingUnits(this.repo, this.scope(me), agentIds);
+  }
+
   /**
    * 2.20 · «مهامي النهارده»: the units missing data, Manar's the Rent ones, Randa's the rest, the admin's all (demo
    * home.js). The first 5 get a line each; the rest one line that opens the sheet filtered.
@@ -619,8 +624,8 @@ function keepFixed(input: UnitInput, before: UnitRecord | null, fixed: ReadonlyS
  * 2.20 · the units the person can see (archived aside) that miss data (domain missingFields), newest first.
  * shortcut: checks every unit in memory (one light query), move to SQL if the inventory passes ~20k units.
  */
-async function missingUnits(repo: InventoryRepository, s: UnitScope) {
-  return (await repo.forMissingCheck(s))
+async function missingUnits(repo: InventoryRepository, s: UnitScope, agentIds?: readonly string[]) {
+  return (await repo.forMissingCheck(s, agentIds))
     .map((u) => ({ id: u.id, code: u.code, type: u.type, missing: missingFields({ ...u, photoCount: u._count.photos }, s.hidden) }))
     .filter((u) => u.missing.length);
 }

@@ -121,6 +121,12 @@ export class LeavesService {
     return rows.map((r) => this.view(r, me));
   }
 
+  /** client 2/12 «طلبات مستنية موافقتك» on the TL's dashboard: the requests whose turn is his (the TL step), soonest first. */
+  async waitingFor(me: CurrentUser): Promise<LeaveView[]> {
+    const rows = await this.db.leaveRequest.findMany({ where: { status: "PENDING_TL", tlUserId: me.id }, ...ROW, orderBy: { fromDay: "asc" }, take: 100 });
+    return rows.map((r) => this.view(r, me)).filter((v) => v.canDecide);
+  }
+
   /** The requests in scope: a TL sees his team's and the ones waiting for him; HR (scope all) sees everyone's. */
   private inScope(me: CurrentUser): Prisma.LeaveRequestWhereInput {
     return me.grants.scope === "all" ? {} : { OR: [{ tlUserId: me.id }, { employee: me.grants.scope === "team" ? { id: { in: me.teamIds } } : me.grants.scope === "dept" && me.department ? { department: me.department } : { userId: me.id } }] };

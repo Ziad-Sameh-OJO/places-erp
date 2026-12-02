@@ -441,6 +441,7 @@ export default [
   ["اللي متحدد في التقرير · المتابع", "Whoever is set on the report · the follower"],
   ["حد سلّم تقرير", "Someone submitted a report"],
   ["سيلز تحت معدل التارجت", "Sales below the target pace"],
+  ["حد من تيمك قرّب ياخد Threshold", "Someone on your team is close to a Threshold"],
   ["الـ Team Leader بتاعه", "Their Team Leader"],
   ["تغيير تارجت مستني موافقة", "Target change awaiting approval"],
   ["الإدارة · الـ Office Manager", "Management · the Office Manager"],

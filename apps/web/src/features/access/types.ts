@@ -7,6 +7,8 @@ export interface RoleRow {
 export interface UserRow {
   id: string; email: string; phone: string | null; status: "INVITED" | "ACTIVE" | "LOCKED" | "DISABLED";
   otpRequired: boolean; lastLoginAt: string | null; endDate: string | null; failedLogins: number;
+  /** client 2/12: the dashboard picked for him (null = his role's default) */
+  dashboard: string | null;
   roles: { primary: boolean; role: { key: string; label: string } }[];
   employee: { id: string; name: string; department: string; jobTitle: string; team: string | null; teamLeaderId: string | null; managerId: string | null } | null;
   _count: { overrides: number };

@@ -11,11 +11,12 @@ export const useDashboardLayout = (enabled = true) =>
 /**
  * The owners' one page: `query` is the period's API parameters (`period=month&month=2026-11`, `period=quarter&year=2026&quarter=4`,
  * `period=year&year=2026`, `period=range&from=…&to=…`), `tq` the target card's quarter ("" = default); fresh every 60 s.
+ * `path` «tl» (client 2/12): the Team Leader's page, his team only.
  */
-export const useAhmedDashboard = (query: string, tq: string) =>
+export const useAhmedDashboard = <T extends AhmedDashboard = AhmedDashboard>(query: string, tq: string, path: "ahmed" | "tl" = "ahmed") =>
   useQuery({
-    queryKey: ["dashboard", "ahmed", query, tq],
-    queryFn: () => api.get<AhmedDashboard>(`/dashboard/ahmed?${query}${tq ? `&tq=${tq}` : ""}`),
+    queryKey: ["dashboard", path, query, tq],
+    queryFn: () => api.get<T>(`/dashboard/${path}?${query}${tq ? `&tq=${tq}` : ""}`),
     refetchInterval: 60_000, placeholderData: (prev) => prev,
   });
 /** client 2/12 «Nancy Dashboard»: the Office Manager's cards (the same period); fresh every 60 s. */

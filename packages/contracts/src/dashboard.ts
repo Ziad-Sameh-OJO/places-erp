@@ -91,7 +91,7 @@ export interface AhmedTeam extends TeamCounts { tlId: string; tl: string; team: 
  * (client 29/11 «Block leads») how many leads and who handed them.
  */
 export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number; block?: { leads: number; by: string } }
-export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets"] as const;
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets", "thresholdWarn", "idleDay"] as const;
 /**
  * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
  * on the dashboard, the first 100). A line the person may not see is left out.
@@ -124,12 +124,13 @@ export interface AhmedDashboard {
       leads: RentSale & { total: number }; deals: RentSale & { total: number };
       /** client 2/12 «Seats»: the m² of every Seats row now, and by its status (none = in the total only); null = may not open the Seats grid */
       seats: { total: number; available: number; rented: number } | null;
-    };
+    } | null;
     /**
      * client 2/12, by the period: the Approach / Farming activities done (11.13); under them, now only: the leads opened
-     * by the sales themselves or by Telesales (`requests`), and the units added with the salesperson who brought them (`units`).
+     * by the sales themselves or by Telesales (`requests`), and the units added with the salesperson who brought them
+     * (`units`). null (and `company` null) = the Team Leader's page, which shows its own six numbers only.
      */
-    approach: Compared & { requests: number }; farming: Compared & { units: number };
+    approach: (Compared & { requests: number }) | null; farming: (Compared & { units: number }) | null;
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */
@@ -137,7 +138,8 @@ export interface AhmedDashboard {
   };
   funnels: { rent: Funnel; sale: Funnel };
   /** what the company must make in the year, and in the quarter picked on the card (management, 22 Nov) */
-  targets: { year: PacedBar; quarter: PacedBar };
+  /** client 2/12: null `year` on the Team Leader's page (his team's quarter only) */
+  targets: { year: PacedBar | null; quarter: PacedBar };
   teams: AhmedTeam[];
   /** client 29/11: every salesperson by the money he brought in, always the current quarter (not the period) */
   ranking: { quarter: string; rows: RankedSales[] };
@@ -214,6 +216,31 @@ export interface OfficeDashboard {
   /** «محتاج انتباهك» on her page: anyone's open tasks past their day, the tickets past their SLA */
   attention: AttentionLine[];
 }
+
+/**
+ * client 2/12 «طلبات مستنية موافقتك»: a leave (any type, «شغل من بره» and «عذر غياب» too) or an Excuse of his team
+ * waiting for the Team Leader's own decision. Decided with the hr endpoints (`/hr/leaves/:id/approve|reject`,
+ * `/hr/excuses/:id/approve|reject`), which check whose turn it is.
+ */
+export interface TlApproval {
+  kind: "leave" | "excuse"; id: string; name: string;
+  /** the leave's type; an Excuse's is «Excuse #n» */
+  type: string; from: string; to: string; days: number | null; reason: string | null;
+}
+
+/**
+ * client 2/12 «داشبورد التيم ليدر» (GET /dashboard/tl, the owners' period parameters): the owners' page with the Team
+ * Leader's own team only (him and his people, data scope «team»), the year gauge left out, plus today's attendance of
+ * his team and the requests waiting for him.
+ */
+export interface TlDashboard extends AhmedDashboard {
+  attendance: OfficeDashboard["attendance"];
+  approvals: TlApproval[];
+}
+
+/** client 2/12: PUT /access/users/:id/dashboard — the dashboard picked for the person; null = his role's default (a TL gets «tl»). */
+export const UserDashboardInput = z.object({ dashboard: z.enum(DASHBOARD_LAYOUTS).nullable() });
+export type UserDashboardInput = z.infer<typeof UserDashboardInput>;
 
 /** client 29/11 · «عدد الإعلانات»: the ads that ran on a channel on a day (a week's or a month's total goes on its first day). */
 export const AdCountInput = z.object({

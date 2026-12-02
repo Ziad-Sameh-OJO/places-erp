@@ -5,7 +5,7 @@ import { dayStart, isLocked } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 const USER_ROW = {
-  id: true, email: true, phone: true, status: true, otpRequired: true, lastLoginAt: true, endDate: true, failedLogins: true, lockedUntil: true,
+  id: true, email: true, phone: true, status: true, otpRequired: true, lastLoginAt: true, endDate: true, failedLogins: true, lockedUntil: true, dashboard: true,
   roles: { select: { primary: true, role: { select: { key: true, label: true } } } },
   employee: { select: { id: true, name: true, department: true, jobTitle: true, team: true, teamLeaderId: true, managerId: true } },
   _count: { select: { overrides: true } },
