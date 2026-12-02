@@ -25,6 +25,7 @@ import { scheduledReportsTick } from "./processors/scheduled-reports.ts";
 import { targetPaceTick } from "./processors/target-pace.ts";
 import { kpiMidQuarterTick } from "./processors/kpi-mid-quarter.ts";
 import { kpiRefreshTick } from "./processors/kpi-refresh.ts";
+import { tlThresholdWarnTick } from "./processors/tl-threshold-warn.ts";
 import { contractRenewalTick } from "./processors/contract-renewal.ts";
 import { clientsInactiveTick } from "./processors/clients-inactive.ts";
 import { installmentAlertsTick } from "./processors/installment-alerts.ts";
@@ -57,6 +58,7 @@ const JOBS: Array<{ name: string; pattern: string; processor: Processor }> = [
   { name: "target-pace", pattern: "0 12 * * *", processor: () => targetPaceTick() }, // 11.8: the TL hears who is under the month's pace
   { name: "kpi-mid-quarter", pattern: "0 11 * * *", processor: () => kpiMidQuarterTick() }, // daily at the start of work: once per card mid-quarter (M-12 2.1 · 11.6)
   { name: "kpi-refresh", pattern: "30 19 * * *", processor: () => kpiRefreshTick() }, // daily after work: the automatic KPI items (M-12 · 11.5)
+  { name: "tl-threshold-warn", pattern: "15 11 * * *", processor: () => tlThresholdWarnTick() }, // client 2/12: the TL hears who is near a Threshold, once per person per quarter
   { name: "contract-expiry", pattern: "5 0 * * *", processor: () => contractExpiryTick() }, // just after midnight: past its last day → ended, unit open (6.4)
   { name: "contract-renewal", pattern: "10 11 * * *", processor: () => contractRenewalTick() }, // daily: 90 / 60 / 30 days before the end (M-11 2.4)
   { name: "installment-alerts", pattern: "15 11 * * *", processor: () => installmentAlertsTick() }, // daily: 3 days before, late, 7 days late (M-11 2.4)

@@ -27,6 +27,7 @@ export default [
   ["«{name}» جاهز · مستني اعتمادك", "«{name}» is ready · waiting for your approval"],
   // kpi-mid-quarter.ts
   ["نص {quarter}: {count} بند تحت المستهدف في كارت {name} ({items})", "Mid {quarter}: {count} items below target on {name}'s card ({items})"],
+  ["{name} قرّب ياخد Threshold في {quarter}: KPIs {score}%", "{name} is close to a Threshold in {quarter}: KPIs {score}%"],
   // kpi-refresh.ts
   ["السيستم حدّث {count} بند أوتوماتيك من الموديولات", "The system updated {count} items automatically from the modules"],
   // lead-sla.ts

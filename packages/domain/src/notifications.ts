@@ -106,7 +106,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "target.change", label: "تغيير تارجت مستني موافقة", to: "الإدارة · الـ Office Manager", toRoles: ["admin", "officemgr"], channels: ["app"], important: false }, // 11.8
   // 11.6 (M-12 2.1 · 2.3): mid-quarter items under target; the closed result's plan / warning; under 50% twice → HR
   { key: "kpi.mid_quarter", label: "بنود تحت المستهدف في نص الربع", to: "الموظف والمتابع", toRoles: [], channels: ["app", "push"], important: true },
-  { key: "kpi.result", label: "نتيجة الربع: خطة تحسين أو إنذار", to: "الموظف والمتابع", toRoles: [], channels: ["app", "email"], important: true },
+  // client 2/12 «داشبورد التيم ليدر»: a warning BEFORE the Threshold — once per person per quarter (domain thresholdWarning)
+  { key: "kpi.threshold_warn", label: "حد من تيمك قرّب ياخد Threshold", to: "الـ Team Leader بتاعه", toRoles: [], channels: ["app", "push"], important: true },
+  { key: "kpi.result", label:"نتيجة الربع: خطة تحسين أو إنذار", to: "الموظف والمتابع", toRoles: [], channels: ["app", "email"], important: true },
   { key: "kpi.hr_review", label: "KPI تحت الـ Threshold ربعين ورا بعض", to: "الـ HR", toRoles: ["hr"], channels: ["app", "email"], important: true },
   { key: "kpi.activity", label: "نتيجة Farming / Approach", to: "المتابع · الأوبريشن", toRoles: ["ops"], channels: ["app"], important: false }, // 11.13
   // M-09 2.2 · 7.1: the leaver's direct manager is asked; the asker and whoever gets the work hear the decision

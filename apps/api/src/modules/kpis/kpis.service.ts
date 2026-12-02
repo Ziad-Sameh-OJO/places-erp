@@ -629,6 +629,20 @@ export class KpisService {
     return q ? (await this.repo.cards({ quarter: q.id })).map((c) => ({ employeeId: c.employeeId, followerId: c.followerId, score: this.score(c) })) : [];
   }
 
+  /**
+   * client 2/12 «داشبورد التيم ليدر»: these people's cards of a quarter (the current one when none) — the saved final
+   * score once closed, else the live one — and the bands, for «% KPIs» and «قرّب ياخد Threshold». Read only.
+   */
+  async teamScores(employeeIds: readonly string[], quarter: string | null = null) {
+    const q = quarter ?? (await this.currentQuarterId());
+    const [row, cards, bands] = await Promise.all([q ? this.db.kpiQuarter.findUnique({ where: { id: q } }) : null,
+      q ? this.repo.cards({ quarter: q, employeeId: { in: [...employeeIds] } }) : [], this.repo.bands()]);
+    return {
+      quarter: q, open: row?.status === "open", bands: bandsOf(bands),
+      cards: cards.map((c) => ({ employeeId: c.employeeId, name: c.employee.name, score: Math.round((c.finalScore != null ? Number(c.finalScore) : this.score(c)) * 10) / 10 })),
+    };
+  }
+
   /** The open quarter («2026-Q4»), or null before the first one. */
   async currentQuarterId(): Promise<string | null> {
     return (await this.repo.currentQuarter())?.id ?? null;

@@ -62,6 +62,12 @@ export class ExcusesService {
     return this.view(await this.db.excuseRequest.findMany({ where: scope, orderBy: { createdAt: "desc" }, take: 200 }), me);
   }
 
+  /** client 2/12 «طلبات مستنية موافقتك» on the TL's dashboard: the Excuses whose turn is his (the TL step), soonest first. */
+  async waitingFor(me: CurrentUser): Promise<ExcuseView[]> {
+    const rows = await this.db.excuseRequest.findMany({ where: { status: "pending_tl", tlUserId: me.id }, orderBy: { day: "asc" }, take: 100 });
+    return (await this.view(rows, me)).filter((v) => v.canDecide);
+  }
+
   /** The Office Manager's list: HR employees' own Excuses waiting for her (client 29/11); empty for anyone else. */
   async officeList(me: CurrentUser): Promise<ExcuseView[]> {
     if (!me.roles.includes(HR_REQUESTS_APPROVER)) return [];

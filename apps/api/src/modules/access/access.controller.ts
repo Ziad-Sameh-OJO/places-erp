@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserFilters, UserInput, UserUpdate } from "@places/contracts";
+import { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserUpdate } from "@places/contracts";
 import { AUDIT_ACTION_LABEL, MODULES, MODULE_LABEL, type ModuleKey } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -52,6 +52,10 @@ export class AccessController {
 
   @Put("users/:id") @Requires("access", "edit")
   update(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UserUpdate)) b: UserUpdate) { return this.access.updateUser(me, id, b); }
+
+  /** client 2/12 «الداشبوردس دي ممكن تبقى كبرميشن»: which dashboard the person opens on (the admin / Office Manager). */
+  @Put("users/:id/dashboard") @Requires("access", "edit")
+  setDashboard(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UserDashboardInput)) b: UserDashboardInput) { return this.access.setDashboard(me, id, b); }
 
   // M-09 1.2 · 4.1: HR adds and stops accounts («access: create») without being able to touch permissions («edit»)
   @Post("users/:id/disable") @Requires("access", "create") @HttpCode(204)

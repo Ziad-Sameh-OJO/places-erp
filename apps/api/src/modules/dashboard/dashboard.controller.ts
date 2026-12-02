@@ -46,6 +46,16 @@ export class DashboardController {
     return this.dashboard.office(me, q);
   }
 
+  /**
+   * client 2/12 «داشبورد التيم ليدر»: his own team's page (the same period parameters). Personal: the service lets in
+   * only whoever has this dashboard (a TL by default, or picked for him on «المستخدمين») and scopes it to his team.
+   */
+  @Get("tl")
+  @SignedIn()
+  tl(@Me() me: CurrentUser, @Query(new ZodPipe(AhmedQuery)) q: AhmedQuery) {
+    return this.dashboard.tl(me, q);
+  }
+
   @Get("mine")
   @SignedIn()
   mine(@Me() me: CurrentUser) {

@@ -23,7 +23,7 @@ export function DashboardPage() {
   const layout = useDashboardLayout().data?.layout;
   useEffect(() => { markLanded(); }, []);
   if (!layout) return <Empty text={t("loading")} icon="clock" />;
-  return layout === "role" ? <RoleDashboard /> : <AhmedPage office={layout === "nancy"} />;
+  return layout === "role" ? <RoleDashboard /> : <AhmedPage kind={layout} />;
 }
 
 /** «Good morning, <الاسم>» (14.3) over the date. */

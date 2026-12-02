@@ -105,6 +105,7 @@ export default [
   ["اكتب الـ App Password", "Enter the App Password"],
   ["إيميل الإرسال بقى {from} على {host}", "The sending email is now {from} on {host}"],
   ["الداشبورد ده للي بيشوف الشركة كلها", "This dashboard is for those who see the whole company"],
+  ["داشبورد التيم ليدر مش ليك", "The Team Leader's dashboard isn't yours"],
   ["الحسابات دي كان ليها رصيد افتتاحي قبل كده واتضاف عليه: {codes}", "These accounts already had an opening balance and this batch was added to it: {codes}"],
   ["تأكيد خصم نسيان البصمة للـ HR", "Confirming the forgot-fingerprint deduction is for HR"],
   ["مفيش مستند للطلب ده", "This request has no document"],

@@ -183,7 +183,9 @@
       "lateBy": "{minutes} دقيقة",
       "more": "و{n} كمان",
       "tasks": "مهام متأخرة (عدّى يومها ومخلصتش)",
-      "tickets": "تذاكر عدّت الـ SLA ومتقفلتش"
+      "tickets": "تذاكر عدّت الـ SLA ومتقفلتش",
+      "thresholdWarn": "قرّبوا ياخدوا Threshold (KPIs تحت الـ Threshold في نص الربع)",
+      "idleDay": "ليدز بقالها أكتر من 24 ساعة من غير أكشن"
     },
     "money": {
       "title": "الفلوس",
@@ -286,7 +288,8 @@
         "teamTasks": "Team tasks",
         "visitsList": "Showings",
         "meetingsList": "Meetings",
-        "farmingList": "Farming"
+        "farmingList": "Farming",
+        "approvals": "طلبات مستنية موافقتك"
       }
     }
   },
@@ -331,6 +334,21 @@
       "farming": "Farming",
       "none": "مفيش في الفترة دي",
       "more": "و{n} كمان"
+    }
+  },
+  "tl": {
+    "approvals": {
+      "title": "طلبات مستنية موافقتك",
+      "sub": "{n} طلب",
+      "none": "مفيش طلبات مستنياك",
+      "approve": "موافق",
+      "reject": "رفض",
+      "approved": "وافقت على طلب {name}",
+      "rejected": "الطلب اترفض",
+      "rejectTitle": "رفض طلب {name}",
+      "reason": "سبب الرفض",
+      "tomorrow": "بكرة",
+      "days": "{n} يوم"
     }
   }
 }

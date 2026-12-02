@@ -226,11 +226,19 @@ export const NANCY_CARDS = [
   "attendance", "teamTasks", "strip", "attention", "visitsList", "meetingsList", "farmingList", "targets", "teams", "ranking", "money", "advances",
   "inventory", "rentFunnel", "saleFunnel", "collections", "income", "purchases", "penalties",
 ] as const;
+/**
+ * client 2/12 «داشبورد التيم ليدر»: the owners' look with his team only — today's attendance, the requests waiting for
+ * him, the strip, his people's Showings / Meetings / Farming lists, «محتاج انتباهك», the quarter's target, his people and their ranking, the funnels, the collections, the
+ * inventory and the penalties. No money, purchases or marketing cards.
+ */
+export const TL_CARDS = [
+  "attendance", "approvals", "strip", "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
+] as const;
 /** Every card any dashboard has (what a saved layout may name). */
-export const ALL_DASH_CARDS = [...DASH_CARDS, ...NANCY_CARDS.filter((c) => !(DASH_CARDS as readonly string[]).includes(c))] as [DashCard, ...DashCard[]];
-export type DashCard = (typeof DASH_CARDS)[number] | (typeof NANCY_CARDS)[number];
-/** The cards of a company layout, in the order its page ships. */
-export const dashCardsOf = (layout: string): readonly DashCard[] => (layout === "nancy" ? NANCY_CARDS : DASH_CARDS);
+export const ALL_DASH_CARDS = [...new Set<string>([...DASH_CARDS, ...NANCY_CARDS, ...TL_CARDS])] as [DashCard, ...DashCard[]];
+export type DashCard = (typeof DASH_CARDS)[number] | (typeof NANCY_CARDS)[number] | (typeof TL_CARDS)[number];
+/** The cards of a layout's page, in the order it ships. */
+export const dashCardsOf = (layout: string): readonly DashCard[] => (layout === "nancy" ? NANCY_CARDS : layout === "tl" ? TL_CARDS : DASH_CARDS);
 export const DASH_SIZES = ["s", "m", "l", "full"] as const;
 export type DashSize = (typeof DASH_SIZES)[number];
 /** One card on someone's page; `size: null` = the card's own width (the page as it was before anyone arranged it). */
