@@ -8,6 +8,7 @@ import { ownedBy } from "../../core/authz/scope";
  */
 export function leadScope(me: CurrentUser): Prisma.LeadWhereInput {
   const own = ownedBy(me) as Prisma.LeadWhereInput;
-  if (me.grants.scope === "all" || !me.employeeId) return own;
+  // an empty `own` (scope «all», or «dept» with a department) inside OR makes Prisma match nothing
+  if (me.grants.scope === "all" || !me.employeeId || !Object.keys(own).length) return own;
   return { OR: [own, { tags: { some: { employeeId: me.employeeId, status: "APPROVED" } } }] };
 }
