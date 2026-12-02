@@ -10,7 +10,7 @@ import type { SavedFilter } from "@/lib/saved-filters";
 import { SaveModal, SavedChip } from "@/components/saved-filters";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
-import { CANCEL_REASONS, PICKABLE_STAGES, PROPERTY_TYPES, stageLabel } from "@places/domain";
+import { CANCEL_REASONS, PICKABLE_STAGES, PROPERTY_TYPES, isOpenLead, stageLabel } from "@places/domain";
 import { stageTone } from "./lead-bits";
 import { MultiPick } from "./multi-pick";
 
@@ -41,7 +41,8 @@ export function StageDashboard({ s, f, onPick }: { s: LeadSummary; f: LeadQuery;
   const t = useTranslations("leads.stageDash");
   return (
     <section className="stage-dash" aria-label={t("title")}>
-      {PICKABLE_STAGES.map((st) => {
+      {/* client 2/12: no Done Deal card, those leads are clients now */}
+      {PICKABLE_STAGES.filter(isOpenLead).map((st) => {
         const n = s.stages[st] ?? 0, pct = s.total ? Math.round((n / s.total) * 100) : 0;
         return (
           <button key={st} type="button" className={`sd-tile ${stageTone(st) || "plain"}`} aria-pressed={f.stage === st} title={t("open", { stage: stageLabel(st) })}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { StageCount, TargetBar } from "@places/contracts";
 import type { IconName } from "@places/ui";
-import { fromDecimal, stageLabel } from "@places/domain";
+import { fromDecimal, isOpenLead, stageLabel } from "@places/domain";
 import { Card, Chip, Empty, Modal } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { dateLocale, money, num } from "@/lib/format";
@@ -58,7 +58,7 @@ function Stages({ stages, title }: { stages: StageCount[]; title?: string }) {
     <Card title={title ?? t("title")} icon="layers" sub={t("sub")}>
       <div className="hbars">
         {stages.map((s) => (
-          <Link key={s.stage} href={`/leads?stage=${encodeURIComponent(s.stage)}`} className="hb" style={{ color: "inherit", textDecoration: "none" }}>
+          <Link key={s.stage} href={isOpenLead(s.stage) ? `/leads?stage=${encodeURIComponent(s.stage)}` : "/deals"} className="hb" style={{ color: "inherit", textDecoration: "none" }}>
             <span className="hb-l">{stageLabel(s.stage)}</span><div className="bar"><i style={{ width: `${(s.count / max) * 100}%` }} /></div><span className="hb-v">{num(s.count)}</span>
           </Link>
         ))}
