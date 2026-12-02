@@ -71,6 +71,12 @@
       "allLeads": "All leads in the company",
       "allDeals": "All deals in the company",
       "tillToday": "Up to today",
+      "m2": "{n} m²",
+      "seatsSplit": "Available {available} · Rented {rented}",
+      "approach": "Approach",
+      "requests": "Open requests {n}",
+      "farming": "Farming",
+      "gotUnits": "Got units {n}",
       "company": "Company totals up to today",
       "period": "This period's numbers"
     },

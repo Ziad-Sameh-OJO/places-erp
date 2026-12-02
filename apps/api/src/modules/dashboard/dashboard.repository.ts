@@ -74,6 +74,24 @@ export class DashboardRepository {
   }
 
   /** Units added in [from, to) by their own type (a unit on two sheets counts once, on its type) and area. */
+  /**
+   * client 2/12 «Approach» · «Farming» on the strip, [from, to): the activities marked done (11.13, by their time, as on
+   * the teams' table); the requests = leads opened then by the sales themselves (selfEntered) or by Telesales — an
+   * Approach has no link to the lead it brings, so these are the leads the field work opened; the units got = units added
+   * then with the salesperson who brought them (Unit.agentId).
+   */
+  async fieldWork(from: Date, to: Date) {
+    const at = { gte: from, lt: to };
+    const telesales = (await this.db.user.findMany({ where: { roles: { some: { role: { key: "telesales" } } } }, select: { id: true } })).map((u) => u.id);
+    const [acts, requests, units] = await Promise.all([
+      this.db.salesActivity.groupBy({ by: ["kind"], where: { status: "done", at }, _count: { _all: true } }),
+      this.db.lead.count({ where: { createdAt: at, archivedAt: null, OR: [{ selfEntered: true }, { createdById: { in: telesales } }] } }),
+      this.db.unit.count({ where: { createdAt: at, archivedAt: null, agentId: { not: null } } }),
+    ]);
+    const n = (kind: string) => acts.find((a) => a.kind === kind)?._count._all ?? 0;
+    return { approach: n("Approach"), farming: n("Farming"), requests, units };
+  }
+
   async unitsAdded(from: Date, to: Date) {
     const rows = await this.db.unit.groupBy({ by: ["type", "area"], where: { createdAt: { gte: from, lt: to }, archivedAt: null }, _count: { _all: true } });
     return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));

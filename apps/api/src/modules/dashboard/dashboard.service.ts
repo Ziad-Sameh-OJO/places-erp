@@ -23,6 +23,7 @@ import { LedgerService } from "../finance/ledger.service";
 import { VouchersService } from "../finance/vouchers.service";
 import { PurchasesService } from "../procurement/purchases.service";
 import { PeopleCareService } from "../hr/people-care.service";
+import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
@@ -52,6 +53,7 @@ export class DashboardService {
     private readonly settings: SettingsService,
     private readonly purchases: PurchasesService,
     private readonly care: PeopleCareService,
+    private readonly sheets: SheetsService,
   ) {}
 
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
@@ -114,9 +116,12 @@ export class DashboardService {
       Promise.all([
         this.repo.leadsByType(leads), this.repo.dealsClosed(),
         seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
+        // client 2/12: «Approach» · «Farming» by the period, and the Seats' m² now (only for who may open the Seats grid)
+        pair((w) => this.repo.fieldWork(w.from, w.to)),
+        can("sheets_accounts") ? this.sheets.seats() : null,
       ]),
     ]);
-    const [leadsEver, dealsEver, expenses] = totals;
+    const [leadsEver, dealsEver, expenses, field, seats] = totals;
     const doneDeals = split(deals), units = split(unitRows);
     const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
@@ -178,7 +183,9 @@ export class DashboardService {
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
         doneDeals, leads: newLeads, units, collected, expenses, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
-        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver) },
+        approach: { now: field.now.approach, before: field.before.approach, requests: field.now.requests },
+        farming: { now: field.now.farming, before: field.before.farming, units: field.now.units },
+        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), seats },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
       funnels: { rent: funnel("rent"), sale: funnel("sale") },

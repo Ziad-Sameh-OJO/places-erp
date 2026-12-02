@@ -189,8 +189,9 @@ function Strip({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.strip");
   const s = d.strip, co = s.company, days = `from=${d.from}&to=${d.to}`;
   const split = (x: { rent: number; sale: number }) => t("split", { rent: num(x.rent), sale: num(x.sale) });
-  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string, note?: string) =>
-    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} href={href} />;
+  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units" | "approach" | "farming", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string | null, note?: string) =>
+    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} {...(href ? { href } : {})} />;
+  const m2 = (n: number) => t("m2", { n: num(n) });
   const cash = (label: string, m: Compared<string>, icon: "bank" | "wallet") =>
     <Tile label={label} value={money(m.now)} sub={t("before", { n: money(m.before) })} delta={moneyDelta(m)} icon={icon} href="/finance?tab=cash" />;
   return (
@@ -199,6 +200,8 @@ function Strip({ d }: { d: AhmedDashboard }) {
       <div className="kpis sm" role="group" aria-label={t("company")}>
         <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
         <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
+        {/* client 2/12: the Seats' m² now, Available and Rented under it; only for who may open the Seats grid */}
+        {co.seats && <Tile label="Seats" value={m2(co.seats.total)} sub={t("seatsSplit", { available: num(co.seats.available), rented: num(co.seats.rented) })} note={t("now")} icon="board" href="/sheets" />}
       </div>
       {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
       <div className="kpis sm" role="group" aria-label={t("period")}>
@@ -208,6 +211,9 @@ function Strip({ d }: { d: AhmedDashboard }) {
         {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
         <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
         {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals))}
+        {/* client 2/12: the field work done in the period and what it opened (Approach: no activities list to open) */}
+        {tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) }))}
+        {tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) }))}
         {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units))}
         {s.collected && cash(t("collected"), s.collected, "bank")}
         {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}

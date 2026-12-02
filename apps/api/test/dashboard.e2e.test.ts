@@ -157,6 +157,21 @@ test("client 29/11 · the period moves the money collected, the inventory and th
   assert.ok(!old.collections!.some((c) => c.dueOn > "2020-01-31"));
 });
 
+test("client 2/12 · the strip's «Approach» and «Farming»: the activities done in the period, against the previous one", async () => {
+  const at = new Date(Date.now() - 60_000);
+  const acts = await Promise.all(["Approach", "Approach", "Farming"].map((kind) =>
+    prisma.salesActivity.create({ data: { employeeId: salesEmployeeId, kind, place: `${T} مكان`, at, status: "done", doneAt: at }, select: { id: true } })));
+  try {
+    const s = (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip;
+    assert.ok(s.approach.now >= 2 && s.farming.now >= 1);
+    assert.ok(s.approach.requests >= 0 && s.farming.units >= 0);
+    const old = (await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed)).strip;
+    assert.deepEqual([old.approach.now, old.farming.now, old.approach.requests, old.farming.units], [0, 0, 0, 0]);
+  } finally {
+    await prisma.salesActivity.deleteMany({ where: { id: { in: acts.map((a) => a.id) } } });
+  }
+});
+
 test("client 2/12 · the strip: «Rent X · Sale Y» under Done Deals and New units, the period's expenses, the company's totals", async () => {
   const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed), s = d.strip;
   for (const c of [s.doneDeals, s.units]) assert.ok(c.rent >= 1 && c.rent + c.sale === c.now); // this test's Rent deal and unit

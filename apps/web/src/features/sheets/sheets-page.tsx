@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
-import { SHEET_COLUMN_TYPES, nextSort, sortOrder, type SortDir } from "@places/domain";
+import { SEAT_STATUSES, SHEET_COLUMN_TYPES, nextSort, sortOrder, type SortDir } from "@places/domain";
 import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
@@ -74,12 +74,13 @@ function AccountsCard() {
             <table>
               <thead><tr>
                 {cols.map((c) => (
-                  <SortTh key={c.id} label={c.name} dir={sort?.col === c.id ? sort.dir : null} onSort={() => setSort(nextSort(sort, c.id))} />
+                  <SortTh key={c.id} label={c.fixed ? t(`fixed.${c.fixed}`) : c.name} dir={sort?.col === c.id ? sort.dir : null} onSort={() => setSort(nextSort(sort, c.id))} />
                 ))}
                 {removes && <th />}
               </tr>
               {(edits || removes) && <tr>
-                {cols.map((c) => <th key={c.id}><button className="link" onClick={() => setTools(c)} aria-label={t("columnTools", { name: c.name })}>⋯ {t(`types.${c.type}`)}</button></th>)}
+                {/* client 2/12: the two fixed columns can't be renamed, moved or deleted: no tools, just what they are */}
+                {cols.map((c) => c.fixed ? <th key={c.id}><small className="hint">{t("fixed.hint")}</small></th> : <th key={c.id}><button className="link" onClick={() => setTools(c)} aria-label={t("columnTools", { name: c.name })}>⋯ {t(`types.${c.type}`)}</button></th>)}
                 {removes && <th />}
               </tr>}
               </thead>
@@ -120,6 +121,14 @@ function CellInput({ column, value, label, onSave, onCancel }: { column: SheetCo
     },
   };
   if (column.type === "date") return <DateInput {...p} />;
+  // the fixed «الحالة» (client 2/12): Rented or Available, or empty; picking one saves it
+  if (column.type === "choice") return (
+    <select defaultValue={value} autoFocus aria-label={label} onChange={(e) => onSave(e.currentTarget.value)} onBlur={onCancel}
+      onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
+      <option value="">—</option>
+      {SEAT_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+    </select>
+  );
   return <input {...p} {...(column.type === "number" ? { inputMode: "decimal" as const, dir: "ltr" } : {})} />;
 }
 

@@ -71,6 +71,12 @@
       "allLeads": "إجمالي الليدز في الشركة",
       "allDeals": "إجمالي الديلز في الشركة",
       "tillToday": "لحد النهارده",
+      "m2": "{n} م²",
+      "seatsSplit": "Available {available} · Rented {rented}",
+      "approach": "Approach",
+      "requests": "Open requests {n}",
+      "farming": "Farming",
+      "gotUnits": "Got units {n}",
       "company": "أرقام الشركة لحد النهارده",
       "period": "أرقام الفترة"
     },
