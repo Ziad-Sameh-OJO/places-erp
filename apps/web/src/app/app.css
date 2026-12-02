@@ -247,6 +247,9 @@ a.chip { text-decoration: none; }
 .dash-tools .grip { display: inline-flex; color: var(--ink-3); }
 .dash-tools .grip svg { width: 18px; height: 18px; }
 .dash-tools .seg button { padding: 2px 8px; font-size: 12px; }
+/* client 2/12: a narrow cell (a strip tile) puts its name on its own line, so the buttons fit under it */
+.dash-cell.arranging { container-type: inline-size; }
+@container (max-width: 420px) { .dash-tools { gap: 4px; } .dash-tools > b { flex-basis: 100%; order: -1; } .dash-tools .btn.sm { padding-inline: 8px; } .dash-tools .seg button { padding: 2px 6px; } }
 .dash-tray { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .dash-a .card { padding: 12px 16px; gap: 8px; }
 .dash-a .card-head h3 small { display: block; font-size: 11.5px; font-weight: 400; color: var(--ink-3); }
@@ -320,6 +323,19 @@ a.meter-a:hover { background: var(--surface-2); }
   .dash-a .bento > *, .dash-a .bento > .b-8, .dash-a .bento > .b-12 { grid-column: span 12; }
   .dash-a .hb { grid-template-columns: max-content minmax(0, 1fr) 32px; } .dash-a .hb-l { white-space: nowrap; } .dash-a .hb .conv { grid-column: 1 / -1; }
 }
+/* client 2/12 «كل رقم لوحده»: each strip tile is a cell of its own; never resized, it keeps the strip's columns (6 a row
+   on a wide screen, 4 on a laptop beside the sidebar, 3 on a tablet, 2 on a phone), by the bento's own width */
+.dash-a .bento { container-type: inline-size; }
+.dash-a .bento > .b-tile { grid-column: span 2; }
+@container (max-width: 1299px) { .dash-a .bento > .b-tile { grid-column: span 3; } }
+@container (max-width: 899px) { .dash-a .bento > .b-tile { grid-column: span 4; } }
+@container (max-width: 559px) { .dash-a .bento > .b-tile { grid-column: span 6; } }
+/* client 2/12 «الفلوس مخفية»: a money card's own small eye, in its bottom corner */
+.dash-cell { position: relative; }
+.money-eye { position: absolute; inset-inline-end: 6px; bottom: 6px; z-index: 1; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: var(--surface-2); color: var(--ink-3); cursor: pointer; }
+.money-eye:hover, .money-eye[aria-pressed="true"] { color: var(--ink); }
+.money-eye svg { width: 14px; height: 14px; }
+.dash-cell:has(> .money-eye) > .card { padding-bottom: 32px; } /* the eye never covers the last row */
 
 /* «نوع الـ Channel» (22 Nov): a channel chip in the settings opens the types under it */
 .chip-e .chip-open { padding: 0; color: inherit; font: inherit; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }

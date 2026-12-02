@@ -213,17 +213,27 @@ export function leadBlocks(moves: readonly BatchMove[]): LeadBlock[] {
 }
 
 /**
+ * client 2/12 «كل رقم لوحده»: the numbers strip's tiles, each its own card to move, resize or hide, in today's order: the
+ * company's totals, then the period's. A tile with nothing to show on a page (Seats, the money on the TL's) is just not there.
+ */
+export const STRIP_TILES = [
+  "allLeads", "allDeals", "seats", "leads", "visits", "meetings", "nearClose", "doneDeals", "approach", "farming", "units", "collected", "received", "expenses", "paid",
+] as const;
+/** A layout saved before the tiles were cards had the whole strip as one item: it stands for every tile, in today's order. */
+const OLD_STRIP = "strip";
+
+/**
  * client 2/12 «رتّب الداشبورد»: each owner arranges his own page (like an iPhone's home screen): the cards' order, their
  * size and which are hidden. The cards in today's order; a size is the card's width on a laptop (a phone shows every
  * card full width).
  */
-export const DASH_CARDS = ["strip", "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "income", "money", "marketing", "advances", "purchases", "penalties"] as const;
+export const DASH_CARDS = [...STRIP_TILES, "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "income", "money", "marketing", "advances", "purchases", "penalties"] as const;
 /**
  * client 2/12 «Nancy Dashboard»: the Office Manager's page — today's attendance first, her team's tasks second, the
  * Showings / Meetings / Farming lists, then Ahmed's cards without «Marketing» (crossed out on her sketch).
  */
 export const NANCY_CARDS = [
-  "attendance", "teamTasks", "strip", "attention", "visitsList", "meetingsList", "farmingList", "targets", "teams", "ranking", "money", "advances",
+  "attendance", "teamTasks", ...STRIP_TILES, "attention", "visitsList", "meetingsList", "farmingList", "targets", "teams", "ranking", "money", "advances",
   "inventory", "rentFunnel", "saleFunnel", "collections", "income", "purchases", "penalties",
 ] as const;
 /**
@@ -232,10 +242,13 @@ export const NANCY_CARDS = [
  * inventory and the penalties. No money, purchases or marketing cards.
  */
 export const TL_CARDS = [
-  "attendance", "approvals", "strip", "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
+  "attendance", "approvals", ...STRIP_TILES, "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
 ] as const;
-/** Every card any dashboard has (what a saved layout may name). */
-export const ALL_DASH_CARDS = [...new Set<string>([...DASH_CARDS, ...NANCY_CARDS, ...TL_CARDS])] as [DashCard, ...DashCard[]];
+/**
+ * Every card any dashboard has (what a saved layout may name), and the old «strip» (a tab opened before the tiles were
+ * cards may still send it; mergeDashLayout turns it into the tiles, so it never comes back).
+ */
+export const ALL_DASH_CARDS = [...new Set<string>([...DASH_CARDS, ...NANCY_CARDS, ...TL_CARDS, OLD_STRIP])] as [DashCard, ...DashCard[]];
 export type DashCard = (typeof DASH_CARDS)[number] | (typeof NANCY_CARDS)[number] | (typeof TL_CARDS)[number];
 /** The cards of a layout's page, in the order it ships. */
 export const dashCardsOf = (layout: string): readonly DashCard[] => (layout === "nancy" ? NANCY_CARDS : layout === "tl" ? TL_CARDS : DASH_CARDS);
@@ -246,11 +259,13 @@ export interface DashCardLayout { id: DashCard; size: DashSize | null; hidden: b
 
 /**
  * The page from a saved layout: the saved cards in their order (an id no longer known, or a repeat, is dropped), then
- * every card added since at the end, at its own size. Nothing saved = today's page.
+ * every card added since at the end, at its own size. Nothing saved = today's page. An old «strip» becomes its tiles
+ * right where it was, at their own size, hidden if it was.
  */
 export function mergeDashLayout(saved: readonly { id: string; size?: DashSize | null; hidden?: boolean }[] | null, cards: readonly DashCard[] = DASH_CARDS): DashCardLayout[] {
   const known = new Set<string>(cards), seen = new Set<string>(), out: DashCardLayout[] = [];
-  for (const c of saved ?? []) {
+  const tiles = (hidden?: boolean) => STRIP_TILES.map((id) => ({ id, size: null, hidden: !!hidden }));
+  for (const c of (saved ?? []).flatMap((x) => (x.id === OLD_STRIP ? tiles(x.hidden) : [x]))) {
     if (!known.has(c.id) || seen.has(c.id)) continue;
     seen.add(c.id);
     out.push({ id: c.id as DashCard, size: c.size ?? null, hidden: !!c.hidden });
