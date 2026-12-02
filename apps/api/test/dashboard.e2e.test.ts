@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { Prisma, prisma } from "@places/db";
 import type { AdCountRow, AhmedDashboard, DashboardLayoutView, MyDashboard, MyDashLayout, PersonPerformance } from "@places/contracts";
-import { DASH_CARDS } from "@places/domain";
+import { DASH_CARDS, STRIP_TILES } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 
 const T = `DSH${Date.now().toString(36)}`;
@@ -335,17 +335,24 @@ test("client 2/12 · «رتّب الداشبورد»: each person's own layout; 
   const users = await prisma.user.findMany({ where: { email: { in: [SALES, MARKETING] } }, select: { id: true, dashboardCards: true } });
   try {
     await prisma.user.updateMany({ where: { email: MARKETING }, data: { dashboardCards: Prisma.DbNull } });
-    const cards = [{ id: "teams", size: "full", hidden: false }, { id: "strip", size: null, hidden: true }];
+    // client 2/12 «كل رقم لوحده»: a strip tile is a card of its own (moved, resized, hidden)
+    const cards = [{ id: "teams", size: "full", hidden: false }, { id: "collected", size: "l", hidden: false }, { id: "paid", size: null, hidden: true }];
     assert.equal((await call("/dashboard/my-layout", { method: "PUT", cookie: sales, body: { cards } })).status, 200);
     const mine = await get<MyDashLayout>("/dashboard/my-layout", sales);
-    assert.deepEqual(mine.cards.slice(0, 2), cards);
+    assert.deepEqual(mine.cards.slice(0, 3), cards);
     assert.equal(mine.cards.length, DASH_CARDS.length); // the cards he didn't send come after, at their own size
-    assert.deepEqual(mine.cards[2], { id: "targets", size: null, hidden: false });
+    assert.deepEqual(mine.cards[3], { id: "allLeads", size: null, hidden: false });
+    // a layout saved before, with the whole strip as one item: its tiles where it was, in today's order
+    await prisma.user.updateMany({ where: { email: MARKETING }, data: { dashboardCards: [{ id: "teams", size: "l", hidden: false }, { id: "strip", size: "full", hidden: false }] } });
+    const old = await get<MyDashLayout>("/dashboard/my-layout", marketing);
+    assert.deepEqual(old.cards.slice(0, 1 + STRIP_TILES.length).map((c) => c.id), ["teams", ...STRIP_TILES]);
+    assert.ok(!old.cards.some((c) => (c.id as string) === "strip") && old.cards.length === DASH_CARDS.length);
+    await prisma.user.updateMany({ where: { email: MARKETING }, data: { dashboardCards: Prisma.DbNull } });
     // someone else's page is untouched: today's order
     assert.deepEqual((await get<MyDashLayout>("/dashboard/my-layout", marketing)).cards.map((c) => c.id), [...DASH_CARDS]);
     for (const bad of [[{ id: "nope", size: "s", hidden: false }], [{ id: "teams", size: "huge", hidden: false }], [cards[0], cards[0]]])
       assert.equal((await call("/dashboard/my-layout", { method: "PUT", cookie: sales, body: { cards: bad } })).status, 400);
-    assert.deepEqual((await get<MyDashLayout>("/dashboard/my-layout", sales)).cards.slice(0, 2), cards); // a refused one changed nothing
+    assert.deepEqual((await get<MyDashLayout>("/dashboard/my-layout", sales)).cards.slice(0, 3), cards); // a refused one changed nothing
     assert.equal((await call("/dashboard/my-layout")).status, 401);
     assert.equal((await call("/dashboard/my-layout", { method: "PUT", body: { cards } })).status, 401);
   } finally {

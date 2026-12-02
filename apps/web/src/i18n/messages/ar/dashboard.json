@@ -76,9 +76,7 @@
       "approach": "Approach",
       "requests": "Open requests {n}",
       "farming": "Farming",
-      "gotUnits": "Got units {n}",
-      "company": "أرقام الشركة لحد النهارده",
-      "period": "أرقام الفترة"
+      "gotUnits": "Got units {n}"
     },
     "funnel": {
       "rent": "مراحل الليدز · Rent",
@@ -269,7 +267,21 @@
         "full": "بعرض الصفحة"
       },
       "cards": {
-        "strip": "الأرقام",
+        "allLeads": "إجمالي الليدز",
+        "allDeals": "إجمالي الديلز",
+        "seats": "Seats",
+        "leads": "ليدز جديدة",
+        "visits": "Showings",
+        "meetings": "Meetings",
+        "nearClose": "Near to Close",
+        "doneDeals": "Done Deals",
+        "approach": "Approach",
+        "farming": "Farming",
+        "units": "وحدات جديدة",
+        "collected": "فلوس اتحصّلت",
+        "received": "فلوس اتحصّلت النهارده",
+        "expenses": "مصروفات",
+        "paid": "مصروفات النهارده",
         "targets": "التارجت",
         "rentFunnel": "ليدز الـ Rent",
         "saleFunnel": "ليدز الـ Sale",
@@ -291,6 +303,12 @@
         "farmingList": "Farming",
         "approvals": "طلبات مستنية موافقتك"
       }
+    },
+    "eye": {
+      "show": "اظهر الفلوس",
+      "hide": "خبّي الفلوس",
+      "showOne": "اظهر الفلوس هنا",
+      "hideOne": "خبّي الفلوس هنا"
     }
   },
   "office": {

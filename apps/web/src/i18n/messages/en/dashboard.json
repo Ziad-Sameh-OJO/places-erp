@@ -76,9 +76,7 @@
       "approach": "Approach",
       "requests": "Open requests {n}",
       "farming": "Farming",
-      "gotUnits": "Got units {n}",
-      "company": "Company totals up to today",
-      "period": "This period's numbers"
+      "gotUnits": "Got units {n}"
     },
     "funnel": {
       "rent": "Lead stages · Rent",
@@ -269,7 +267,21 @@
         "full": "Full width"
       },
       "cards": {
-        "strip": "The numbers",
+        "allLeads": "All leads",
+        "allDeals": "All deals",
+        "seats": "Seats",
+        "leads": "New leads",
+        "visits": "Showings",
+        "meetings": "Meetings",
+        "nearClose": "Near to Close",
+        "doneDeals": "Done Deals",
+        "approach": "Approach",
+        "farming": "Farming",
+        "units": "New units",
+        "collected": "Money collected",
+        "received": "Money collected today",
+        "expenses": "Expenses",
+        "paid": "Expenses today",
         "targets": "Target",
         "rentFunnel": "Rent leads",
         "saleFunnel": "Sale leads",
@@ -291,6 +303,12 @@
         "farmingList": "Farming",
         "approvals": "Requests waiting for you"
       }
+    },
+    "eye": {
+      "show": "Show money",
+      "hide": "Hide money",
+      "showOne": "Show the money here",
+      "hideOne": "Hide the money here"
     }
   },
   "office": {

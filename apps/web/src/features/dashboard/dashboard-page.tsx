@@ -12,6 +12,7 @@ import { dateLocale, money, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { MyKpisCard } from "@/features/kpis/today";
 import { AhmedPage } from "./ahmed-dashboard";
+import { useMoneyMask } from "./money-mask";
 import { markLanded, useDashboardLayout, useMyDashboard, usePerson } from "./use-dashboard";
 
 /**
@@ -69,13 +70,14 @@ function Stages({ stages, title }: { stages: StageCount[]; title?: string }) {
 
 /** A target bar: «600,000 من 1,000,000 · 60%». */
 function Goal({ label, bar, href }: { label: string; bar: TargetBar; href?: string }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.targets");
   const pct = bar.percent ?? 0;
   const body = (
     <div style={{ display: "grid", gap: 6 }}>
       <div className="row"><b>{label}</b><span className="spacer" /><Chip tone={pct >= 100 ? "ok" : pct >= 50 ? "warn" : "bad"}>{bar.percent == null ? "—" : `${bar.percent}%`}</Chip></div>
       <div className={`bar ${pct >= 100 ? "" : pct >= 50 ? "warn" : "bad"}`}><i style={{ width: `${Math.min(100, pct)}%` }} /></div>
-      {bar.goal !== "" && <small className="hint">{fromDecimal(bar.goal) > 0 ? t("of", { achieved: money(bar.achieved || null), goal: money(bar.goal) }) : t("noGoal")}</small>}
+      {bar.goal !== "" && <small className="hint">{fromDecimal(bar.goal) > 0 ? t("of", { achieved: hide(money(bar.achieved || null)), goal: hide(money(bar.goal)) }) : t("noGoal")}</small>}
     </div>
   );
   return href ? <Link href={href} style={{ color: "inherit", textDecoration: "none" }}>{body}</Link> : body;
@@ -83,6 +85,7 @@ function Goal({ label, bar, href }: { label: string; bar: TargetBar; href?: stri
 
 /** 14.2 · a click on a person: Showings, Meetings and the target for the week, the month and the quarter. */
 export function Person({ id, onClose }: { id: string; onClose: () => void }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.person");
   const p = usePerson(id).data;
   return (
@@ -93,7 +96,7 @@ export function Person({ id, onClose }: { id: string; onClose: () => void }) {
             <div className="kpis sm">
               <KpiTile label={`${t(x.key)} · ${t("visits")}`} value={num(x.visits)} icon="pin" />
               <KpiTile label={`${t(x.key)} · ${t("meetings")}`} value={num(x.meetings)} icon="users" />
-              <KpiTile label={`${t(x.key)} · ${t("achieved")}`} value={money(x.target?.achieved || null)} icon="trend" />
+              <KpiTile label={`${t(x.key)} · ${t("achieved")}`} value={hide(money(x.target?.achieved || null))} icon="trend" />
             </div>
             {x.target?.goal ? <Goal label={`${t(x.key)} · ${t("target")}`} bar={x.target} /> : null}
           </div>
