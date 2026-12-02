@@ -22,9 +22,10 @@ export class LeadsRepository {
   }
 
   /** The KPI tiles and saved views' counts over the whole scope (one round trip). */
-  summary(scope: Prisma.LeadWhereInput, kind: "CLIENT" | "BROKER", weekAgo: Date, twoWeeksAgo: Date, came?: { from: Date; to: Date } | null) {
+  /** `on`: the tab — a kind, or a channel over both kinds (client 2/12 «Safwat Deals»). */
+  summary(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput, weekAgo: Date, twoWeeksAgo: Date, came?: { from: Date; to: Date } | null) {
     const inPeriod: Prisma.LeadWhereInput = came ? { createdAt: { gte: came.from, lt: came.to } } : {};
-    const count = (w: Prisma.LeadWhereInput) => this.db.lead.count({ where: { AND: [scope, { archivedAt: null, draft: null, kind }, OPEN_LEAD, inPeriod, w] } });
+    const count = (w: Prisma.LeadWhereInput) => this.db.lead.count({ where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD, inPeriod, w] } });
     return this.db.$transaction([
       count({}), count({ stage: "FRESH" }), count({ qualified: true }), count({ stage: "NO_ANSWER" }), count({ stage: "INTERESTED" }),
       count({ createdAt: { gte: weekAgo } }), count({ createdAt: { gte: twoWeeksAgo, lt: weekAgo } }),
@@ -32,8 +33,8 @@ export class LeadsRepository {
   }
 
   /** 14.5 · the stage tabs' counts over the same scope as the tiles. */
-  stageCounts(scope: Prisma.LeadWhereInput, kind: "CLIENT" | "BROKER") {
-    return this.db.lead.groupBy({ by: ["stage"], where: { AND: [scope, { archivedAt: null, draft: null, kind }, OPEN_LEAD] }, _count: { _all: true } });
+  stageCounts(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput) {
+    return this.db.lead.groupBy({ by: ["stage"], where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD] }, _count: { _all: true } });
   }
 
   /** 14.6 · «التيم»: the Team Leader and the people under him. */

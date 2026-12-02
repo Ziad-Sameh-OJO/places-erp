@@ -85,7 +85,7 @@ export function LeadsList() {
   const canPick = can("leads", "edit") || can("leads", "approve");
   useEffect(() => setPicked([]), [f, page, kind, mode]);
   const period = rangePeriod(f.from, f.to); // 14.12: «السنة والربع» is the «من / لحد» filter set to a whole quarter
-  const summary = useLeadSummary(kind === "safwat" ? "client" : kind, period);
+  const summary = useLeadSummary(kind === "safwat" ? "client" : kind, period, kind === "safwat" ? SAFWAT_DEALS_CHANNEL : undefined);
   const calls = useMyCalls().data;
   const options = useLeadOptions();
   const settings = useSettings();
