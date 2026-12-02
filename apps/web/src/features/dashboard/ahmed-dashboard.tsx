@@ -151,15 +151,19 @@ function Targets({ d, onQuarter }: { d: AhmedDashboard; onQuarter: (q: string) =
   return (
     <Card title={t("title")} icon="trend" className="b-4 target-a" extra={<PeriodPicker value={d.targetQuarter} onChange={(v) => v && onQuarter(v)} bare />}>
       <div className="gauges-a">
-        <Meter label={t("year", { year: d.year })} bar={d.targets.year} href={href} setHref={setHref} />
-        <Meter label={t("quarter", { quarter: d.targetQuarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} bar={d.targets.quarter} href={href} setHref={setHref} />
+        <Meter label={t("year", { year: d.year })} bar={d.targets.year} href={href} />
+        <Meter label={t("quarter", { quarter: d.targetQuarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} bar={d.targets.quarter} href={href} />
       </div>
+      {/* one button for both: they open the same page */}
+      {(!hasGoal(d.targets.year) || !hasGoal(d.targets.quarter)) && <Link className="btn ghost sm" href={setHref}><Icon name="plus" />{t("set")}</Link>}
     </Card>
   );
 }
 
 /** `href`: the targets of the card's quarter on «التقارير والتارجت», where each salesperson's month targets are set. */
-function Meter({ label, bar, href, setHref }: { label: string; bar: PacedBar; href: string; setHref: string }) {
+const hasGoal = (bar: PacedBar) => bar.goal !== "" && fromDecimal(bar.goal) > 0;
+
+function Meter({ label, bar, href }: { label: string; bar: PacedBar; href: string }) {
   const t = useTranslations("dashboard.ahmed.targets");
   const goal = bar.goal === "" ? 0 : fromDecimal(bar.goal);
   if (!goal) return (
@@ -167,7 +171,6 @@ function Meter({ label, bar, href, setHref }: { label: string; bar: PacedBar; hr
       <svg viewBox="0 0 130 74" aria-hidden="true"><path d="M13 66 A52 52 0 0 1 117 66" /></svg>
       <small>{label}</small>
       <p>{t("none")}</p>
-      <Link className="btn ghost sm" href={setHref}><Icon name="plus" />{t("set")}</Link>
     </div>
   );
   const mark = bar.expected ? Math.round((fromDecimal(bar.expected) / goal) * 100) : null;
