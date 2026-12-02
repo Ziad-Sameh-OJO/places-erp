@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, targetPace, teamTone, workingDays,
+  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
 } from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
@@ -64,10 +64,17 @@ test("the target line: goal × working days gone ÷ working days, and what's nee
 test("conversion to the next stage and the teams' colours", () => {
   assert.equal(conversionRate(40, 10), 25);
   assert.equal(conversionRate(0, 3), null);
+  // client 2/12: No Answer and Not Interested sit after Fresh with no % of their own; Fresh's is into Interested
+  const steps = funnelSteps([100, 30, 20, 40, 10, 5, 2, 1]);
+  assert.deepEqual(steps.map((s) => s.stage), ["Fresh", "No Answer", "Not Interested", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
+  assert.deepEqual(steps.map((s) => s.next), [40, null, null, 25, 50, 40, 50, null]);
   assert.equal(teamTone(100), "ok");
   assert.equal(teamTone(70), "warn");
   assert.equal(teamTone(69.9), "bad");
   assert.equal(teamTone(null), "bad");
+  // client 2/12 «% KPIs»: the people's card scores averaged, one without a card left out
+  assert.equal(teamKpi([80, 95, null, 70.5]), 81.8);
+  assert.equal(teamKpi([null]), null);
 });
 
 test("the periods are whole Cairo days, with the previous one", () => {
@@ -125,4 +132,25 @@ test("client 29/11 · «Block leads»: 2+ leads handed to one salesperson in one
   assert.deepEqual(leadBlocks(moves), [{ toId: "anas", byUserId: "tl", at: at(40), leads: 2 }, { toId: "anas", byUserId: "ops", at: at(0), leads: 3 }]);
   assert.equal(new Set(leadBlocks(moves).map((b) => b.toId)).size, 1); // the line counts salespeople, not blocks
   assert.deepEqual(leadBlocks([]), []);
+});
+
+test("client 2/12 · «Rent X · Sale Y»: Resale, Primary and Income are Sale", () => {
+  assert.deepEqual(rentSale([{ type: "Rent", count: 4 }, { type: "Resale", count: 2 }, { type: "Primary", count: 1 }, { type: "Income", count: 3 }]), { total: 10, rent: 4, sale: 6 });
+  assert.deepEqual(rentSale([{ type: "Rent", count: 1 }, { type: "", count: 2 }]), { total: 3, rent: 1, sale: 0 }); // a lead with no type yet: the total only
+  assert.deepEqual(rentSale([]), { total: 0, rent: 0, sale: 0 });
+});
+
+test("client 2/12 · the Inventory card: new units by area group, Rent and Sale apart", () => {
+  assert.equal(areaGroupOf(" التجمع الخامس "), "newCairo");
+  assert.equal(areaGroupOf("اكتوبر"), "zayed"); // typed without the hamza
+  assert.equal(areaGroupOf("مصر الجديدة"), "heliopolis");
+  assert.equal(areaGroupOf("العاصمة الإدارية"), "other");
+  assert.equal(areaGroupOf(null), "other");
+  const t = unitsByArea([
+    { type: "Rent", area: "القاهرة الجديدة", count: 3 }, { type: "Rent", area: "التجمع الخامس", count: 2 }, { type: "Rent", area: "المعادي", count: 1 },
+    { type: "Resale", area: "الشيخ زايد", count: 4 }, { type: "Primary", area: "العاصمة الإدارية", count: 2 }, { type: "Income", area: "", count: 1 },
+  ]);
+  assert.deepEqual(t.rent, { total: 6, rows: [{ group: "newCairo", count: 5 }, { group: "maadi", count: 1 }, { group: "heliopolis", count: 0 }, { group: "nasrCity", count: 0 }, { group: "zayed", count: 0 }] });
+  assert.deepEqual(t.sale.rows.map((r) => [r.group, r.count]), [["newCairo", 0], ["maadi", 0], ["heliopolis", 0], ["nasrCity", 0], ["zayed", 4], ["other", 3]]);
+  assert.equal(t.sale.total, 7);
 });

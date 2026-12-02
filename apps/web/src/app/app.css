@@ -186,10 +186,28 @@ a.chip { text-decoration: none; }
 .dash-a .card-head { padding-bottom: 4px; }
 .dash-a .card-head h3 { font-size: 14px; }
 .dash-a .card-head h3 .ico { width: 24px; height: 24px; }
-.dash-a .kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.dash-a .kpi { padding: 6px 10px 10px; gap: 0; }
-.dash-a .kpi::after { bottom: 4px; }
-.dash-a .kpi strong { font-size: 20px; }
+/* the top strip (client 2/12): the company's 3 totals, then the period's 10 in even rows of 5 (4 on a tablet, 2 on a
+   phone), sized by the strip's own width so the sidebar doesn't matter; every label on one line */
+.dash-strip { container-type: inline-size; display: grid; gap: 10px; }
+.dash-strip .kpis { gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dash-strip .kpis:first-child { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 899px) { .dash-strip .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 559px) {
+  .dash-strip .kpis, .dash-strip .kpis:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-strip .kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+.dash-strip .kpi { min-width: 0; min-height: 0; padding: 10px 12px; gap: 2px; }
+.dash-strip .kpi .k-top { min-width: 0; gap: 6px; }
+.dash-strip .kpi .k-top > span:first-child, .dash-strip .kpi small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-strip .kpi .k-val { margin-top: auto; gap: 6px; flex-wrap: nowrap; }
+.dash-strip .kpi strong { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dash-strip .kpi .delta { flex: none; font-size: 11px; }
+.dash-strip .kpi small { display: block; font-size: 11.5px; line-height: 1.45; }
+/* «Inventory» (client 2/12): Rent's and Sale's tables side by side, stacked when the card is narrow */
+.dash-a .inv-ts { display: grid; gap: 8px 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.dash-a .inv-t { display: grid; align-content: start; }
+.dash-a .inv-t .acct.total { font-weight: 600; border-top: 1px solid var(--line); }
+.dash-a .inv-t .acct b { text-align: end; min-width: 3ch; }
 .dash-a .kpi svg.spark { display: none; }
 .dash-a .kpi .ico { width: 22px; height: 22px; }
 /* the bento (design-lab «modern»): 12 columns on a laptop, 2 on a tablet, 1 on a phone */
@@ -232,6 +250,7 @@ a.meter-a:hover { background: var(--surface-2); }
 .dash-a .hb:nth-child(2) .bar i { opacity: .85; } .dash-a .hb:nth-child(3) .bar i { opacity: .72; } .dash-a .hb:nth-child(4) .bar i { opacity: .6; } .dash-a .hb:nth-child(5) .bar i { opacity: .5; }
 .dash-a .hb:last-child .bar i { background: var(--btn); opacity: 1; }
 .dash-a .hb:hover .hb-l { color: var(--ink); }
+.dash-a .hb-l { white-space: nowrap; } /* «Not Interested» (client 2/12) on one line */
 .dash-a .hb-v { font: 500 14px var(--f-display, inherit); text-align: end; }
 .dash-a .hb .conv { white-space: nowrap; font-size: 11px; }
 .dash-a .acct { padding: 2px 0; font-size: 13px; }
@@ -246,7 +265,13 @@ a.meter-a:hover { background: var(--surface-2); }
 .dash-a .paced { display: grid; gap: 4px; padding: 2px 0 6px; }
 .dash-a .paced .bar { position: relative; overflow: visible; height: 10px; }
 .dash-a .tbl-wrap { box-shadow: none; max-height: 176px; overflow-y: auto; }
-.dash-teams th, .dash-teams td { padding: 3px 10px; font-size: 13px; }
+/* client 2/12: 10 columns, all in view on a laptop (a phone scrolls inside the card) */
+.dash-teams { width: 100%; }
+.dash-teams th, .dash-teams td { padding: 3px 4px; font-size: 12.5px; }
+.dash-teams th { font-size: 11px; white-space: nowrap; }
+.dash-teams th:nth-child(n+2), .dash-teams td:nth-child(n+2) { text-align: center; }
+.dash-teams td:first-child { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.dash-teams .chip { padding-inline: 6px; }
 .dash-teams td { min-width: 0; }
 .dash-teams tr.click { cursor: pointer; }
 .dash-teams tr.click:hover td { background: var(--surface-2); }

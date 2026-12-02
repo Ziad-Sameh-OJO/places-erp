@@ -1,11 +1,11 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type {
-  AhmedDashboard, AhmedPerson, AhmedQuery, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
+  AhmedDashboard, AhmedPerson, AhmedQuery, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
 } from "@places/contracts";
 import {
   CHARITY_ACCOUNT, CLIENTS_PARENT, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
-  conversionRate, dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, isCampaignLive, lateWithoutExcuse, leadBlocks, localDate, monthBounds,
-  opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, targetPace, targetProgress,
+  dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, localDate, monthBounds,
+  opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, targetProgress, unitsByArea,
   teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
 } from "@places/domain";
 import { LeadsService } from "../leads/leads.service";
@@ -80,7 +80,11 @@ export class DashboardService {
     const leads = leadScope(me) as never, can = (m: Parameters<typeof me.grants.can>[0]) => me.grants.can(m, "view");
     const pair = async <T>(f: (w: Window) => Promise<T>) => { const [a, b] = await Promise.all([f(cur), f(prev)]); return { now: a, before: b }; };
     const seesMoney = can("finance") && !me.fields.hidden("finance").has("amount");
-    const [visits, doneDeals, newLeads, units, collected, [byStage, byType], nearClose, quarterFig, yearFig, tqFig, nowFig, byPerson, dealsBy, settings, closed] = await Promise.all([
+    const split = (p: { now: { type: string; count: number }[]; before: { type: string; count: number }[] }) => {
+      const s = rentSale(p.now);
+      return { now: s.total, before: rentSale(p.before).total, rent: s.rent, sale: s.sale };
+    };
+    const [visits, deals, newLeads, unitRows, collected, [byStage, byType], nearClose, quarterFig, yearFig, tqFig, nowFig, byPerson, dealsBy, settings, closed, totals] = await Promise.all([
       pair((w) => this.repo.visits({ leads }, w.from, w.to)), pair((w) => this.repo.dealsClosed(w.from, w.to)),
       pair((w) => this.repo.leadsSince(leads, w.from, w.to).then(([n]) => n)), pair((w) => this.repo.unitsAdded(w.from, w.to)),
       seesMoney ? pair((w) => this.repo.collected(w.from, w.to)) : null,
@@ -90,13 +94,23 @@ export class DashboardService {
       nowQ === quarter ? null : this.targets.rangeFigures(me, nqb.from, nqb.to, quarterMonths(nowQ)),
       this.repo.visitsByPerson(cur.from, cur.to), this.repo.dealsByPerson(cur.from, cur.to), this.settings.all(),
       can("inventory") ? this.repo.unitsClosed(cur.from, cur.to) : null,
+      // client 2/12: the company's totals now, whatever the period, and the period's expenses against the previous one's
+      Promise.all([
+        this.repo.leadsByType(leads), this.repo.dealsClosed(), can("clients") ? this.repo.activeClients() : null,
+        seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
+      ]),
     ]);
-    const [money, finance, collections, marketing, attention] = await Promise.all([
+    const [leadsEver, dealsEver, activeClients, expenses] = totals;
+    const doneDeals = split(deals), units = split(unitRows);
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
       can("marketing") ? this.marketing(leads, cur, from, to, today) : null,
       this.attention(me, leads, settings.dashboardStaleNearClose, { cur, from, to, today, now }),
+      this.repo.teamActivity(quarterFig.map((f) => f.employeeId), quarterFig.map((f) => f.userId), { from: cur.from, to: cur.to, fromDay: from, toDay: to }),
+      // client 2/12 «% KPIs»: the KPI cards of the teams' quarter (a quarter with no cards yet, or no KPI access: none)
+      can("kpis") ? this.kpis.board(me, "all", quarter).catch(() => null) : null,
     ]);
 
     const hide = me.fields.hidden("reports");
@@ -108,22 +122,31 @@ export class DashboardService {
     const member = (f: Figure): AhmedPerson => ({
       employeeId: f.employeeId, userId: f.userId, name: f.name, achieved: hide.has("achieved") ? "" : toDecimal(f.achieved),
       percent: hide.has("percent") ? null : targetProgress(f.achieved, f.goal) ?? 0, // no target = 0% on this table, not «—»
+      kpi: kpiBoard?.cards.find((c) => c.employeeId === f.employeeId)?.score ?? null,
       visits: seen(f.userId, "visit"), meetings: seen(f.userId, "meeting"), deals: dealsBy.find((x) => x.employeeId === f.employeeId)?._count._all ?? 0,
+      // client 2/12: the units he brought, his Farming & Approach done, his tickets still open, his calls, his late days without an Excuse
+      inventory: unitsBy.find((x) => x.agentId === f.employeeId)?._count._all ?? 0,
+      farming: farmingBy.find((x) => x.employeeId === f.employeeId)?._count._all ?? 0,
+      requests: ticketsBy.find((x) => x.fromUserId === f.userId)?._count._all ?? 0,
+      calls: callsBy.find((x) => x.byUserId === f.userId)?._count._all ?? 0,
+      late: can("hr") ? lateRows.filter((x) => x.employeeId === f.employeeId && lateWithoutExcuse(x)).length : null,
     });
-    const sum = (xs: AhmedPerson[], k: "visits" | "meetings" | "deals") => xs.reduce((n, x) => n + x[k], 0);
+    const sum = (xs: AhmedPerson[], k: Exclude<TeamCount, "late">) => xs.reduce((n, x) => n + x[k], 0);
     // the teams' percent is of the money target (the deals' commission against the months' targets), not the KPIs
     const teams = [...new Set(quarterFig.flatMap((f) => (f.tlId ? [f.tlId] : [])))].map((tlId) => {
       const rows = quarterFig.filter((f) => f.tlId === tlId), members = rows.map(member).sort(byPercent);
       return {
-        tlId, tl: rows[0]!.tl ?? "", team: rows[0]!.team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0,
-        visits: sum(members, "visits"), meetings: sum(members, "meetings"), deals: sum(members, "deals"), members,
+        tlId, tl: rows[0]!.tl ?? "", team: rows[0]!.team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0, kpi: teamKpi(members.map((m) => m.kpi)),
+        visits: sum(members, "visits"), meetings: sum(members, "meetings"), deals: sum(members, "deals"), inventory: sum(members, "inventory"),
+        farming: sum(members, "farming"), requests: sum(members, "requests"), calls: sum(members, "calls"),
+        late: can("hr") ? members.reduce((n, x) => n + (x.late ?? 0), 0) : null, members,
       };
     }).sort(byPercent);
     const funnel = (side: "rent" | "sale"): Funnel => {
       const counts = FUNNEL_STAGES.map((stage) => byStage.filter((x) => funnelOf(x.type) === side && x.stage === toDb(stage)).reduce((n, x) => n + x._count._all, 0));
       return {
         total: byType.filter((x) => funnelOf(x.type) === side).reduce((n, x) => n + x._count._all, 0),
-        steps: FUNNEL_STAGES.map((stage, i) => ({ stage, count: counts[i]!, next: i < counts.length - 1 ? conversionRate(counts[i]!, counts[i + 1]!) : null })),
+        steps: funnelSteps(counts),
       };
     };
     const ranked = rankByAchieved((nowFig ?? quarterFig).map((f) => ({ f, achieved: f.achieved, percent: targetProgress(f.achieved, f.goal) })));
@@ -132,7 +155,8 @@ export class DashboardService {
       period: q.period, from, to, quarter, targetQuarter: tq, year,
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
-        doneDeals, leads: newLeads, units, collected, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
+        doneDeals, leads: newLeads, units, collected, expenses, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
+        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), activeClients },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
       funnels: { rent: funnel("rent"), sale: funnel("sale") },
@@ -151,7 +175,7 @@ export class DashboardService {
       money: money && { ...money, receivables: finance?.receivables ?? null },
       balances: finance?.balances ?? null,
       advances: finance?.advances ?? null,
-      inventory: closed && { added: units.now, rented: closedOf(true), sold: closedOf(false) },
+      inventory: closed && { added: units.now, rented: closedOf(true), sold: closedOf(false), byArea: unitsByArea(unitRows.now) },
       marketing,
     };
   }

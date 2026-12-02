@@ -16,10 +16,61 @@ export type DashPeriod = (typeof DASH_PERIODS)[number];
 /** Which month ("2026-11"), quarter ("2026-Q4"), year ("2026") or days; none = the current one. */
 export interface DashPick { month?: string; quarter?: string; year?: string; from?: string; to?: string }
 
-/** The funnel's stages in order (Not Interested, No Answer, Hold and Cancellation are off the road to a deal). */
-export const FUNNEL_STAGES = ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"] as const satisfies readonly LeadStage[];
+/** The funnel's rows in order (client 2/12: No Answer and Not Interested shown after Fresh; Hold and Cancellation aren't). */
+export const FUNNEL_STAGES = ["Fresh", "No Answer", "Not Interested", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"] as const satisfies readonly LeadStage[];
+/** Shown, but off the road to a deal: no «% للي بعدها» on them, and Fresh's is into Interested. */
+const OFF_ROAD = new Set<string>(["No Answer", "Not Interested"]);
+
+/** The funnel's rows from the counts in FUNNEL_STAGES order: each road stage's share in the next road stage. */
+export function funnelSteps(counts: readonly number[]): { stage: (typeof FUNNEL_STAGES)[number]; count: number; next: number | null }[] {
+  const road = FUNNEL_STAGES.flatMap((s, i) => (OFF_ROAD.has(s) ? [] : [i]));
+  return FUNNEL_STAGES.map((stage, i) => {
+    const after = road[road.indexOf(i) + 1];
+    return { stage, count: counts[i] ?? 0, next: OFF_ROAD.has(stage) || after == null ? null : conversionRate(counts[i] ?? 0, counts[after] ?? 0) };
+  });
+}
 /** client 29/11: the funnels are Rent's and Sale's; «Sale» is every type that is sold (Resale, Primary, Income). */
 export const funnelOf = (leadType: string): "rent" | "sale" => (leadType === "Rent" ? "rent" : "sale");
+const SALE_TYPES = new Set(["Resale", "Primary", "Income"]);
+/**
+ * client 2/12 «Rent X · Sale Y» under the strip's counts: by type, Sale = Resale + Primary + Income (the funnels'
+ * grouping). A lead with no type yet is in the total only, so rent + sale can be less than it.
+ */
+export function rentSale(rows: readonly { type: string; count: number }[]): { total: number; rent: number; sale: number } {
+  const of = (keep: (type: string) => boolean) => rows.filter((r) => keep(r.type)).reduce((n, r) => n + r.count, 0);
+  return { total: of(() => true), rent: of((t) => t === "Rent"), sale: of((t) => SALE_TYPES.has(t)) };
+}
+
+/**
+ * client 2/12 «Inventory» card: the new units by area group, in the client's order («نيو كايرو، المعادي، شيراتون أو مصر
+ * الجديدة، مدينة نصر، زايد أكتوبر»), matched on the unit's area as typed (trimmed; أ / إ / آ and ى read alike). Any other
+ * area, or none, is «مناطق تانية».
+ */
+export const UNIT_AREA_GROUPS = {
+  newCairo: ["القاهرة الجديدة", "التجمع الخامس"], // ar-only: area names as typed on the units, matched, never shown
+  maadi: ["المعادي"], // ar-only: matched
+  heliopolis: ["شيراتون", "مصر الجديدة"], // ar-only: matched
+  nasrCity: ["مدينة نصر"], // ar-only: matched
+  zayed: ["الشيخ زايد", "أكتوبر", "6 أكتوبر"], // ar-only: matched
+} as const;
+export type AreaGroup = keyof typeof UNIT_AREA_GROUPS | "other";
+const plain = (s: string) => s.trim().replace(/\s+/g, " ").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي");
+const GROUP_OF = new Map(Object.entries(UNIT_AREA_GROUPS).flatMap(([g, areas]) => areas.map((a) => [plain(a), g as AreaGroup] as const)));
+export const areaGroupOf = (area: string | null | undefined): AreaGroup => GROUP_OF.get(plain(area ?? "")) ?? "other";
+
+/**
+ * The card's two tables, Rent and Sale (a unit counts on its own type, not its second sheet's): each group's new units
+ * in order, «مناطق تانية» only when there are some, and the total.
+ */
+export function unitsByArea(rows: readonly { type: string; area: string | null; count: number }[]) {
+  const table = (side: "rent" | "sale") => {
+    const mine = rows.filter((r) => funnelOf(r.type) === side);
+    const of = (g: AreaGroup) => mine.filter((r) => areaGroupOf(r.area) === g).reduce((n, r) => n + r.count, 0);
+    const groups = ([...Object.keys(UNIT_AREA_GROUPS), "other"] as AreaGroup[]).map((group) => ({ group, count: of(group) }));
+    return { rows: groups.filter((g) => g.group !== "other" || g.count > 0), total: mine.reduce((n, r) => n + r.count, 0) };
+  };
+  return { rent: table("rent"), sale: table("sale") };
+}
 
 /** «Near to Close» this many days without any action is «محتاج انتباهك» (setting dashboardStaleNearClose; client 29/11: 7, was 14). */
 export const DEFAULT_STALE_NEAR_CLOSE_DAYS = 7;
@@ -35,8 +86,11 @@ export const DUE_SOON_DAYS = 7;
 /** The last Cairo day of «مستحق خلال 7 أيام» from today (today + 7, included). */
 export const dueSoonEnd = (today: string): string => addDays(today, DUE_SOON_DAYS);
 
-/** client 29/11 «رصيد عهدة نانسي / مختار»: the custody of the Office Manager's and Procurement's people, by their role. */
-export const DASHBOARD_CUSTODY_ROLES = ["officemgr", "procurement"] as const;
+/**
+ * client 29/11 «رصيد عهدة نانسي / مختار» (+ 2/12 «عهدة أحمد أشرف»): the custody of the Office Manager's, Procurement's
+ * and the accountant's people, by their role, in this order.
+ */
+export const DASHBOARD_CUSTODY_ROLES = ["officemgr", "procurement", "accountant"] as const;
 
 export interface Window { from: Date; to: Date }
 
@@ -117,6 +171,12 @@ export function targetPace(t: { goal: Piasters; achieved: Piasters; from: string
 
 /** The share of one stage's count the next one has (Interested 40 → Visit 10 = 25%), one decimal; null with nothing to divide. */
 export const conversionRate = (from: number, to: number): number | null => (from > 0 ? Math.round((to / from) * 1000) / 10 : null);
+
+/** client 2/12 «% KPIs» of a team: its people's KPI card scores averaged (one decimal); someone with no card is left out, nobody = null. */
+export function teamKpi(scores: readonly (number | null)[]): number | null {
+  const s = scores.filter((x): x is number => x != null);
+  return s.length ? Math.round((s.reduce((n, x) => n + x, 0) / s.length) * 10) / 10 : null;
+}
 
 /** A team's colour by its quarter percent: green from 100%, amber 70–99%, red under 70% (no target = red). */
 export const teamTone = (percent: number | null): "ok" | "warn" | "bad" => (percent == null ? "bad" : percent >= 100 ? "ok" : percent >= 70 ? "warn" : "bad");

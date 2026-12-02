@@ -65,7 +65,15 @@
       "now": "Right now",
       "today": "Today",
       "received": "Money collected today",
-      "paid": "Expenses today"
+      "paid": "Expenses today",
+      "expenses": "Expenses",
+      "split": "Rent {rent} · Sale {sale}",
+      "allLeads": "All leads in the company",
+      "allDeals": "All deals in the company",
+      "activeClients": "Active clients",
+      "tillToday": "Up to today",
+      "company": "Company totals up to today",
+      "period": "This period's numbers"
     },
     "funnel": {
       "rent": "Lead stages · Rent",
@@ -90,7 +98,30 @@
       "title": "Teams",
       "team": "Team",
       "percent": "% of the quarter's money target",
-      "none": "No teams"
+      "none": "No teams",
+      "kpi": "% KPIs",
+      "kpiHint": "The quarter's KPI %: each person's card score; a team's is its people's average",
+      "short": {
+        "percent": "% target",
+        "deals": "Deals",
+        "visits": "Showings",
+        "meetings": "Meetings",
+        "inventory": "Inventory",
+        "farming": "Farming",
+        "requests": "Requests",
+        "calls": "Calls",
+        "late": "Late"
+      },
+      "hint": {
+        "deals": "Done Deals in the period",
+        "visits": "Showings in the period",
+        "meetings": "Meetings in the period",
+        "inventory": "Units brought into the inventory in the period",
+        "farming": "Farming & Approach done in the period",
+        "requests": "Tickets opened and still open (now)",
+        "calls": "Calls logged in the period",
+        "late": "Late days without an Excuse in the period"
+      }
     },
     "ranking": {
       "title": "Sales ranking",
@@ -132,9 +163,6 @@
     },
     "money": {
       "title": "Money",
-      "collected": "Collected in the period",
-      "expected": "Expected {amount}",
-      "expectedUsd": "and dollar contracts {amount} (not in the pounds)",
       "receivables": "Receivables (clients account)",
       "nextWeek": "Installments due in the next 7 days ({count})",
       "now": "Balances now",
@@ -146,9 +174,19 @@
     },
     "inventory": {
       "title": "Inventory",
-      "added": "New units",
+      "added": "New units, total",
       "rented": "Rented",
-      "sold": "Sold"
+      "sold": "Sold",
+      "rent": "Rent",
+      "sale": "Sale",
+      "groups": {
+        "newCairo": "New Cairo",
+        "maadi": "Maadi",
+        "heliopolis": "Sheraton / Heliopolis",
+        "nasrCity": "Nasr City",
+        "zayed": "Zayed / October",
+        "other": "Other areas"
+      }
     },
     "marketing": {
       "title": "Marketing",
