@@ -8,6 +8,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
+import { localDate } from "@places/domain";
 import { hash } from "@node-rs/argon2";
 import { PW, call, session } from "./helpers.ts";
 import { balance, cents, cleanFinance, fresh } from "./finance-helpers.ts";
@@ -73,7 +74,7 @@ const dueOf = async (k: Key) => {
   return acc ? balance(ashraf, acc.id) : 0;
 };
 const dues = async () => ({ a: await dueOf("a"), b: await dueOf("b"), seller: await dueOf("seller") });
-const lines = (t: { signatures: { id: string; side: string }[] }) => t.signatures.map((s) => `${s.side}:${s.id}`).sort();
+const owners = (tcrs: Array<{ employee: { id: string } }>) => tcrs.map((t) => t.employee.id).sort();
 
 test("Done Deal: Buyer A closes 100,000 with Buyer B; the unit's agent is the Seller, waiting for Manar", async () => {
   const r = await call("/deals", { method: "POST", cookie: people.a.cookie, body: { leadId, unitId, space: 250, type: "Rent", commissionOwner: "60000", commissionClient: "40000", withMe: [people.b.id] } });
@@ -95,16 +96,18 @@ test("Office Manager approval: Buyer A and the accountant can't; Nancy can", asy
   assert.equal(r.body.status, "Approved");
 });
 
-test("partial collection (40,000): Partially Collected, a TCR with a line per Buyer, nothing due yet", async () => {
+test("partial collection (40,000, 60,000 more expected): Partially Collected, a TCR per Buyer, nothing due yet", async () => {
   assert.equal((await call(`/deals/${dealId}/collections`, { method: "POST", cookie: people.a.cookie, body: { side: "client", toId: bankId, amount: "40000", revenueId } })).status, 403);
-  const r = await collect({ side: "client", toId: bankId, amount: "40000", revenueId });
+  const r = await collect({ side: "client", toId: bankId, amount: "40000", revenueId, more: true, rest: "60000", restDueOn: localDate(new Date()) });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.status, "Partially Collected");
   assert.equal(r.body.remaining, "60000.00");
-  const d = await deal();
+  const d = await deal(); // Buyer A: his own TCR only (client 2/12)
   assert.equal(d.tcrs.length, 1);
   assert.equal(d.tcrs[0].amount, "40000.00");
-  assert.deepEqual(lines(d.tcrs[0]), [`buyer:${people.a.id}`, `buyer:${people.b.id}`].sort()); // the Seller isn't approved yet
+  assert.equal(d.tcrs[0].share, "10000.00"); // the Buyer half 20,000 ÷ 2
+  assert.deepEqual(owners(d.tcrs), [people.a.id]);
+  assert.deepEqual(owners((await call(`/deals/${dealId}`, { cookie: ashraf })).body.tcrs), [people.a.id, people.b.id].sort()); // the Seller isn't approved yet
   assert.deepEqual(await dues(), { a: 0, b: 0, seller: 0 });
 });
 
@@ -114,19 +117,24 @@ test("Manar approves the Seller (Nancy can't); still nothing due before full col
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.sellers[0].approved, true);
   assert.deepEqual(await dues(), { a: 0, b: 0, seller: 0 });
+  // client 2/12: the deal card shows the Seller next to the Buyers once Manar set him — for Buyer A too
+  const card = (await call(`/deals?q=${encodeURIComponent(C)}`, { cookie: people.a.cookie })).body.items.find((x: { id: string }) => x.id === dealId);
+  assert.deepEqual(card.sellers.map((s: { id: string; name: string }) => [s.id, s.name]), [[people.seller.id, `${C} seller`]]);
+  assert.equal(card.buyers.length, 2);
 });
 
-test("full collection (60,000): Fully Collected; the second TCR has all three lines; 21103 = 30% of 25,000 / 25,000 / 50,000", async () => {
-  const r = await collect({ side: "owner", toId: bankId, amount: "60000" });
+test("full collection (60,000): Fully Collected; a TCR each for the three of them; 21103 = 30% of 25,000 / 25,000 / 50,000", async () => {
+  const r = await collect({ side: "owner", toId: bankId, amount: "60000", revenueId });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.status, "Fully Collected");
   assert.equal(r.body.remaining, "0.00");
+  assert.equal(r.body.tcrs.length, 3); // both Buyers and the Seller, now approved
   const d = await deal();
-  assert.equal(d.tcrs.length, 2);
+  assert.equal(d.tcrs.length, 2); // Buyer A's two
   assert.equal(d.tcrs[1].amount, "60000.00");
-  assert.deepEqual(lines(d.tcrs[1]), [`buyer:${people.a.id}`, `buyer:${people.b.id}`, `seller:${people.seller.id}`].sort());
+  assert.equal(d.tcrs[1].share, "15000.00"); // the Buyer half 30,000 ÷ 2
   assert.deepEqual(await dues(), { a: cents("7500"), b: cents("7500"), seller: cents("15000") });
-  assert.equal((await collect({ side: "owner", toId: bankId, amount: "1" })).status, 400); // nothing left
+  assert.equal((await collect({ side: "owner", toId: bankId, amount: "1", revenueId })).status, 400); // nothing left
 });
 
 test("cancel: Buyer A can't; Nancy cancels with a reason and every 21103 balance returns to 0", async () => {

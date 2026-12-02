@@ -9,7 +9,7 @@ const SHEET_ROW = {
     select: { side: true, approved: true, employeeId: true, employee: { select: { id: true, name: true, commissionPct: true, teamLeader: { select: { name: true } } } } },
     orderBy: { employee: { name: "asc" } },
   },
-  payments: { select: { side: true, amount: true, receivedAt: true }, orderBy: { receivedAt: "asc" } },
+  payments: { select: { side: true, amount: true, receivedAt: true, net: true, closes: true, rest: true, restDueOn: true }, orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }] },
 } satisfies Prisma.DealSelect;
 export type DealSheetRecord = Prisma.DealGetPayload<{ select: typeof SHEET_ROW }>;
 

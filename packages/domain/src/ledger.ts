@@ -208,7 +208,7 @@ export function usdMoveLines(direction: UsdMove["direction"], safeId: string, co
 
 /* ---- the income statement (M-07 9.7): the stages Dr. Ali reads, from the chart ---- */
 /** Direct costs = the commissions (demo «@» lines under 53): taken off revenue first, for «ربح الصفقات». */
-export const DIRECT_COSTS = ["5302", "5303", "5304", "5305"] as const;
+export const DIRECT_COSTS = ["5302", "5303", "5304", "5305", "5318"] as const; // 5318 «عمولة Office Manager» (client 2/12)
 export interface StatementLine { code: string; name: string; value: Piasters }
 export interface IncomeStatement {
   revenue: Piasters; direct: Piasters; gross: Piasters; selling: Piasters; contribution: Piasters; admin: Piasters; other: Piasters; net: Piasters;
