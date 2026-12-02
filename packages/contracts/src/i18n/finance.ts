@@ -90,6 +90,8 @@ export default [
   ["الرصيد في {name} ({amount}) مش كفاية", "The balance in {name} ({amount}) isn't enough"],
   ["حسابات المرتبات (5202 / 5301) مش موجودة في الشجرة", "The salary accounts (5202 / 5301) aren't in the chart"],
   ["مرتبات {month} · {n} موظف", "{month} salaries · {n} employees"],
+  ["مرتبات الشهر ده اتصرفت · مفيش تعديل", "This month's salaries are paid · no more edits"],
+  ["اكتب المبلغ بالأرقام", "Write the amount in numbers"],
   ["{n} موظف", "{n} employees"],
   ["اتصرف مرتب {month}: {net} (اتخصم {advance} سلفة · باقي عليك {left})", "{month} salary paid: {net} ({advance} advance deducted · {left} still owed)"],
   ["اتصرف مرتب {month}: {net}", "{month} salary paid: {net}"],
