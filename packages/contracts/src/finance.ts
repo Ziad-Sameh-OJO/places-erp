@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PAYROLL_FIELDS, type PayrollField } from "@places/domain";
 import { PeriodQuery } from "./period.ts";
 import { CalendarDay, Id, Money, Page } from "./common.ts";
 
@@ -196,14 +197,36 @@ export interface IncomeView {
 }
 
 /* ---- 9.14 · payroll ---- */
-export interface PayrollRowView { userId: string; name: string; line: "admin" | "sales"; salary: string; attendance: string; advanceLeft: string; advance: string; insurance: string; net: string; advanceAccountId: string | null }
+/** Client 2/12: a figure the accountant changed before paying — HR's value, who changed it, why. */
+export interface PayrollEditView { original: string; by: string; at: string; reason: string }
+export interface PayrollRowView {
+  userId: string; name: string; line: "admin" | "sales"; salary: string;
+  /** what comes off before insurance and the advance: deductions + late − kpi − manual */
+  attendance: string;
+  /** client 2/12: «الخصومات» (absences + penalties) · «التأخيرات» (null = a month approved before the split) · the KPI (+ reward) · «تعديل يدوي» (+ pays more) */
+  deductions: string; late: string | null; kpi: string; manual: string;
+  advanceLeft: string; advance: string; insurance: string; net: string; advanceAccountId: string | null;
+  /** «طريقة الدفع» from the employee's file */
+  payMethod: string | null;
+  /** the fields the accountant edited (deductions · late · kpi · insurance · manual) */
+  edits: Partial<Record<PayrollField, PayrollEditView>>;
+}
 export interface PayrollView {
   month: string; label: string; payDay: number; due: boolean;
   /** HR approved this month's deductions (7.9); until then the attendance column is 0 */
   deductionsApproved: boolean;
   run: { id: string; at: string; net: string; gross: string; from: string; move: { id: string; no: string } } | null;
-  rows: PayrollRowView[]; totals: { salary: string; attendance: string; insurance: string; advance: string; net: string; people: number };
+  rows: PayrollRowView[]; totals: { salary: string; attendance: string; deductions: string; late: string; kpi: string; manual: string; insurance: string; advance: string; net: string; people: number };
+  /** «كاش: 120,000 · InstaPay: 80,000»: the net to prepare per pay method ("" = not set) */
+  byMethod: { method: string; net: string }[];
 }
+export const PayrollFieldParam = z.enum(PAYROLL_FIELDS);
+/** The accountant's edit of one figure (client 2/12): «تعديل يدوي» can be − or +, the rest not below zero; a reason always. */
+export const PayrollAdjust = z.object({
+  value: z.string().trim().regex(/^-?\d+(\.\d{1,2})?$/, "اكتب المبلغ بالأرقام"),
+  reason: z.string({ required_error: "اكتب السبب" }).trim().min(2, "اكتب السبب").max(300),
+});
+export type PayrollAdjust = z.infer<typeof PayrollAdjust>;
 export const PayDay = z.object({ day: z.number().int().min(1).max(28) });
 export const AdvancePlan = z.object({ amount: Money });
 export const PayrollRunInput = z.object({ fromId: Id, date: CalendarDay.optional() });

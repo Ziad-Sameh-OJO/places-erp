@@ -118,6 +118,8 @@
     "note": "Late minutes = Check-in − 11:16 (e.g. 11:18 = 2 minutes). Every minute counts without exception, even for those with custom brackets."
   },
   "deductions": {
+    "deductionsCol": "Deductions",
+    "lateCol": "Lateness",
     "approvedOk": "Deductions approved and posted to Finance",
     "payroll": "Payroll budget / month",
     "monthDeductions": "Deductions of {label}",
@@ -136,6 +138,7 @@
     "note": "Deduction = deduction days × (salary ÷ 26), including the penalties HR approved, plus the KPI reward or deduction of the quarter that closed this month. Each employee's own settings only change the deduction brackets; Weekly Delay minutes are counted the same way for everyone."
   },
   "employees": {
+    "payMethod": "Pay method",
     "search": "Name or department",
     "allDepartments": "All departments",
     "schedule": "Schedule",

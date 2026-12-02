@@ -184,6 +184,25 @@ export function payRow(i: PayRowInput): PayRow {
   return { salary: i.salary, attendance: Math.min(i.attendance, i.salary), insurance, advance, net: afterInsurance - advance };
 }
 
+/**
+ * Client 2/12: what the payroll sheet takes off the salary before insurance and the advance, from its columns (HR's
+ * approved figures, or the accountant's edits): «الخصومات» + «التأخيرات» − the KPI reward − «تعديل يدوي» (+ pays more).
+ * So net = salary − deductions − late − insurance − advance + kpi + manual (payRow, never below zero).
+ */
+export const sheetDeduction = (i: { deductions: Piasters; late: Piasters; kpi: Piasters; manual: Piasters }): Piasters => i.deductions + i.late - i.kpi - i.manual;
+
+/** The fields of a person's payroll line the accountant may edit before paying (client 2/12); the advance has its own plan. */
+export const PAYROLL_FIELDS = ["deductions", "late", "kpi", "insurance", "manual"] as const;
+export type PayrollField = (typeof PAYROLL_FIELDS)[number];
+
+/** «كاش: 120,000 · InstaPay: 80,000» (client 2/12): the net per pay method, in the list's order, the unset ones last (key ""). */
+export function totalsByMethod(rows: readonly { payMethod: string | null; net: Piasters }[], order: readonly string[]): { method: string; net: Piasters }[] {
+  const sums = new Map<string, Piasters>();
+  for (const r of rows) sums.set(r.payMethod ?? "", (sums.get(r.payMethod ?? "") ?? 0) + r.net);
+  const rank = (m: string) => (m === "" ? Infinity : order.indexOf(m) === -1 ? order.length : order.indexOf(m));
+  return [...sums].map(([method, net]) => ({ method, net })).sort((a, b) => rank(a.method) - rank(b.method));
+}
+
 /** The month's insurance deduction (HR, 15 Nov): an insured person's monthly amount, from the month it starts. */
 export const insuranceDue = (i: { insured: boolean; since: string | null; monthly: Piasters } | undefined, month: string): Piasters =>
   i?.insured && (!i.since || i.since.slice(0, 7) <= month) ? i.monthly : 0;

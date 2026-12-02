@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { type Prisma, type PrismaClient, clockOn, dayVisits } from "@places/db";
 import type { AttendanceDayView, AttendanceEntry, DecideDay, AttendanceExport, AttendanceHistoryView, AttendanceRange, AttendanceRowView, DeductionRowView, DeductionsView, FingerprintDone, FingerprintRow, WeeklyDelayView, IdealView, IdealKpiView } from "@places/contracts";
-import { attendanceDay, dayStart, payrollMonth, penaltyMonth, type DayVisit, deductionAmount, fingerprintDay, OUTSIDE_REQUESTS, pickDayVisit, visitDay, formatEGP, minutesAfterStart, fromDecimal, isWorkingDay, localDate, monthDeduction, monthOf, normName, normTime, toDecimal, type DeductionRules, type DeductionTiers, MIN_KPI_FOR_IDEAL, idealEmployee, rankByKpi, rulesFor, type MemberMonth, WORK_START } from "@places/domain";
+import { attendanceDay, dayStart, deductionParts, payrollMonth, penaltyMonth, type DayVisit, deductionAmount, fingerprintDay, OUTSIDE_REQUESTS, pickDayVisit, visitDay, formatEGP, minutesAfterStart, fromDecimal, isWorkingDay, localDate, monthOf, normName, normTime, toDecimal, type DeductionRules, type DeductionTiers, MIN_KPI_FOR_IDEAL, idealEmployee, rankByKpi, rulesFor, type MemberMonth, WORK_START } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { BusinessTimeService } from "../../core/business-time/business-time.service";
@@ -20,7 +20,8 @@ type Emp = Prisma.EmployeeGetPayload<{ select: typeof EMP }>;
 const asDay = (s: string) => new Date(`${s}T00:00:00Z`);
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 /** One approved line (7.9): what HR saw and approved, so payroll keeps reading it even if a day is corrected afterwards. */
-type DeductionLine = Omit<DeductionRowView, "net" | "kpi"> & { userId: string; kpi?: string }; // kpi: lines approved before 11.6 have none
+// kpi: lines approved before 11.6 have none; deductions · late (client 2/12): none on lines approved before the split
+type DeductionLine = Omit<DeductionRowView, "net" | "kpi" | "deductions" | "late"> & { userId: string; kpi?: string; deductions?: string; late?: string };
 /** HR's decision on someone who didn't punch (HR, 15 Nov) is the only day written with this source. */
 const DECIDED = "system";
 const DECISION = { CHECKIN: "present", ABSENT: "absent", DAY_OFF: "off" } as const;
@@ -213,7 +214,7 @@ export class AttendanceService {
     const within = { gte: asDay(`${month}-01`), lt: new Date(Date.UTC(y, m, 1)) };
     const [emps, days, pens, approvals, kpis] = await Promise.all([
       tx.employee.findMany({ where: { user: { status: "ACTIVE" }, salary: { gt: 0 } }, select: { id: true, userId: true, name: true, salary: true }, orderBy: { name: "asc" } }),
-      tx.attendanceDay.groupBy({ by: ["employeeId"], where: { day: within }, _sum: { deduction: true, lateMinutes: true } }),
+      tx.attendanceDay.groupBy({ by: ["employeeId", "kind"], where: { day: within }, _sum: { deduction: true, lateMinutes: true } }),
       // this month's penalties, and earlier ones approved after their month was (penaltyMonth): those were decided after the last month's approval, so not before its start
       tx.penalty.findMany({ where: { status: "approved", day: { lt: within.lt }, OR: [{ day: { gte: within.gte } }, { decidedAt: { gte: new Date(Date.UTC(y, m - 2, 1)) } }] }, select: { employeeId: true, day: true, decidedAt: true, deductionDays: true } }),
       tx.deductionApproval.findMany({ select: { month: true, at: true } }),
@@ -223,10 +224,13 @@ export class AttendanceService {
     const penaltyDaysOf = new Map<string, number>();
     for (const p of pens) if (penaltyMonth(isoDay(p.day), p.decidedAt, approvedAt) === month) penaltyDaysOf.set(p.employeeId, (penaltyDaysOf.get(p.employeeId) ?? 0) + Number(p.deductionDays));
     return emps.map((e) => {
-      const a = days.find((x) => x.employeeId === e.id)?._sum;
-      const salary = fromDecimal(e.salary.toFixed(2)), attendanceDays = Number(a?.deduction ?? 0), penaltyDays = penaltyDaysOf.get(e.id) ?? 0, kpi = kpis.get(e.id) ?? 0;
-      return { employeeId: e.id, userId: e.userId, name: e.name, salary: toDecimal(salary), attendanceDays, penaltyDays, lateMinutes: a?.lateMinutes ?? 0, kpi: toDecimal(kpi),
-        amount: toDecimal(monthDeduction({ salary, attendanceDays, penaltyDays, kpi }).amount) };
+      const mine = days.filter((x) => x.employeeId === e.id), sum = (f: (x: (typeof mine)[number]) => number) => mine.reduce((s, x) => s + f(x), 0);
+      // client 2/12: «التأخيرات» = the days a late check-in or an Excuse cost; absences and a forgotten fingerprint are «الخصومات»
+      const attendanceDays = sum((x) => Number(x._sum.deduction ?? 0)), lateDays = sum((x) => (x.kind === "CHECKIN" || x.kind === "EXCUSE" ? Number(x._sum.deduction ?? 0) : 0));
+      const salary = fromDecimal(e.salary.toFixed(2)), penaltyDays = penaltyDaysOf.get(e.id) ?? 0, kpi = kpis.get(e.id) ?? 0;
+      const parts = deductionParts({ salary, attendanceDays, lateDays, penaltyDays, kpi });
+      return { employeeId: e.id, userId: e.userId, name: e.name, salary: toDecimal(salary), attendanceDays, penaltyDays, lateMinutes: sum((x) => x._sum.lateMinutes ?? 0), kpi: toDecimal(kpi),
+        amount: toDecimal(parts.amount), deductions: toDecimal(parts.deductions), late: toDecimal(parts.late) };
     });
   }
 
@@ -237,6 +241,7 @@ export class AttendanceService {
     const lines = (ok ? (ok.lines as DeductionLine[]) : await this.liveDeductions(month)).filter((l) => ids.has(l.employeeId));
     const by = ok ? await this.db.employee.findUnique({ where: { userId: ok.approvedById }, select: { name: true } }) : null;
     const rows = lines.map((l) => ({ employeeId: l.employeeId, name: l.name, salary: l.salary, attendanceDays: l.attendanceDays, penaltyDays: l.penaltyDays, lateMinutes: l.lateMinutes, kpi: l.kpi ?? "0.00", amount: l.amount,
+      deductions: l.deductions ?? l.amount, late: l.late ?? null,
       net: toDecimal(fromDecimal(l.salary) - fromDecimal(l.amount)) }));
     const hidden = me.fields.hidden("hr"), shown = rows.map((r) => hideDeduction(r, hidden));
     const sum = (k: "salary" | "amount" | "net") => toDecimal(shown.reduce((s, r) => s + fromDecimal(r[k]), 0));
@@ -326,10 +331,17 @@ export class AttendanceService {
     return this.deductions(me, month);
   }
 
-  /** For payroll (9.14): each person's approved deduction this month by account, or null while HR hasn't approved. */
-  async approvedDeductions(month: string, tx: Tx | PrismaClient = this.db): Promise<Map<string, number> | null> {
+  /**
+   * For payroll (9.14): each person's approved deduction this month by account, or null while HR hasn't approved; in its
+   * columns (client 2/12) — a line approved before the split is all «الخصومات», «التأخيرات» null, and its KPI inside.
+   */
+  async approvedDeductions(month: string, tx: Tx | PrismaClient = this.db): Promise<Map<string, { deductions: number; late: number | null; kpi: number }> | null> {
     const ok = await tx.deductionApproval.findUnique({ where: { month } });
-    return ok ? new Map((ok.lines as DeductionLine[]).map((l) => [l.userId, fromDecimal(l.amount)])) : null;
+    return ok ? new Map((ok.lines as DeductionLine[]).map((l): [string, { deductions: number; late: number | null; kpi: number }] => {
+      if (l.late === undefined || l.deductions === undefined) return [l.userId, { deductions: fromDecimal(l.amount), late: null, kpi: 0 }];
+      const deductions = fromDecimal(l.deductions), late = fromDecimal(l.late);
+      return [l.userId, { deductions, late, kpi: deductions + late - fromDecimal(l.amount) }];
+    })) : null;
   }
 
   /** 7.12 · the sheet: known names (and names HR linked before) are written; a day already there is kept; the rest wait for HR. */

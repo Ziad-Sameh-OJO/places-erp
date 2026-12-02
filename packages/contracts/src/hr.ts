@@ -5,6 +5,8 @@ import { CalendarDay, Money } from "./common.ts";
 export interface EmployeeRow {
   id: string; userId: string; name: string; jobTitle: string; department: string; partTime: boolean;
   salary: string; target: string; commissionPct: string; leaveBalance: number; customTiers: boolean;
+  /** «طريقة الدفع» (client 2/12): a value of the payMethods list, null = not set yet */
+  payMethod: string | null;
 }
 export interface EmployeeFile extends EmployeeRow {
   email: string; manager: { id: string; name: string } | null; team: string | null; joinedAt: string | null;
@@ -34,6 +36,7 @@ export const EmployeePatch = z.object({
   joinedAt: CalendarDay.nullable().optional(),
   deductionTiers: Tiers.nullable().optional(),
   fixedSchedule: z.string().trim().max(120).nullable().optional(),
+  payMethod: z.string().trim().max(80).nullable().optional(),
 });
 export type EmployeePatch = z.infer<typeof EmployeePatch>;
 
@@ -128,7 +131,9 @@ export const BalancesQuery = MonthQuery.extend({ from: isoDay.optional(), to: is
 export type BalancesQuery = z.infer<typeof BalancesQuery>;
 
 /* ---- 7.9 · «التوفير»: the month's deductions HR approves for payroll ---- */
-export interface DeductionRowView { employeeId: string; name: string; salary: string; attendanceDays: number; penaltyDays: number; lateMinutes: number; /** 11.6: a closed quarter's KPI reward (+) or deduction (−), already inside `amount` */ kpi: string; amount: string; net: string }
+export interface DeductionRowView { employeeId: string; name: string; salary: string; attendanceDays: number; penaltyDays: number; lateMinutes: number; /** 11.6: a closed quarter's KPI reward (+) or deduction (−), already inside `amount` */ kpi: string; amount: string; net: string;
+  /** client 2/12: `amount` in its columns, «الخصومات» (absences + penalties) and «التأخيرات»; null on a month approved before the split */
+  deductions: string; late: string | null }
 export interface DeductionsView {
   month: string; rows: DeductionRowView[]; totals: { salary: string; amount: string; net: string; people: number };
   approved: { by: string; at: string } | null;

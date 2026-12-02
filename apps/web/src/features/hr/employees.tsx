@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { EmployeeFile, EmployeesView } from "@places/contracts";
+import { activeValues, type EmployeeFile, type EmployeesView, type Settings } from "@places/contracts";
 import { DEFAULT_RULES, excuseDeduction } from "@places/domain";
 import { DateInput, Chip, Empty, Field, Icon, Note, Table, Tabs, onFormSubmit, useAction } from "@/components/ui";
 import { Drawer, KpiTile } from "@/components/blocks";
@@ -68,6 +68,7 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [custom, setCustom] = useState<boolean | null>(null);
   const [partTime, setPartTime] = useState<boolean | null>(null);
   const fields = useFields("hr");
+  const methods = useQuery({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings") }).data?.payMethods;
   const rules = useHrSettings().data?.rules ?? DEFAULT_RULES; // the company's (HR, 15 Nov): the Excuse cost and the tiers to start from
   /** M-09: a hidden field's input is gone, a read-only one is shown locked (the API keeps both as they are) */
   const only = (key: string, node: ReactNode) =>
@@ -81,6 +82,7 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       partTimeDeductions: d.get("ptDeduct") === "yes", leaveBalance: n("leaveBalance"), joinedAt: String(d.get("joinedAt") || "") || null,
       deductionTiers: tiersOn ? { quarterFrom: n("quarterFrom"), halfFrom: n("halfFrom"), dayFrom: n("dayFrom") } : null,
       fixedSchedule: String(d.get("fixedSchedule") || "").trim() || null,
+      payMethod: String(d.get("payMethod") || "") || null,
     });
     await qc.invalidateQueries({ queryKey: ["hr"] });
     setTab("file");
@@ -91,6 +93,7 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
     ["manager", tr("employees.manager"), e.manager?.name ?? "—"], ["team", tr("employees.team"), e.team ?? "—"], ["joinedAt", tr("employees.joined"), e.joinedAt ?? "—"], ["leaveBalance", tr("employees.annualLeave"), String(e.leaveBalance)],
     ["deductionTiers", tr("employees.tiers"), e.deductionTiers ? tr("employees.customTiers", { quarter: e.deductionTiers.quarterFrom, half: e.deductionTiers.halfFrom, day: e.deductionTiers.dayFrom }) : tr("employees.default")],
     ["fixedSchedule", tr("employees.specialSchedule"), e.fixedSchedule ?? "—"],
+    ["payMethod", tr("employees.payMethod"), e.payMethod ? serverText(e.payMethod) : "—"],
     ["advance", tr("employees.advance"), money(e.month.advance)],
   ] as [string, string, string][]).filter(([k]) => fields.shows(k)).map(([, k, v]) => [k, v] as const);
   return (
@@ -123,6 +126,8 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             <Field label={tr("employees.dayFrom")}><input name="dayFrom" type="number" min={19} defaultValue={t.dayFrom} required /></Field>
           </>}</>)}
           {only("fixedSchedule", <Field label={tr("employees.specialHours")} wide><input name="fixedSchedule" defaultValue={e.fixedSchedule ?? ""} placeholder={tr("employees.specialHoursPh")} /></Field>)}
+          {only("payMethod", <Field label={tr("employees.payMethod")}><select name="payMethod" defaultValue={e.payMethod ?? ""}><option value="">—</option>
+            {[...new Set([...(methods ? activeValues(methods) : []), ...(e.payMethod ? [e.payMethod] : [])])].map((v) => <option key={v} value={v}>{serverText(v)}</option>)}</select></Field>)}
           <Note>{tr("employees.editNote")}</Note>
           <div className="row end wide"><button type="button" className="btn ghost" onClick={() => setTab("file")}>{tr("common.cancel")}</button><button className="btn">{tr("common.save")}</button></div>
         </form>

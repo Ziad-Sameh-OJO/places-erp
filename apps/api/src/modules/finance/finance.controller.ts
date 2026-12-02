@@ -5,7 +5,8 @@ import { sendXlsx } from "../../core/http/excel";
 import { BillsService } from "./bills.service";
 import { PayrollService } from "./payroll.service";
 import type { PrismaClient } from "@places/db";
-import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances } from "@places/contracts";
+import type { PayrollField } from "@places/domain";
+import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -250,6 +251,14 @@ export class FinanceController {
   planAdvance(@Me() me: CurrentUser, @Param("userId") userId: string, @Body(new ZodPipe(AdvancePlan)) body: { amount: string }) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.payroll.planAdvance(me, userId, body.amount, this.run);
+  }
+
+  /** Client 2/12: the accountant edits one figure of a person's line before paying (finance: edit; HR doesn't). */
+  @Put("payroll/adjust/:userId/:field")
+  @Requires("finance", "edit")
+  payrollAdjust(@Me() me: CurrentUser, @Param("userId") userId: string, @Param("field", new ZodPipe(PayrollFieldParam)) field: PayrollField, @Body(new ZodPipe(PayrollAdjust)) body: PayrollAdjust) {
+    if (fixed(me).has("amount")) throw notYours(AMOUNT);
+    return this.payroll.adjust(me, userId, field, body, this.run);
   }
 
   @Post("payroll/run")
