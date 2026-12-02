@@ -2,7 +2,7 @@
   "page": {
     "routing": "Routing",
     "sla": "Hours and SLA",
-    "visit": "Visit and Meeting",
+    "visit": "Showing and Meeting",
     "close": "Closing",
     "viewOnly": "View only · editing needs the «Edit» permission on routing settings"
   },
@@ -11,7 +11,7 @@
     "saved": "Saved · this order is for today only",
     "backToAuto": "Back to automatic by fingerprint",
     "title": "Today's rotation order",
-    "sub": "The first to fingerprint gets the first lead, and someone with a Visit counts from its time. You can change the order any time today",
+    "sub": "The first to fingerprint gets the first lead, and someone with a Showing counts from its time. You can change the order any time today",
     "manual": "Changed by hand",
     "auto": "Automatic by fingerprint",
     "fingerprinted": "In at {time}",
@@ -108,11 +108,11 @@
     "adminNotifyTo": "When a lead comes in the notification goes to"
   },
   "visit": {
-    "postponeTitle": "Postponing a Visit / Meeting",
+    "postponeTitle": "Postponing a Showing / Meeting",
     "postponeSays": "When a salesperson presses «Postponed» they must write the reason, and the request goes to <b>{to}</b> to approve or reject. If approved, that day has no deduction. Either way, <b>{info}</b> is told what happened.",
     "approver": "Who approves the postponement",
     "informed": "Told what happened",
-    "notDoneTitle": "Visit / Meeting not done",
+    "notDoneTitle": "Showing / Meeting not done",
     "notDoneSays": "When it's marked «Didn't do it», it goes back to the fingerprint with its deduction, and the notification goes to <b>{to}</b>."
   },
   "close": {

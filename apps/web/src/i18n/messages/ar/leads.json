@@ -315,7 +315,7 @@
     "stageNow": "المرحلة بقت {stage}",
     "stageToOps": "المرحلة بقت {stage} · الليد راح للأوبريشن (Draft Admin)",
     "changeStage": "غيّر المرحلة",
-    "stageHint": "أول ما الليد يوصل Interested أو أي مرحلة بعدها بيتعلّم Qualified أوتوماتيك، ويفضل محسوب في الكامبين والـ channel. Visit بتفتح تاب الزيارات عشان تحدد الميعاد والوحدات.",
+    "stageHint": "أول ما الليد يوصل Interested أو أي مرحلة بعدها بيتعلّم Qualified أوتوماتيك، ويفضل محسوب في الكامبين والـ channel. Showing بتفتح تاب الزيارات عشان تحدد الميعاد والوحدات.",
     "archived": "{name} اتأرشف",
     "callLogged": "المكالمة اتسجّلت · الـ SLA وقف",
     "logCall": "سجّل مكالمة",
@@ -420,7 +420,7 @@
       "call": "مكالمة",
       "stage": "تغيير مرحلة",
       "comment": "كومنت",
-      "visit": "Visit",
+      "visit": "Showing",
       "meeting": "Meeting",
       "whatsapp": "واتساب",
       "assign": "توزيع / تحويل"
@@ -531,8 +531,8 @@
     "sendRequest": "ابعت الطلب",
     "saved": "الـ {kind} اتحفظ",
     "editTime": "تعديل الميعاد",
-    "newTitle": "Visit / Meeting جديدة",
-    "newSub": "بتنقل الليد لمرحلة Visit أو Meeting",
+    "newTitle": "Showing / Meeting جديدة",
+    "newSub": "بتنقل الليد لمرحلة Showing أو Meeting",
     "kind": "النوع",
     "time": "الميعاد",
     "unitsFromInventory": "الوحدات (من الانفنتوري)",
@@ -559,7 +559,7 @@
     "loading": "بيحمّل…",
     "stage": {
       "list": "List of options",
-      "visit": "Visits",
+      "visit": "Showings",
       "shortlist": "Short list",
       "meeting": "Meeting"
     },

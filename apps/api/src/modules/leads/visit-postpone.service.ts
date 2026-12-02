@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type { PostponeDecision, VisitPostpone } from "@places/contracts";
-import { ruleRecipients } from "@places/domain";
+import { ruleRecipients, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -14,7 +14,7 @@ import { LeadsService } from "./leads.service";
 
 const NO_LEAD = "الليد ده مش موجود أو مبقاش معاك";
 const NO_VISIT = "الميعاد ده مش موجود";
-const kindOf = (db: string) => (db === "meeting" ? "Meeting" : "Visit");
+const kindOf = (db: string) => (db === "meeting" ? "Meeting" : stageLabel("Visit")); // only written into texts: client 2/12, Visit reads Showing
 const day = (d: Date) => d.toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", day: "numeric", month: "short" });
 
 /**

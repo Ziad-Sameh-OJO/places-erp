@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 import assert from "node:assert/strict";
-import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
+import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
 
 const cairo = (iso: string) => new Date(`${iso}+03:00`);
 const fresh = (assignedAt: Date) => ({ stage: "Fresh" as const, touched: false, ownedByTelesales: false, assignedAt });
@@ -214,4 +214,9 @@ test("client 2/12: only a «Safwat Deals» lead may come without the client's mo
   assert.equal(SAFWAT_DEALS_CHANNEL, "Safwat Deals");
   assert.equal(leadNeedsPhone("Safwat Deals"), false);
   for (const c of ["Facebook", "By Telesales", "Referral", "safwat deals"]) assert.equal(leadNeedsPhone(c), true);
+});
+
+test("client 2/12: the stage «Visit» reads «Showing»; every other stage keeps its name", () => {
+  assert.equal(stageLabel("Visit"), "Showing");
+  for (const s of ["Fresh", "Meeting", "Done Deal", "Showing"]) assert.equal(stageLabel(s), s);
 });

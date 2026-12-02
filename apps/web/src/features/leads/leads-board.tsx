@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadBoard, LeadRow } from "@places/contracts";
-import { type LeadStage, boardLanes, isPickableStage, isQualifiedAfter, needsCancelReason } from "@places/domain";
+import { type LeadStage, boardLanes, isPickableStage, isQualifiedAfter, needsCancelReason, stageLabel } from "@places/domain";
 import { CancelReasonModal } from "./cancel-reason";
 import { Kanban } from "@/components/blocks";
 import { Avatar, Chip, Icon, useAction, useToast } from "@/components/ui";
@@ -38,10 +38,10 @@ export function LeadsBoard({ board, canMove, onOpen, onVisit }: {
   const move = (l: LeadRow, stage: string, extra: { reason?: string; note?: string } = {}) => {
     if (stage === l.stage) return;
     if (needsCancelReason(stage) && !extra.reason) { setCancelling(l); return; }
-    if (!isPickableStage(stage)) { toast(t("board.notPickable", { stage: serverText(stage) })); return; } // a stage kept for old leads only
+    if (!isPickableStage(stage)) { toast(t("board.notPickable", { stage: serverText(stageLabel(stage)) })); return; } // a stage kept for old leads only
     // 1.32 · demo DROP.stage: Visit / Meeting need a time and units — the lead opens on «الزيارات» with that kind; closing
     // it leaves the card where it was (the stage moves only when it's booked, the API's 1.9)
-    if (stage === "Visit" || stage === "Meeting") { onVisit(l.id, stage); toast(t("drawer.setVisit", { kind: stage })); return; }
+    if (stage === "Visit" || stage === "Meeting") { onVisit(l.id, stage); toast(t("drawer.setVisit", { kind: stageLabel(stage) })); return; }
     // Done Deal opens «سجّل الصفقة» on this lead; registering it moves the stage (deals.service markDoneDeal), cancelling
     // doesn't. A lead that was never Interested isn't in the deal form (M-02), so it moves first, as in the demo.
     if (stage === "Done Deal" && can("deals", "create") && l.qualified) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); return; }
@@ -51,9 +51,9 @@ export function LeadsBoard({ board, canMove, onOpen, onVisit }: {
       if (stage === "No Answer") setAsk(l);
       if (stage === "Done Deal" && can("deals", "create")) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); }
     },
-      willQualify ? t("board.movedQualified", { name: l.name, stage: serverText(stage) }) : t("board.moved", { name: l.name, stage: serverText(stage) }));
+      willQualify ? t("board.movedQualified", { name: l.name, stage: serverText(stageLabel(stage)) }) : t("board.moved", { name: l.name, stage: serverText(stageLabel(stage)) }));
   };
-  const lanes = boardLanes(board?.lanes ?? []).map((l) => ({ key: l.stage, title: serverText(l.stage), tone: LANE_COLOR[stageTone(l.stage)], items: l.items, count: l.total }));
+  const lanes = boardLanes(board?.lanes ?? []).map((l) => ({ key: l.stage, title: serverText(stageLabel(l.stage)), tone: LANE_COLOR[stageTone(l.stage)], items: l.items, count: l.total }));
   return (
     <>
     {ask && <WhatsAppQuestion lead={ask} onClose={() => setAsk(null)} />}
