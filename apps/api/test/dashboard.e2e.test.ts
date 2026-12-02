@@ -270,3 +270,36 @@ test("client 29/11 · migration new_cairo_area: «القاهرة الجديدة�
   const s = await get<{ areas: { value: string; active: boolean }[] }>("/settings", ahmed);
   assert.equal(s.areas.filter((a) => a.value === "القاهرة الجديدة").length, 1);
 });
+
+test("client 2/12 · «المشتريات» and «الجزاءات»: what was bought and the penalties given in the period, with their totals", async () => {
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const line = await prisma.account.findFirstOrThrow({ where: { code: { startsWith: "5" } }, select: { id: true } });
+  const sum = (xs: string[]) => xs.reduce((s, x) => s + Math.round(Number(x) * 100), 0);
+  const base = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  const buy = (item: string, status: string, settledAt: Date | null) =>
+    prisma.purchase.create({ data: { item, amount: "150.50", accountId: line.id, status, settledAt, createdById: admin.id } });
+  const pen = (text: string, day: string, status: string) =>
+    prisma.penalty.create({ data: { employeeId: salesEmployeeId, day: new Date(`${day}T00:00:00Z`), text, deductionDays: 1, byUserId: admin.id, status } });
+  const purchases = await Promise.all([buy(`${T} 2 كيلو لبن`, "Settled", new Date()), buy(`${T} قديم`, "Posted", new Date("2020-03-01T10:00:00Z")), buy(`${T} لسه`, "Approved", null)]);
+  const penalties = await Promise.all([pen(`${T} تأخير`, cairoDay(), "pending"), pen(`${T} مرفوض`, cairoDay(), "rejected"), pen(`${T} قديم`, "2020-03-01", "approved")]);
+  try {
+    const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+    assert.ok(d.purchases && d.penalties && base.purchases && base.penalties);
+    // only the one settled today: not the old one, not the one approved but not bought yet
+    assert.deepEqual(d.purchases.items.filter((p) => p.item.startsWith(T)).map((p) => p.item), [`${T} 2 كيلو لبن`]);
+    assert.equal(d.purchases.count, base.purchases.count + 1);
+    assert.equal(sum([d.purchases.total]), sum([base.purchases.total]) + 15050);
+    // the penalty given today and still waiting for HR; not the rejected one, not 2020's
+    const mine = d.penalties.items.filter((p) => p.text.startsWith(T));
+    assert.deepEqual(mine.map((p) => [p.text, p.status, p.deductionDays]), [[`${T} تأخير`, "pending", 1]]);
+    assert.equal(sum([d.penalties.total]), sum(d.penalties.items.map((p) => p.deductionAmount)));
+    assert.equal(sum([d.penalties.total]), sum([base.penalties.total]) + sum([mine[0]!.deductionAmount]));
+    // the period moves both: the old ones show in their own range
+    const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-03-01&to=2020-03-01", ahmed);
+    assert.ok(old.purchases?.items.some((p) => p.item === `${T} قديم`));
+    assert.ok(old.penalties?.items.some((p) => p.text === `${T} قديم`));
+  } finally {
+    await prisma.purchase.deleteMany({ where: { id: { in: purchases.map((p) => p.id) } } });
+    await prisma.penalty.deleteMany({ where: { id: { in: penalties.map((p) => p.id) } } });
+  }
+});

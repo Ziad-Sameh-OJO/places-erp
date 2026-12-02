@@ -120,6 +120,16 @@ export class PurchasesService {
     return blankHidden(await this.views(rows, null, new Map()), hidden(me));
   }
 
+  /**
+   * The owners' dashboard «المشتريات» (client 2/12: «كل المشتريات اللي بتتم في اليوم، أو حسب الفترة»): what procurement
+   * actually bought — settled («اتسوّى»), posted or not yet — by the day it was settled, in the reader's scope (4.1).
+   */
+  async bought(me: CurrentUser, from: Date, to: Date): Promise<{ total: string; count: number; items: PurchaseView[] }> {
+    const [rows, sum] = await this.repo.bought(this.scope(me), from, to, 100);
+    const h = hidden(me); // a hidden «المبلغ»: the total would tell it, so it goes blank too
+    return { total: h.has("amount") ? "" : sum._sum.amount?.toFixed(2) ?? "0.00", count: sum._count, items: blankHidden(await this.views(rows, null, new Map()), h) };
+  }
+
   async get(me: CurrentUser, id: string): Promise<PurchaseView> {
     const row = await this.repo.find(id, this.scope(me));
     if (!row) throw new NotFoundException(NOT_FOUND);

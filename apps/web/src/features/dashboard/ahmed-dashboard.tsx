@@ -56,6 +56,8 @@ export function AhmedPage() {
           {(d.money || d.balances) && <MoneyCard d={d} />}
           {d.marketing && <MarketingCard d={d} />}
           {d.advances && <Advances rows={d.advances} />}
+          {d.purchases && <Purchases d={d} />}
+          {d.penalties && <Penalties d={d} />}
         </div>
       </>}
       {person && <Person id={person} onClose={() => setPerson(null)} />}
@@ -386,6 +388,51 @@ function Advances({ rows }: { rows: { name: string; balance: string }[] }) {
     <Card title={t("title")} sub={t("sub")} icon="users" className="b-4">
       {rows.length ? rows.map((r) => <Link key={r.name} href="/finance?tab=cash" className="acct"><span className="spacer">{r.name}</span><b>{money(r.balance)}</b></Link>)
         : <p className="hint">{t("none")}</p>}
+    </Card>
+  );
+}
+
+/** client 2/12 «المشتريات»: every purchase procurement made in the period (by the day it was settled), the total first. */
+function Purchases({ d }: { d: AhmedDashboard }) {
+  const t = useTranslations("dashboard.ahmed.purchases"), ts = useTranslations("procurement.status");
+  const p = d.purchases!;
+  return (
+    <Card title={t("title")} sub={t("sub", { n: num(p.count) })} icon="cart" className="b-4">
+      <Link href="/procurement" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
+      {p.items.length ? (
+        <div className="attn-list dash-scroll">
+          {p.items.map((x) => (
+            <Link key={x.id} href={`/procurement?open=${x.id}`} className="acct">
+              <span className="spacer">{x.item}<small>{t("by", { no: x.no, name: x.createdBy.name, day: day(x.settledAt ?? x.createdAt) })}</small></span>
+              <Chip tone={x.status === "Posted" ? "ok" : "warn"}>{ts(x.status)}</Chip>
+              <b>{x.amount ? money(x.amount) : "—"}</b>
+            </Link>
+          ))}
+          {p.count > p.items.length && <p className="hint">{t("more", { n: num(p.count - p.items.length) })}</p>}
+        </div>
+      ) : <p className="hint">{t("none")}</p>}
+    </Card>
+  );
+}
+
+/** client 2/12 «الجزاءات»: every penalty given in the period (approved or waiting for HR): who, the deduction, why. */
+function Penalties({ d }: { d: AhmedDashboard }) {
+  const t = useTranslations("dashboard.ahmed.penalties");
+  const p = d.penalties!;
+  return (
+    <Card title={t("title")} sub={t("sub", { n: num(p.items.length) })} icon="alert" className="b-4">
+      <Link href="/hr?tab=care" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
+      {p.items.length ? (
+        <div className="attn-list dash-scroll">
+          {p.items.map((x) => (
+            <Link key={x.id} href="/hr?tab=care" className="acct">
+              <span className="spacer">{x.name}<small>{[x.type, x.text].filter(Boolean).join(" · ")}</small><small>{day(x.day)}</small></span>
+              {x.status === "pending" && <Chip tone="warn">{t("pending")}</Chip>}
+              <b>{t("days", { n: x.deductionDays })}{x.deductionAmount ? <small>{money(x.deductionAmount)}</small> : null}</b>
+            </Link>
+          ))}
+        </div>
+      ) : <p className="hint">{t("none")}</p>}
     </Card>
   );
 }
