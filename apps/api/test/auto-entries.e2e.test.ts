@@ -71,20 +71,22 @@ async function told(what: string, atLeast = 1, from = since) {
 }
 
 test("client 2/12: a deal's first collection → ONE notification to the accountant listing every automatic entry, with why, not the voucher he saved", async () => {
-  const r = await call(`/deals/${dealId}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "30000", revenueId } });
+  const r = await call(`/deals/${dealId}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "30000", revenueId, more: false } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  const auto = await prisma.journalEntry.findMany({ where: { sourceId: dealId }, orderBy: { no: "asc" } });
+  // #671: the collection's own revenue entry is sourced on the payment, the deal's other entries on the deal
+  const auto = await prisma.journalEntry.findMany({ where: { OR: [{ sourceId: dealId }, { source: "deal-collection", memo: { contains: dealCode } }] }, orderBy: { no: "asc" } });
   assert.ok(auto.length >= 1);
   const [n, ...more] = await told(`${dealCode} `);
   await new Promise((r) => setTimeout(r, 500)); // nothing else comes for the same action
   assert.equal((await told(`${dealCode} `)).length, 1, JSON.stringify(more));
   for (const e of auto) assert.ok(n!.text.includes(`JV-${e.no} `), `${n!.text} lacks JV-${e.no}`);
-  assert.match(n!.text, /بناءً على أول تحصيل على الصفقة · عمولة/);
+  assert.match(n!.text, new RegExp(`بناءً على تحصيل ${dealCode} `)); // #671: each collection books its own revenue
   assert.match(n!.text, new RegExp(today()));
-  assert.match(n!.text, /100,000/); // the revenue entry's total
+  assert.match(n!.text, /ج\.م/); // each entry's total
   const voucher = await prisma.journalEntry.findFirstOrThrow({ where: { source: "voucher", memo: { contains: dealCode } }, orderBy: { no: "desc" } });
   assert.ok(!n!.text.includes(`JV-${voucher.no} `), "the receive voucher is the accountant's own");
-  assert.match(n!.link ?? "", auto.length === 1 ? new RegExp(`entry=${auto[0]!.id}`) : /auto=1/);
+  // one entry opens itself, several open the list (the TL commission may join the collection's own entry)
+  assert.match(n!.link ?? "", n!.text.includes("؛") ? /auto=1/ : new RegExp(`entry=${auto[0]!.id}`));
 });
 
 test("client 2/12: a manual entry the accountant types tells nobody", async () => {
@@ -104,7 +106,7 @@ test("client 2/12: «القيود الأوتوماتيك» lists them with the r
     return r.body.items as Array<{ id: string; no: string; auto: boolean; reason: string; by: string; reviewedBy: string | null; source: string }>;
   };
   const items = await list("&unreviewed=true");
-  const revenue = items.find((e) => e.reason === "أول تحصيل على الصفقة" && e.source === "deal");
+  const revenue = items.find((e) => e.reason === "تحصيل" && e.source === "deal-collection");
   assert.ok(revenue, JSON.stringify(items));
   assert.ok(items.every((e) => e.auto && e.source !== "voucher" && e.source !== "manual"));
   assert.ok(revenue.by);

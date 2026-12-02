@@ -223,6 +223,8 @@ const DEAL_STEP: Record<string, string> = {
   "عمولة مبيعات مستحقة": "الصفقة اتحصّلت بالكامل",
 };
 const SOURCE_REASON: Record<string, string> = {
+  // client 2/12 (#671): each collection books its revenue and deductions; the memo «تحصيل D-412 · …» is the reason itself
+  "deal-collection": "تحصيل",
   "tl-commission": "تغيّر تحقيق الفريق",
   reversal: "عكس قيد",
   opening: "رصيد افتتاحي",
