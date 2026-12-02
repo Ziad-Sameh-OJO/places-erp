@@ -41,6 +41,13 @@ export const DEFAULT_LEAD_AREA = "القاهرة الجديدة";
 export const leadAreaOrDefault = (area: string | null | undefined): string => area?.trim() || DEFAULT_LEAD_AREA;
 
 /**
+ * Client 2/12: «Safwat Deals» are the deals the owner handles himself with a salesperson attached; they're recorded
+ * under that salesperson without the client's number. Every other channel's lead needs a mobile.
+ */
+export const SAFWAT_DEALS_CHANNEL = "Safwat Deals";
+export const leadNeedsPhone = (channel: string): boolean => channel !== SAFWAT_DEALS_CHANNEL;
+
+/**
  * The Kanban's lanes: the pickable stages in their order, then a lane of a stage no longer picked only while leads
  * are still in it (so none disappears); nothing can be dropped there.
  */

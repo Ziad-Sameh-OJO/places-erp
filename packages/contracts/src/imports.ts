@@ -2,7 +2,7 @@ import { z } from "zod";
 import { IMPORT_DECISIONS, UNIT_DUP_COLUMNS, UNIT_DUP_DEFAULT, leadAreaOrDefault, type DupOf, type UnitDupColumn } from "@places/domain";
 import { CalendarDay, Money, type ImportDone, type ImportPreview } from "./common.ts";
 import { UnitInput } from "./inventory.ts";
-import { CreateLead } from "./leads.ts";
+import { LeadFields, phoneRequired } from "./leads.ts";
 
 /**
  * 13.1 · the old data from the fixed templates (M-03 «استيراد البيانات القديمة من قالب Excel موحّد»). Every cell comes
@@ -26,8 +26,8 @@ export type UnitImportRow = z.infer<typeof UnitImportRow>;
 export const LeadImportRow = z.preprocess((v) => {
   const r = raw(v);
   return { ...r, phones: (r.phones ?? "").split(/[,،;/\n]+/).map((s) => phone(s.trim())).filter(Boolean), area: leadAreaOrDefault(r.area), space: num(r.space), budget: plain(r.budget) };
-}, CreateLead.pick({ name: true, company: true, phones: true, area: true, type: true, space: true, budget: true, channel: true, note: true })
-  .extend({ arrivedAt: CalendarDay.optional() })); // when it came in: old leads keep their day out of today's numbers
+}, phoneRequired(LeadFields.pick({ name: true, company: true, phones: true, area: true, type: true, space: true, budget: true, channel: true, note: true })
+  .extend({ arrivedAt: CalendarDay.optional() }))); // when it came in: old leads keep their day out of today's numbers
 export type LeadImportRow = z.infer<typeof LeadImportRow>;
 
 /** The company archive (M-01 · Companys archive 28/10): the Company table's columns. */

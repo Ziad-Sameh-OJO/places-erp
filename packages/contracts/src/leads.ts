@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PeriodQuery } from "./period.ts";
-import { CANCEL_REASONS, LEAD_STAGES, PROPERTY_TYPES, needsCancelReason } from "@places/domain";
+import { CANCEL_REASONS, LEAD_STAGES, PROPERTY_TYPES, leadNeedsPhone, needsCancelReason } from "@places/domain";
 import { CalendarDay, EgyptianMobile, Id, Money, Page, SortDir } from "./common.ts";
 
 /** A lead is a client or a broker (client meeting 4 Nov · 1.28): brokers have their own tab, same stages. */
@@ -8,13 +8,13 @@ export const LeadKind = z.enum(["client", "broker"]);
 export type LeadKind = z.infer<typeof LeadKind>;
 
 /** Messages are shown to the person as they are: Arabic, like the demo. */
-export const CreateLead = z.object({
+export const LeadFields = z.object({
   name: z.string().trim().min(2, "الاسم قصير").max(120, "الاسم طويل"),
   kind: LeadKind.default("client"), // the form's «ده: Client / Broker»
   company: z.string().trim().max(160, "اسم الشركة طويل").optional(),
   companyCategory: z.string().trim().max(80).optional(), // Telesales: «أضيفها لشيت الشركات» under this category (1.20)
-  // the same mobile written twice is kept once
-  phones: z.array(EgyptianMobile).min(1, "اكتب رقم موبايل").max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]),
+  // the same mobile written twice is kept once; none only on a «Safwat Deals» lead (client 2/12, phoneRequired)
+  phones: z.array(EgyptianMobile).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
   area: z.string().min(1, "اختار الـ Area"),
   type: z.enum(["Rent", "Resale", "Primary", "Income"]),
   propertyType: z.enum(PROPERTY_TYPES).optional(), // 14.6: Commercial · Residential · Admin office
@@ -28,14 +28,21 @@ export const CreateLead = z.object({
   keep: z.boolean().optional(), // Telesales: «يفضل عندي (بكلّمه أنا)» instead of «التوزيع (حسب الـ area)»
   note: z.string().max(2000, "الملاحظة طويلة · 2000 حرف بالكتير").optional(),
 });
+
+/** Client 2/12: every lead needs a mobile except a «Safwat Deals» one (domain leadNeedsPhone). */
+export const phoneRequired = <T extends { phones: string[]; channel: string }, I>(s: z.ZodType<T, z.ZodTypeDef, I>) =>
+  s.refine((l) => l.phones.length > 0 || !leadNeedsPhone(l.channel), { path: ["phones"], message: "اكتب رقم موبايل" });
+
+export const CreateLead = phoneRequired(LeadFields);
 export type CreateLead = z.infer<typeof CreateLead>;
 
 /**
  * «تعديل البيانات» (demo leads.js leadEdit): the whole form again; a field left empty is cleared. The mobiles go
  * through the same duplicate check as a new lead (M-01 Q7).
  */
-export const UpdateLead = CreateLead.pick({ name: true, kind: true, company: true, phones: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
-  // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value
+export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
+  // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value.
+  // No mobile is checked against the lead's channel in the service (client 2/12)
   .partial({ phones: true, area: true, type: true });
 export type UpdateLead = z.infer<typeof UpdateLead>;
 
@@ -223,7 +230,7 @@ export interface DuplicateRow {
 export const SummaryQuery = z.object({ kind: LeadKind.default("client"), ...PeriodQuery.shape });
 export type SummaryQuery = z.infer<typeof SummaryQuery>;
 /** Each tab's count under the current filters (they stay when moving between tabs · 1.28). */
-export interface LeadTabCounts { client: number; broker: number }
+export interface LeadTabCounts { client: number; broker: number; safwat: number } // safwat: the «Safwat Deals» tab (client 2/12)
 
 /** The KPI tiles and the saved views' counts, over the caller's whole scope (not the current filters). */
 export interface LeadSummary {

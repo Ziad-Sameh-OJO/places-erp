@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
 import type { VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
-import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem } from "@places/domain";
+import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { AuditService } from "../../core/audit/audit.service";
@@ -126,8 +126,9 @@ export class LeadsService {
 
   /** «الليدز» and «البروكرز» with the counts the current filters give (1.28). */
   async tabs(me: CurrentUser, f: LeadFilters): Promise<LeadTabCounts> {
-    const counts = new Map((await this.repo.tabCounts(leadScope(me) as never, await this.query(f, me.fields.hidden("leads")))).map((c) => [c.kind, c._count._all]));
-    return { client: counts.get("CLIENT") ?? 0, broker: counts.get("BROKER") ?? 0 };
+    const [byKind, safwat] = await this.repo.tabCounts(leadScope(me) as never, await this.query(f, me.fields.hidden("leads")), SAFWAT_DEALS_CHANNEL);
+    const counts = new Map(byKind.map((c) => [c.kind, c._count._all]));
+    return { client: counts.get("CLIENT") ?? 0, broker: counts.get("BROKER") ?? 0, safwat };
   }
 
   /** The filters' choices: campaigns, and the salespeople a person may filter by (a TL their team; sales nobody). */
@@ -397,7 +398,7 @@ export class LeadsService {
     // «نوع الـ Channel» (22 Nov): one of the channel's types in the settings, or none
     const typeProblem = input.channelType ? channelTypeProblem((await this.settings.all()).channelTypes, input.channel, input.channelType) : null;
     if (typeProblem) throw new BadRequestException(typeProblem);
-    const dup = await this.repo.findByPhone(input.phones);
+    const dup = input.phones.length ? await this.repo.findByPhone(input.phones) : null; // a «Safwat Deals» lead may have none (client 2/12)
     if (dup) {
       await this.duplicates.record(me, dup, input);
       throw new ConflictException(`العميل ده موجود (${dup.code}) · اتبعت للأوبريشن تقرر`); // demo wording
@@ -413,7 +414,7 @@ export class LeadsService {
     const created = await this.db.$transaction(async (tx) => {
       const router = new LeadRouter(await this.repo.lockRouting(tx)); // first: leads created at the same moment take their turns one after the other
       // again under the lock: two creates of the same mobile at the same moment would both pass the check above (Q7)
-      lateDup = await this.repo.findByPhone(input.phones, undefined, tx);
+      lateDup = input.phones.length ? await this.repo.findByPhone(input.phones, undefined, tx) : null;
       if (lateDup) return null;
       const placement = placeNewLead(
         { employeeId: me.employeeId, isTelesales: me.roles.includes(TELESALES), ownScope: me.grants.scope === "own" },
@@ -554,6 +555,7 @@ export class LeadsService {
       // M-09: a field the person may not change (or that their form left out) keeps what the lead has
       const input = keepFixedUpdate(typed, { phones: lead.phones, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
         condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note }, me.fields.fixed("leads"));
+      if (!input.phones.length && leadNeedsPhone(lead.channel)) throw new BadRequestException("اكتب رقم موبايل"); // only «Safwat Deals» goes without (client 2/12)
       const added = input.phones.filter((p) => !lead.phones.includes(p));
       if (added.length) await this.repo.lockRouting(tx); // the lock new leads take: a create of the same mobile can't slip in between (Q7)
       const dup = added.length ? await this.repo.findByPhone(added, id, tx) : null;

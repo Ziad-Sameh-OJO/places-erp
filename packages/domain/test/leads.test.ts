@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 import assert from "node:assert/strict";
-import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
+import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
 
 const cairo = (iso: string) => new Date(`${iso}+03:00`);
 const fresh = (assignedAt: Date) => ({ stage: "Fresh" as const, touched: false, ownedByTelesales: false, assignedAt });
@@ -199,4 +199,10 @@ test("client 29/11: a lead with no area is New Cairo; a typed area stays", () =>
   assert.equal(leadAreaOrDefault("   "), "القاهرة الجديدة");
   assert.equal(leadAreaOrDefault(undefined), "القاهرة الجديدة");
   assert.equal(leadAreaOrDefault("الشيخ زايد"), "الشيخ زايد");
+});
+
+test("client 2/12: only a «Safwat Deals» lead may come without the client's mobile", () => {
+  assert.equal(SAFWAT_DEALS_CHANNEL, "Safwat Deals");
+  assert.equal(leadNeedsPhone("Safwat Deals"), false);
+  for (const c of ["Facebook", "By Telesales", "Referral", "safwat deals"]) assert.equal(leadNeedsPhone(c), true);
 });
