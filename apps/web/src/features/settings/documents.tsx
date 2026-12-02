@@ -71,7 +71,8 @@ export function TemplatesTab() {
     <>
       <h3 className="mini-h">{t("entitiesTitle")}</h3>
       <Note>{t("entitiesNote")}</Note>
-      <div className="cols">{d.entities.map((e) => <EntityCard key={e.id} e={e} ed={su} />)}</div>
+      <div className="cols">{d.entities.map((e) => <EntityCard key={e.id} e={e} ed={su} names={ed} />)}</div>
+      {ed && <NewEntity />}
       <h3 className="mini-h">{t("title")}</h3>
       <Note>{t("wordsNote", { words: TEMPLATE_WORDS.map((w) => `{${w}}`).join(" ") })}</Note>
       <div className="cols">{d.templates.map((x) => <TemplateCard key={x.kind} t={x} ed={ed} />)}</div>
@@ -79,7 +80,24 @@ export function TemplatesTab() {
   );
 }
 
-function EntityCard({ e, ed }: { e: EntityView; ed: boolean }) {
+/** client 2/12 «المطالبة باسم»: another company claims go out under (the Office Manager / finance). */
+function NewEntity() {
+  const t = useTranslations("settings.entity");
+  const qc = useQueryClient();
+  const run = useAction();
+  return (
+    <form className="row" onSubmit={onFormSubmit((f) => run(async () => {
+      await api.post("/settings/entities", { name: String(f.get("name") ?? "").trim() });
+      await qc.invalidateQueries({ queryKey: ["settings", "documents"] });
+      await qc.invalidateQueries({ queryKey: ["finance", "claims"] });
+    }, t("added")))}>
+      <input name="name" required maxLength={150} placeholder={t("newPh")} aria-label={t("newPh")} />
+      <button className="btn ghost sm"><Icon name="plus" />{t("add")}</button>
+    </form>
+  );
+}
+
+function EntityCard({ e, ed, names }: { e: EntityView; ed: boolean; names: boolean }) {
   const t = useTranslations("settings.entity");
   const tImg = useTranslations("settings.image");
   const qc = useQueryClient();
@@ -91,6 +109,16 @@ function EntityCard({ e, ed }: { e: EntityView; ed: boolean }) {
   const logo = (f: File) => save(async () => ({ logoFileId: await uploadImage(f, 600, "image/jpeg", { notImage: tImg("notImage"), broken: tImg("broken") }) }), t("logoChanged"));
   return (
     <Card title={e.name} icon="layers">
+      {names && (
+        <form className="row" onSubmit={onFormSubmit((f) => run(async () => {
+          await api.put(`/settings/entities/${e.id}/name`, { name: String(f.get("name") ?? "").trim() });
+          await qc.invalidateQueries({ queryKey: ["settings", "documents"] });
+          await qc.invalidateQueries({ queryKey: ["finance", "claims"] });
+        }, t("renamed")))}>
+          <input name="name" required maxLength={150} defaultValue={e.name} aria-label={t("name")} />
+          <button className="btn ghost sm">{t("rename")}</button>
+        </form>
+      )}
       <div className="brand-box">{e.logo ? <img src={e.logo} alt={e.name} /> : <p className="hint">{t("noLogo")}</p>}</div>
       {ed && <label className="btn ghost sm"><Icon name="upload" />{t("changeLogo")}<input type="file" accept="image/png,image/jpeg" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ""; if (f) void logo(f); }} /></label>}
       <form className="grid" onSubmit={onFormSubmit((f) => save(async () => ({ bank: String(f.get("bank")), accountName: String(f.get("accountName")), accountNo: String(f.get("accountNo")), iban: String(f.get("iban")) }), t("saved")))}>

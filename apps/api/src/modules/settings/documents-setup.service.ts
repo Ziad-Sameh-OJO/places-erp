@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type { DocTemplateInput, DocTemplateView, DocumentsSetup, EntityPatch, EntityView, StampInput } from "@places/contracts";
 import { DOC_DEFAULTS, amountInWords, fillTemplate, fromDecimal, type DocKind } from "@places/domain";
@@ -80,6 +81,30 @@ export class DocumentsSetupService {
       await tx.entity.update({ where: { id }, data });
       await this.audit.record({ module: "master", entity: "Entity", entityId: id, action: "update", userId: me.id,
         before: { bank: before.bank, accountName: before.accountName, accountNo: before.accountNo, iban: before.iban, logoFileId: before.logoFileId }, after: data }, tx);
+    });
+  }
+
+  /**
+   * client 2/12 «المطالبة باسم»: more companies than Places and ذراين, added and renamed (as written on the claim) by
+   * the Office Manager / finance («master: edit»). The bank and logo stay the Super Admin's (setEntity).
+   */
+  async addEntity(me: CurrentUser, name: string) {
+    return this.db.$transaction(async (tx) => {
+      if (await tx.entity.findFirst({ where: { name: { equals: name, mode: "insensitive" } } })) throw new ConflictException("الشركة دي موجودة في القايمة");
+      const e = await tx.entity.create({ data: { id: `e-${randomUUID().slice(0, 8)}`, name }, select: { id: true, name: true } });
+      await this.audit.record({ module: "master", entity: "Entity", entityId: e.id, action: "create", userId: me.id, after: { name } }, tx);
+      return e;
+    });
+  }
+
+  async renameEntity(me: CurrentUser, id: string, name: string) {
+    await this.db.$transaction(async (tx) => {
+      const before = await tx.entity.findUnique({ where: { id }, select: { name: true } });
+      if (!before) throw new NotFoundException("الجهة مش موجودة");
+      if (before.name === name) return;
+      if (await tx.entity.findFirst({ where: { id: { not: id }, name: { equals: name, mode: "insensitive" } } })) throw new ConflictException("الشركة دي موجودة في القايمة");
+      await tx.entity.update({ where: { id }, data: { name } });
+      await this.audit.record({ module: "master", entity: "Entity", entityId: id, action: "update", userId: me.id, before, after: { name } }, tx);
     });
   }
 

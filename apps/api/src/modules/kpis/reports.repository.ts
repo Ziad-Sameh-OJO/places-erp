@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@places/db";
 import { PRISMA } from "../../core/database/database.module";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
-const DEAL = { include: { participants: true, payments: { select: { side: true, amount: true, receivedAt: true } } } } as const satisfies Prisma.DealDefaultArgs;
+const DEAL = { include: { participants: true, payments: { select: { side: true, amount: true, receivedAt: true, net: true } } } } as const satisfies Prisma.DealDefaultArgs;
 export type DealRecord = Prisma.DealGetPayload<typeof DEAL>;
 
 /** Data access only for the scheduled reports (11.10), the daily report (11.12) and the monthly targets (11.8). */

@@ -87,4 +87,5 @@ export default [
   ["الـ Telesales اللي في قواعد الليدز (No Answer) متوقف · مفيش Telesales شغال · الليدز فاضلة مع السيلز", "The Telesales in the lead rules (No Answer) is deactivated · no active Telesales · the leads stay with the salespeople"],
   ["Alarm: {n} Not Interested / Cancellation مستنيين قرارك · {today} النهارده", "Alarm: {n} Not Interested / Cancellation waiting for your decision · {today} today"],
   ["Alarm: {n} Not Interested / Cancellation مستنيين قرارك", "Alarm: {n} Not Interested / Cancellation waiting for your decision"],
+  ["باقي تحصيل {code} ({company}) · {amount} · ميعاده {date}", "Remainder of {code} ({company}) · {amount} · due {date}"],
 ] satisfies Pair[];

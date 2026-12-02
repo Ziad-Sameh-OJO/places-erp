@@ -91,7 +91,7 @@ export interface AhmedTeam extends TeamCounts { tlId: string; tl: string; team: 
  * (client 29/11 «Block leads») how many leads and who handed them.
  */
 export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number; block?: { leads: number; by: string } }
-export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets", "thresholdWarn", "idleDay"] as const;
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets", "thresholdWarn", "idleDay", "dealRest"] as const;
 /**
  * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
  * on the dashboard, the first 100). A line the person may not see is left out.

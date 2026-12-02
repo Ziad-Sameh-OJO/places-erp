@@ -61,24 +61,32 @@ export function CostCenter() {
   );
 }
 
-/** 9.6 (needs-client): the Super Admin's rates; the demo's 5% and 0 until the client confirms. */
+/**
+ * 9.6 (needs-client): the Super Admin's rates — operations (the demo's 5%) and, client 2/12, Nancy's % of every NET —
+ * and the «فلوس لله» % finance picks from on a collection (finance / the Office Manager edit that list).
+ */
 function Rates({ s }: { s: Settings }) {
   const t = useTranslations("finance");
   const { canSet } = useMe();
   const run = useAction();
   const qc = useQueryClient();
-  const ed = canSet("opsCommissionPct");
+  const ed = canSet("opsCommissionPct"), edCharity = canSet("charityPcts");
   const save = (f: FormData) => run(async () => {
-    await api.put("/settings/opsCommissionPct", { value: Number(f.get("ops")) });
-    await api.put("/settings/externalCommissionPct", { value: Number(f.get("ext")) });
+    if (ed) {
+      await api.put("/settings/opsCommissionPct", { value: Number(f.get("ops")) });
+      await api.put("/settings/officeManagerPct", { value: Number(f.get("om")) });
+    }
+    if (edCharity) await api.put("/settings/charityPcts", { value: String(f.get("charity") ?? "").split(/[،,\s]+/).filter(Boolean).map(Number) });
     await qc.invalidateQueries({ queryKey: ["settings"] });
+    await qc.invalidateQueries({ queryKey: ["deals", "collect-form"] });
   }, t("cost.ratesSaved"));
   return (
     <Card title={t("cost.ratesTitle")} icon="wallet" sub={t("cost.ratesSub")}>
       <form className="row" onSubmit={onFormSubmit(save)}>
         <label className="date-f"><span>{t("cost.ops")}</span><input name="ops" type="number" min={0} max={100} step="any" defaultValue={s.opsCommissionPct} disabled={!ed} style={{ width: 80 }} />%</label>
-        <label className="date-f"><span>{t("cost.external")}</span><input name="ext" type="number" min={0} max={100} step="any" defaultValue={s.externalCommissionPct} disabled={!ed} style={{ width: 80 }} />%</label>
-        {ed && <button className="btn ghost sm">{t("common.save")}</button>}
+        <label className="date-f"><span>{t("cost.om")}</span><input name="om" type="number" min={0} max={100} step="any" defaultValue={s.officeManagerPct} disabled={!ed} style={{ width: 80 }} />%</label>
+        <label className="date-f"><span>{t("cost.charity")}</span><input name="charity" defaultValue={(s.charityPcts ?? []).join("، ")} disabled={!edCharity} style={{ width: 120 }} />%</label>
+        {(ed || edCharity) && <button className="btn ghost sm">{t("common.save")}</button>}
       </form>
     </Card>
   );

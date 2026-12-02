@@ -99,7 +99,7 @@
     "note": "The claim goes to Finance for approval and is generated automatically from the template. The amount doesn't have to match the commission.",
     "company": "Company name (as it will appear on the claim)",
     "unit": "Unit",
-    "side": "Claim from",
+    "side": "Claim to",
     "client": "Client",
     "owner": "Owner",
     "unitInfo": "Unit details",
@@ -149,7 +149,8 @@
       "remove": "Yes, remove",
       "continue": "Yes, continue",
       "start": "Yes, start",
-      "send": "Yes, send"
+      "send": "Yes, send",
+      "leave": "Yes, leave"
     },
     "text": {
       "delete": "You will delete {what} — it can’t be brought back.",
@@ -165,7 +166,8 @@
       "remove": "You will remove {what}.",
       "continue": "You will go on with {what}.",
       "start": "You will start {what}.",
-      "send": "You will send {what} — it can’t be taken back."
+      "send": "You will send {what} — it can’t be taken back.",
+      "leave": "Leave without saving? What you typed will be lost."
     }
   }
 }

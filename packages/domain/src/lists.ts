@@ -77,6 +77,8 @@ export const SETTING_OWNERS: Readonly<Record<string, SettingOwner>> = {
   tlTiers: "super", // money: the TL's commission tiers (M-12 2.1 step 5 «الإدارة»)
   opsCommissionPct: "super", // money: 9.6 a deal's operations / external commission rates
   externalCommissionPct: "super",
+  officeManagerPct: "super", // money: client 2/12 «نسبة نانسي» 0.5% of every NET
+  charityPcts: ["accountant", "officemgr"], // client 2/12: the «فلوس لله» % finance picks from
   leadLogRoles: "access",
   listEditors: "access",
 };
@@ -86,7 +88,7 @@ export const SETTING_OWNERS: Readonly<Record<string, SettingOwner>> = {
  * («master: view», where the TL tiers show) and finance («finance: view», the cost center's rates). Everyone else
  * gets the lists every form needs, without these.
  */
-export const PRIVATE_SETTINGS = ["procurementBigApprovers", "tlTiers", "opsCommissionPct", "externalCommissionPct"] as const;
+export const PRIVATE_SETTINGS = ["procurementBigApprovers", "tlTiers", "opsCommissionPct", "externalCommissionPct", "officeManagerPct", "charityPcts"] as const;
 export function readableSettings<T extends Record<string, unknown>>(s: T, seesPrivate: boolean): Partial<T> {
   if (seesPrivate) return s;
   return Object.fromEntries(Object.entries(s).filter(([k]) => !(PRIVATE_SETTINGS as readonly string[]).includes(k))) as Partial<T>;

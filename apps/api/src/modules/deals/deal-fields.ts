@@ -33,7 +33,12 @@ export function hideSheetRow(r: DealSheetRow, hidden: ReadonlySet<string>): Deal
 
 export function hideDetail(d: DealDetail, hidden: ReadonlySet<string>): DealDetail {
   if (!hidden.size) return d;
-  return { ...hideRow(d, hidden), source: hidden.has("source") ? "" : d.source, tcrs: hidden.has("payments") ? d.tcrs.map((t) => ({ ...t, amount: "", edited: null })) : d.tcrs };
+  const pay = hidden.has("payments"), split = pay || hidden.has("shares");
+  return {
+    ...hideRow(d, hidden), source: hidden.has("source") ? "" : d.source,
+    tcrs: d.tcrs.map((t) => ({ ...t, ...(pay ? { amount: "", edited: null } : {}), ...(split ? { share: null, pct: null, commission: null } : {}) })),
+    collections: pay ? d.collections.map((c) => ({ ...c, amount: "", rest: null, money: null })) : d.collections,
+  };
 }
 
 export function hideTotals(t: DealSheet["totals"], hidden: ReadonlySet<string>): DealSheet["totals"] {
