@@ -78,6 +78,8 @@ test("«سجّل صفقة»: the salesperson's own leads with their company, ope
   assert.equal(units.body[0].agent, null); // 2.36: the unit's agent is the Inventory Manager's only (M-09, the picker follows it)
 
   assert.equal((await call("/deals/form", { cookie: hr })).status, 403);
+  // the Sales Director (scope beyond «own») registers on anyone's lead: an empty scope used to empty the list
+  assert.ok((await call("/deals/form", { cookie: nancy })).body.leads.some((l: { id: string }) => l.id === leadId));
   assert.equal((await call("/deals", { cookie: hr })).status, 403);
   assert.equal((await register(hr, dealBody())).status, 403);
 });
