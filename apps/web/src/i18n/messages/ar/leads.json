@@ -37,7 +37,7 @@
   },
   "bulkBar": {
     "applied": "اتطبّق على {count} ليد",
-    "archived": "اتأرشف {count} ليد",
+    "archived": "اتنقل {count} ليد لـ {tab}",
     "someFailed": "{what} · {failed} متطبقش: {error}",
     "pickOne": "اختار سيلز أو مرحلة",
     "label": "الليدز المتحددة",
@@ -47,8 +47,10 @@
     "changeStage": "غيّر المرحلة",
     "changeStageAll": "غيّر المرحلة…",
     "apply": "طبّق",
-    "archive": "أرشفة",
-    "clear": "إلغاء التحديد"
+    "archive": "أرشفة لـ…",
+    "clear": "إلغاء التحديد",
+    "confirmApply": "هتطبّق التغيير ده على {count} ليد مرة واحدة.",
+    "confirmArchive": "هتنقل {count} ليد لـ {tab}"
   },
   "bulk": {
     "read": "اتقرا {count} رقم من الملف",
@@ -218,7 +220,12 @@
     "giveBack": "{name} (رجّعه)",
     "alarm": "Alarm: {count} Not Interested / Cancellation مستنيين قرارك",
     "alarmToday": " · {count} النهارده",
-    "review": "راجعي"
+    "review": "راجعي",
+    "pickAll": "اختار الكل",
+    "pickOne": "اختار {name}",
+    "deleteSel": "امسح المحدد ({count})",
+    "deleteConfirm": "هتمسح {count} ليد نهائياً من الأرشيف",
+    "deleted": "اتمسح {count} ليد من الأرشيف"
   },
   "queue": {
     "title": "طلبات مستنية الأوبريشن",
@@ -256,6 +263,7 @@
     "name": "الاسم",
     "company": "الشركة",
     "phones": "الموبايل (رقم في كل سطر)",
+    "email": "الإيميل",
     "phoneOptional": "اختياري لـ Safwat Deals",
     "save": "حفظ",
     "savedNoSales": "الليد اتحفظ · مفيش سيلز بيغطي المنطقة دي، الأوبريشن هتوزّعه",
@@ -316,9 +324,23 @@
     "stageToOps": "المرحلة بقت {stage} · الليد راح للأوبريشن (Draft Admin)",
     "changeStage": "غيّر المرحلة",
     "stageHint": "أول ما الليد يوصل Interested أو أي مرحلة بعدها بيتعلّم Qualified أوتوماتيك، ويفضل محسوب في الكامبين والـ channel. Showing بتفتح تاب الزيارات عشان تحدد الميعاد والوحدات.",
-    "archived": "{name} اتأرشف",
+    "archived": "{name} اتنقل لـ {tab}",
     "callLogged": "المكالمة اتسجّلت · الـ SLA وقف",
-    "logCall": "سجّل مكالمة",
+    "email": "الإيميل",
+    "call": "اتصل",
+    "whatsapp": "واتساب",
+    "emailBtn": "إيميل",
+    "noPhone": "مفيش رقم للعميل ده",
+    "noEmail": "مفيش إيميل للعميل ده",
+    "archiveWhere": "الليد يروح فين؟",
+    "archiveSure": "متأكد؟ الليد هيتنقل لـ {tab}",
+    "yes": "أيوه",
+    "no": "لأ",
+    "moveConfirm": "متأكد؟ {name} هيتحوّل لـ {to}",
+    "archiveTo": {
+      "admin": "Draft Admin",
+      "draft": "Taken back"
+    },
     "edit": "تعديل البيانات",
     "archive": "أرشفة",
     "logDeal": "سجّل الصفقة",

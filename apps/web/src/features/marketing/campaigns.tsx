@@ -3,7 +3,7 @@ import { useNewParam } from "@/lib/new-param";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CampaignInput, CampaignRow, CampaignUnitOption } from "@places/contracts";
-import { DateInput, Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, money, num, short } from "@/lib/format";
 import { useTranslations } from "next-intl";
@@ -67,6 +67,7 @@ const NEW_PAGE = "__new";
 function PageNames({ onClose }: { onClose: () => void }) {
   const t = useTranslations("marketing.campaigns.pages");
   const run = useAction();
+  const ask = useConfirm();
   const list = usePages().data ?? [];
   const { addPage, renamePage, removePage } = useCampaignActions();
   return (
@@ -80,7 +81,7 @@ function PageNames({ onClose }: { onClose: () => void }) {
               if (name && name !== p.name) void run(() => renamePage(p.id, name).catch((err: unknown) => { e.target.value = p.name; throw err; }), t("renamed"));
             }} />
             <span className="hint">{t("count", { n: p.campaigns })}</span>
-            <button className="btn ghost sm" onClick={() => { if (confirm(t("confirm", { name: p.name }))) void run(() => removePage(p.id), t("removed")); }}><Icon name="x" />{t("remove")}</button>
+            <button className="btn ghost sm" onClick={async () => { if (await ask({ verb: "remove", text: t("confirm", { name: p.name }) })) void run(() => removePage(p.id), t("removed")); }}><Icon name="x" />{t("remove")}</button>
           </div>
         ))}
       </div>
@@ -148,6 +149,7 @@ function SpentBar({ c }: { c: CampaignRow }) {
 function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; onClose: () => void }) {
   const t = useTranslations("marketing.campaigns.form");
   const run = useAction();
+  const ask = useConfirm();
   const { can } = useMe();
   const channels = useChannels().data ?? [];
   const { save, archive, addPage } = useCampaignActions();
@@ -209,7 +211,7 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
         {only("note", <Field label={t("note")} wide><textarea name="note" defaultValue={c?.note ?? ""} /></Field>)}
         <div className="row end wide">
           {c && can("marketing", "delete") && (
-            <button type="button" className="btn ghost" onClick={() => void run(async () => { await archive(c.id); onClose(); }, t("archived"))}>{t("archive")}</button>
+            <button type="button" className="btn ghost" onClick={async () => (await ask({ verb: "archive", what: c.name })) && void run(async () => { await archive(c.id); onClose(); }, t("archived"))}>{t("archive")}</button>
           )}
           <span className="spacer" />
           <button className="btn">{c ? t("save") : t("saveNew")}</button>

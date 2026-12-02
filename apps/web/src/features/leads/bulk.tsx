@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { activeValues, type BulkReview, type BulkSent, type Settings } from "@places/contracts";
 import { api } from "@/lib/api";
-import { Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast, useConfirm } from "@/components/ui";
 import { useLeadOptions } from "./use-leads";
 
 const KEY = ["lead-bulk"];
@@ -67,18 +67,19 @@ export function BulkNew({ settings, onClose }: { settings: Settings | undefined;
 export function BulkReviewModal({ bulk, onClose }: { bulk: BulkReview; onClose: () => void }) {
   const t = useTranslations("leads.bulk.review");
   const run = useAction();
+  const ask = useConfirm();
   const toast = useToast();
   const qc = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const toggle = (id: string, excluded: boolean) => run(async () => { await api.put(`/leads/bulk/${bulk.id}/people/${id}`, { excluded }); await refresh(); });
-  const approve = () => run(async () => {
+  const approve = async () => (await ask({ verb: "approve" })) && run(async () => {
     const r = await api.post<{ count: number }>(`/leads/bulk/${bulk.id}/decide`, { approve: true });
     toast(t("approved", { count: r.count }));
     await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["leads"] })]);
     onClose();
   });
-  const reject = onFormSubmit((f) => run(async () => {
+  const reject = onFormSubmit(async (f) => (await ask({ verb: "reject" })) && run(async () => {
     await api.post(`/leads/bulk/${bulk.id}/decide`, { approve: false, reason: String(f.get("reason") ?? "") });
     toast(t("rejected"));
     await refresh();

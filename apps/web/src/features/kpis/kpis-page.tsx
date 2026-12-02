@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { KpiBandsInput, KpiCardSummary, KpiCompany, KpiSheetSetup } from "@places/contracts";
 import { SHEET_FIELD_KEYS, type SheetField } from "@places/domain";
-import { Avatar, Card, Chip, Empty, Icon, Note, Tabs, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Avatar, Card, Chip, Empty, Icon, Note, Tabs, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dayTime, money } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
@@ -215,10 +215,11 @@ function Settings() {
 function Quarters({ c }: { c: KpiCompany }) {
   const t = useTranslations("kpis");
   const run = useAction(), refresh = useRefreshKpis();
+  const ask = useConfirm();
   const cur = c.quarters[0];
-  const start = () => { if (confirm(t("quarters.startConfirm"))) void run(async () => { await api.post("/kpis/quarter/next"); await refresh(); }, t("quarters.startedOk")); };
-  const close = () => { if (confirm(t("quarters.closeConfirm"))) void run(async () => { await api.post("/kpis/quarter/close"); await refresh(); }, t("quarters.closedOk")); };
-  const sheets = () => { if (confirm(t("quarters.sheetsConfirm"))) void run(async () => { await api.post("/kpis/quarter/sheets"); await refresh(); }, t("quarters.sheetsOk")); };
+  const start = async () => { if (await ask({ verb: "start", text: t("quarters.startConfirm") })) void run(async () => { await api.post("/kpis/quarter/next"); await refresh(); }, t("quarters.startedOk")); };
+  const close = async () => { if (await ask({ verb: "close", text: t("quarters.closeConfirm") })) void run(async () => { await api.post("/kpis/quarter/close"); await refresh(); }, t("quarters.closedOk")); };
+  const sheets = async () => { if (await ask({ verb: "apply", text: t("quarters.sheetsConfirm") })) void run(async () => { await api.post("/kpis/quarter/sheets"); await refresh(); }, t("quarters.sheetsOk")); };
   return (
     <Card title={t("quarters.title")} icon="calendar" sub={t("quarters.sub")}
       extra={cur && <Chip tone={cur.status === "open" ? "ok" : "warn"}>{serverText(cur.label)} · {cur.status === "open" ? t("quarters.running") : t("board.closed")}</Chip>}>
@@ -288,13 +289,14 @@ function Bands({ b, edit }: { b: KpiBandsInput; edit: boolean }) {
 function SheetSetup({ s, edit }: { s: KpiSheetSetup; edit: boolean }) {
   const t = useTranslations("kpis");
   const run = useAction(), refresh = useRefreshKpis();
+  const ask = useConfirm();
   const toggle = (k: SheetField, on: boolean) => void run(async () => {
     await api.put("/kpis/sheet/fields", { fields: on ? [...s.fields, k] : s.fields.filter((x) => x !== k) }); await refresh();
   }, t("common.saved"));
   const add = (d: FormData) => void run(async () => {
     await api.post("/kpis/sheet/bonuses", { minPct: Number(d.get("minPct")), amount: String(d.get("amount") ?? "") }); await refresh();
   }, t("common.saved"));
-  const del = (id: string) => void run(async () => { await api.del(`/kpis/sheet/bonuses/${id}`); await refresh(); }, t("common.saved"));
+  const del = async (id: string) => (await ask({ verb: "delete" })) && void run(async () => { await api.del(`/kpis/sheet/bonuses/${id}`); await refresh(); }, t("common.saved"));
   return (
     <Card title={t("sheet.title")} icon="filter" sub={t("sheet.sub")}>
       <div className="row">

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { HrSettings } from "@places/contracts";
-import { Card, Field, Icon, Note, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Field, Icon, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -16,6 +16,7 @@ const RULES = ["graceMinutes", "quarterFrom", "halfFrom", "dayFrom", "absenceDay
 /** «شرايح وأنواع الخصم» (HR, 15 Nov): the tiers and absence / Excuse costs for everyone without their own tiers, and the penalty types. HR edits (hr: edit). */
 export function DeductionSettings() {
   const t = useTranslations("hr.settings");
+  const ask = useConfirm();
   const { can } = useMe();
   const s = useHrSettings().data;
   const qc = useQueryClient();
@@ -42,7 +43,7 @@ export function DeductionSettings() {
             : <span>{serverText(x)}</span>}
           {edit && renaming !== i && <span className="row">
             <button className="btn ghost sm" onClick={() => setRenaming(i)}>{t("rename")}</button>
-            {types.length > 1 && <button className="icon-btn sm" aria-label={t("remove")} onClick={() => void save({ ...s, penaltyTypes: types.filter((_, j) => j !== i) })}><Icon name="x" /></button>}
+            {types.length > 1 && <button className="icon-btn sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete", what: serverText(x) })) && void save({ ...s, penaltyTypes: types.filter((_, j) => j !== i) })}><Icon name="x" /></button>}
           </span>}
         </div>
       ))}

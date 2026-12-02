@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AddComment, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchIds, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import { AddComment, ArchiveLead, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchArchive, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendPdf } from "../../core/documents/documents.service";
 import { sendXlsx, type ExcelColumn } from "../../core/http/excel";
@@ -16,7 +16,7 @@ type ExportRow = Awaited<ReturnType<LeadsService["exportRows"]>>[number];
 /** `field`: the column's field (M-09 · fields/leads.ts) — a hidden one isn't in the file (its values are blank anyway). */
 const EXPORT: (ExcelColumn<ExportRow> & { field?: string })[] = [
   { header: "الكود", value: (r) => r.code }, { header: "الاسم", value: (r) => r.name, width: 24 }, { header: "الشركة", value: (r) => r.company, width: 20, field: "company" },
-  { header: "الموبايل", value: (r) => r.phones, width: 26, field: "phones" }, { header: "Area", value: (r) => r.area, width: 18, field: "area" }, { header: "Type", value: (r) => r.type, field: "type" },
+  { header: "الموبايل", value: (r) => r.phones, width: 26, field: "phones" }, { header: "الإيميل", value: (r) => r.email, width: 26, field: "email" }, { header: "Area", value: (r) => r.area, width: 18, field: "area" }, { header: "Type", value: (r) => r.type, field: "type" },
   { header: "النوع", value: (r) => r.propertyType, width: 16, field: "propertyType" }, // 14.6
   { header: "Space", value: (r) => r.space, field: "space" }, { header: "Budget", value: (r) => r.budget, field: "budget" }, { header: "Channel", value: (r) => r.channel, field: "channel" },
   { header: "نوع الـ Channel", value: (r) => r.channelType, width: 16, field: "channel" }, // 22 Nov
@@ -127,8 +127,8 @@ export class LeadsController {
   @Post("batch/archive")
   @HttpCode(200)
   @Requires("leads", "delete")
-  batchArchive(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchIds)) body: LeadBatchIds) {
-    return this.leads.batchArchive(me, body.ids);
+  batchArchive(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchArchive)) body: LeadBatchArchive) {
+    return this.leads.batchArchive(me, body.ids, body.to);
   }
 
   @Get(":id")
@@ -230,12 +230,12 @@ export class LeadsController {
     return this.leads.update(me, id, body);
   }
 
-  /** «أرشفة» (demo leads.js leadArchive): «leads: delete» is «يأرشف / يمسح» in the permission matrix. */
+  /** «أرشفة» (demo leads.js leadArchive): «leads: delete» is «يأرشف / يمسح» in the permission matrix; to the tab picked (client 2/12). */
   @Post(":id/archive")
   @HttpCode(200)
   @Requires("leads", "delete")
-  archive(@Me() me: CurrentUser, @Param("id") id: string) {
-    return this.leads.archive(me, id);
+  archive(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(ArchiveLead)) body: ArchiveLead) {
+    return this.leads.toDraft(me, id, body.to);
   }
 
   @Patch(":id/stage")

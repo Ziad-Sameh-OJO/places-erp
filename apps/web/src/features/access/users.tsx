@@ -6,7 +6,7 @@ import type { Paged, UserStatusCounts } from "@places/contracts";
 import { DASHBOARD_LAYOUTS, type ModuleKey, canSendReset } from "@places/domain";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
-import { DateInput, Avatar, Chip, ExportButton, Field, Icon, Modal, Note, onFormSubmit, Table, useAction } from "@/components/ui";
+import { DateInput, Avatar, Chip, ExportButton, Field, Icon, Modal, Note, onFormSubmit, Table, useAction, useConfirm } from "@/components/ui";
 import type { IconName } from "@places/ui";
 import { KpiTile } from "@/components/blocks";
 import { Matrix, type MatrixValue } from "./matrix";
@@ -23,6 +23,7 @@ export function UsersTab() {
   const tStatus = useTranslations("access.status");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const { me, can } = useMe();
   const fields = useFields("access"); // M-09: hidden fields' columns and filters aren't there (the API blanks them)
   const [q, setQ] = useState("");
@@ -86,7 +87,7 @@ export function UsersTab() {
               {stop && (u.status === "DISABLED" || u.endDate) && <button className="btn ghost sm" onClick={() => setHandover(u)}>{t("handover")}</button>}
               {u.id !== me?.id && (u.status === "DISABLED"
                 ? edit && <button className="btn ghost sm" onClick={() => act(u, "enable", t("enabled"))}>{t("enable")}</button>
-                : stop && <button className="btn danger sm" onClick={() => confirm(t("confirmDisable", { name: u.employee?.name ?? "" })) && act(u, "disable", t("disabled"))}>{t("disable")}</button>)}
+                : stop && <button className="btn danger sm" onClick={async () => (await ask({ verb: "disable", text: t("confirmDisable", { name: u.employee?.name ?? "" }) })) && act(u, "disable", t("disabled"))}>{t("disable")}</button>)}
             </span>,
           ];
         })} />

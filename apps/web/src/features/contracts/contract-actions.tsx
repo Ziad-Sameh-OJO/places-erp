@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import type { ContractDetail } from "@places/contracts";
-import { Field, Icon, Note, onFormSubmit, useAction } from "@/components/ui";
+import { Field, Icon, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { ago, money } from "@/lib/format";
@@ -61,8 +61,9 @@ function Terminate({ c }: { c: ContractDetail }) {
   const t = useTranslations("contracts.actions");
   const fields = useFields("contracts");
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshContracts();
-  const send = (d: FormData) => void run(async () => {
+  const send = async (d: FormData) => (await ask({ verb: "end", what: c.code })) && void run(async () => {
     await api.post(`/contracts/${c.id}/terminate`, { reason: String(d.get("reason") ?? ""), penalty: String(d.get("penalty") || "0") });
     await refresh();
   }, t("terminated"));

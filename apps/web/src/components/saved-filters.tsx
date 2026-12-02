@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { type FilterValues, activeCount, sameFilters, useSavedFilters } from "@/lib/saved-filters";
-import { Field, Icon, Modal, onFormSubmit, useToast } from "./ui";
+import { Field, Icon, Modal, onFormSubmit, useToast, useConfirm } from "./ui";
 
 /**
  * «فلاتري» above a list's filters: the person's saved filter sets as chips (one click applies all of them again), and
@@ -12,6 +12,7 @@ import { Field, Icon, Modal, onFormSubmit, useToast } from "./ui";
 export function SavedFilters({ page, value, onPick }: { page: string; value: FilterValues; onPick: (f: FilterValues) => void }) {
   const t = useTranslations("ui.savedFilters");
   const toast = useToast();
+  const ask = useConfirm();
   const saved = useSavedFilters(page);
   const [naming, setNaming] = useState(false);
   const canSave = activeCount(value) > 0 && !saved.list.some((v) => sameFilters(v.f, value));
@@ -21,7 +22,7 @@ export function SavedFilters({ page, value, onPick }: { page: string; value: Fil
       <span className="lbl">{t("title")}</span>
       {saved.list.map((v, i) => (
         <SavedChip key={`${v.name}-${i}`} name={v.name} on={sameFilters(v.f, value)} removeLabel={t("remove")}
-          onPick={() => onPick(v.f)} onRemove={() => { saved.remove(i); toast(t("removed")); }} />
+          onPick={() => onPick(v.f)} onRemove={async () => { if (await ask({ verb: "delete", what: v.name })) { saved.remove(i); toast(t("removed")); } }} />
       ))}
       {canSave && <button type="button" className="vchip add" onClick={() => setNaming(true)}><Icon name="plus" />{t("saveThis")}</button>}
       {naming && (

@@ -285,6 +285,7 @@ export default [
   // leads.ts
   ["الاسم قصير", "The name is too short"],
   ["اكتب رقم موبايل", "Enter a mobile number"],
+  ["الإيميل طويل", "The email is too long"],
   ["5 أرقام بالكتير", "5 numbers at most"],
   ["اختار الـ Area", "Choose the Area"],
   ["الملاحظة طويلة · 2000 حرف بالكتير", "The note is too long · 2000 characters at most"],
@@ -298,6 +299,7 @@ export default [
   ["اه أو لا", "Yes or no"],
   ["اختار ليد واحد على الأقل", "Choose at least one Lead"],
   ["100 ليد بالكتير في المرة", "100 Leads at most at a time"],
+  ["500 ليد بالكتير في المرة", "500 Leads at most at a time"],
   ["الـ Visit / Meeting محتاجة ميعاد ووحدات · من درج الليد", "A Visit / Meeting needs a date and units · from the Lead's drawer"],
   ["اختار سيلز أو مرحلة", "Choose a sales or a stage"],
   ["الـ Parking من 1", "Parking starts at 1"],

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { CareerRowView, CareerTrackView, CareerView } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
@@ -117,6 +117,7 @@ function TrackForm({ track, onClose }: { track: CareerTrackView | null; onClose:
   const t = useTranslations("hr.career");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [name, setName] = useState(track?.name ?? "");
   const [levels, setLevels] = useState<LevelDraft[]>(track?.levels.map((l) => ({ id: l.id, name: l.name, quarters: l.rule?.quarters ?? 2, minKpi: l.rule?.minKpi ?? 85, minTarget: l.rule?.minTarget ?? 100, minMonths: l.rule?.minMonths ?? null }))
     ?? [{ name: "", quarters: 2, minKpi: 85, minTarget: 100, minMonths: null }, { name: "", quarters: 2, minKpi: 85, minTarget: 100, minMonths: null }]);
@@ -127,7 +128,7 @@ function TrackForm({ track, onClose }: { track: CareerTrackView | null; onClose:
     await (track ? api.put(`/hr/career/tracks/${track.id}`, body) : api.post("/hr/career/tracks", body));
     await done();
   }, t("saved")));
-  const remove = () => run(async () => { await api.del(`/hr/career/tracks/${track!.id}`); await done(); }, t("deleted"));
+  const remove = async () => (await ask({ verb: "delete", what: track?.name })) && run(async () => { await api.del(`/hr/career/tracks/${track!.id}`); await done(); }, t("deleted"));
   const num = (v: string) => Math.max(0, Math.round(Number(v) || 0));
   return (
     <Modal title={track ? track.name : t("newTrack")} onClose={onClose}>

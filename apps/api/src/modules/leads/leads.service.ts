@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
-import type { VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import type { DraftKind, VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
 import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
@@ -430,7 +430,7 @@ export class LeadsService {
       const company = input.company ? await this.companies.byName(tx, input.company) : null;
       const lead = await tx.lead.create({
         data: {
-          code: `L-${n}`, name: input.name, phones: input.phones, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
+          code: `L-${n}`, name: input.name, phones: input.phones, email: input.email ?? null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
           condition: input.condition ?? null, budget: input.budget ?? null, channel: input.channel, channelType: input.channelType || null, campaignId: input.campaignId ?? null,
           assignedToId, assignedAt: assignedToId ? new Date() : null, createdById: me.id,
           ownedByTelesales: placement.kind === "telesales", // stops the SLA clock while it's with her (leadSla)
@@ -554,7 +554,7 @@ export class LeadsService {
       const lead = await this.repo.editable(leadScope(me) as never, id, tx);
       if (!lead) throw new NotFoundException(NO_LEAD);
       // M-09: a field the person may not change (or that their form left out) keeps what the lead has
-      const input = keepFixedUpdate(typed, { phones: lead.phones, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
+      const input = keepFixedUpdate(typed, { phones: lead.phones, email: lead.email, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
         condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note }, me.fields.fixed("leads"));
       if (!input.phones.length && leadNeedsPhone(lead.channel)) throw new BadRequestException("اكتب رقم موبايل"); // only «Safwat Deals» goes without (client 2/12)
       const added = input.phones.filter((p) => !lead.phones.includes(p));
@@ -562,16 +562,16 @@ export class LeadsService {
       const dup = added.length ? await this.repo.findByPhone(added, id, tx) : null;
       if (dup) throw new ConflictException(`الرقم ده موجود في ليد تاني (${dup.code}) · العميل ده مكرر والأوبريشن هي اللي تقرر`);
       const company = input.company || null;
-      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? null, phones: lead.phones, area: lead.area,
+      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? null, phones: lead.phones, email: lead.email, area: lead.area,
         type: lead.type, propertyType: lead.propertyType, space: lead.space, condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note };
-      const after = { name: input.name, kind: input.kind, company, phones: input.phones, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
+      const after = { name: input.name, kind: input.kind, company, phones: input.phones, email: input.email || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
         condition: input.condition || null, budget: input.budget ? toDecimal(fromDecimal(input.budget)) : null, note: input.note || null };
       const diff = changes(before, after);
       if (!diff) return null;
       const inSheet = company ? await this.companies.byName(tx, company) : null;
       const companyChanged = "company" in diff.after;
       await this.repo.updateLead(tx, id, {
-        name: after.name, kind: after.kind === "broker" ? "BROKER" : "CLIENT", phones: after.phones, area: after.area, type: after.type,
+        name: after.name, kind: after.kind === "broker" ? "BROKER" : "CLIENT", phones: after.phones, email: after.email, area: after.area, type: after.type,
         propertyType: after.propertyType, space: after.space, condition: after.condition, budget: after.budget, note: after.note, ...(companyChanged ? { companyId: inSheet?.id ?? null } : {}),
       });
       if (companyChanged) await this.companies.dropRequests(tx, id);
@@ -586,18 +586,31 @@ export class LeadsService {
   }
 
   /**
-   * «أرشفة» (demo leads.js leadArchive · «leads: delete» = «يأرشف / يمسح»): the lead leaves every list, the board and
-   * the counts but is never deleted (archivedAt); audited. Only a lead in the caller's scope.
+   * The drawer's «أرشفة» (client 2/12): asks where — «Draft Admin» or «Taken back» — and the lead leaves its
+   * salesperson for that tab, the way Not Interested reaches the Draft Admin (1.27) and the idle job the Taken back
+   * (1.26): a LeadDraft row, a Logs line, audited, the tab's notify rule told. Then the tab's people decide (DraftsService).
    */
-  async archive(me: CurrentUser, id: string) {
-    await this.db.$transaction(async (tx) => {
-      const lead = await this.repo.findInScope(leadScope(me) as never, id, tx);
-      if (!lead) throw new NotFoundException(NO_LEAD);
-      const at = new Date();
-      if (!(await tx.lead.updateMany({ where: { id, archivedAt: null }, data: { archivedAt: at } })).count) throw new NotFoundException(NO_LEAD);
-      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "archive", userId: me.id, before: { archivedAt: null }, after: { archivedAt: at.toISOString() } }, tx);
+  async toDraft(me: CurrentUser, id: string, kind: DraftKind) {
+    const rules = await this.rules.get();
+    const tab = kind === "admin" ? "الـ Draft Admin" : "الـ Taken back";
+    const lead = await this.db.$transaction(async (tx) => {
+      const l = await tx.lead.findFirst({ where: { AND: [leadScope(me) as never, { id, archivedAt: null }] }, select: { id: true, code: true, name: true, stage: true, assignedToId: true, draft: true } });
+      if (!l) throw new NotFoundException(NO_LEAD);
+      // claimed on draft null: a second press (or the idle job meanwhile) can't make two LeadDraft rows
+      if (l.draft || !(await tx.lead.updateMany({ where: { id, draft: null, archivedAt: null }, data: { draft: kind, assignedToId: null, ownedByTelesales: false } })).count) {
+        throw new ConflictException("الليد ده في الـ Draft بالفعل");
+      }
+      await tx.leadDraft.create({ data: { leadId: id, kind, fromId: l.assignedToId, stage: l.stage } });
+      await this.repo.addActivity(tx, id, "assign", `${me.name} حوّله لـ ${tab}`, me.id);
+      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "to-draft", userId: me.id,
+        before: { assignedToId: l.assignedToId, draft: null }, after: { assignedToId: null, draft: kind } }, tx);
+      return l;
     });
-    return { id, archived: true };
+    const owner = lead.assignedToId ? await this.repo.ownerAccounts(lead.assignedToId) : null;
+    const notify = kind === "admin" ? rules.draftAdmin.notify : rules.draft.notify;
+    await this.notifications.notify({ event: kind === "admin" ? "lead.draft_admin" : "lead.assigned", text: `${lead.name} (${lead.code}) اتنقل لـ ${tab} بإيد ${me.name}`,
+      link: `/leads?open=${lead.id}`, to: ruleRecipients(notify, { ownerUserId: owner?.userId ?? null, ownerTlUserId: owner?.teamLeader?.userId ?? null }), channels: [...notify.ch] });
+    return { id, draft: kind };
   }
 
   /**
@@ -619,9 +632,12 @@ export class LeadsService {
     });
   }
 
-  /** «أرشفة» on the picked leads (demo shell.js bulkArchive): each one as «أرشفة» on one lead, audited on its own. */
-  batchArchive(me: CurrentUser, ids: string[]): Promise<LeadBatchResult> {
-    return this.eachLead(ids, (id) => this.archive(me, id));
+  /**
+   * «أرشفة» on the picked leads: each one as the drawer's «أرشفة» (client 2/12) — to the Draft Admin or the Taken back,
+   * audited on its own; one already in a Draft is reported, not moved twice.
+   */
+  batchArchive(me: CurrentUser, ids: string[], to: DraftKind): Promise<LeadBatchResult> {
+    return this.eachLead(ids, (id) => this.toDraft(me, id, to));
   }
 
   private async eachLead(ids: string[], fn: (id: string) => Promise<unknown>): Promise<LeadBatchResult> {
@@ -643,7 +659,7 @@ export class LeadsService {
     await this.audit.record({ module: "leads", entity: "Lead", entityId: "export", action: "export", userId: me.id,
       after: { rows: rows.length, filters: Object.fromEntries(Object.entries(f).filter(([k, v]) => v !== undefined && k !== "page" && k !== "pageSize")) } });
     return rows.map((r) => ({
-      code: r.code, name: r.name, company: r.company?.name ?? "", phones: r.phones.join(" / "), area: r.area, type: r.type, propertyType: r.propertyType ?? "", space: r.space,
+      code: r.code, name: r.name, company: r.company?.name ?? "", phones: r.phones.join(" / "), email: r.email ?? "", area: r.area, type: r.type, propertyType: r.propertyType ?? "", space: r.space,
       budget: r.budget?.toFixed(2) ?? "", channel: r.channel, channelType: r.channelType ?? "", campaign: r.campaign?.name ?? "", sales: r.assignedToId ? names.get(r.assignedToId) ?? "" : "",
       stage: stageLabel(STAGE_LABEL.get(r.stage) ?? r.stage), qualified: r.qualified ? "Yes" : "No", createdAt: r.createdAt, // client 2/12: Visit reads Showing
     }));
@@ -888,10 +904,10 @@ function auditText(a: { entity: string; action: string; before: unknown; after: 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
 /** M-09: the export's hidden columns, blank (the controller leaves them out too). */
-function hiddenExport(r: { company: { name: string } | null; phones: string[]; area: string; type: string; space: number | null; budget: Prisma.Decimal | null; channel: string; channelType: string | null; campaign: { id: string; name: string } | null }, hidden: ReadonlySet<string>) {
+function hiddenExport(r: { company: { name: string } | null; phones: string[]; email: string | null; area: string; type: string; space: number | null; budget: Prisma.Decimal | null; channel: string; channelType: string | null; campaign: { id: string; name: string } | null }, hidden: ReadonlySet<string>) {
   const h = (k: string) => hidden.has(k);
   return {
-    company: h("company") ? null : r.company, phones: h("phones") ? [] : r.phones, area: h("area") ? "" : r.area, type: h("type") ? "" : r.type,
+    company: h("company") ? null : r.company, phones: h("phones") ? [] : r.phones, email: h("email") ? null : r.email, area: h("area") ? "" : r.area, type: h("type") ? "" : r.type,
     space: h("space") ? null : r.space, budget: h("budget") ? null : r.budget, channel: h("channel") ? "" : r.channel, campaign: h("campaign") ? null : r.campaign,
     channelType: h("channelType") ? null : r.channelType,
   };
@@ -910,10 +926,10 @@ function toRow({ assignedToId, budget, kind, company, ...r }: LeadRecord, names:
 }
 
 function toDetail(lead: Omit<LeadDetailRecord, "commentsFrom">, salespeople: Map<string, string>, people: Map<string, string>, sla: SlaClock, inv: ReadonlySet<string> = new Set()): Omit<LeadDetail, "canSeeLogs" | "logCount" | "canWriteTlNote" | "canTransfer"> {
-  const { activities, visits, firstActionAt, firstCallAt, condition, note, post, channelType, noAnswerCount, rotation, newLeadRequestedAt, newLeadRoutedAt, _count, tlNote, tlNoteAt, tlNoteById, createdById, ...row } = lead;
+  const { activities, visits, firstActionAt, firstCallAt, email, condition, note, post, channelType, noAnswerCount, rotation, newLeadRequestedAt, newLeadRoutedAt, _count, tlNote, tlNoteAt, tlNoteById, createdById, ...row } = lead;
   const now = Date.now();
   return {
-    ...toRow(row, salespeople, sla), condition, note, post, channelType, noAnswerCount, rotation, newLeadPending: !!newLeadRequestedAt && !newLeadRoutedAt,
+    ...toRow(row, salespeople, sla), email, condition, note, post, channelType, noAnswerCount, rotation, newLeadPending: !!newLeadRequestedAt && !newLeadRoutedAt,
     hasDeal: _count.deals > 0, firstActionAt: iso(firstActionAt),
     createdBy: people.has(createdById) ? { id: createdById, name: people.get(createdById)! } : null, // 14.4 «مين دخّل الليد»
     tlNote: tlNote && tlNoteAt ? { text: tlNote, by: tlNoteById ? people.get(tlNoteById) ?? null : null, at: tlNoteAt.toISOString() } : null, // 1.33

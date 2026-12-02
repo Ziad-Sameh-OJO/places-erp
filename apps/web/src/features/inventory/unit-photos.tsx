@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { FILE_KINDS, UploadRequest, uploadMime, type StoredFile, type UnitDetail, type UnitPhotoView, type UploadTicket } from "@places/contracts";
 import { MAX_UNIT_PHOTOS, fillsUnitFolder } from "@places/domain";
 import { put } from "@/components/file-upload";
-import { Chip, Icon, Modal, Note, useAction, useToast } from "@/components/ui";
+import { Chip, Icon, Modal, Note, useAction, useToast, useConfirm } from "@/components/ui";
 import { FILE_LINKS, api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -34,6 +34,7 @@ function Folder({ u }: { u: Pick<UnitDetail, "id" | "code" | "project" | "area">
   const t = useTranslations("inventory.photos");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const { me, can } = useMe();
   const up = !!me && fillsUnitFolder(me.roles, { can });
   const photos = usePhotos(u.id).data ?? [];
@@ -46,8 +47,8 @@ function Folder({ u }: { u: Pick<UnitDetail, "id" | "code" | "project" | "area">
     order(ids, t("ordered"));
   };
   const main = (i: number) => order([photos[i]!.id, ...photos.filter((_, j) => j !== i).map((p) => p.id)], t("madeMain"));
-  const remove = (p: UnitPhotoView) => {
-    if (!window.confirm(t("deleteConfirm"))) return;
+  const remove = async (p: UnitPhotoView) => {
+    if (!(await ask({ verb: "delete", text: t("deleteConfirm") }))) return;
     void run(async () => { await api.del(`${base}/${p.id}`); await refresh(); }, t("deleted"));
   };
 

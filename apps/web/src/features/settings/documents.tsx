@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DocTemplateView, DocumentsSetup, EntityView, StoredFile, UploadTicket } from "@places/contracts";
 import { TEMPLATE_WORDS } from "@places/domain";
 import { put } from "@/components/file-upload";
-import { Card, Chip, Field, Icon, Note, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Chip, Field, Icon, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -106,6 +106,7 @@ function TemplateCard({ t, ed }: { t: DocTemplateView; ed: boolean }) {
   const tr = useTranslations("settings.template");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const done = () => qc.invalidateQueries({ queryKey: ["settings", "documents"] });
   return (
     <Card title={tr(`kinds.${t.kind}`)} icon="file" extra={t.custom ? <Chip tone="ok">{tr("custom")}</Chip> : undefined}>
@@ -115,7 +116,7 @@ function TemplateCard({ t, ed }: { t: DocTemplateView; ed: boolean }) {
         <Field label={tr("body")} wide><textarea name="body" rows={6} defaultValue={t.body} disabled={!ed} required /></Field>
         <Field label={tr("closing")} wide><textarea name="closing" rows={3} defaultValue={t.closing} disabled={!ed} /></Field>
         <div className="row end wide">
-          {ed && t.custom && <button type="button" className="btn ghost sm" onClick={() => void run(async () => { await api.del(`/settings/templates/${t.kind}`); await done(); }, tr("resetDone"))}>{tr("reset")}</button>}
+          {ed && t.custom && <button type="button" className="btn ghost sm" onClick={async () => (await ask({ verb: "reset" })) && void run(async () => { await api.del(`/settings/templates/${t.kind}`); await done(); }, tr("resetDone"))}>{tr("reset")}</button>}
           <a className="btn ghost sm" href={`/api/v1/settings/templates/${t.kind}/preview`} target="_blank" rel="noreferrer"><Icon name="file" />{tr("preview")}</a>
           {ed && <button className="btn sm">{tr("save")}</button>}
         </div>

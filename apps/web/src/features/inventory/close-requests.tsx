@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { UnitDetail } from "@places/contracts";
-import { Icon, Note, useAction } from "@/components/ui";
+import { Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { RentConfirmModal, type RentDates } from "./rent-dates";
@@ -19,24 +19,25 @@ export function CloseRequests({ unit }: { unit: UnitDetail }) {
   const t = useTranslations("inventory.closeRequests");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const confirmer = (type: string) => (type === "Rent" ? t("manar") : t("randa"));
   const [renting, setRenting] = useState<string | null>(null);
-  const confirm = (dealId: string, type: string, rent?: RentDates) => run(async () => {
+  const closeDeal = async (dealId: string, type: string, rent?: RentDates) => { if (await ask({ verb: "close", what: unit.code })) await run(async () => {
     await api.post(`/inventory/units/${unit.id}/locks/${dealId}/confirm`, rent ?? {});
     setRenting(null);
     await Promise.all([qc.invalidateQueries({ queryKey: ["unit"] }), qc.invalidateQueries({ queryKey: ["units"] })]);
-  }, t("closedToast", { code: unit.code, as: closedAs(type) }));
+  }, t("closedToast", { code: unit.code, as: closedAs(type) })); };
   return (
     <>
       {unit.locks.map((l) => l.status === "pending"
         ? (
           <Note key={l.dealId} kind="warn">
             <b>{t("approved", { code: l.dealCode })}</b> {t("waits", { type: l.type, who: confirmer(l.type) })}{" "}
-            {l.canConfirm && <button className="btn sm" onClick={() => (l.type === "Rent" ? setRenting(l.dealId) : void confirm(l.dealId, l.type))}><Icon name="check" />{t("confirm", { as: closedAs(l.type) })}</button>}
+            {l.canConfirm && <button className="btn sm" onClick={() => (l.type === "Rent" ? setRenting(l.dealId) : void closeDeal(l.dealId, l.type))}><Icon name="check" />{t("confirm", { as: closedAs(l.type) })}</button>}
           </Note>
         )
         : <Note key={l.dealId}>{t("closed", { type: l.type, as: closedAs(l.type), code: l.dealCode })}{l.lockedAt ? ` · ${day(l.lockedAt)}` : ""}</Note>)}
-      {renting && <RentConfirmModal code={unit.code} label={t("confirm", { as: "Rented" })} onConfirm={(rent) => confirm(renting, "Rent", rent)} onClose={() => setRenting(null)} />}
+      {renting && <RentConfirmModal code={unit.code} label={t("confirm", { as: "Rented" })} onConfirm={(rent) => closeDeal(renting, "Rent", rent)} onClose={() => setRenting(null)} />}
     </>
   );
 }

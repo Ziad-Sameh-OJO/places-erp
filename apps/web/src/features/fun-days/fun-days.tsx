@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { FunDayPlan, FunDayView } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tick, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tick, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { dateLocale } from "@/lib/format";
@@ -60,6 +60,7 @@ export function FunDaysPage() {
   const { can } = useMe();
   const edit = can("hr", "edit");
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const [year, setYear] = useState(cairoYear);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -75,8 +76,8 @@ export function FunDaysPage() {
     if (id && events.length) document.getElementById(`fd-${id}`)?.scrollIntoView({ block: "center" });
   }, [events.length]);
 
-  const cancel = (e: FunDayView) => {
-    if (!window.confirm(t("cancelConfirm", { title: serverText(e.title) }))) return;
+  const cancel = async (e: FunDayView) => {
+    if (!(await ask({ verb: "cancel", text: t("cancelConfirm", { title: serverText(e.title) }) }))) return;
     void run(async () => { await api.post(`/hr/fun-days/${e.id}/cancel`); await refresh(); }, t("cancelledToast"));
   };
 

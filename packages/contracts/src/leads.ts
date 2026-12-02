@@ -15,6 +15,7 @@ export const LeadFields = z.object({
   companyCategory: z.string().trim().max(80).optional(), // Telesales: «أضيفها لشيت الشركات» under this category (1.20)
   // the same mobile written twice is kept once; none only on a «Safwat Deals» lead (client 2/12, phoneRequired)
   phones: z.array(EgyptianMobile).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
+  email: z.string().trim().toLowerCase().email("الإيميل مش صحيح").max(160, "الإيميل طويل").optional(), // client 2/12: the drawer's «إيميل»
   area: z.string().min(1, "اختار الـ Area"),
   type: z.enum(["Rent", "Resale", "Primary", "Income"]),
   propertyType: z.enum(PROPERTY_TYPES).optional(), // 14.6: Commercial · Residential · Admin office
@@ -40,7 +41,7 @@ export type CreateLead = z.infer<typeof CreateLead>;
  * «تعديل البيانات» (demo leads.js leadEdit): the whole form again; a field left empty is cleared. The mobiles go
  * through the same duplicate check as a new lead (M-01 Q7).
  */
-export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
+export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
   // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value.
   // No mobile is checked against the lead's channel in the service (client 2/12)
   .partial({ phones: true, area: true, type: true });
@@ -140,6 +141,7 @@ export interface LeadActivityRow {
 /** The lead drawer (M-01): the list row plus the details and the Activity, newest first. */
 export interface LeadDetail extends LeadRow {
   condition: string | null; note: string | null;
+  email: string | null; // client 2/12: optional; blank when the mobiles are hidden from the person (M-09)
   /** a deal is registered on it already: the drawer's «سجّل الصفقة» hides (demo) */
   hasDeal: boolean;
   post: string | null; // the campaign post it came from (demo «البوست اللي جابه»)
@@ -323,8 +325,6 @@ export const LeadBatch = z.object({
     .refine((s) => !needsCancelReason(s), "الـ Cancellation محتاجة سبب لكل ليد · من درج الليد").optional(),
 }).refine((b) => b.to || b.stage, { message: "اختار سيلز أو مرحلة" });
 export type LeadBatch = z.infer<typeof LeadBatch>;
-export const LeadBatchIds = z.object({ ids: LeadBatch.innerType().shape.ids });
-export type LeadBatchIds = z.infer<typeof LeadBatchIds>;
 /** How a bulk action went: the leads it was applied to, and each one it wasn't with why (out of scope, already there…). */
 export interface LeadBatchResult { done: number; failed: Array<{ id: string; error: string }> }
 
@@ -442,7 +442,13 @@ export const ROTATION = "rotation";
 /** 1.26 · 1.27 · which Draft tab: «Draft» (idle leads) or «Draft Admin» (Not Interested / Cancellation). */
 export const DraftKind = z.enum(["draft", "admin"]);
 export type DraftKind = z.infer<typeof DraftKind>;
+/** The bulk bar's «أرشفة»: the picked leads go to one Draft tab, like the drawer's (client 2/12). */
+export const LeadBatchArchive = z.object({ ids: LeadBatch.innerType().shape.ids, to: DraftKind });
+export type LeadBatchArchive = z.infer<typeof LeadBatchArchive>;
 export const DraftQuery = z.object({ kind: DraftKind.default("draft") });
+/** The drawer's «أرشفة» (client 2/12): which tab the lead goes to — there's no default, the person picks. */
+export const ArchiveLead = z.object({ to: DraftKind });
+export type ArchiveLead = z.infer<typeof ArchiveLead>;
 export type DraftQuery = z.infer<typeof DraftQuery>;
 
 /** One lead waiting in a Draft tab (demo: الليد · المرحلة · كان عند · اتسحب · آخر أكشن · وزّعه على). */
@@ -460,6 +466,9 @@ export interface DraftRow {
 /** Operations' decision: "keep" (stays), "rotation", or a salesperson's employee id (the one it came from = «رجّعه»). */
 export const DraftDecision = z.object({ to: z.string({ required_error: "اختار", invalid_type_error: "اختار" }).min(1, "اختار").max(40) });
 export type DraftDecision = z.infer<typeof DraftDecision>;
+/** «امسح» on the picked rows of one archive tab (client 2/12): the Draft rows' ids, all from `kind`'s tab. */
+export const DraftDelete = z.object({ kind: DraftKind, ids: z.array(z.string().min(1).max(40)).min(1, "اختار ليد واحد على الأقل").max(500, "500 ليد بالكتير في المرة") });
+export type DraftDelete = z.infer<typeof DraftDelete>;
 export const KEEP = "keep";
 /** The Draft Admin's «Telesales» choice (1.27): the Telesales «قواعد الليدز» names. */
 export const TELESALES = "telesales";

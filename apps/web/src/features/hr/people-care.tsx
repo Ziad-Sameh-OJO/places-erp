@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { EmployeesView, HrActionsView, OneOnOnesView, PenaltiesView } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { useTranslations } from "next-intl";
@@ -27,9 +27,10 @@ export function PeopleCare() {
   const actions = useQuery({ queryKey: ["hr", "actions"], queryFn: () => api.get<HrActionsView>("/hr/one-on-one/actions"), enabled: hr });
   const questions = useQuery({ queryKey: ["hr", "questions"], queryFn: () => api.get<string[]>("/hr/one-on-one/questions") });
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefresh();
-  const decide = (id: string, ok: boolean) => run(async () => { await api.post(`/hr/penalties/${id}/${ok ? "approve" : "reject"}`); await refresh(); }, ok ? t("care.status.approved") : t("common.rejected"));
-  const remove = (id: string) => run(async () => { await api.del(`/hr/penalties/${id}`); await refresh(); }, t("care.deleted"));
+  const decide = async (id: string, ok: boolean) => (await ask({ verb: ok ? "approve" : "reject" })) && run(async () => { await api.post(`/hr/penalties/${id}/${ok ? "approve" : "reject"}`); await refresh(); }, ok ? t("care.status.approved") : t("common.rejected"));
+  const remove = async (id: string) => (await ask({ verb: "delete" })) && run(async () => { await api.del(`/hr/penalties/${id}`); await refresh(); }, t("care.deleted"));
   const p = pens.data;
   const dedLabel = (n: number) => { const k = DED.find(([v]) => v === n)?.[1]; return k ? t(`care.ded.${k}`) : t("care.days", { n }); };
   return (
@@ -91,10 +92,11 @@ function Questions({ list }: { list: string[] }) {
   const t = useTranslations("hr");
   const run = useAction();
   const refresh = useRefresh();
+  const ask = useConfirm();
   const save = (questions: string[]) => run(async () => { await api.put("/hr/one-on-one/questions", { questions }); await refresh(); }, t("common.saved"));
   return (
     <Card title={t("care.questionsTitle")} icon="list" sub={t("care.questionsSub")}>
-      {list.map((q, i) => <div key={i} className="line-item"><span>{i + 1}. {serverText(q)}</span>{list.length > 1 && <button className="btn ghost sm" aria-label={t("care.removeQuestion")} onClick={() => void save(list.filter((_, j) => j !== i))}><Icon name="x" /></button>}</div>)}
+      {list.map((q, i) => <div key={i} className="line-item"><span>{i + 1}. {serverText(q)}</span>{list.length > 1 && <button className="btn ghost sm" aria-label={t("care.removeQuestion")} onClick={async () => (await ask({ verb: "delete", what: serverText(q) })) && void save(list.filter((_, j) => j !== i))}><Icon name="x" /></button>}</div>)}
       <form className="row" onSubmit={onFormSubmit(async (f) => { const q = String(f.get("q") ?? "").trim(); if (q.length >= 2) await save([...list, q]); })}>
         <input name="q" placeholder={t("care.newQuestion")} required minLength={2} aria-label={t("care.newQuestion")} /><button className="btn ghost"><Icon name="plus" />{t("care.add")}</button>
       </form>

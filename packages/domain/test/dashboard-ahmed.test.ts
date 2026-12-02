@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DASH_CARDS, incomeTotals, salesIncome, DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, mergeDashLayout, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
+  DASH_CARDS, NANCY_CARDS, STRIP_TILES, TL_CARDS, incomeTotals, salesIncome, DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, mergeDashLayout, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
 } from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
@@ -158,10 +158,27 @@ test("client 2/12 · the Inventory card: new units by area group, Rent and Sale 
 test("«رتّب الداشبورد»: the saved order first, unknown and repeated ids dropped, new cards at the end at their own size", () => {
   assert.deepEqual(mergeDashLayout(null).map((c) => c.id), [...DASH_CARDS]); // nothing saved = today's page
   assert.ok(mergeDashLayout(null).every((c) => c.size === null && !c.hidden));
-  const m = mergeDashLayout([{ id: "teams", size: "full" }, { id: "gone", size: "s" }, { id: "strip", hidden: true }, { id: "teams", size: "s" }]);
-  assert.deepEqual(m.slice(0, 2), [{ id: "teams", size: "full", hidden: false }, { id: "strip", size: null, hidden: true }]);
+  const m = mergeDashLayout([{ id: "teams", size: "full" }, { id: "gone", size: "s" }, { id: "collected", hidden: true }, { id: "teams", size: "s" }]);
+  assert.deepEqual(m.slice(0, 2), [{ id: "teams", size: "full", hidden: false }, { id: "collected", size: null, hidden: true }]);
   assert.equal(m.length, DASH_CARDS.length);
-  assert.deepEqual(m[2], { id: "targets", size: null, hidden: false }); // the rest in today's order
+  assert.deepEqual(m[2], { id: "allLeads", size: null, hidden: false }); // the rest in today's order
+});
+
+test("client 2/12 «كل رقم لوحده»: every strip tile is its own card; an old saved «strip» becomes its tiles where it was", () => {
+  assert.deepEqual(DASH_CARDS.slice(0, STRIP_TILES.length), [...STRIP_TILES]); // today's look: the numbers first, in their order
+  for (const cards of [NANCY_CARDS, TL_CARDS]) assert.ok(STRIP_TILES.every((id) => (cards as readonly string[]).includes(id)));
+  // saved before: Teams, then the strip (made Full), then Targets hidden
+  const m = mergeDashLayout([{ id: "teams", size: "l" }, { id: "strip", size: "full" }, { id: "targets", hidden: true }]);
+  assert.deepEqual(m.slice(0, 1 + STRIP_TILES.length).map((c) => c.id), ["teams", ...STRIP_TILES]);
+  assert.ok(m.slice(1, 1 + STRIP_TILES.length).every((c) => c.size === null && !c.hidden)); // each tile at its own size
+  assert.deepEqual(m[1 + STRIP_TILES.length], { id: "targets", size: null, hidden: true });
+  assert.equal(m.length, DASH_CARDS.length);
+  assert.ok(!m.some((c) => (c.id as string) === "strip"));
+  // a hidden strip hides every tile; a tile also saved on its own keeps its first place
+  const h = mergeDashLayout([{ id: "paid", size: "m" }, { id: "strip", hidden: true }], TL_CARDS);
+  assert.deepEqual(h[0], { id: "paid", size: "m", hidden: false });
+  assert.ok(h.filter((c) => (STRIP_TILES as readonly string[]).includes(c.id) && c.id !== "paid").every((c) => c.hidden));
+  assert.equal(h.length, TL_CARDS.length);
 });
 
 test("client 2/12 «دخل السيلز»: «اخد إجمالي» = commissions + salaries + rewards; the KPI reward out of the net; totals", () => {

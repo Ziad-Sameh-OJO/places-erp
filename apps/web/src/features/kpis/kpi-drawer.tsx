@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useFields } from "@/lib/me";
 import type { KpiCardView, KpiItemInput, KpiItemView } from "@places/contracts";
 import { METRICS, METRIC_PARAMS, type MetricParam } from "@places/domain";
-import { Chip, Field, Icon, Note, useAction } from "@/components/ui";
+import { Chip, Field, Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { Drawer } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { money } from "@/lib/format";
@@ -32,10 +32,11 @@ export function KpiCardBody({ id, startEditing }: { id: string; startEditing?: b
   const [editing, setEditing] = useState(!!startEditing);
   const [period, setPeriod] = useState<Period>("quarter");
   const run = useAction(), refresh = useRefreshKpis();
+  const ask = useConfirm();
   const fields = useFields("kpis"); // M-09: a hidden result or plan isn't shown (the API blanks them)
   const c = q.data;
   if (!c) return <p className="hint">{t("common.loading")}</p>;
-  const approve = () => void run(async () => { await api.post(`/kpis/cards/${id}/approve`); await refresh(); }, t("card.approvedOk"));
+  const approve = async () => (await ask({ verb: "approve" })) && void run(async () => { await api.post(`/kpis/cards/${id}/approve`); await refresh(); }, t("card.approvedOk"));
   const score = fields.shows("score");
   return (
     <div className="kx">
@@ -101,13 +102,14 @@ function Plan({ c }: { c: KpiCardView }) {
 function CardAdmin({ c }: { c: KpiCardView }) {
   const t = useTranslations("kpis");
   const run = useAction(), refresh = useRefreshKpis();
+  const ask = useConfirm();
   const people = c.options?.people ?? [];
   const all = useBoard("all");
   const has = new Set(all.data?.cards.map((x) => x.employeeId));
   const follower = (v: string) => void run(async () => { await api.patch(`/kpis/cards/${c.id}/follower`, { followerId: v || null }); await refresh(); }, t("common.saved"));
-  const copy = (to: string) => {
+  const copy = async (to: string) => {
     const p = people.find((x) => x.id === to);
-    if (!p || (has.has(to) && !confirm(t("admin.replaceConfirm", { name: p.name, from: c.employee.name })))) return;
+    if (!p || (has.has(to) && !(await ask({ verb: "apply", text: t("admin.replaceConfirm", { name: p.name, from: c.employee.name }) })))) return;
     void run(async () => { await api.post(`/kpis/cards/${c.id}/copy`, { toEmployeeId: to }); await refresh(); }, t("admin.copiedOk", { name: p.name }));
   };
   return (
@@ -143,6 +145,7 @@ function Editor({ c, onDone }: { c: KpiCardView; onDone: () => void }) {
   const t = useTranslations("kpis");
   const [items, setItems] = useState<Draft[]>(() => c.items.map(toDraft));
   const run = useAction(), refresh = useRefreshKpis();
+  const ask = useConfirm();
   const set = (i: number, patch: Partial<Draft>) => setItems((xs) => xs.map((x, j) => (j === i ? { ...x, ...patch, calc: undefined } : x)));
   const sumW = items.reduce((s, it) => s + (Number(it.weight) || 0), 0);
   const save = () => void run(async () => {
@@ -153,7 +156,7 @@ function Editor({ c, onDone }: { c: KpiCardView; onDone: () => void }) {
   return (
     <>
       {sumW !== 100 && <Note kind="warn">{t.rich("editor.weightsSum", { sum: sumW, b: (x) => <b>{x}</b> })}</Note>}
-      {items.map((it, i) => <EditBlock key={it.id ?? `new-${i}`} c={c} it={it} set={(p) => set(i, p)} remove={() => confirm(t("editor.removeConfirm", { title: it.title })) && setItems((xs) => xs.filter((_, j) => j !== i))} />)}
+      {items.map((it, i) => <EditBlock key={it.id ?? `new-${i}`} c={c} it={it} set={(p) => set(i, p)} remove={async () => (await ask({ verb: "remove", text: t("editor.removeConfirm", { title: it.title }) })) && setItems((xs) => xs.filter((_, j) => j !== i))} />)}
       <div className="row">
         <button className="btn ghost" onClick={() => setItems((xs) => [...xs, { title: t("editor.newItem"), weight: 0, targetText: "", source: "", method: "manual", module: null, direction: "at-least", goal: 100, metric: null, params: {}, enteredBy: ["follower"], required: null }])}><Icon name="plus" />{t("editor.newItem")}</button>
         <span className="spacer" />

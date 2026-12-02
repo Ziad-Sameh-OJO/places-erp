@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { FILE_KINDS, UploadRequest, type EmployeeFileDocs, type OneOnOneCoverage, type OneOnOneReportRow, type StoredFile, type UploadTicket } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, ExportButton, Field, Icon, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, ExportButton, Field, Icon, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { put } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -34,6 +34,7 @@ export function EmployeeDocsTab({ employeeId }: { employeeId: string }) {
   const { can } = useMe();
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [busy, setBusy] = useState(false);
   const q = useQuery({ queryKey: ["hr", "docs", employeeId], queryFn: () => api.get<EmployeeFileDocs>(`/hr/employees/${employeeId}/documents`) });
   const refresh = () => qc.invalidateQueries({ queryKey: ["hr"] });
@@ -56,7 +57,7 @@ export function EmployeeDocsTab({ employeeId }: { employeeId: string }) {
     }, t("uploaded"));
     setBusy(false);
   });
-  const remove = (id: string) => run(async () => { await api.del(`/hr/employee-docs/${id}`); await refresh(); }, t("deleted"));
+  const remove = async (id: string) => (await ask({ verb: "delete" })) && run(async () => { await api.del(`/hr/employee-docs/${id}`); await refresh(); }, t("deleted"));
   const deletable = new Set(d.documents.filter((x) => x.kind === "upload").map((x) => x.id));
   return (
     <>

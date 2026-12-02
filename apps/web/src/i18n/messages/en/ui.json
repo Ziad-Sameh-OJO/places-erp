@@ -130,5 +130,42 @@
     "name": "Filter name",
     "namePlaceholder": "e.g. New Cairo · Resale",
     "save": "Save"
+  },
+  "confirm": {
+    "title": "Are you sure?",
+    "no": "No",
+    "this": "this",
+    "yes": {
+      "delete": "Yes, delete",
+      "archive": "Yes, archive",
+      "disable": "Yes, disable",
+      "reject": "Yes, reject",
+      "approve": "Yes, approve",
+      "cancel": "Yes, cancel",
+      "close": "Yes, close",
+      "end": "Yes, end",
+      "apply": "Yes, apply",
+      "reset": "Yes, reset",
+      "remove": "Yes, remove",
+      "continue": "Yes, continue",
+      "start": "Yes, start",
+      "send": "Yes, send"
+    },
+    "text": {
+      "delete": "You will delete {what} — it can’t be brought back.",
+      "archive": "You will archive {what}; it leaves the lists.",
+      "disable": "You will disable {what}.",
+      "reject": "You will reject {what} — this decision can’t be undone.",
+      "approve": "You will approve {what} — this decision can’t be undone.",
+      "cancel": "You will cancel {what} — it can’t be brought back.",
+      "close": "You will close {what} — no edits after that.",
+      "end": "You will end {what} — it can’t be brought back.",
+      "apply": "You will apply this to {what}.",
+      "reset": "You will reset {what} to the original and lose the edits.",
+      "remove": "You will remove {what}.",
+      "continue": "You will go on with {what}.",
+      "start": "You will start {what}.",
+      "send": "You will send {what} — it can’t be taken back."
+    }
   }
 }
