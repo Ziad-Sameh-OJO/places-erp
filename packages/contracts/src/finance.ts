@@ -39,15 +39,22 @@ export const LedgerQuery = z.object({ from: CalendarDay.optional(), to: Calendar
 export type LedgerQuery = z.infer<typeof LedgerQuery>;
 
 export interface EntryLineView { accountId: string; code: string; name: string; path: string[]; debit: string; credit: string }
-export interface EntryView { id: string; no: string; date: string; nature: string; source: string; sourceId: string | null; memo: string; by: string; lines: EntryLineView[]; debit: string; credit: string }
+/** `auto`: the system posted it (client 2/12), with `reason` = the step that made it (the memo says the rest), and the accountant's «اتراجع» mark. */
+export interface EntryView { id: string; no: string; date: string; nature: string; source: string; sourceId: string | null; memo: string; by: string; lines: EntryLineView[]; debit: string; credit: string;
+  auto: boolean; reason: string | null; reviewedBy: string | null; reviewedAt: string | null }
 export interface JournalView { items: EntryView[]; total: number; page: number; pageSize: number; totals: { debit: string; credit: string; balanced: boolean } }
 
 export const JournalFilters = Page.extend({
   from: CalendarDay.optional(), to: CalendarDay.optional(),
   accountId: Id.optional(),
   q: z.string().trim().max(80).optional(),
+  // «القيود الأوتوماتيك» and «لسه ماتراجعش» (client 2/12)
+  auto: z.enum(["true", "false"]).transform((v) => v === "true").optional(), // query text: "false" means false
+  unreviewed: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
 });
 export type JournalFilters = z.infer<typeof JournalFilters>;
+export const ReviewEntry = z.object({ reviewed: z.boolean() });
+export type ReviewEntry = z.infer<typeof ReviewEntry>;
 
 /** Opening balances from the start date (9.5): each account's balance in its own direction; the rest closes to 33. */
 export const OpeningBalances = z.object({
