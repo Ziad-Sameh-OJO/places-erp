@@ -64,16 +64,15 @@ test("M-01 Q7: a mobile another lead has is refused with that lead's code; the l
   assert.deepEqual((await prisma.lead.findUniqueOrThrow({ where: { id: leadId } })).phones, [phone(1), phone(3)]);
 });
 
-test("«أرشفة»: sales can't; the admin archives, audited, and the lead leaves the drawer and the list", async () => {
-  assert.equal((await call(`/leads/${otherId}/archive`, { method: "POST", cookie: younes })).status, 403);
-  const r = await call(`/leads/${otherId}/archive`, { method: "POST", cookie: admin });
+// client 2/12: «أرشفة» sends the lead to the Draft tab picked (lead-contact.e2e.test.ts covers both tabs)
+test("«أرشفة»: sales can't; the admin moves it to the Draft Admin, audited, and it leaves the salesperson's drawer and list", async () => {
+  assert.equal((await call(`/leads/${otherId}/archive`, { method: "POST", cookie: younes, body: { to: "admin" } })).status, 403);
+  const r = await call(`/leads/${otherId}/archive`, { method: "POST", cookie: admin, body: { to: "admin" } });
   assert.equal(r.status, 200);
-  assert.ok((await prisma.lead.findUniqueOrThrow({ where: { id: otherId } })).archivedAt);
-  assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: otherId, action: "archive" } }), 1);
+  assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: otherId } })).draft, "admin");
+  assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: otherId, action: "to-draft" } }), 1);
   assert.equal((await call(`/leads/${otherId}`, { cookie: younes })).status, 404);
   const list = await call(`/leads?q=${encodeURIComponent(C)}`, { cookie: younes });
   assert.deepEqual(list.body.items.map((l: { id: string }) => l.id), [leadId]);
-  assert.equal((await call(`/leads/${otherId}/archive`, { method: "POST", cookie: admin })).status, 404); // once
-  // its number is free again: an archived lead isn't a duplicate (findByPhone skips archived leads)
-  assert.equal((await edit(younes, { name: `${C} عميل جديد`, phones: [phone(1), phone(2)] })).status, 200);
+  assert.equal((await call(`/leads/${otherId}/archive`, { method: "POST", cookie: admin, body: { to: "admin" } })).status, 409); // once
 });

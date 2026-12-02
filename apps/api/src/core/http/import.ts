@@ -30,12 +30,13 @@ export interface ParsedSheet<T> { rows: { line: number; data: T }[]; errors: Imp
  * row with the module's schema. Returns the valid rows with their sheet line, and every error by line and column.
  * Saving is the module service's job, in its own transaction.
  */
-export async function parseSheet<K extends string, T>(file: UploadedSheet | undefined, columns: ImportColumns<K>, schema: ZodType<T, ZodTypeDef, unknown>, uniqueBy?: (row: T) => string): Promise<ParsedSheet<T>> {
+export async function parseSheet<K extends string, T>(file: UploadedSheet | undefined, columns: ImportColumns<K>, schema: ZodType<T, ZodTypeDef, unknown>, uniqueBy?: (row: T) => string, optional: readonly K[] = []): Promise<ParsedSheet<T>> {
   if (!file) throw new BadRequestException("ارفع ملف Excel أو CSV");
   const sheet = await readFirstSheet(file);
   const headers = new Map<string, number>();
   sheet.getRow(1).eachCell((cell, col) => headers.set(text(cell.value) ?? "", col));
-  const missing = Object.values<string>(columns).filter((h) => !headers.has(h));
+  // a column added after the template went out (the lead's e-mail, client 2/12) is optional: older sheets still load
+  const missing = (Object.entries(columns) as [K, string][]).filter(([k, h]) => !headers.has(h) && !optional.includes(k)).map(([, h]) => h);
   if (missing.length) return { rows: [], total: 0, errors: [{ line: 1, column: missing.join("، "), message: "أعمدة ناقصة في الشيت · نزّل القالب" }] };
 
   const rows: ParsedSheet<T>["rows"] = [];
@@ -44,7 +45,7 @@ export async function parseSheet<K extends string, T>(file: UploadedSheet | unde
   let total = 0;
   for (let line = 2; line <= sheet.rowCount; line++) {
     const row = sheet.getRow(line);
-    const raw = Object.fromEntries((Object.entries(columns) as [K, string][]).map(([key, h]) => [key, text(row.getCell(headers.get(h)!).value)]));
+    const raw = Object.fromEntries((Object.entries(columns) as [K, string][]).map(([key, h]) => [key, headers.has(h) ? text(row.getCell(headers.get(h)!).value) : undefined]));
     if (Object.values(raw).every((v) => v === undefined)) continue; // blank lines between blocks are common in hand-made sheets
     if (++total > IMPORT_LIMIT) throw new BadRequestException(`الشيت أكبر من ${IMPORT_LIMIT} صف · قسّمه`);
     const r = schema.safeParse(raw);
