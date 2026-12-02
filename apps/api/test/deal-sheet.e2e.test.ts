@@ -6,6 +6,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
+import { localDate } from "@places/domain";
 import { API, call, session } from "./helpers.ts";
 import { cleanFinance, fresh } from "./finance-helpers.ts";
 
@@ -33,7 +34,7 @@ before(async () => {
   assert.equal((await call(`/deals/${dealId}/review`, { method: "POST", cookie: nancy, body: { decision: "approve" } })).status, 200);
   const bankId = (await fresh(ashraf, C, "112", "بنك")).id;
   const revenueId = (await fresh(ashraf, C, "41", "عمولات")).id;
-  const c = await call(`/deals/${dealId}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "40000", revenueId } });
+  const c = await call(`/deals/${dealId}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "40000", revenueId, more: true, rest: "60000", restDueOn: localDate(new Date()) } });
   assert.equal(c.status, 201, JSON.stringify(c.body));
 });
 
@@ -79,6 +80,8 @@ test("5.9: the scope is in the query — another salesperson doesn't see the dea
   const r = await call("/deals/sheet", { cookie: other });
   assert.equal(r.status, 200);
   assert.ok(!r.body.items.some((x: { id: string }) => x.id === dealId));
+  assert.equal((await call(`/deals/${dealId}`, { cookie: other })).status, 404); // M-02 2.1: only the people on it (and their managers) open it
+  assert.ok(!(await call(`/deals?q=${encodeURIComponent(C)}`, { cookie: other })).body.items.length);
   assert.equal((await call("/deals/sheet", { cookie: hr })).status, 403);
 });
 

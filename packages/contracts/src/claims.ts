@@ -11,6 +11,9 @@ export const EntityPatch = z.object({
   logoFileId: Id.optional(),
 });
 export type EntityPatch = z.infer<typeof EntityPatch>;
+/** client 2/12: «المطالبة باسم» takes other companies too, and a name is corrected by hand (Office Manager / finance, «master: edit»). */
+export const NewEntity = z.object({ name: z.string().trim().min(1, "اكتب اسم الشركة").max(150) });
+export type NewEntity = z.infer<typeof NewEntity>;
 
 export const DocTemplateInput = z.object({
   title: z.string().trim().min(1, "اكتب العنوان").max(100),

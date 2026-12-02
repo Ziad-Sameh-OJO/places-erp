@@ -9,6 +9,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { hash } from "@node-rs/argon2";
 import { prisma } from "@places/db";
+import { localDate } from "@places/domain";
 import { PW, call, mark, session } from "./helpers.ts";
 import { balance, cents, cleanFinance, fresh } from "./finance-helpers.ts";
 
@@ -24,7 +25,10 @@ const leadIds: string[] = [], dealIds: string[] = [];
 const file = (key: string, kind: "client" | "owner" | "both", n: number, extra: object = {}) =>
   prisma.client.create({ data: { name: `${P} ${key}`, kind, phones: { create: [{ phone: phone(n) }] }, ...extra } }).then((c) => (files[key] = c.id));
 
-/** An approved deal on a lead of `fileKey`, with 4,000 of its 10,000 collected from the client: the file's 113 owes 6,000. */
+/**
+ * An approved deal on a lead of `fileKey`, with 4,000 of its 10,000 collected from the client and the 6,000 still owed
+ * booked on the file's 113 by hand (client 2/12: a collection books its own revenue, so it leaves no receivable itself).
+ */
 async function collectedDeal(fileKey: string, n: number) {
   const lead = await prisma.lead.create({ data: { code: `L-CR${n}${stamp}`, name: `${P} عميل ${n}`, phones: [phone(n)], area: "التجمع الخامس", type: "Rent", channel: "Facebook", createdById: "e2e", clientId: files[fileKey]! } });
   leadIds.push(lead.id);
@@ -34,8 +38,11 @@ async function collectedDeal(fileKey: string, n: number) {
   } });
   dealIds.push(d.id);
   mark(d.id, `D-CR${n}${stamp}`);
-  const r = await call(`/deals/${d.id}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "4000", revenueId } });
+  const r = await call(`/deals/${d.id}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "4000", revenueId, more: true, rest: "6000", restDueOn: localDate(new Date()) } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
+  const acc = (await account(fileKey))!;
+  const owed = await call("/finance/journal", { method: "POST", cookie: ashraf, body: { date: localDate(new Date()), memo: `${P} باقي ${n}`, lines: [{ accountId: acc.id, debit: "6000", credit: "0" }, { accountId: revenueId, debit: "0", credit: "6000" }] } });
+  assert.equal(owed.status, 201, JSON.stringify(owed.body));
 }
 const account = (key: string) => prisma.account.findUnique({ where: { partyType_partyId: { partyType: "client", partyId: files[key]! } } });
 
@@ -104,8 +111,10 @@ test("9.12 · M-10 2.2: the kept file without an account takes the dropped file'
   assert.equal(await balance(ashraf, a.id), cents("6000"));
   assert.ok(await prisma.auditLog.findFirst({ where: { module: "finance", entity: "Account", entityId: b.id, action: "update" } }));
   // the next collection on that deal settles the same account (the lead is on A now)
-  assert.equal((await call(`/deals/${dealIds[0]}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "1000" } })).status, 201);
-  assert.equal(await balance(ashraf, a.id), cents("5000"));
+  const next = await call(`/deals/${dealIds[0]}/collections`, { method: "POST", cookie: ashraf, body: { side: "client", toId: bankId, amount: "1000", revenueId, more: true, rest: "5000", restDueOn: localDate(new Date()) } });
+  assert.equal(next.status, 201, JSON.stringify(next.body));
+  assert.ok(await prisma.journalLine.findFirst({ where: { accountId: a.id, credit: 1000 } })); // received against it
+  assert.equal(await balance(ashraf, a.id), cents("6000")); // … and its own revenue booked against it
 });
 
 test("M-10 3.1 · 2.3: the kept file keeps the dropped file's «no» to marketing and its deletion request", async () => {
