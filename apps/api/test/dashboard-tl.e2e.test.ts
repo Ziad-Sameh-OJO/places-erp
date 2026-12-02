@@ -20,7 +20,7 @@ const leadIds: string[] = [], dealIds: string[] = [], contractIds: string[] = []
 let leaveId: string;
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
-/** A team's lead nobody touched for 2 days, and a deal its member is on with an installment overdue since 2020. */
+/** A team's lead nobody touched for 2 days, and a deal its member is on with an installment due today. */
 async function teamData(employeeId: string, createdById: string, tag: string) {
   const twoDays = new Date(Date.now() - 2 * 86_400_000);
   leadIds.push((await prisma.lead.create({ data: {
@@ -36,7 +36,7 @@ async function teamData(employeeId: string, createdById: string, tag: string) {
   dealIds.push(deal);
   contractIds.push((await prisma.contract.create({ data: {
     code: `C-${T}${tag}`, dealId: deal, startsOn: new Date("2020-01-01T00:00:00Z"), endsOn: new Date(Date.now() + 365 * 86_400_000), value: "12000", createdById,
-    installments: { create: [{ dueOn: new Date("2020-01-10T00:00:00Z"), amount: "1000" }] },
+    installments: { create: [{ dueOn: new Date(`${cairoDay()}T00:00:00Z`), amount: "1000" }] },
   } })).id);
 }
 
