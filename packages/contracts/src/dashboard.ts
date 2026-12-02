@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DASHBOARD_LAYOUTS, DASH_PERIODS } from "@places/domain";
+import { DASHBOARD_LAYOUTS, DASH_PERIODS, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 
@@ -50,6 +50,7 @@ export type AhmedQuery = z.infer<typeof AhmedQuery>;
 
 /** A number of the period and the same number for the previous comparable one (the arrow). Money as a decimal string. */
 export interface Compared<T = number> { now: T; before: T }
+export interface RentSale { rent: number; sale: number }
 export interface FunnelStep { stage: string; count: number; /** % of this stage's count the next stage has; null = last or nothing */ next: number | null }
 /** client 29/11: Rent's leads or Sale's (Resale, Primary, Income) that came in the period, by their stage now, and their total (the archive left out). */
 export interface Funnel { total: number; steps: FunnelStep[] }
@@ -59,8 +60,16 @@ export interface PacedBar extends TargetBar {
   /** «محتاجين X في اليوم»; null = reached, ended, hidden or no goal */
   perDay: string | null;
 }
-export interface AhmedPerson extends DashPerson { visits: number; meetings: number; deals: number }
-export interface AhmedTeam { tlId: string; tl: string; team: string | null; percent: number | null; visits: number; meetings: number; deals: number; members: AhmedPerson[] }
+/**
+ * The teams' table (client 2/12), by the period: Deals, Showings, Meetings, the units brought into the inventory
+ * (Unit.agentId), Farming & Approach done, tickets opened and still open (now, not by the period), calls logged, and
+ * late days without an Excuse (null = may not see HR).
+ */
+export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; requests: number; calls: number; late: number | null }
+export type TeamCount = keyof TeamCounts;
+/** «% KPIs» (client 2/12): his KPI card score for the teams' quarter; a team's = its people's averaged (domain teamKpi). null = no card / no access */
+export interface AhmedPerson extends DashPerson, TeamCounts { kpi: number | null }
+export interface AhmedTeam extends TeamCounts { tlId: string; tl: string; team: string | null; percent: number | null; kpi: number | null; members: AhmedPerson[] }
 /**
  * One line of an «محتاج انتباهك» list: what it is, a detail (codes, days, amounts), the page that opens it, and for a
  * pulled lead the salesperson it left and the one it went to, for a late arrival his minutes, for a block of leads
@@ -82,9 +91,18 @@ export interface AhmedDashboard {
   /** Cairo days of the period so far (both included), the teams' quarter, the target card's quarter and its year */
   from: string; to: string; quarter: string; targetQuarter: string; year: string;
   strip: {
-    visits: Compared; meetings: Compared; doneDeals: Compared; leads: Compared; units: Compared;
+    visits: Compared; meetings: Compared; leads: Compared;
+    /** client 2/12: the period's Done Deals and units added, «Rent X · Sale Y» (Sale = Resale + Primary + Income) of the period's */
+    doneDeals: Compared & RentSale; units: Compared & RentSale;
     /** the commission that came in (the deals' payments); null = may not see finance */
     collected: Compared<string> | null;
+    /** client 2/12: what left the safes in the period («مصروفات النهارده» over the period); null = may not see finance */
+    expenses: Compared<string> | null;
+    /**
+     * client 2/12: the company's totals now, whatever the period: every lead on the list (one with no type yet is in
+     * the total only), every Done Deal ever (not rejected or cancelled), the client files Active now (null = may not see clients).
+     */
+    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number }; activeClients: number | null };
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */
@@ -114,7 +132,11 @@ export interface AhmedDashboard {
   /** client 29/11 «السلف»: every employee with an open advance; null = may not see finance */
   advances: { name: string; balance: string }[] | null;
   /** client 29/11: the period's units added, rented and sold, never added together; null = may not see the inventory */
-  inventory: { added: number; rented: number; sold: number } | null;
+  inventory: {
+    added: number; rented: number; sold: number;
+    /** client 2/12: the period's new units by area group (domain UNIT_AREA_GROUPS), Rent's and Sale's apart; «other» only when some */
+    byArea: Record<"rent" | "sale", { rows: { group: AreaGroup; count: number }[]; total: number }>;
+  } | null;
   marketing: {
     /** the period's leads by channel, most first */
     channels: { channel: string; leads: number }[];

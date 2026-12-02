@@ -47,6 +47,11 @@ export class VouchersRepository {
     return this.db.treasuryMove.findMany({ where: { date: day }, select: { kind: true, amount: true } });
   }
 
+  /** What left the safes on the days from…to (both included), by voucher kind. */
+  outBetween(from: Date, to: Date, kinds: string[]) {
+    return this.db.treasuryMove.aggregate({ where: { date: { gte: from, lte: to }, kind: { in: kinds } }, _sum: { amount: true } });
+  }
+
   people() {
     return this.db.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: { userId: true, name: true }, orderBy: { name: "asc" } });
   }

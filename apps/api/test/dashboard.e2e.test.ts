@@ -118,9 +118,10 @@ test("client 29/11 · today: the strip, the two funnels, the ranking, the balanc
   assert.ok(d.strip.collected && /^-?\d+\.\d{2}$/.test(d.strip.collected.now));
   assert.equal(typeof d.strip.nearClose, "number");
   assert.ok(d.strip.today && /^-?\d+\.\d{2}$/.test(d.strip.today.received) && /^-?\d+\.\d{2}$/.test(d.strip.today.paid));
-  for (const f of [d.funnels.rent, d.funnels.sale]) assert.deepEqual(f.steps.map((s) => s.stage), ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
-  assert.ok(d.funnels.rent.steps[1]!.count >= 1 && d.funnels.rent.total >= d.funnels.rent.steps.reduce((n, s) => n + s.count, 0)); // this test's Rent lead
+  for (const f of [d.funnels.rent, d.funnels.sale]) assert.deepEqual(f.steps.map((s) => s.stage), ["Fresh", "No Answer", "Not Interested", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
+  assert.ok(d.funnels.rent.steps[3]!.count >= 1 && d.funnels.rent.total >= d.funnels.rent.steps.reduce((n, s) => n + s.count, 0)); // this test's Rent lead
   assert.equal(d.funnels.rent.steps.at(-1)!.next, null);
+  assert.deepEqual([d.funnels.rent.steps[1]!.next, d.funnels.rent.steps[2]!.next], [null, null]); // client 2/12: No Answer / Not Interested have no %
   // the ranking: everyone, most money first, always this quarter
   assert.equal(d.ranking.quarter, thisQuarter);
   assert.ok(d.ranking.rows.length >= 4);
@@ -134,7 +135,9 @@ test("client 29/11 · today: the strip, the two funnels, the ranking, the balanc
   assert.ok(d.balances && d.advances);
   assert.match(d.balances.usd!, /^-?\d+\.\d{2}$/); // «خزنة الدولار» (client 29/11)
   assert.match(d.balances.charity!, /^-?\d+\.\d{2}$/); // «حساب لله» (migration dashboard_v2)
-  assert.equal(d.balances.custody.length, 2); // the Office Manager's and Procurement's
+  assert.equal(d.balances.custody.length, 3); // the Office Manager's, Procurement's and (client 2/12) the accountant's, in that order
+  const holder = (role: string) => prisma.employee.findFirstOrThrow({ where: { user: { roles: { some: { role: { key: role } } } } }, select: { name: true } }).then((e) => e.name);
+  assert.deepEqual(d.balances.custody.map((c) => c.name), await Promise.all(["officemgr", "procurement", "accountant"].map(holder)));
   assert.ok(d.marketing && !("costPerQualified" in d.marketing));
 });
 
@@ -147,10 +150,64 @@ test("client 29/11 · the period moves the money collected, the inventory and th
   assert.deepEqual(mine && [mine.amount, mine.state], ["6000.00", "partial"]); // what's left on it
   const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
   assert.equal(old.money!.collected, "0.00");
-  assert.deepEqual(old.inventory, { added: 0, rented: 0, sold: 0 });
+  assert.deepEqual([old.inventory!.added, old.inventory!.rented, old.inventory!.sold], [0, 0, 0]);
   assert.equal(old.collections![0]!.state, "late"); // overdue first
   assert.ok(old.collections!.some((c) => c.code === `C-${T}` && c.amount === "5000.00" && c.state === "late"));
   assert.ok(!old.collections!.some((c) => c.dueOn > "2020-01-31"));
+});
+
+test("client 2/12 · the strip: «Rent X · Sale Y» under Done Deals and New units, the period's expenses, the company's totals", async () => {
+  const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed), s = d.strip;
+  for (const c of [s.doneDeals, s.units]) assert.ok(c.rent >= 1 && c.rent + c.sale === c.now); // this test's Rent deal and unit
+  // expenses by the period: today's is «مصروفات النهارده» (the same source), a month in 2020 had none
+  assert.equal(s.expenses!.now, s.today!.paid);
+  const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.deepEqual([old.strip.expenses!.now, old.strip.doneDeals.now, old.strip.units.now], ["0.00", 0, 0]);
+  // the company's totals don't follow the period; a lead with no type yet is in the total only
+  assert.deepEqual(old.strip.company, s.company);
+  assert.ok(s.company.deals.rent >= 1 && s.company.deals.total === s.company.deals.rent + s.company.deals.sale && s.company.deals.total >= s.doneDeals.now);
+  assert.ok(s.company.leads.rent >= 1 && s.company.leads.total >= s.company.leads.rent + s.company.leads.sale);
+  assert.equal(s.company.activeClients, await prisma.client.count({ where: { status: "active", archivedAt: null } }));
+  // the Inventory card: this test's Rent unit in «التجمع الخامس» is New Cairo's; each table adds up to its side of «وحدات جديدة»
+  const inv = d.inventory!.byArea;
+  assert.deepEqual(inv.rent.rows.slice(0, 5).map((r) => r.group), ["newCairo", "maadi", "heliopolis", "nasrCity", "zayed"]);
+  assert.ok(inv.rent.rows[0]!.count >= 1);
+  for (const side of ["rent", "sale"] as const) {
+    assert.equal(inv[side].rows.reduce((n, r) => n + r.count, 0), inv[side].total);
+    assert.equal(inv[side].total, s.units[side]);
+  }
+  assert.deepEqual(old.inventory!.byArea.sale.rows.map((r) => r.count), [0, 0, 0, 0, 0]); // no «مناطق تانية» row when none
+});
+
+test("client 2/12 · the teams' table: a salesperson's unit, Farming, open ticket and call count on his row and his team's", async () => {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: SALES }, select: { id: true } });
+  const row = async () => {
+    const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed), team = d.teams.find((x) => x.members.some((m) => m.employeeId === salesEmployeeId))!;
+    return { team, me: team.members.find((m) => m.employeeId === salesEmployeeId)!, teams: d.teams };
+  };
+  const before = await row();
+  const unit = await prisma.unit.create({ data: { code: `U2-${T}`, type: "Resale", project: `مشروع ${T}`, area: "المعادي", space: 100, condition: "Finished", agentId: salesEmployeeId } });
+  const act = await prisma.salesActivity.create({ data: { employeeId: salesEmployeeId, kind: "Farming", place: T, at: new Date(), status: "done", doneAt: new Date() } });
+  const tk = await prisma.ticket.create({ data: { type: "request", department: "Operation", title: T, fromUserId: user.id } });
+  const call = await prisma.leadCall.create({ data: { leadId, byUserId: user.id } });
+  try {
+    const after = await row();
+    for (const k of ["inventory", "farming", "requests", "calls"] as const) {
+      assert.equal(after.me[k], before.me[k] + 1, k);
+      assert.equal(after.team[k], before.team[k] + 1, k);
+    }
+    // a team's numbers are its people's added up; «% KPIs» its people's scores averaged; late days need HR (Ahmed has it)
+    for (const t of after.teams) {
+      for (const k of ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"] as const) assert.equal(t[k], t.members.reduce((n, m) => n + (m[k] ?? 0), 0), k);
+      const scores = t.members.flatMap((m) => (m.kpi == null ? [] : [m.kpi]));
+      assert.equal(t.kpi, scores.length ? Math.round((scores.reduce((n, x) => n + x, 0) / scores.length) * 10) / 10 : null);
+    }
+  } finally {
+    await prisma.leadCall.delete({ where: { id: call.id } });
+    await prisma.ticket.delete({ where: { id: tk.id } });
+    await prisma.salesActivity.delete({ where: { id: act.id } });
+    await prisma.unit.delete({ where: { id: unit.id } });
+  }
 });
 
 test("client 29/11 · «عدد الإعلانات»: marketing types it, a salesperson can't, the dashboard adds it up", async () => {

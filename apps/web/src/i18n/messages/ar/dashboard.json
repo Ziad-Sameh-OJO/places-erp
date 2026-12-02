@@ -65,7 +65,15 @@
       "now": "دلوقتي",
       "today": "النهارده",
       "received": "فلوس اتحصّلت النهارده",
-      "paid": "مصروفات النهارده"
+      "paid": "مصروفات النهارده",
+      "expenses": "مصروفات",
+      "split": "Rent {rent} · Sale {sale}",
+      "allLeads": "إجمالي الليدز في الشركة",
+      "allDeals": "إجمالي الديلز في الشركة",
+      "activeClients": "عملاء Active",
+      "tillToday": "لحد النهارده",
+      "company": "أرقام الشركة لحد النهارده",
+      "period": "أرقام الفترة"
     },
     "funnel": {
       "rent": "مراحل الليدز · Rent",
@@ -90,7 +98,30 @@
       "title": "التيمز",
       "team": "التيم",
       "percent": "% من تارجت الفلوس للربع",
-      "none": "مفيش تيمز"
+      "none": "مفيش تيمز",
+      "kpi": "% KPIs",
+      "kpiHint": "% الـ KPIs للربع: سكور كارت كل واحد، وللتيم متوسط سكورات أعضاءه",
+      "short": {
+        "percent": "% التارجت",
+        "deals": "Deals",
+        "visits": "Showings",
+        "meetings": "Meetings",
+        "inventory": "Inventory",
+        "farming": "Farming",
+        "requests": "ريكويستات",
+        "calls": "مكالمات",
+        "late": "تأخير"
+      },
+      "hint": {
+        "deals": "Done Deals في الفترة",
+        "visits": "Showings في الفترة",
+        "meetings": "Meetings في الفترة",
+        "inventory": "الوحدات اللي جابها للانفنتوري في الفترة",
+        "farming": "Farming & Approach اتعملت في الفترة",
+        "requests": "التذاكر اللي فتحها ولسه مفتوحة (دلوقتي)",
+        "calls": "المكالمات اللي اتسجلت في الفترة",
+        "late": "أيام تأخير من غير Excuse في الفترة"
+      }
     },
     "ranking": {
       "title": "ترتيب السيلز",
@@ -132,9 +163,6 @@
     },
     "money": {
       "title": "الفلوس",
-      "collected": "اتحصّل في الفترة",
-      "expected": "المتوقع {amount}",
-      "expectedUsd": "وعقود الدولار {amount} (مش داخلة في الجنيه)",
       "receivables": "لينا بره (حساب العملاء)",
       "nextWeek": "أقساط مستحقة الـ 7 أيام الجاية ({count})",
       "now": "الأرصدة دلوقتي",
@@ -146,9 +174,19 @@
     },
     "inventory": {
       "title": "الانفنتوري",
-      "added": "وحدات جديدة",
-      "rented": "اتأجرت",
-      "sold": "اتباعت"
+      "added": "إجمالي الوحدات الجديدة",
+      "rented": "اتأجر",
+      "sold": "اتباع",
+      "rent": "Rent",
+      "sale": "Sale",
+      "groups": {
+        "newCairo": "نيو كايرو",
+        "maadi": "المعادي",
+        "heliopolis": "شيراتون / مصر الجديدة",
+        "nasrCity": "مدينة نصر",
+        "zayed": "زايد / أكتوبر",
+        "other": "مناطق تانية"
+      }
     },
     "marketing": {
       "title": "Marketing",

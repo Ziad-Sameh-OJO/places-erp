@@ -116,13 +116,13 @@ export function Kanban<T>({ lanes, card, itemKey, cardClass, className = "", onM
 }
 
 /** A headline number. `delta` is the % change vs the previous period; with onClick the tile is a button. */
-export function KpiTile({ label, value, sub, icon, tone, delta, onClick }: {
-  label: string; value: ReactNode; sub?: string; icon?: IconName; tone?: "ok" | "warn" | "bad"; delta?: number | null; onClick?: () => void;
+export function KpiTile({ label, value, sub, note, icon, tone, delta, onClick }: {
+  label: string; value: ReactNode; sub?: string; /** a second small line under `sub` */ note?: string; icon?: IconName; tone?: "ok" | "warn" | "bad"; delta?: number | null; onClick?: () => void;
 }) {
   const t = useTranslations("ui.kpi");
   const inner = (
     <>
-      <div className="k-top"><span>{label}</span>{icon && <span className={`ico ${tone ?? ""}`}><Icon name={icon} /></span>}</div>
+      <div className="k-top"><span title={label}>{label}</span>{icon && <span className={`ico ${tone ?? ""}`}><Icon name={icon} /></span>}</div>
       <div className="k-val">
         <strong>{value}</strong>
         {delta != null && Number.isFinite(delta) && (
@@ -130,7 +130,7 @@ export function KpiTile({ label, value, sub, icon, tone, delta, onClick }: {
         )}
       </div>
       {sub && <small>{sub}</small>}
-      
+      {note && <small>{note}</small>}
     </>
   );
   return onClick
