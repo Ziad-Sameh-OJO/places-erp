@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { TodayKind, TodayLine } from "@places/contracts";
 import type { IconName } from "@places/ui";
 import { api } from "@/lib/api";
-import { useAction } from "@/components/ui";
+import { useAction, useConfirm } from "@/components/ui";
 import { useMe } from "@/lib/me";
 import { ago, day, dayTime, money } from "@/lib/format";
 import type { InboxLine } from "@/components/inbox";
@@ -52,10 +52,11 @@ export function useTodayLines(sources: TodaySources): InboxLine[] {
   });
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   // 5.4: Manar (inventory: approve) has no «deals: view», so the deal's page won't open for her: she approves on the line
-  const approveSeller = (x: TodayLine) => () => {
-    if (!window.confirm(t("dealSeller.confirm", { seller: String(x.values.seller ?? ""), code: String(x.values.code ?? "") }))) return;
+  const approveSeller = (x: TodayLine) => async () => {
+    if (!(await ask({ verb: "approve", text: t("dealSeller.confirm", { seller: String(x.values.seller ?? ""), code: String(x.values.code ?? "") }) }))) return;
     void run(async () => { await api.post(`/deals/${x.id}/seller`, {}); await qc.invalidateQueries({ queryKey: ["home"] }); }, t("dealSeller.done"));
   };
   return results.flatMap((r) => r.data ?? []).map((x) => {

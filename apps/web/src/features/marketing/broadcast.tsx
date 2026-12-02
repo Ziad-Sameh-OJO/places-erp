@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BroadcastBoard, BroadcastInput, HotUnitOption, MyBroadcast } from "@places/contracts";
-import { Avatar, Card, Chip, Field, Icon, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Avatar, Card, Chip, Field, Icon, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FILE_LINKS, api } from "@/lib/api";
 import { ago, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -17,11 +17,12 @@ export function Broadcast() {
   const t = useTranslations("marketing.broadcast");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const board = useBroadcasts().data;
   const items = board?.items ?? [];
   const self = items.flatMap((b) => b.sent.filter((s) => s.otherUnits.length).map((s) => ({ ...s, key: `${b.id}-${s.id}` })));
-  const approve = (id: string) => void run(async () => { await api.post(`/marketing/broadcasts/${id}/approve`); await qc.invalidateQueries({ queryKey: ["broadcasts"] }); }, t("approvedToast"));
+  const approve = async (id: string) => (await ask({ verb: "approve" })) && void run(async () => { await api.post(`/marketing/broadcasts/${id}/approve`); await qc.invalidateQueries({ queryKey: ["broadcasts"] }); }, t("approvedToast"));
   return (
     <>
       <div className={can("marketing", "create") ? "cols wide" : "cols"}>

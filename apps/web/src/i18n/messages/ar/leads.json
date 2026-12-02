@@ -48,7 +48,9 @@
     "changeStageAll": "غيّر المرحلة…",
     "apply": "طبّق",
     "archive": "أرشفة",
-    "clear": "إلغاء التحديد"
+    "clear": "إلغاء التحديد",
+    "confirmApply": "هتطبّق التغيير ده على {count} ليد مرة واحدة.",
+    "confirmArchive": "هتأرشف {count} ليد ويختفوا من القوايم."
   },
   "bulk": {
     "read": "اتقرا {count} رقم من الملف",
@@ -218,7 +220,12 @@
     "giveBack": "{name} (رجّعه)",
     "alarm": "Alarm: {count} Not Interested / Cancellation مستنيين قرارك",
     "alarmToday": " · {count} النهارده",
-    "review": "راجعي"
+    "review": "راجعي",
+    "pickAll": "اختار الكل",
+    "pickOne": "اختار {name}",
+    "deleteSel": "امسح المحدد ({count})",
+    "deleteConfirm": "هتمسح {count} ليد نهائياً من الأرشيف",
+    "deleted": "اتمسح {count} ليد من الأرشيف"
   },
   "queue": {
     "title": "طلبات مستنية الأوبريشن",

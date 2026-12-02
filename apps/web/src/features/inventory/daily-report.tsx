@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { InventoryReportView } from "@places/contracts";
 import { KpiTile } from "@/components/blocks";
-import { Icon, Modal, Note, useAction } from "@/components/ui";
+import { Icon, Modal, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, dayTime, num } from "@/lib/format";
 
@@ -18,10 +18,11 @@ export function DailyReportModal({ onClose }: { onClose: () => void }) {
   const tc = useTranslations("inventory.common");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const d = today();
   const q = useQuery({ queryKey: ["inventory-report", d], queryFn: () => api.get<InventoryReportView>(`/inventory/daily-report?day=${d}`), retry: false });
   const r = q.data;
-  const approve = () => void run(async () => {
+  const approve = async () => (await ask({ verb: "send" })) && void run(async () => {
     await api.post(`/inventory/daily-report/${d}/approve`);
     await qc.invalidateQueries({ queryKey: ["inventory-report"] });
   }, t("sent"));

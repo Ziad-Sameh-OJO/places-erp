@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslations } from "next-intl";
 import { LEAD_ACTIONS, type LeadOptions, type LeadSummary, type Settings } from "@places/contracts";
 import { KpiTile } from "@/components/blocks";
-import { DateInput, Icon, useToast } from "@/components/ui";
+import { DateInput, Icon, useToast, useConfirm } from "@/components/ui";
 import { num } from "@/lib/format";
 import { type LeadQuery, STAGE_TAB_LIST, activeCount, moreCount, sameFilters, subTabsOf } from "./filters";
 import type { SavedFilter } from "@/lib/saved-filters";
@@ -69,6 +69,7 @@ export function ViewsBar({ f, views, onPick, onAdd, onRemove }: {
 }) {
   const t = useTranslations("leads.views");
   const toast = useToast();
+  const ask = useConfirm();
   const [saving, setSaving] = useState(false);
   const known = (activeCount(f) === 1 && !!f.stage) || views.some((v) => sameFilters(v.f as LeadQuery, f));
   const stage = (st: string) => onPick({ ...f, stage: st });
@@ -85,7 +86,7 @@ export function ViewsBar({ f, views, onPick, onAdd, onRemove }: {
       ))}
       {views.map((v, i) => (
         <SavedChip key={`${v.name}-${i}`} name={v.name} on={sameFilters(v.f as LeadQuery, f)} removeLabel={t("remove")}
-          onPick={() => onPick(v.f as LeadQuery)} onRemove={() => { onRemove(i); toast(t("removed")); }} />
+          onPick={() => onPick(v.f as LeadQuery)} onRemove={async () => { if (await ask({ verb: "delete", what: v.name })) { onRemove(i); toast(t("removed")); } }} />
       ))}
       {activeCount(f) > 0 && !known && <button type="button" className="vchip add" onClick={() => setSaving(true)}><Icon name="plus" />{t("saveThis")}</button>}
       {saving && (

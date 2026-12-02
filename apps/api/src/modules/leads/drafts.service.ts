@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftKind, type DraftRow } from "@places/contracts";
+import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow } from "@places/contracts";
 import { LEAD_STAGES, LeadRouter, draftMinutesLeft, isNamedIn } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -94,6 +94,27 @@ export class DraftsService {
     const owner = await this.repo.ownerAccounts(sent.to);
     if (owner) await this.notifications.notify({ event: "lead.assigned", text: kind === "admin" ? `ليد ${sent.name} اتبعتلك من الـ Draft Admin` : `ليد ${sent.name} اتحوّلك من الـ Taken back`, link: `/leads?open=${sent.leadId}`, to: [owner.userId], channels: [...(await this.rules.get()).newLead.ch] });
     return { id: sent.leadId, assignedTo: { id: sent.to } };
+  }
+
+  /**
+   * «هتمسح N ليد نهائياً من الأرشيف» (client 2/12: «يتشالوا من قدامي»). Leads are never hard-deleted in this app: each
+   * one is archived (archivedAt, like «أرشفة» on a lead), which takes it out of the tab, the lists and the counts.
+   * All or nothing: an id that isn't an open row of that tab refuses the whole request. Each lead audited in the same transaction.
+   */
+  async remove(me: CurrentUser, input: DraftDelete) {
+    await this.mustSee(me, input.kind);
+    const ids = [...new Set(input.ids)];
+    return this.db.$transaction(async (tx) => {
+      const rows = await tx.leadDraft.findMany({ where: { id: { in: ids }, kind: input.kind, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, leadId: true } });
+      if (rows.length !== ids.length) throw new BadRequestException(`فيه ليدز مش في ${TAB[input.kind]} · حدّث الصفحة وجرّب تاني`);
+      const at = new Date();
+      await tx.lead.updateMany({ where: { id: { in: rows.map((r) => r.leadId) } }, data: { archivedAt: at } });
+      for (const r of rows) {
+        await this.audit.record({ module: "leads", entity: "Lead", entityId: r.leadId, action: "archive", userId: me.id,
+          before: { archivedAt: null, draft: input.kind }, after: { archivedAt: at.toISOString(), from: TAB[input.kind] } }, tx);
+      }
+      return { done: rows.length };
+    });
   }
 
   /** «يفضل في الـ Draft»: reviewed, it stays here (the clock stops for the KPI); later it can still be sent to someone. */

@@ -6,7 +6,7 @@ import { INVENTORY_MANAGER, UNIT_TYPES, grantsOwnerData, keepsInventory, seesInv
 import { UNIT_SORTS } from "@places/contracts";
 import { WebsiteAdCell } from "./website-ad";
 import { Fab, KpiTile } from "@/components/blocks";
-import { DateInput, Chip, Empty, ExportButton, Icon, Note, Table, Tabs, useAction, More } from "@/components/ui";
+import { DateInput, Chip, Empty, ExportButton, Icon, Note, Table, Tabs, useAction, More, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFields, useMe } from "@/lib/me";
@@ -74,6 +74,7 @@ export function InventoryList() {
   const prepares = useListRequests(me.can("tickets", "view")).data?.canSend;
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   // the rented / sold sheet keeps its own type and dates (M-03 5.2); the other tabs don't use them
   const [closedBy, setClosedBy] = useState<Pick<UnitQuery, "type" | "closedFrom" | "closedTo">>({});
   // 0.15: a header click sorts every page in the API (back to page 1)
@@ -88,8 +89,8 @@ export function InventoryList() {
   const options = useUnitOptions().data;
   const unit = useUnit(open);
   const areaTabs = useAreaTabs(query).data ?? [];
-  const archive = (id: string, code: string) => {
-    if (!window.confirm(t("list.archiveConfirm", { code }))) return;
+  const archive = async (id: string, code: string) => {
+    if (!(await ask({ verb: "archive", text: t("list.archiveConfirm", { code }) }))) return;
     void run(async () => {
       await api.del(`/inventory/units/${id}`);
       setOpen(null);

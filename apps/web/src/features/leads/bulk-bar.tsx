@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadBatchResult } from "@places/contracts";
 import { PICKABLE_STAGES, needsCancelReason } from "@places/domain";
-import { Icon, useAction, useToast } from "@/components/ui";
+import { Icon, useAction, useToast, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -24,6 +24,7 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
   const t = useTranslations("leads.bulkBar");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const toast = useToast();
   const qc = useQueryClient();
   const people = useLeadOptions().data?.assignable ?? [];
@@ -36,11 +37,12 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
     onDone();
     toast(r.failed.length ? t("someFailed", { what: t(what, { count: r.done }), failed: r.failed.length, error: serverText(r.failed[0]!.error) }) : t(what, { count: r.done }), r.failed.length ? "bad" : undefined);
   };
-  const apply = () => {
+  const apply = async () => {
     if (!to && !stage) { toast(t("pickOne")); return; }
+    if (!(await ask({ verb: "apply", text: t("confirmApply", { count: ids.length }) }))) return;
     void run(async () => after(await api.post<LeadBatchResult>("/leads/batch", { ids, ...(to ? { to } : {}), ...(stage ? { stage } : {}) }), "applied"));
   };
-  const archive = () => void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/archive", { ids }), "archived"));
+  const archive = async () => (await ask({ verb: "archive", text: t("confirmArchive", { count: ids.length }) })) && void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/archive", { ids }), "archived"));
   // on <body>, like the Modal: the page's entrance animation makes a fixed bar inside it scroll with the page
   return createPortal(
     <div className="bulk" role="toolbar" aria-label={t("label")}>

@@ -48,7 +48,9 @@
     "changeStageAll": "Change stage…",
     "apply": "Apply",
     "archive": "Archive",
-    "clear": "Clear selection"
+    "clear": "Clear selection",
+    "confirmApply": "You will apply this change to {count} leads at once.",
+    "confirmArchive": "You will archive {count} leads; they leave the lists."
   },
   "bulk": {
     "read": "Read {count, plural, one {# number} other {# numbers}} from the file",
@@ -218,7 +220,12 @@
     "giveBack": "{name} (give back)",
     "alarm": "Alarm: {count} Not Interested / Cancellation waiting for your decision",
     "alarmToday": " · {count} today",
-    "review": "Review"
+    "review": "Review",
+    "pickAll": "Select all",
+    "pickOne": "Select {name}",
+    "deleteSel": "Delete selected ({count})",
+    "deleteConfirm": "You will delete {count} leads from the archive for good",
+    "deleted": "{count} leads deleted from the archive"
   },
   "queue": {
     "title": "Requests waiting for Operations",

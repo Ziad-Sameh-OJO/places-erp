@@ -3,7 +3,7 @@ import { useNewParam } from "@/lib/new-param";
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PostInput, PostRow } from "@places/contracts";
-import { Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateLocale, dayTime } from "@/lib/format";
 import { useTranslations } from "next-intl";
@@ -123,10 +123,11 @@ function RemovePost({ p, onDone }: { p: PostRow; onDone: () => void }) {
   const t = useTranslations("marketing.content.actions");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   if (!can("marketing", "delete") || p.state === "published") return null;
   return (
-    <button type="button" className="btn ghost sm" onClick={() => { if (confirm(t("confirmRemove"))) void run(async () => { await api.del(`/marketing/posts/${p.id}`); await qc.invalidateQueries({ queryKey: ["posts"] }); onDone(); }, t("removed")); }}>
+    <button type="button" className="btn ghost sm" onClick={async () => { if (await ask({ verb: "remove", text: t("confirmRemove") })) void run(async () => { await api.del(`/marketing/posts/${p.id}`); await qc.invalidateQueries({ queryKey: ["posts"] }); onDone(); }, t("removed")); }}>
       <Icon name="x" />{t("remove")}
     </button>
   );

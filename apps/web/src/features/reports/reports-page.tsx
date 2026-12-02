@@ -6,7 +6,7 @@ import { ReportInput, type ReportsAccessView, type ReportsPage as ReportsData, t
 import { isReportsHead, quarterDays } from "@places/domain";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
 import { useFields, useMe } from "@/lib/me";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tabs, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tabs, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { day, dayTime, money } from "@/lib/format";
@@ -109,7 +109,8 @@ function Targets({ tl }: { tl: boolean }) {
 function Status({ r, v }: { r: TargetRow; v: TargetsView }) {
   const tr = useTranslations("reports.status");
   const run = useAction(), qc = useQueryClient();
-  const approve = () => void run(async () => { await api.post(`/reports/targets/${r.employeeId}/${v.month}/approve`); await qc.invalidateQueries({ queryKey: ["reports"] }); }, tr("approved"));
+  const ask = useConfirm();
+  const approve = async () => (await ask({ verb: "approve" })) && void run(async () => { await api.post(`/reports/targets/${r.employeeId}/${v.month}/approve`); await qc.invalidateQueries({ queryKey: ["reports"] }); }, tr("approved"));
   if (r.pending) return <span className="row"><Chip tone="warn" plain>{tr("pending", { value: money(r.pending.value), by: r.pending.by })}</Chip>{v.can.approve && <button className="btn ghost sm" onClick={approve}><Icon name="check" />{tr("approve")}</button>}</span>;
   return r.behind ? <Chip tone="bad">{tr("behind")}</Chip> : r.percent >= 100 ? <Chip tone="ok">{tr("hit")}</Chip> : null;
 }
@@ -246,6 +247,7 @@ function ReportCard({ r, d, onDone }: { r: ScheduledReportView; d: ReportsData; 
   const tr = useTranslations("reports");
   const [x, setX] = useState(r);
   const run = useAction(), qc = useQueryClient();
+  const ask = useConfirm();
   const ed = d.can.edit, o = d.options, hand = x.kind === "handin";
   const WD = weekdays(tr);
   const nameOf = (k: string) => (k === "follower" ? tr("sched.follower") : o?.people.find((p) => p.id === k)?.name ?? serverText(o?.roles.find((p) => p.key === k)?.label ?? k));
@@ -258,7 +260,7 @@ function ReportCard({ r, d, onDone }: { r: ScheduledReportView; d: ReportsData; 
     if (x.id) await api.put(`/reports/scheduled/${x.id}`, payload); else await api.post("/reports/scheduled", payload);
     await refresh(); onDone?.();
   }, tr("sched.saved"));
-  const del = () => { if (confirm(tr("sched.confirmDelete", { name: x.name }))) void run(async () => { await api.del(`/reports/scheduled/${x.id}`); await refresh(); }, tr("sched.deleted")); };
+  const del = async () => { if (await ask({ verb: "delete", text: tr("sched.confirmDelete", { name: x.name }) })) void run(async () => { await api.del(`/reports/scheduled/${x.id}`); await refresh(); }, tr("sched.deleted")); };
   // «ابعته دلوقتي» (11.17): a saved auto report the system builds; the inventory one waits for its approval.
   // Only an editor gets the people list, so the others' toast doesn't name the recipients.
   const sendable = !!r.id && r.kind === "auto" && r.content === "performance";

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ACTIONS, MODULES } from "@places/domain";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
-import { Card, Chip, Field, Modal, Note, onFormSubmit, Tabs, useAction } from "@/components/ui";
+import { Card, Chip, Field, Modal, Note, onFormSubmit, Tabs, useAction, useConfirm } from "@/components/ui";
 import { Matrix, type MatrixValue } from "./matrix";
 import { RoleFields } from "./role-fields";
 import { SCOPES, TIERS, type RoleRow } from "./types";
@@ -17,6 +17,7 @@ export function RolesTab() {
   const tScope = useTranslations("access.scopes");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const { me, can } = useMe();
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleRow[]>("/access/roles") });
   const [pick, setPick] = useState<string | null>(null);
@@ -49,7 +50,7 @@ export function RolesTab() {
             {editable && <button className="btn ghost sm" onClick={() => setForm({ mode: "edit", role })}>{t("edit")}</button>}
             {can("access", "edit") && <button className="btn ghost sm" onClick={() => setForm({ mode: "copy", role })}>{t("copy")}</button>}
             {can("access", "delete") && !role.builtIn && <button className="btn danger sm" disabled={role.users > 0} title={role.users ? t("hasPeople") : ""}
-              onClick={() => confirm(t("confirmDelete", { label: serverText(role.label) })) && run(async () => { await api.del(`/access/roles/${role.key}`); setPick(null); await refresh(); }, t("deleted"))}>{t("delete")}</button>}
+              onClick={async () => (await ask({ verb: "delete", text: t("confirmDelete", { label: serverText(role.label) }) })) && run(async () => { await api.del(`/access/roles/${role.key}`); setPick(null); await refresh(); }, t("deleted"))}>{t("delete")}</button>}
           </div>}>
           <Tabs value={part} onChange={setPart} items={[["perms", t("partPerms")], ["fields", t("partFields")]]} />
           {part === "perms" ? <>

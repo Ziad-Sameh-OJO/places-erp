@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import type { UnitDetail } from "@places/contracts";
 import { RENT_ALERT_MAX_MONTHS, RENT_ALERT_MONTHS, confirmsClose, localDate, rentAlertDay, rentRented, sideFor } from "@places/domain";
-import { DateInput, Field, Icon, Modal, Note, useAction } from "@/components/ui";
+import { DateInput, Field, Icon, Modal, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, fullDay } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
@@ -81,14 +81,15 @@ export function RentStatus({ u }: { u: UnitDetail }) {
   const fields = useFields("inventory");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [open, setOpen] = useState<"rented" | "edit" | null>(null);
   if (!sideFor(u, "Rent") || !fields.shows("rentedUntil")) return null;
   const keeper = !!me && confirmsClose(me.roles, "Rent") && fields.edits("rentedUntil");
   const rented = rentRented(u);
   const dealHeld = u.locks.some((l) => l.type === "Rent");
   const done = async (toast: string, call: () => Promise<unknown>) => run(async () => { await call(); setOpen(null); await refresh(qc); }, toast);
-  const free = () => {
-    if (!window.confirm(t("freeConfirm", { code: u.code }))) return;
+  const free = async () => {
+    if (!(await ask({ verb: "apply", text: t("freeConfirm", { code: u.code }) }))) return;
     void done(t("freeToast", { code: u.code }), () => api.del(`/inventory/units/${u.id}/rented`));
   };
   if (!rented) {

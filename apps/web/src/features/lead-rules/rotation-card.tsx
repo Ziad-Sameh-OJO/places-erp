@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { RotationView } from "@places/contracts";
-import { Avatar, Card, Chip, Note, useAction } from "@/components/ui";
+import { Avatar, Card, Chip, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 
 /**
@@ -13,6 +13,7 @@ export function RotationCard({ editable }: { editable: boolean }) {
   const t = useTranslations("leadRules.rotation");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const q = useQuery({ queryKey: ["rotation"], queryFn: () => api.get<RotationView>("/leads/rotation") });
   if (q.error) return <Note kind="warn">{q.error.message}</Note>;
   if (!q.data) return <p className="hint">{t("loading")}</p>;
@@ -22,7 +23,7 @@ export function RotationCard({ editable }: { editable: boolean }) {
     [ids[i], ids[i + dir]] = [ids[i + dir]!, ids[i]!];
     qc.setQueryData(["rotation"], await api.put<RotationView>("/leads/rotation", { ids }));
   }, t("saved"));
-  const auto = () => void run(async () => { qc.setQueryData(["rotation"], await api.del<RotationView>("/leads/rotation")); }, t("backToAuto"));
+  const auto = async () => (await ask({ verb: "reset" })) && void run(async () => { qc.setQueryData(["rotation"], await api.del<RotationView>("/leads/rotation")); }, t("backToAuto"));
   return (
     <Card title={t("title")} icon="users" sub={t("sub")}
       extra={manual ? <Chip tone="warn">{t("manual")}</Chip> : <Chip tone="ok">{t("auto")}</Chip>}>

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { UploadRequest, type PostMedia, type StoredFile, type UploadTicket } from "@places/contracts";
-import { Icon, useAction } from "@/components/ui";
+import { Icon, useAction, useConfirm } from "@/components/ui";
 import { put } from "@/components/file-upload";
 import { FILE_LINKS, api } from "@/lib/api";
 import { day } from "@/lib/format";
@@ -35,6 +35,7 @@ export function PostMediaFolder({ postId }: { postId: string }) {
   const t = useTranslations("marketing.content.media");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const media = useQuery({ queryKey: ["post-media", postId], queryFn: () => api.get<PostMedia[]>(`/marketing/posts/${postId}/media`), ...FILE_LINKS });
@@ -47,7 +48,7 @@ export function PostMediaFolder({ postId }: { postId: string }) {
     setBusy(true);
     void run(async () => { const n = await uploadPostMedia(postId, picked, t("onlyMedia")); await refresh(); return n; }, t("uploaded", { n: picked.length })).finally(() => setBusy(false));
   };
-  const remove = (f: PostMedia) => { if (confirm(t("confirmDel"))) void run(async () => { await api.del(`/marketing/posts/${postId}/media/${f.id}`); await refresh(); }, t("deleted")); };
+  const remove = async (f: PostMedia) => { if (await ask({ verb: "delete", text: t("confirmDel") })) void run(async () => { await api.del(`/marketing/posts/${postId}/media/${f.id}`); await refresh(); }, t("deleted")); };
   return (
     <>
       <div className="row">

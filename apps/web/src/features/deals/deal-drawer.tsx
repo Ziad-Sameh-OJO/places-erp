@@ -5,7 +5,7 @@ import type { DealCollected, DealSheetRow, DealTcr } from "@places/contracts";
 import { DEAL_TYPES, execState, localDate } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
 import { NewClaim } from "@/components/new-claim";
-import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, money, num } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
@@ -37,6 +37,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   useRecent("deal", d.id, `${d.code} · ${d.company}`); // 0.14
   const mine = useAchievements().data?.mine; // the caller's employee id: their own line on a TCR
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshDeals();
   const post = (path: string, body: unknown, ok: string, method: "post" | "put" = "post") => run(async () => { await api[method](`/deals/${d.id}/${path}`, body); await refresh(); }, ok);
   const sellerWait = d.sellers.some((s) => !s.approved);
@@ -107,7 +108,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
       </section>
       {editing && <EditCollection dealId={d.id} tcr={editing} onClose={() => setEditing(null)} onDone={refresh} />}
       {live(d.status) && can("deals", "delete") && (
-        <form className="card flat" onSubmit={onFormSubmit((f) => window.confirm(t("cancelConfirm", { code: d.code })) && post("cancel", { reason: String(f.get("reason") ?? "") }, t("cancelled")))}>
+        <form className="card flat" onSubmit={onFormSubmit(async (f) => (await ask({ verb: "cancel", text: t("cancelConfirm", { code: d.code }) })) && post("cancel", { reason: String(f.get("reason") ?? "") }, t("cancelled")))}>
           <Head icon="x" title={t("cancel")} />
           <div className="row"><input name="reason" required placeholder={t("cancelReason")} aria-label={t("cancelReason")} /><button className="btn danger">{t("cancel")}</button></div>
         </form>
@@ -159,9 +160,11 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
   const sales = useAchievements().data?.rows ?? [];
   const { only } = useOnly();
   const ref = useRef<HTMLFormElement>(null);
+  const ask = useConfirm();
   const [buyers, setBuyers] = useState(d.buyers.map((b) => b.id));
   const people = new Map([...d.buyers.map((b) => [b.id, b.name] as const), ...sales.map((s) => [s.employeeId, s.name] as const)]);
-  const send = (v: "approve" | "reject") => {
+  const send = async (v: "approve" | "reject") => {
+    if (!(await ask({ verb: v, what: d.code }))) return;
     const f = new FormData(ref.current!);
     if (v === "reject") return post("review", { decision: "reject", reason: String(f.get("reason") ?? "") }, t("rejected"));
     // a field she may not change has no (or a locked) input: it isn't sent, and the API keeps it

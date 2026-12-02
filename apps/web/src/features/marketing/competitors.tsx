@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import type { CompetitorRow, HandInCard } from "@places/contracts";
-import { Card, Chip, Icon, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Chip, Icon, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -48,6 +48,7 @@ const cairoMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Afr
 /** 14.14 · the report's competitors for a month: what they put out, and the marketing manager's «قوي / مش قوي». */
 function Competitors() {
   const t = useTranslations("marketing.dashboard.competitors.rows");
+  const ask = useConfirm();
   const { can } = useMe();
   const run = useAction();
   const qc = useQueryClient();
@@ -75,7 +76,7 @@ function Competitors() {
       </div>
       <Table head={[t("name"), t("note"), t("strength"), ""]} empty={t("empty")} rows={(q.data ?? []).map((c) => [
         <b key="n">{c.name}</b>, c.note ?? "—", strength(c),
-        can("marketing", "delete") ? <button key="d" className="btn ghost sm" aria-label={t("remove")} onClick={() => done(() => api.del(`/marketing/competitors-report/rows/${c.id}`), t("removed"))}><Icon name="x" /></button> : null,
+        can("marketing", "delete") ? <button key="d" className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/competitors-report/rows/${c.id}`), t("removed"))}><Icon name="x" /></button> : null,
       ])} />
       {can("marketing", "create") && (
         <form className="row" onSubmit={add}>

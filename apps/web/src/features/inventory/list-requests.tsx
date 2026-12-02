@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { ListRequestRow, ListRequests, UnitRow } from "@places/contracts";
-import { Chip, Empty, Field, Icon, Modal, Note, Table, useAction } from "@/components/ui";
+import { Chip, Empty, Field, Icon, Modal, Note, Table, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, num, listSep } from "@/lib/format";
 import { useUnits } from "./use-units";
@@ -84,6 +84,7 @@ function SendListModal({ request, onClose }: { request: ListRequestRow; onClose:
   const t = useTranslations("inventory.lists");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<UnitRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -91,9 +92,9 @@ function SendListModal({ request, onClose }: { request: ListRequestRow; onClose:
   const found = (useUnits(q ? { q } : {}, 1, 50).data?.items ?? []).filter((u) => u.pdfStatus === "confirmed");
   const label = (u: UnitRow) => `${u.code} · ${u.project} · ${t("meters", { space: num(u.space) })}${u.stale ? ` · ${t("notConfirmed")}` : ""}`;
   const toggle = (u: UnitRow) => setPicked(picked.some((p) => p.id === u.id) ? picked.filter((p) => p.id !== u.id) : [...picked, u]);
-  const send = () => {
+  const send = async () => {
     const bad = picked.filter((u) => u.stale).map((u) => u.code);
-    if (bad.length && !window.confirm(t("confirmUnconfirmed", { codes: bad.join(listSep()) }))) return;
+    if (bad.length && !(await ask({ verb: "send", text: t("confirmUnconfirmed", { codes: bad.join(listSep()) }) }))) return;
     setBusy(true);
     void run(async () => {
       try {
