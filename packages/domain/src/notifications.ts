@@ -75,6 +75,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "marketing.post_reminder", label: "Reminder بوست", to: "التسويق", toRoles: ["marketing"], channels: ["app", "push"], important: false },
   { key: "finance.budget", label: "بند قرّب يخلص أو عدّى البادجت", to: "المحاسب", toRoles: ["accountant"], channels: ["app", "email"], important: false }, // M-07 9.2 / 9.9
   { key: "finance.bill_due", label: "ميعاد فاتورة ثابتة", to: "المحاسب", toRoles: ["accountant"], channels: ["app", "email"], important: false }, // M-07 9.16
+  { key: "seats.due", label: "ميعاد في شيت Seats قرّب", to: "المحاسب · اللي بيشوف حسابات Seats", toRoles: ["accountant"], channels: ["app", "push"], important: false }, // finance, client 2/12: Seats' dates on the Places dashboard
   { key: "finance.payroll_due", label: "ميعاد صرف المرتبات", to: "المحاسب", toRoles: ["accountant"], channels: ["app", "email"], important: false }, // M-07 9.14
   { key: "finance.payslip", label: "اتصرف مرتبك", to: "صاحب المرتب", toRoles: [], channels: ["app"], important: false }, // M-07 9.14
   { key: "finance.commission_due", label: "عمولات سيلز مستحقة (صفقة اتحصّلت بالكامل)", to: "المحاسب", toRoles: ["accountant"], channels: ["app"], important: false }, // M-07 9.15

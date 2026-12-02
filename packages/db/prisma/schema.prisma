@@ -1984,10 +1984,32 @@ model SheetColumn {
   /// client 2/12: "space" · "status" for the two columns every row has (SHEET_FIXED_KEYS; can't be deleted, renamed or retyped); null = the accountant's own
   fixed       String?  @unique
   position    Int
+  /// finance, client 2/12: what a date column means for the dashboard and the alerts (SEAT_DUE_KINDS); null = «تاني»
+  dueKind        String?
+  /// the number column (same row) holding the amount to collect / pay
+  amountColumnId String?
+  /// SEAT_REPEATS; null = the kind's default
+  repeat         String?
+  /// «نبّه قبلها بـ» days; null = the kind's default
+  alertDays      Int?
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  @@schema("ops")
+}
+
+/// One «Seats» alert sent: a row's date column on one occurrence, once when it enters its window and once on its day.
+model SheetDueAlert {
+  id        String   @id @default(cuid())
+  rowId     String
+  columnId  String
+  dueOn     DateTime @db.Date
+  /// "window" · "day"
+  stage     String
+  createdAt DateTime @default(now())
+
+  @@unique([rowId, columnId, dueOn, stage])
   @@schema("ops")
 }
 
