@@ -2,7 +2,7 @@
 /** Small pieces both the list and the Kanban use, in the demo's words and colours (demo leads.js). */
 import { useLocale, useTranslations } from "next-intl";
 import type { LeadRow } from "@places/contracts";
-import { durationText } from "@places/domain";
+import { durationText, stageLabel } from "@places/domain";
 import { Avatar, Chip } from "@/components/ui";
 import { serverText } from "@/lib/server-text";
 
@@ -12,7 +12,7 @@ type Tone = "" | "ok" | "warn" | "bad" | "info" | "acc";
 /** Stage colours: the demo's LVL map; every other stage is the accent. */
 const STAGE_TONE: Record<string, Tone> = { "Fresh": "info", "Not Interested": "bad", "No Answer": "warn", "Done Deal": "ok", "Cancellation": "bad", "Hold": "" };
 export const stageTone = (stage: string): Tone => STAGE_TONE[stage] ?? "acc";
-export const StageChip = ({ stage }: { stage: string }) => <Chip tone={stageTone(stage)}>{serverText(stage)}</Chip>;
+export const StageChip = ({ stage }: { stage: string }) => <Chip tone={stageTone(stage)}>{serverText(stageLabel(stage))}</Chip>;
 
 type Sla = NonNullable<LeadRow["sla"]>;
 /** «pull» is the demo's red («bad»). */

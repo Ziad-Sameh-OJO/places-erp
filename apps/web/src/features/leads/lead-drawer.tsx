@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadDetail, LeadLogRow } from "@places/contracts";
-import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, needsCancelReason } from "@places/domain";
+import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, needsCancelReason, stageLabel } from "@places/domain";
 import { CancelReasonModal } from "./cancel-reason";
 import { Drawer, Stepper } from "@/components/blocks";
 import { Chip, Empty, Icon, Note, Tabs, useAction, useToast } from "@/components/ui";
@@ -92,7 +92,7 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
   ];
   return (
     <>
-      {onPipe && <Stepper stages={PIPE} current={l.stage} />}
+      {onPipe && <Stepper stages={PIPE.map(stageLabel)} current={stageLabel(l.stage)} />}
       {l.tlNote && <Note kind="warn"><b>{t("tlNote")}</b> {l.tlNote.text}</Note>}{/* 1.33 */}
       <dl className="kv">{kv.filter(([, , f]) => !f || fields.shows(f)).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {l.note && <div className="quote">{l.note}</div>}
@@ -159,7 +159,7 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
   const [cancelling, setCancelling] = useState(false); // Cancellation asks for its reason first (client, 22 Nov)
   const pick = (stage: LeadStage, extra: { reason?: string; note?: string } = {}) => {
     if (stage === l.stage) return;
-    if (stage === "Visit" || stage === "Meeting") { onVisit(stage); toast(t("setVisit", { kind: stage })); return; }
+    if (stage === "Visit" || stage === "Meeting") { onVisit(stage); toast(t("setVisit", { kind: stageLabel(stage) })); return; }
     if (needsCancelReason(stage) && !extra.reason) { setCancelling(true); return; }
     const qualifies = !l.qualified && isQualifiedAfter(false, stage);
     // refreshed even when refused (e.g. the lead was taken away meanwhile): the drawer then shows why
@@ -167,8 +167,8 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
       try {
         const moved = await api.patch<{ toDraftAdmin?: boolean }>(`/leads/${l.id}/stage`, { stage, ...extra });
         // 1.27: it left this person for Operations' Draft Admin — the drawer closes instead of turning into «مش موجود»
-        if (moved.toDraftAdmin) { onGone(); toast(t("stageToOps", { stage: serverText(stage) })); return; }
-        toast(qualifies ? t("stageQualified", { stage: serverText(stage) }) : t("stageNow", { stage: serverText(stage) }));
+        if (moved.toDraftAdmin) { onGone(); toast(t("stageToOps", { stage: serverText(stageLabel(stage)) })); return; }
+        toast(qualifies ? t("stageQualified", { stage: serverText(stageLabel(stage)) }) : t("stageNow", { stage: serverText(stageLabel(stage)) }));
         if (stage === "No Answer") setAsk(true);
         if (stage === "Done Deal" && !l.hasDeal && can("deals", "create")) onDeal(l.id); // demo: Done Deal opens «سجّل صفقة»
       } finally { await refresh(l.id); }
@@ -182,7 +182,7 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
       <div className="card-head"><h3><span className="ico"><Icon name="layers" /></span><span>{t("changeStage")}</span></h3></div>
       {[STAGE_PICKER.main, STAGE_PICKER.side].map((row, i) => (
         <div key={i} className={`stage-grid ${i ? "stage-side" : ""}`}>
-          {row.map((s) => <button key={s} className={`stage-btn ${s === l.stage ? "on" : ""}`} onClick={() => pick(s)}>{serverText(s)}</button>)}
+          {row.map((s) => <button key={s} className={`stage-btn ${s === l.stage ? "on" : ""}`} onClick={() => pick(s)}>{serverText(stageLabel(s))}</button>)}
         </div>
       ))}
       <p className="hint">{t("stageHint")}</p>
