@@ -18,8 +18,6 @@ export const CUSTODY_PARENT = "134"; // عهد
 export const CLIENTS_PARENT = "113";
 /** client 29/11 «رصيد لله»: the money set aside for charity, its own safe under «الخزينة» (added by the dashboard_v2 migration). */
 export const CHARITY_ACCOUNT = "11105";
-/** client 2/12 «خزنة الدولار» (PR #652): its pounds value is the dollars', shown apart — never in «رصيد الشركة». */
-export const USD_SAFE_ACCOUNT = "11106";
 export const SALES_COMMISSION_PARENT = "21103";
 export const SALES_COMMISSION_EXPENSE = "5302";
 /** 5.8 (4 Nov): a Team Leader's commission is due on their own account under 21103 too, booked against «عمولة تيم ليدر». */

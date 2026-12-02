@@ -11,7 +11,7 @@ import { call } from "./helpers.ts";
  */
 export const runPrefix = (tag: string) => `E2E ${tag} ${Date.now()}`;
 
-export interface Node { id: string; code: string; name: string; balance: string; removable: boolean; children: Node[] }
+export interface Node { id: string; code: string; name: string; balance: string; removable: boolean; usd?: string; children: Node[] }
 export const find = (nodes: Node[], code: string): Node | undefined => { for (const n of nodes) { if (n.code === code) return n; const c = find(n.children, code); if (c) return c; } return undefined; };
 export const cents = (s: string) => Math.round(Number(s) * 100);
 export const chart = async (cookie: string) => (await call("/finance/accounts", { cookie })).body.roots as Node[];

@@ -79,7 +79,7 @@ test("7 days without a touch → the Draft: out of the salesperson's hands, Oper
   const text = `E2E ${stamp} DR 1 (L-D${stamp}1) اتسحب من`;
   assert.equal(await prisma.notification.count({ where: { userId: heba.userId, text: { contains: text } } }), 1);
   assert.equal(await prisma.notification.count({ where: { userId: s1.userId, text: { contains: text } } }), 1);
-  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId: L.idle, byUserId: null } })).text, /^اتسحب أوتوماتيك من .+ للـ Draft بعد 7 يوم من غير أكشن$/);
+  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId: L.idle, byUserId: null } })).text, /^اتسحب أوتوماتيك من .+ للـ Taken back بعد 7 يوم من غير أكشن$/);
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: L.idle, action: "to-draft" } }), 1);
   // a comment 3 days later moves the clock; No Answer is never pulled here
   assert.equal((await get(L.commented)).draft, null);
@@ -136,8 +136,8 @@ test("Operations decides: keep (once) · a salesperson · back to the same one �
   assert.equal(d.decision, "hand");
   assert.equal((await decide(cHeba, idle, s2.id)).status, 409);
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: L.idle, action: "draft-route" } }), 1);
-  assert.equal(await prisma.notification.count({ where: { userId: s2.userId, text: `ليد E2E ${stamp} DR 1 اتحوّلك من الـ Draft` } }), 1);
-  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId: L.idle }, orderBy: { at: "desc" } })).text, /^اتوزع من الـ Draft لـ .+$/);
+  assert.equal(await prisma.notification.count({ where: { userId: s2.userId, text: `ليد E2E ${stamp} DR 1 اتحوّلك من الـ Taken back` } }), 1);
+  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId: L.idle }, orderBy: { at: "desc" } })).text, /^اتوزع من الـ Taken back لـ .+$/);
 
   const back = await decide(cHeba, (await draftOf(L.commented)).id, s1.id);
   assert.equal(back.status, 201);

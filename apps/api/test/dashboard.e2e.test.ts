@@ -395,14 +395,24 @@ test("client 2/12 · «دخل السيلز»: a commission paid in the period sh
 
 test("client 2/12 · «إجمالي الليدز في الشركة»: a lead waiting in the Draft Admin isn't counted, nor in «Rent X · Sale Y»", async () => {
   const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
-  const base = (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
   const lead = (n: string, draft: string | null) => prisma.lead.create({ data: {
     code: `L-${T}${n}`, name: `${T} ${n}`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "FRESH", draft, assignedToId: draft ? null : salesEmployeeId, assignedAt: new Date(), createdById: admin.id,
   } });
   const leads = [await lead("DA", "admin"), await lead("OK", null)];
   try {
-    const now = (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
-    assert.deepEqual([now.total, now.rent, now.sale], [base.total + 1, base.rent + 1, base.sale]); // the one with its salesperson only
+    // other test files add and remove leads meanwhile, so measure one lead's own effect: with its salesperson vs moved to
+    // the Draft Admin, back to back; retried until no other write fell between the two reads
+    const company = async () => (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
+    let diff: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const counted = await company();
+      await prisma.lead.update({ where: { id: leads[1]!.id }, data: { draft: "admin", assignedToId: null } });
+      const drafted = await company();
+      await prisma.lead.update({ where: { id: leads[1]!.id }, data: { draft: null, assignedToId: salesEmployeeId } });
+      diff = [counted.total - drafted.total, counted.rent - drafted.rent, counted.sale - drafted.sale];
+      if (diff[0] === 1 && diff[1] === 1 && diff[2] === 0) break;
+    }
+    assert.deepEqual(diff, [1, 1, 0]); // counted with its salesperson, not while waiting in the Draft Admin
   } finally {
     await prisma.lead.deleteMany({ where: { id: { in: leads.map((l) => l.id) } } });
   }
