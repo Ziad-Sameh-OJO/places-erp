@@ -2,7 +2,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, sameName } from "@places/domain";
+import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, leadNeedsPhone, sameName } from "@places/domain";
 import { activeValues, type AreaRoute, type CreatedLead, type DuplicateCheckResult } from "@places/contracts";
 import { Field, Modal, Note, onFormSubmit, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -116,8 +116,10 @@ export function NewLead({ onClose, onOpenLead, kind = "client" }: { onClose: () 
             <small className="hint">{t("straightToSheet", { name: typedCompany })}</small>
           </Field>
           : <div className="wide"><Note>{t("newCompanyNote", { name: typedCompany })}</Note></div>)}
-        {only("phones", <Field label={t("phones")} req>
-          <textarea name="phones" required placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
+        {/* a «Safwat Deals» lead may have no mobile (client 2/12) */}
+        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(channel)}>
+          <textarea name="phones" required={leadNeedsPhone(channel)} placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
+          {!leadNeedsPhone(channel) && <small className="hint">{t("phoneOptional")}</small>}
         </Field>, true)}
         {dup && (
           <div className="wide">

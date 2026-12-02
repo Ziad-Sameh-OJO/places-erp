@@ -86,7 +86,7 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
     ["Campaign", l.campaign?.name ?? "—", "campaign"], [t("post"), l.post ?? "—", "post"],
     [t("enteredBy"), <Who key="c" person={l.createdBy} />], ["Area", l.area ? serverText(l.area) : "—", "area"],
     [t("propertyType"), l.propertyType ?? "—", "propertyType"],
-    [t("mobile"), <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}</>, "phones"],
+    [t("mobile"), l.phones.length ? <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}</> : "—", "phones"], // none on a «Safwat Deals» lead (client 2/12)
     ["Budget", money(l.budget), "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
     ["Sales", <Who key="w" person={l.assignedTo} />], [t("cameIn"), `${day(l.createdAt)} · ${ago(l.createdAt)}`],
   ];

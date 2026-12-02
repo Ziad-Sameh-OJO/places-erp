@@ -256,6 +256,7 @@
     "name": "Name",
     "company": "Company",
     "phones": "Mobile (one number per line)",
+    "phoneOptional": "Optional for Safwat Deals",
     "save": "Save",
     "savedNoSales": "Lead saved · no salesperson covers this area, Operations will assign it",
     "savedYours": "Lead saved with you",

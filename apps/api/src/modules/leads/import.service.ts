@@ -33,7 +33,8 @@ export class LeadImportService {
     return this.each(sheet, save, async (tx, typed) => {
       const r = { ...typed, ...(fixed.has("space") ? { space: undefined } : {}), ...(fixed.has("budget") ? { budget: undefined } : {}),
         ...(fixed.has("note") ? { note: undefined } : {}), ...(fixed.has("company") ? { company: undefined } : {}) };
-      if (r.phones.some((p) => seen.has(p)) || (await tx.lead.findFirst({ where: { phones: { hasSome: r.phones } }, select: { id: true } }))) return false;
+      // a «Safwat Deals» row may have no mobile (client 2/12): nothing to repeat
+      if (r.phones.some((p) => seen.has(p)) || (r.phones.length && await tx.lead.findFirst({ where: { phones: { hasSome: r.phones } }, select: { id: true } }))) return false;
       r.phones.forEach((p) => seen.add(p));
       if (!save) return true;
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];

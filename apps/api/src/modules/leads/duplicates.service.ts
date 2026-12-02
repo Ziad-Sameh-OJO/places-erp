@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { CreateLead, type DuplicateDecision, type DuplicateRow, type LeadSide } from "@places/contracts";
+import { type CreateLead, LeadFields, type DuplicateDecision, type DuplicateRow, type LeadSide } from "@places/contracts";
 import { type LeadFacts, mergeDuplicate } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -10,7 +10,7 @@ import { type DuplicateRecord, LeadsRepository } from "./leads.repository";
 import { hideSide } from "./lead-fields";
 
 /** What was entered the second time, as stored on the duplicate (the new-lead form without the routing choices). */
-const Entry = CreateLead.pick({ name: true, company: true, phones: true, area: true, type: true, space: true, condition: true, budget: true, channel: true, campaignId: true });
+const Entry = LeadFields.pick({ name: true, company: true, phones: true, area: true, type: true, space: true, condition: true, budget: true, channel: true, campaignId: true });
 type Entry = ReturnType<typeof Entry.parse>;
 
 const ALREADY_DECIDED = "القرار ده اتاخد قبل كده";
