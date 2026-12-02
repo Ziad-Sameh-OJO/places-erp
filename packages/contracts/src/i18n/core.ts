@@ -137,7 +137,9 @@ export default [
   ["اختار نوع العمود: كلام أو رقم أو تاريخ", "Pick the column type: text, number or date"],
   ["الخانة طويلة", "The cell is too long"],
   ["العمود ده أرقام بس", "This column takes numbers only"],
-  ["اكتب اسم الفولدر", "Enter the folder name"],
+  ["الحالة Rented أو Available بس", "The status is Rented or Available only"],
+  ["العمود ده ثابت · مينفعش يتمسح أو يتغير اسمه", "This column is fixed · it can't be deleted or renamed"],
+  ["العمودين الثابتين أول الشيت دايمًا", "The two fixed columns always come first"],  ["اكتب اسم الفولدر", "Enter the folder name"],
   ["اسم الفولدر طويل", "The folder name is too long"],
   ["ارفع ملف الأول", "Upload a file first"],
 ] satisfies Pair[];

@@ -104,7 +104,7 @@ export function LeadsList() {
   // «Draft» (1.26) and «Draft Admin» (1.27): only for the people «قواعد الليدز» names — the API sends counts, else null.
   // The Draft Admin's count is what still waits for a decision, or all of it once everything was reviewed (demo).
   const draftTabs: [DraftKind, string, number][] = [
-    ...(s?.drafts != null ? [["draft", "Draft", s.drafts] as [DraftKind, string, number]] : []),
+    ...(s?.drafts != null ? [["draft", "Taken back", s.drafts] as [DraftKind, string, number]] : []),
     ...(s?.draftAdmin ? [["admin", "Draft Admin", s.draftAdmin.waiting || s.draftAdmin.total] as [DraftKind, string, number]] : []),
   ];
   // 14.6 · «الأرشيف»: the Draft and the Draft Admin together under one tab, each its own tab inside it

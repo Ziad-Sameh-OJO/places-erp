@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { PRISMA } from "../../core/database/database.module";
 
-export const COLUMN = { id: true, name: true, type: true } as const;
+export const COLUMN = { id: true, name: true, type: true, fixed: true } as const;
 export const ROW = { id: true, cells: true } as const;
 /** The Company Profile's and the Availability's versions are File rows on one record each, keyed by SHEET_FILES
  * (client 29/11: one file, newest wins). */
@@ -14,7 +14,8 @@ export class SheetsRepository {
   constructor(@Inject(PRISMA) readonly db: PrismaClient) {}
 
   columns(tx: Pick<PrismaClient, "sheetColumn"> = this.db) {
-    return tx.sheetColumn.findMany({ select: COLUMN, orderBy: [{ position: "asc" }, { createdAt: "asc" }] });
+    // the two fixed columns first («المساحة» then «الحالة»: "space" < "status"), whatever their position (client 2/12)
+    return tx.sheetColumn.findMany({ select: COLUMN, orderBy: [{ fixed: { sort: "asc", nulls: "last" } }, { position: "asc" }, { createdAt: "asc" }] });
   }
   column(tx: Pick<PrismaClient, "sheetColumn">, id: string) {
     return tx.sheetColumn.findUnique({ where: { id }, select: { ...COLUMN, position: true } });

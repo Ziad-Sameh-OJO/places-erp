@@ -75,9 +75,9 @@ test("the deal brings the lead back to him, out of the Draft, audited, with Oper
   const deal = await prisma.deal.findUniqueOrThrow({ where: { id: r.body.id }, select: { code: true, participants: { select: { employeeId: true, side: true } } } });
   assert.ok(deal.participants.some((p) => p.employeeId === omarId && p.side === "BUYER")); // he closed it, not whoever clicked
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: leadId, action: "draft-route" } }), 1);
-  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId, kind: "assign" } })).text, new RegExp(`^رجع من الـ Draft لـ .+ بصفقة ${deal.code}$`));
+  assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId, kind: "assign" } })).text, new RegExp(`^رجع من الـ Taken back لـ .+ بصفقة ${deal.code}$`));
   const heba = await prisma.user.findFirstOrThrow({ where: { email: "heba.salah@places.com" } });
-  assert.equal(await prisma.notification.count({ where: { userId: heba.id, text: { contains: `فتح صفقة ${deal.code} على ${C} عميل من الـ Draft` } } }), 1);
+  assert.equal(await prisma.notification.count({ where: { userId: heba.id, text: { contains: `فتح صفقة ${deal.code} على ${C} عميل من الـ Taken back` } } }), 1);
   // out of the Draft tab now: a second deal on it is an ordinary one of his leads
   assert.equal(((await call("/deals/form", { cookie: omar })).body.leads as FormLead[]).find((x) => x.id === leadId)?.draft, null);
 });

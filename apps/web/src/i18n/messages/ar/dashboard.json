@@ -70,8 +70,13 @@
       "split": "Rent {rent} · Sale {sale}",
       "allLeads": "إجمالي الليدز في الشركة",
       "allDeals": "إجمالي الديلز في الشركة",
-      "activeClients": "عملاء Active",
       "tillToday": "لحد النهارده",
+      "m2": "{n} م²",
+      "seatsSplit": "Available {available} · Rented {rented}",
+      "approach": "Approach",
+      "requests": "Open requests {n}",
+      "farming": "Farming",
+      "gotUnits": "Got units {n}",
       "company": "أرقام الشركة لحد النهارده",
       "period": "أرقام الفترة"
     },
@@ -108,7 +113,8 @@
         "meetings": "Meetings",
         "inventory": "Inventory",
         "farming": "Farming",
-        "requests": "ريكويستات",
+        "leads": "ليدز",
+        "requests": "Open requests",
         "calls": "مكالمات",
         "late": "تأخير"
       },
@@ -118,6 +124,7 @@
         "meetings": "Meetings في الفترة",
         "inventory": "الوحدات اللي جابها للانفنتوري في الفترة",
         "farming": "Farming & Approach اتعملت في الفترة",
+        "leads": "الليدز اللي معاه دلوقتي (مش في Draft Admin ولا Taken back، من غير الأرشيف)",
         "requests": "التذاكر اللي فتحها ولسه مفتوحة (دلوقتي)",
         "calls": "المكالمات اللي اتسجلت في الفترة",
         "late": "أيام تأخير من غير Excuse في الفترة"
@@ -127,6 +134,21 @@
       "title": "ترتيب السيلز",
       "sub": "بالفلوس اللي جابها · {quarter} دايماً (مش بالفلتر)",
       "of": "من {goal}",
+      "none": "مفيش سيلز"
+    },
+    "income": {
+      "title": "دخل السيلز",
+      "sub": "«هولد» دلوقتي · الباقي اللي اتصرف في الفترة",
+      "name": "الاسم",
+      "hold": "هولد",
+      "holdHint": "عمولات مستحقة لسه ما اتصرفتش",
+      "total": "اخد إجمالي",
+      "totalHint": "عمولات + مرتبات + مكافآت اتصرفت في الفترة",
+      "commissions": "عمولات",
+      "salaries": "مرتبات",
+      "rewards": "مكافآت",
+      "rewardsHint": "مكافأة الـ KPIs اللي نزلت مع المرتب",
+      "sum": "الإجمالي",
       "none": "مفيش سيلز"
     },
     "collections": {
@@ -216,6 +238,49 @@
       "pending": "مستني الـ HR",
       "days": "{n} يوم",
       "none": "مفيش جزاءات في الفترة دي"
+    },
+    "edit": {
+      "start": "رتّب الداشبورد",
+      "save": "تمام",
+      "reset": "رجّع الترتيب الأصلي",
+      "cancel": "إلغاء",
+      "saved": "اتحفظ ترتيب الداشبورد",
+      "hidden": "مخفية",
+      "show": "رجّعها للداشبورد",
+      "hide": "خبّيها",
+      "before": "قبل",
+      "after": "بعد",
+      "drag": "اسحبها وحطها مكان كارت تاني",
+      "size": "المقاس",
+      "sizes": {
+        "s": "S",
+        "m": "M",
+        "l": "L",
+        "full": "كامل"
+      },
+      "sizeNames": {
+        "s": "صغير",
+        "m": "وسط",
+        "l": "كبير",
+        "full": "بعرض الصفحة"
+      },
+      "cards": {
+        "strip": "الأرقام",
+        "targets": "التارجت",
+        "rentFunnel": "ليدز الـ Rent",
+        "saleFunnel": "ليدز الـ Sale",
+        "collections": "التحصيل",
+        "inventory": "الانفنتوري",
+        "attention": "محتاج انتباهك",
+        "teams": "التيمز",
+        "ranking": "ترتيب السيلز",
+        "income": "دخل السيلز",
+        "money": "الفلوس",
+        "marketing": "Marketing",
+        "advances": "السلف",
+        "purchases": "المشتريات",
+        "penalties": "الجزاءات"
+      }
     }
   }
 }

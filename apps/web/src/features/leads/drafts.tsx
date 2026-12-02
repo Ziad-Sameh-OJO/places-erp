@@ -44,7 +44,7 @@ export function DraftView({ kind, onOpen }: { kind: DraftKind; onOpen: (id: stri
     );
   }
   return (
-    <Card title="Draft" icon="layers" extra={<Chip tone="warn">{rows.length}</Chip>} {...(s ? { sub: draftNote(s, t) } : {})}>
+    <Card title="Taken back" icon="layers" extra={<Chip tone="warn">{rows.length}</Chip>} {...(s ? { sub: draftNote(s, t) } : {})}>
       <Table head={[t("drafts.lead"), t("drafts.stage"), t("drafts.was"), t("drafts.pulled"), t("drafts.lastAction"), t("drafts.sendTo")]} empty={t("drafts.empty")}
         rows={rows.map((d) => [lead(d), <StageChip key="s" stage={d.lead.stage} />, <Who key="w" person={d.from} />,
           <span key="a">{day(d.at)}{d.days != null && <span className="sub">{t("drafts.afterDays", { count: d.days })}</span>}</span>,

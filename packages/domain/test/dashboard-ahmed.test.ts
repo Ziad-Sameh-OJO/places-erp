@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
+  DASH_CARDS, incomeTotals, salesIncome, DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, mergeDashLayout, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
 } from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
@@ -153,4 +153,25 @@ test("client 2/12 · the Inventory card: new units by area group, Rent and Sale 
   assert.deepEqual(t.rent, { total: 6, rows: [{ group: "newCairo", count: 5 }, { group: "maadi", count: 1 }, { group: "heliopolis", count: 0 }, { group: "nasrCity", count: 0 }, { group: "zayed", count: 0 }] });
   assert.deepEqual(t.sale.rows.map((r) => [r.group, r.count]), [["newCairo", 0], ["maadi", 0], ["heliopolis", 0], ["nasrCity", 0], ["zayed", 4], ["other", 3]]);
   assert.equal(t.sale.total, 7);
+});
+
+test("«رتّب الداشبورد»: the saved order first, unknown and repeated ids dropped, new cards at the end at their own size", () => {
+  assert.deepEqual(mergeDashLayout(null).map((c) => c.id), [...DASH_CARDS]); // nothing saved = today's page
+  assert.ok(mergeDashLayout(null).every((c) => c.size === null && !c.hidden));
+  const m = mergeDashLayout([{ id: "teams", size: "full" }, { id: "gone", size: "s" }, { id: "strip", hidden: true }, { id: "teams", size: "s" }]);
+  assert.deepEqual(m.slice(0, 2), [{ id: "teams", size: "full", hidden: false }, { id: "strip", size: null, hidden: true }]);
+  assert.equal(m.length, DASH_CARDS.length);
+  assert.deepEqual(m[2], { id: "targets", size: null, hidden: false }); // the rest in today's order
+});
+
+test("client 2/12 «دخل السيلز»: «اخد إجمالي» = commissions + salaries + rewards; the KPI reward out of the net; totals", () => {
+  // 12,000 net in November with a 2,000 KPI reward in it, 10,000 net in December, 15,000 commission paid, 7,500 still held
+  const a = salesIncome({ hold: 750_000, commissions: 1_500_000, payroll: [{ net: 1_200_000, kpi: 200_000 }, { net: 1_000_000, kpi: -50_000 }] });
+  assert.deepEqual(a, { hold: 750_000, total: 3_700_000, commissions: 1_500_000, salaries: 2_000_000, rewards: 200_000 });
+  assert.equal(a.total, a.commissions + a.salaries + a.rewards);
+  // a reward above what was left after the advance: never more than the net paid
+  assert.deepEqual(salesIncome({ hold: 0, commissions: 0, payroll: [{ net: 100_000, kpi: 300_000 }] }), { hold: 0, total: 100_000, commissions: 0, salaries: 0, rewards: 100_000 });
+  const none = salesIncome({ hold: -20_000, commissions: 0, payroll: [] });
+  assert.deepEqual(incomeTotals([a, none]), { hold: 730_000, total: 3_700_000, commissions: 1_500_000, salaries: 2_000_000, rewards: 200_000 });
+  assert.deepEqual(incomeTotals([]), { hold: 0, total: 0, commissions: 0, salaries: 0, rewards: 0 });
 });

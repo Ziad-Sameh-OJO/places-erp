@@ -7,7 +7,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import type { SheetGrid, SheetFileView, SheetFolderView, SheetProfileView } from "@places/contracts";
+import type { AhmedDashboard, SheetGrid, SheetFileView, SheetFolderView, SheetProfileView } from "@places/contracts";
+import { seatTotals } from "@places/domain";
 import { API, call, cleanup, mark, session } from "./helpers.ts";
 
 const S3 = process.env.S3_ENDPOINT ?? "http://localhost:9000";
@@ -83,6 +84,57 @@ test("«الحسابات»: the accountant builds his own grid — columns of hi
   const grid = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;
   assert.equal(grid.rows.some((r) => r.id === row.body.id), false);
   assert.equal(grid.columns.some((c) => c.id === building), false);
+});
+
+test("client 2/12 · «المساحة (م²)» and «الحالة» are on every grid, first, and stay: no delete, rename or move; the status is Rented or Available", async () => {
+  const grid = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;
+  assert.deepEqual(grid.columns.slice(0, 2).map((c) => [c.fixed, c.type]), [["space", "number"], ["status", "choice"]]);
+  assert.equal(grid.columns.slice(2).every((c) => c.fixed === null), true);
+  const [space, status] = grid.columns as [SheetGrid["columns"][number], SheetGrid["columns"][number]];
+  for (const c of [space, status]) {
+    assert.equal((await call(`/sheets/accounts/columns/${c.id}`, { method: "DELETE", cookie: accountant })).status, 409);
+    assert.equal((await call(`/sheets/accounts/columns/${c.id}`, { method: "PATCH", cookie: accountant, body: { name: `${NAME} x` } })).status, 409);
+    assert.equal((await call(`/sheets/accounts/columns/${c.id}/move`, { method: "POST", cookie: accountant, body: { by: 1 } })).status, 409);
+  }
+  // the accountant's first own column can't step in front of them either
+  if (grid.columns[2]) assert.equal((await call(`/sheets/accounts/columns/${grid.columns[2].id}/move`, { method: "POST", cookie: accountant, body: { by: -1 } })).status, 409);
+  assert.equal(await prisma.sheetColumn.count({ where: { fixed: { in: ["space", "status"] } } }), 2);
+
+  const row = await call("/sheets/accounts/rows", { method: "POST", cookie: accountant });
+  rowIds.push(row.body.id);
+  const cell = (columnId: string, value: string) => call(`/sheets/accounts/rows/${row.body.id}`, { method: "PATCH", cookie: accountant, body: { columnId, value } });
+  assert.equal((await cell(status.id, "Sold")).status, 400);
+  assert.equal((await cell(status.id, "rented")).status, 400);
+  assert.equal((await cell(space.id, "كبيرة")).status, 400);
+  assert.equal((await cell(space.id, "37.5")).status, 200);
+  assert.deepEqual((await cell(status.id, "Available")).body.cells, { [space.id]: "37.5", [status.id]: "Available" });
+});
+
+test("client 2/12 · the owners' dashboard «Seats»: all the rows' m², then Available and Rented (no status = in the total only)", async () => {
+  const ahmed = await session("ahmed.islam@places.com");
+  const seats = async () => ((await call("/dashboard/ahmed", { cookie: ahmed })).body as AhmedDashboard).strip.company.seats!;
+  const grid = async () => {
+    const g = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;
+    const [sp, st] = [g.columns.find((c) => c.fixed === "space")!.id, g.columns.find((c) => c.fixed === "status")!.id];
+    return seatTotals(g.rows.map((r) => ({ space: r.cells[sp], status: r.cells[st] })));
+  };
+  // other test files don't touch the Seats grid, but this one's earlier rows may still be there: compare against the grid itself
+  const add = async (space: string, status?: string) => {
+    const g = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;
+    const r = await call("/sheets/accounts/rows", { method: "POST", cookie: accountant });
+    rowIds.push(r.body.id);
+    const set = (fixed: string, value: string) => call(`/sheets/accounts/rows/${r.body.id}`, { method: "PATCH", cookie: accountant, body: { columnId: g.columns.find((c) => c.fixed === fixed)!.id, value } });
+    await set("space", space);
+    if (status) await set("status", status);
+  };
+  const before = await seats();
+  assert.deepEqual(before, await grid());
+  await add("100", "Rented");
+  await add("20.25", "Available");
+  await add("5"); // no status yet
+  const after = await seats();
+  assert.deepEqual(after, await grid());
+  assert.deepEqual([after.total - before.total, after.available - before.available, after.rented - before.rented].map((n) => Math.round(n * 100) / 100), [125.25, 20.25, 100]);
 });
 
 test("each part is its own: the accountant can't open the folders, marketing and sales can't open the accounts or the folders", async () => {

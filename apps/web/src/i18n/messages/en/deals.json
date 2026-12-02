@@ -76,7 +76,7 @@
     "loading": "Loading…",
     "yourLeads": "Your leads",
     "leads": "Leads",
-    "fromDraft": "From the Draft (pulled for no action)",
+    "fromDraft": "From the Taken back (pulled for no action)",
     "unit": "Unit (from the Inventory)",
     "noUnits": "No units available",
     "seller": "Seller: {name} (the unit's Agent · after Manar approves)",

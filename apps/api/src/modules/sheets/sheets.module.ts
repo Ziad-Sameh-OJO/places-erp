@@ -4,5 +4,5 @@ import { SheetsRepository } from "./sheets.repository";
 import { SheetsService } from "./sheets.service";
 
 /** «Seats» (client 29/11): the accounts schedule, the folders and the Company Profile. */
-@Module({ controllers: [SheetsController], providers: [SheetsService, SheetsRepository] })
+@Module({ controllers: [SheetsController], providers: [SheetsService, SheetsRepository], exports: [SheetsService] })
 export class SheetsModule {}

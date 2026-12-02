@@ -181,7 +181,7 @@
   "drafts": {
     "confirm": "Confirm",
     "tab": {
-      "draft": "the Draft",
+      "draft": "the Taken back",
       "admin": "the Draft Admin"
     },
     "noCompany": "No company",
@@ -200,7 +200,7 @@
     "pulled": "Pulled",
     "lastAction": "Last action",
     "sendTo": "Send to",
-    "empty": "No leads in the Draft",
+    "empty": "No leads in the Taken back",
     "afterDays": "after {count, plural, one {# day} other {# days}}",
     "note": "Leads pulled automatically: {days} days with no action or comment, Hold after {holdDays} days · only you see them",
     "late": "{h}h late",

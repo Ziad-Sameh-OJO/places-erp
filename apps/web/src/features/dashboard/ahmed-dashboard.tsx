@@ -1,17 +1,19 @@
 "use client";
-import { Fragment, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { AhmedDashboard, AhmedTeam, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts } from "@places/contracts";
-import { DASH_PERIODS, fromDecimal, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
-import { Card, Chip, DateInput, Empty, Icon, Modal, Table } from "@/components/ui";
+import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts } from "@places/contracts";
+import { DASH_PERIODS, DASH_SIZES, fromDecimal, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
+import { Card, Chip, DateInput, Empty, Icon, Modal, Table, useAction } from "@/components/ui";
+import { api } from "@/lib/api";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
 import { dateLocale, day, money, moneyIn, num, short } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Gauge } from "./charts";
 import { Person, Tile } from "./dashboard-page";
-import { useAhmedDashboard } from "./use-dashboard";
+import { useAhmedDashboard, useMyDashLayout } from "./use-dashboard";
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
 interface Pick { month: string; quarter: string; year: string; from: string; to: string }
@@ -38,34 +40,112 @@ export function AhmedPage() {
   const [tq, setTq] = useState(""); // the target card's quarter; "" = the API's default: the period's quarter
   const [person, setPerson] = useState<string | null>(null);
   const q = useAhmedDashboard(periodQuery(period, pick), tq);
+  const lay = useMyDashLayout();
   const d = q.data;
+  const [draft, setDraft] = useState<DashCardLayout[] | null>(null); // null = not arranging
+  const qc = useQueryClient(), run = useAction();
+  const save = () => run(async () => {
+    qc.setQueryData(["dashboard", "my-layout"], await api.put<MyDashLayout>("/dashboard/my-layout", { cards: draft }));
+    setDraft(null);
+  }, t("edit.saved"));
+  // the cards the person may see; a section the API sent null is no card at all (and nothing to arrange)
+  const cards: Partial<Record<DashCard, ReactNode>> = !d ? {} : {
+    strip: <Strip d={d} />,
+    targets: <Targets d={d} onQuarter={setTq} />,
+    rentFunnel: <FunnelCard d={d} side="rent" />,
+    saleFunnel: <FunnelCard d={d} side="sale" />,
+    collections: d.collections && <Collections d={d} />,
+    inventory: d.inventory && <InventoryCard d={d} />,
+    attention: <Attention d={d} />,
+    teams: <Teams teams={d.teams} onPerson={setPerson} />,
+    ranking: <Ranking d={d} onPerson={setPerson} />,
+    income: d.income && <Income income={d.income} onPerson={setPerson} />,
+    money: (d.money || d.balances) && <MoneyCard d={d} />,
+    marketing: d.marketing && <MarketingCard d={d} />,
+    advances: d.advances && <Advances rows={d.advances} />,
+    purchases: d.purchases && <Purchases d={d} />,
+    penalties: d.penalties && <Penalties d={d} />,
+  };
+  const layout = (draft ?? lay.data?.cards ?? mergeDashLayout(null)).filter((c) => cards[c.id]);
   return (
     <div className="dash-a">
-      <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt} />
-      {!d ? <Empty text={q.isError ? t("bad") : t("loading")} icon="clock" /> : <>
-        <Strip d={d} />
-        <div className="bento">
-          <Targets d={d} onQuarter={setTq} />
-          <FunnelCard d={d} side="rent" />
-          <FunnelCard d={d} side="sale" />
-          {d.collections && <Collections d={d} />}
-          {d.inventory && <InventoryCard d={d} />}
-          <Attention d={d} />
-          <Teams teams={d.teams} onPerson={setPerson} />
-          <Ranking d={d} onPerson={setPerson} />
-          {(d.money || d.balances) && <MoneyCard d={d} />}
-          {d.marketing && <MarketingCard d={d} />}
-          {d.advances && <Advances rows={d.advances} />}
-          {d.purchases && <Purchases d={d} />}
-          {d.penalties && <Penalties d={d} />}
-        </div>
-      </>}
+      <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt}
+        arrange={!d || lay.isPending ? null : draft
+          ? { editing: true, busy: run.busy, onSave: save, onReset: () => setDraft(mergeDashLayout(null)), onCancel: () => setDraft(null) }
+          : { editing: false, onStart: () => setDraft(lay.data?.cards ?? mergeDashLayout(null)) }} />
+      {!d || lay.isPending ? <Empty text={q.isError ? t("bad") : t("loading")} icon="clock" />
+        : <Bento layout={layout} all={draft ?? []} cards={cards} editing={!!draft} onChange={setDraft} />}
       {person && <Person id={person} onClose={() => setPerson(null)} />}
     </div>
   );
 }
 
-function Header({ period, onPeriod, pick, onPick, updated }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; pick: Pick; onPick: (p: Pick) => void; updated: number }) {
+/** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
+const DEFAULT_SPAN: Record<DashCard, number> = {
+  strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
+};
+const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
+const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id]);
+const sizeOf = (c: DashCardLayout): DashSize => {
+  const n = spanOf(c);
+  return n <= 3 ? "s" : n < 8 ? "m" : n < 12 ? "l" : "full";
+};
+
+/**
+ * The cards in the person's order and sizes (client 2/12 «رتّب الداشبورد», like an iPhone's home screen): while
+ * arranging, each card wiggles and shows its handle (drag it onto another card), «قبل / بعد» (keyboards and phones),
+ * its size and «خبّيها»; the hidden ones wait in «مخفية» to come back. `layout` = the cards he may see, `all` = every
+ * card of the draft (the ones he can't see keep their place in what's saved).
+ */
+function Bento({ layout, all, cards, editing, onChange }: { layout: DashCardLayout[]; all: DashCardLayout[]; cards: Partial<Record<DashCard, ReactNode>>; editing: boolean; onChange: (l: DashCardLayout[]) => void }) {
+  const t = useTranslations("dashboard.ahmed.edit");
+  const dragged = useRef<DashCard | null>(null);
+  const shown = layout.filter((c) => !c.hidden), hidden = layout.filter((c) => c.hidden);
+  const patch = (id: DashCard, p: Partial<DashCardLayout>) => onChange(all.map((c) => (c.id === id ? { ...c, ...p } : c)));
+  // takes the target's place: after it when moving down the page, before it when moving up
+  const moveTo = (id: DashCard, target: DashCard) => {
+    const next = [...all], from = next.findIndex((c) => c.id === id), to = next.findIndex((c) => c.id === target);
+    next.splice(to, 0, ...next.splice(from, 1));
+    onChange(next);
+  };
+  return <>
+    {editing && hidden.length > 0 && (
+      <div className="dash-tray" role="group" aria-label={t("hidden")}>
+        <small className="hint">{t("hidden")}</small>
+        {hidden.map((c) => <button key={c.id} type="button" className="btn ghost sm" onClick={() => patch(c.id, { hidden: false })} title={t("show")}><Icon name="eye" />{t(`cards.${c.id}`)}</button>)}
+      </div>
+    )}
+    <div className="bento">
+      {shown.map((c, i) => (
+        <div key={c.id} className={`dash-cell b-${spanOf(c)}${editing ? " arranging" : ""}`} draggable={editing}
+          {...(editing ? {
+            onDragStart: (e: DragEvent) => { dragged.current = c.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); },
+            onDragOver: (e: DragEvent) => e.preventDefault(),
+            onDrop: (e: DragEvent) => { e.preventDefault(); if (dragged.current && dragged.current !== c.id) moveTo(dragged.current, c.id); dragged.current = null; },
+          } : {})}>
+          {editing && (
+            <div className="dash-tools" role="group" aria-label={t(`cards.${c.id}`)}>
+              <span className="grip" title={t("drag")} aria-hidden><Icon name="grip" /></span>
+              <b>{t(`cards.${c.id}`)}</b>
+              <button type="button" className="btn ghost sm" disabled={i === 0} onClick={() => moveTo(c.id, shown[i - 1]!.id)}>{t("before")}</button>
+              <button type="button" className="btn ghost sm" disabled={i === shown.length - 1} onClick={() => moveTo(c.id, shown[i + 1]!.id)}>{t("after")}</button>
+              <span className="seg" role="group" aria-label={t("size")}>
+                {DASH_SIZES.map((s) => <button key={s} type="button" aria-pressed={sizeOf(c) === s} title={t(`sizeNames.${s}`)} onClick={() => patch(c.id, { size: s })}>{t(`sizes.${s}`)}</button>)}
+              </span>
+              <button type="button" className="btn ghost sm" onClick={() => patch(c.id, { hidden: true })} title={t("hide")} aria-label={t("hide")}><Icon name="eye" /></button>
+            </div>
+          )}
+          {cards[c.id]}
+        </div>
+      ))}
+    </div>
+  </>;
+}
+
+/** The header's «رتّب الداشبورد», or while arranging «تمام» / «رجّع الترتيب الأصلي» / «إلغاء»; null while the page loads. */
+type Arrange = null | { editing: false; onStart: () => void } | { editing: true; busy: boolean; onSave: () => void; onReset: () => void; onCancel: () => void };
+
+function Header({ period, onPeriod, pick, onPick, updated, arrange }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; pick: Pick; onPick: (p: Pick) => void; updated: number; arrange: Arrange }) {
   const t = useTranslations("dashboard.ahmed");
   const { me } = useMe();
   const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
@@ -90,6 +170,12 @@ function Header({ period, onPeriod, pick, onPick, updated }: { period: DashPerio
       </>}
       <span className="spacer" />
       {updated > 0 && <small className="hint">{t("updated", { time: time(updated) })}</small>}
+      {arrange && !arrange.editing && <button type="button" className="btn ghost sm" onClick={arrange.onStart}><Icon name="board" />{t("edit.start")}</button>}
+      {arrange?.editing && <>
+        <button type="button" className="btn ghost sm" onClick={arrange.onReset}><Icon name="undo" />{t("edit.reset")}</button>
+        <button type="button" className="btn ghost sm" onClick={arrange.onCancel}>{t("edit.cancel")}</button>
+        <button type="button" className="btn sm" onClick={arrange.onSave} disabled={arrange.busy}>{t("edit.save")}</button>
+      </>}
     </div>
   );
 }
@@ -103,8 +189,9 @@ function Strip({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.strip");
   const s = d.strip, co = s.company, days = `from=${d.from}&to=${d.to}`;
   const split = (x: { rent: number; sale: number }) => t("split", { rent: num(x.rent), sale: num(x.sale) });
-  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string, note?: string) =>
-    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} href={href} />;
+  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units" | "approach" | "farming", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string | null, note?: string) =>
+    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} {...(href ? { href } : {})} />;
+  const m2 = (n: number) => t("m2", { n: num(n) });
   const cash = (label: string, m: Compared<string>, icon: "bank" | "wallet") =>
     <Tile label={label} value={money(m.now)} sub={t("before", { n: money(m.before) })} delta={moneyDelta(m)} icon={icon} href="/finance?tab=cash" />;
   return (
@@ -113,7 +200,8 @@ function Strip({ d }: { d: AhmedDashboard }) {
       <div className="kpis sm" role="group" aria-label={t("company")}>
         <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
         <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
-        {co.activeClients != null && <Tile label={t("activeClients")} value={num(co.activeClients)} sub={t("now")} icon="id" href="/clients?status=active" />}
+        {/* client 2/12: the Seats' m² now, Available and Rented under it; only for who may open the Seats grid */}
+        {co.seats && <Tile label="Seats" value={m2(co.seats.total)} sub={t("seatsSplit", { available: num(co.seats.available), rented: num(co.seats.rented) })} note={t("now")} icon="board" href="/sheets" />}
       </div>
       {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
       <div className="kpis sm" role="group" aria-label={t("period")}>
@@ -123,6 +211,9 @@ function Strip({ d }: { d: AhmedDashboard }) {
         {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
         <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
         {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals))}
+        {/* client 2/12: the field work done in the period and what it opened (Approach: no activities list to open) */}
+        {tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) }))}
+        {tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) }))}
         {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units))}
         {s.collected && cash(t("collected"), s.collected, "bank")}
         {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
@@ -140,7 +231,7 @@ function FunnelCard({ d, side }: { d: AhmedDashboard; side: "rent" | "sale" }) {
   // the leads list takes one type: Rent's rows open Rent; Sale's open the stage (every type)
   const leads = (more: string) => `/leads?from=${d.from}&to=${d.to}${side === "rent" ? "&type=Rent" : ""}${more}`;
   return (
-    <Card title={t(side)} icon="layers" className="b-4"
+    <Card title={t(side)} icon="layers"
       extra={<Link href={leads("")} className="total-a" title={t("totalHint")}>{t("total")} <b className="num">{num(f.total)}</b></Link>}>
       <div className="hbars">
         {f.steps.map((s) => (
@@ -163,7 +254,7 @@ function Targets({ d, onQuarter }: { d: AhmedDashboard; onQuarter: (q: string) =
   const t = useTranslations("dashboard.ahmed.targets");
   const href = `/reports?quarter=${d.targetQuarter}`, setHref = `/reports?tab=plan&year=${d.year}&q=${d.targetQuarter.slice(-1)}`;
   return (
-    <Card title={t("title")} icon="trend" className="b-4 target-a" extra={<PeriodPicker value={d.targetQuarter} onChange={(v) => v && onQuarter(v)} bare />}>
+    <Card title={t("title")} icon="trend" className="target-a" extra={<PeriodPicker value={d.targetQuarter} onChange={(v) => v && onQuarter(v)} bare />}>
       <div className="gauges-a">
         <Meter label={t("year", { year: d.year })} bar={d.targets.year} href={href} />
         <Meter label={t("quarter", { quarter: d.targetQuarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} bar={d.targets.quarter} href={href} />
@@ -210,7 +301,7 @@ function Collections({ d }: { d: AhmedDashboard }) {
   const router = useRouter();
   const rows = d.collections ?? [];
   return (
-    <Card title={t("title")} sub={t("sub")} icon="wallet" className="b-5">
+    <Card title={t("title")} sub={t("sub")} icon="wallet">
       <div className="tbl-wrap">
         <Table head={[t("client"), t("amount"), t("from"), t("state")]} empty={t("none")} onRow={(i) => router.push(`/contracts?open=${rows[i]!.contractId}`)}
           rows={rows.map((r) => [
@@ -229,11 +320,12 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
   const t = useTranslations("dashboard.ahmed.teams");
   const [open, setOpen] = useState<string | null>(null);
   // client 2/12: these columns in this order, for a team and for each of its people
-  const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"];
+  const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "leads", "requests", "calls", "late"];
   const counts = (x: TeamCounts) => cols.map((k) => <td key={k} className="num">{x[k] == null ? "—" : num(x[k])}</td>);
+  const wrap = useTenRows<HTMLDivElement>("tbody tr", [teams, open]);
   return (
-    <Card title={t("title")} icon="users" className="b-8">
-      {!teams.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap"><table className="dash-teams">
+    <Card title={t("title")} icon="users">
+      {!teams.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap ten" ref={wrap}><table className="dash-teams">
         <thead><tr>
           <th>{t("team")}</th><th title={t("percent")}>{t("short.percent")}</th><th title={t("kpiHint")}>{t("kpi")}</th>
           {cols.map((k) => <th key={k} title={t(`hint.${k}`)}>{t(`short.${k}`)}</th>)}
@@ -262,9 +354,10 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
 /** client 29/11: every salesperson by the money he brought in this quarter (never the period picked), against his money target. */
 function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) => void }) {
   const t = useTranslations("dashboard.ahmed.ranking");
+  const wrap = useTenRows<HTMLDivElement>(".acct", d.ranking.rows);
   return (
-    <Card title={t("title")} sub={t("sub", { quarter: d.ranking.quarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} icon="star" className="b-4">
-      <div className="tbl-wrap">
+    <Card title={t("title")} sub={t("sub", { quarter: d.ranking.quarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} icon="star">
+      <div className="tbl-wrap ten" ref={wrap}>
         {!d.ranking.rows.length ? <p className="hint">{t("none")}</p> : d.ranking.rows.map((r, i) => (
           <div key={r.employeeId} className="acct click" role="button" tabIndex={0} onClick={() => onPerson(r.employeeId)} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
             <span className="hint num">{i + 1}</span>
@@ -277,13 +370,59 @@ function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) =>
   );
 }
 
+/**
+ * client 2/12 «دخل السيلز»: the ranking's people — «هولد» (commission owed to him now) first, then what he was paid in the
+ * period: «اخد إجمالي» = «عمولات» + «مرتبات» + «مكافآت». A row opens his performance.
+ */
+function Income({ income, onPerson }: { income: NonNullable<AhmedDashboard["income"]>; onPerson: (id: string) => void }) {
+  const t = useTranslations("dashboard.ahmed.income");
+  const wrap = useTenRows<HTMLDivElement>("tbody tr", income.rows);
+  const cols = ["hold", "total", "commissions", "salaries", "rewards"] as const;
+  const hints: Partial<Record<(typeof cols)[number], string>> = { hold: t("holdHint"), total: t("totalHint"), rewards: t("rewardsHint") };
+  return (
+    <Card title={t("title")} sub={t("sub")} icon="wallet">
+      {!income.rows.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap ten" ref={wrap}><table className="dash-teams">
+        <thead><tr><th>{t("name")}</th>{cols.map((k) => <th key={k} title={hints[k]}>{t(k)}</th>)}</tr></thead>
+        <tbody>{income.rows.map((r) => (
+          <tr key={r.employeeId} className="click" onClick={() => onPerson(r.employeeId)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
+            <td>{r.name}</td>{cols.map((k) => <td key={k} className="num" title={money(r[k])}>{short(r[k])}</td>)}
+          </tr>
+        ))}</tbody>
+        <tfoot><tr><td>{t("sum")}</td>{cols.map((k) => <td key={k} className="num" title={money(income.total[k])}>{short(income.total[k])}</td>)}</tr></tfoot>
+      </table></div>}
+    </Card>
+  );
+}
+
+/**
+ * client 2/12: a long table shows its first 10 rows and scrolls the rest inside the card (its header and totals row
+ * stay put, CSS sticky): the wrapper's height is measured to the 10th row's bottom, again whenever the card resizes.
+ */
+function useTenRows<T extends HTMLElement>(rows: string, data: unknown) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      const tenth = el.querySelectorAll<HTMLElement>(rows)[9], more = el.querySelectorAll(rows).length > 10;
+      const foot = el.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
+      el.style.maxHeight = more && tenth ? `${Math.ceil(tenth.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + foot)}px` : "";
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rows, data]);
+  return ref;
+}
+
 /** «محتاج انتباهك» (client 29/11): a count each, opening its page or its list. */
 function Attention({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.attention");
   const [open, setOpen] = useState<AttentionLine | null>(null);
   const label = (a: AttentionLine) => t(a.key, { days: d.staleDays });
   return (
-    <Card title={t("title")} icon="alert" className="b-4">
+    <Card title={t("title")} icon="alert">
       {d.attention.map((a) => {
         const body = <><Chip tone={a.count ? "bad" : "ok"}>{num(a.count)}</Chip><span className="spacer">{label(a)}</span></>;
         return a.href ? <Link key={a.key} href={a.href} className="acct">{body}</Link>
@@ -320,7 +459,7 @@ function MoneyCard({ d }: { d: AhmedDashboard }) {
   const m = d.money, b = d.balances;
   // client 2/12: the balances now first, then what clients owe and the next 7 days' installments (the period's collected money is on the strip)
   return (
-    <Card title={t("title")} icon="wallet" className="b-4">
+    <Card title={t("title")} icon="wallet">
       {b && <>
         <small className="hint">{t("now")}</small>
         <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("company")}</span><b>{money(b.company)}</b></Link>
@@ -352,7 +491,7 @@ function InventoryCard({ d }: { d: AhmedDashboard }) {
     );
   };
   return (
-    <Card title={t("title")} icon="building" className="b-3">
+    <Card title={t("title")} icon="building">
       <div className="inv-ts">{table("rent")}{table("sale")}</div>
     </Card>
   );
@@ -363,7 +502,7 @@ function MarketingCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.marketing");
   const m = d.marketing!;
   return (
-    <Card title={t("title")} icon="megaphone" className="b-4">
+    <Card title={t("title")} icon="megaphone">
       <small className="hint">{t("channels")}</small>
       {m.channels.length ? m.channels.map((c) => (
         <Link key={c.channel} href={`/leads?channel=${encodeURIComponent(c.channel)}&from=${d.from}&to=${d.to}`} className="acct"><span className="spacer">{c.channel}</span><b className="num">{num(c.leads)}</b></Link>
@@ -385,7 +524,7 @@ function MarketingCard({ d }: { d: AhmedDashboard }) {
 function Advances({ rows }: { rows: { name: string; balance: string }[] }) {
   const t = useTranslations("dashboard.ahmed.advances");
   return (
-    <Card title={t("title")} sub={t("sub")} icon="users" className="b-4">
+    <Card title={t("title")} sub={t("sub")} icon="users">
       {rows.length ? rows.map((r) => <Link key={r.name} href="/finance?tab=cash" className="acct"><span className="spacer">{r.name}</span><b>{money(r.balance)}</b></Link>)
         : <p className="hint">{t("none")}</p>}
     </Card>
@@ -397,7 +536,7 @@ function Purchases({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.purchases"), ts = useTranslations("procurement.status");
   const p = d.purchases!;
   return (
-    <Card title={t("title")} sub={t("sub", { n: num(p.count) })} icon="cart" className="b-4">
+    <Card title={t("title")} sub={t("sub", { n: num(p.count) })} icon="cart">
       <Link href="/procurement" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
       {p.items.length ? (
         <div className="attn-list dash-scroll">
@@ -420,7 +559,7 @@ function Penalties({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.penalties");
   const p = d.penalties!;
   return (
-    <Card title={t("title")} sub={t("sub", { n: num(p.items.length) })} icon="alert" className="b-4">
+    <Card title={t("title")} sub={t("sub", { n: num(p.items.length) })} icon="alert">
       <Link href="/hr?tab=care" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
       {p.items.length ? (
         <div className="attn-list dash-scroll">

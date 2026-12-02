@@ -74,7 +74,7 @@ async function newLeadTasks(from: Date, to: Date, userId: string) {
 async function draftTasks(from: Date, to: Date) {
   const d = await prisma.leadDraft.findMany({ where: { at: { gte: from, lte: to } }, select: { kind: true, at: true, keptAt: true, decidedAt: true, lead: { select: { name: true } } } });
   // «يفضل» or sending it on, whichever came first, is the decision
-  return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Draft", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
+  return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Taken back", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
 }
 
 /** One function per catalog metric; `from` is the item's period start. Exported for the tests. */
