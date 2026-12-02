@@ -129,7 +129,7 @@ test("client 29/11 · today: the strip, the two funnels, the ranking, the balanc
   assert.ok(d.ranking.rows.every((r, i) => i === 0 || Number(d.ranking.rows[i - 1]!.achieved) >= Number(r.achieved)));
   assert.ok(d.teams.length >= 4 && d.teams.every((t, i) => i === 0 || (d.teams[i - 1]!.percent ?? 0) >= (t.percent ?? 0)));
   assert.equal(d.staleDays, 7);
-  assert.deepEqual(d.attention.map((a) => a.key), ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "units", "budget"]);
+  assert.deepEqual(d.attention.map((a) => a.key), ["sla", "nearClose", "idle", "installments", "dealRest", "threshold", "bigDeals", "late", "pulled", "blocks", "units", "budget"]);
   const line = (k: string) => d.attention.find((a) => a.key === k)!;
   assert.ok(line("bigDeals").items!.some((x) => x.text === `${T} شركة` && x.href === `/deals?open=${dealId}`)); // 600 m²
   assert.ok(line("installments").items!.some((x) => x.text === `${T} شركة`)); // overdue since 2020, and today's

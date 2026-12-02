@@ -99,7 +99,7 @@
       "commOwner": "عمولة متوقعة من الـ Owner",
       "commClient": "عمولة متوقعة من الـ Client",
       "collected": "المحصّل (owner side / client side)",
-      "net": "صافي الكوميشن",
+      "net": "إجمالي المحصّل",
       "remaining": "المتبقي",
       "firstPaid": "Date (أول تحصيل)"
     },

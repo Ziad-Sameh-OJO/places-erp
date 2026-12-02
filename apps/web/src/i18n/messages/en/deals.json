@@ -99,7 +99,7 @@
       "commOwner": "Expected commission from the Owner",
       "commClient": "Expected commission from the Client",
       "collected": "Collected (owner side / client side)",
-      "net": "Net commission",
+      "net": "Total collected",
       "remaining": "Remaining",
       "firstPaid": "Date (first collection)"
     },

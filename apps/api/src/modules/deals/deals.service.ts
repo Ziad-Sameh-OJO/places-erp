@@ -263,11 +263,12 @@ export class DealsService {
   async setNote(me: CurrentUser, id: string, input: DealNote): Promise<DealDetail> {
     // M-02 3.1 names the Office Manager and Finance; the Sales Director holds «deals: edit» but only «يتابع ويراجع» (4.1)
     if (!writesNote(me)) throw new ForbiddenException("الـ note بيكتبها الـ Office Manager أو المالية بس");
-    mayChange(me.fields.fixed("deals"), "note");
     await this.db.$transaction(async (tx) => {
       const d = await this.repo.detail(this.scope(me), id, tx);
       if (!d) throw new NotFoundException(NO_DEAL);
       if (!takesNote(label(d.status))) throw new BadRequestException("الـ note بتتكتب على صفقة اتوافق عليها بس");
+      // M-09: a note the person may not change keeps what's stored
+      if (me.fields.fixed("deals").has("note")) return;
       const diff = changes({ note: d.note }, { note: input.note || null });
       if (!diff) return;
       await this.repo.update(tx, id, { note: input.note || null });
