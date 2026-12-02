@@ -44,6 +44,7 @@ export default function HomePage() {
   const others = useTodayLines({ // 0.18 · every other module's lines, each from its /home/<module> with the grant it requires
     tasks: !!me && can("tasks"), tickets: !!me && can("tickets"), contracts: !!me && can("contracts"), procurement: !!me && can("procurement"),
     hr: !!me && can("hr"), marketing: !!me && can("marketing"), deals: !!me && (can("deals") || can("inventory", "approve")),
+    papers: !!me && (can("papers", "edit") || can("papers", "approve")), // «المستندات»: what I prepare or approve (client 2/12)
   });
   const unread = useMyNotifications().data?.unread ?? 0;
   const [lateOnly, setLateOnly] = useState(false); // the hero's «متأخر» tile shows only the late lines

@@ -96,7 +96,6 @@ test("the daily Alarm: once a day, to Operations, with how many wait and how man
 }));
 
 test("Operations decides: Telesales · a salesperson (Fresh again) · keep; the decision closes the Alarm", async () => {
-  const before = (await call("/leads/summary?kind=client", { cookie: cHeba })).body.draftAdmin.waiting;
   const tele = await decide(cHeba, (await stayOf(L.toTelesales)).id, "telesales");
   assert.equal(tele.status, 201, JSON.stringify(tele.body));
   let l = await get(L.toTelesales);
@@ -120,7 +119,10 @@ test("Operations decides: Telesales · a salesperson (Fresh again) · keep; the 
 
   assert.equal((await decide(cHeba, (await stayOf(L.kept)).id, "keep")).status, 201);
   assert.equal((await get(L.kept)).draft, "admin"); // stays, reviewed
-  const after = (await call("/leads/summary?kind=client", { cookie: cHeba })).body.draftAdmin.waiting;
-  assert.equal(after, before - 3);
+  // the three decisions left none of OUR leads waiting (other test files add Draft Admin leads meanwhile, so the tab's total
+  // isn't compared): two left the tab, the kept one stays reviewed
+  const tab = (await adminTab(cHeba)).body as { lead: { id: string }; kept: boolean }[];
+  assert.equal(tab.filter((d) => [L.toTelesales, L.toSales].includes(d.lead.id)).length, 0);
+  assert.equal(tab.filter((d) => d.lead.id === L.kept && !d.kept).length, 0);
   assert.ok((await adminTab(cHeba)).body.find((d: { lead: { id: string } }) => d.lead.id === L.kept).kept);
 });

@@ -170,6 +170,11 @@ export class FilesService implements OnModuleInit {
     if (n.count !== unique.length) throw new BadRequestException("فيه مرفق مش موجود أو لسه مترفعش");
   }
 
+  /** A record's files handed to another record (a document request's attachments to the contract it made, client 2/12). */
+  move(from: { entity: string; entityId: string }, to: { entity: string; entityId: string }, tx: Prisma.TransactionClient) {
+    return tx.file.updateMany({ where: from, data: to });
+  }
+
   /** The files tied to a record, oldest first. */
   of(entity: string, entityId: string) {
     return this.db.file.findMany({ where: { entity, entityId, status: "READY" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, uploadedById: true, createdAt: true } });

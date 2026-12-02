@@ -191,6 +191,13 @@
         "delete",
         "import",
         "export"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "edit",
+        "approve",
+        "import"
       ]
     }
   },
@@ -279,6 +286,13 @@
         "delete",
         "import",
         "export"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "edit",
+        "approve",
+        "import"
       ]
     }
   },
@@ -346,6 +360,11 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "approve"
       ]
     }
   },
@@ -406,6 +425,11 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "approve"
       ]
     }
   },
@@ -450,6 +474,11 @@
       "calls": [
         "view",
         "edit"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "approve"
       ]
     }
   },
@@ -496,6 +525,10 @@
       "calls": [
         "view",
         "edit"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -524,6 +557,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -575,6 +612,11 @@
         "view",
         "edit",
         "approve"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "edit"
       ]
     }
   },
@@ -628,6 +670,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -665,6 +711,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -714,6 +764,10 @@
       "sheets_profile": [
         "view",
         "edit"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -740,6 +794,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -766,6 +824,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -809,6 +871,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -870,6 +936,11 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "edit"
       ]
     }
   },
@@ -897,6 +968,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -926,6 +1001,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create"
       ]
     }
   },
@@ -950,6 +1029,11 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "papers": [
+        "view",
+        "create",
+        "approve"
       ]
     }
   }

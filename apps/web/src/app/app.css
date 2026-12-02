@@ -354,6 +354,9 @@ a.meter-a:hover { background: var(--surface-2); }
 .paper-field { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .paper-field .row { flex-wrap: nowrap; }
 .paper-field input { flex: 1; min-width: 0; }
+.paper-field .row.wrap { flex-wrap: wrap; } /* a type's box: its name, kind, required, order (client 2/12) */
+.paper-field .row > input { flex: 2 1 180px; }
+.paper-field .row > select { flex: 1 1 130px; width: auto; min-width: 0; }
 .paper-field.off { opacity: .6; }
 
 /* «خطة التارجت»: people × months, totals as their own columns; a changed cell is marked until saved */

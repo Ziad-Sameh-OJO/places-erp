@@ -1,14 +1,15 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { type ContractDetail, type ContractParty, ContractTerms, type StoredFile, requestPlan } from "@places/contracts";
+import { type ContractDetail, type ContractParty, ContractTerms, type PaperLink, type PaperRow, type StoredFile, requestPlan } from "@places/contracts";
 import { type ContractCurrency, type ContractKind, type PlanLine, gracePeriod, planValue, toDecimal } from "@places/domain";
 import { DateInput, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { day, moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { useContractForm, useRefreshContracts } from "./use-contracts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRefreshContracts } from "./use-contracts";
 
 type Language = "ar" | "ar-en";
 interface Range { from: string; to: string; percent: string }
@@ -26,21 +27,23 @@ function termsOf(kind: ContractKind, rent: typeof RENT, ranges: Range[], sale: t
 }
 
 /**
- * «عقد جديد» (client 29/11, replaces uploading the contract): the salesperson asks for the contract of their deal —
- * first the kind and the language, then the data — and sees the table it will make before sending. Operations writes the
- * contract and uploads it. The same form fixes a request later; after the upload its money is locked (M-11 2.2).
+ * «عقد إيجار» / «عقد بيع» in «المستندات» (client 29/11, moved there 2/12): the salesperson asks for a contract — the
+ * deal (optional: linked to a Done Deal it goes on into «العقود والتحصيل» with its installments), the language, then the
+ * data — and sees the table it will make before sending. Operations writes the contract and uploads it. The same form
+ * fixes a contract's data later (`edit`); after the upload its money is locked (M-11 2.2).
  */
-export function ContractForm({ edit, onClose, onSaved }: { edit?: ContractDetail; onClose: () => void; onSaved: (id: string) => void }) {
+export function ContractForm({ edit, doc, onClose, onSaved }: { edit?: ContractDetail; doc?: { templateId: string; kind: ContractKind; name: string }; onClose: () => void; onSaved: (id: string) => void }) {
   const t = useTranslations("contracts");
   const run = useAction();
   const refresh = useRefreshContracts();
   const { can } = useMe();
-  const form = useContractForm(!edit);
-  const deals = form.data?.deals ?? [];
+  const qc = useQueryClient();
+  const form = useQuery({ queryKey: ["papers", "deals"], queryFn: () => api.get<PaperLink[]>("/papers/deals"), enabled: !edit });
+  const deals = form.data ?? [];
   const old = edit?.terms;
   const [step, setStep] = useState<1 | 2>(edit ? 2 : 1);
   const [dealId, setDealId] = useState("");
-  const [kind, setKind] = useState<ContractKind>(edit?.kind ?? "rent");
+  const kind: ContractKind = edit?.kind ?? doc?.kind ?? "rent";
   const [language, setLanguage] = useState<Language>((edit?.language as Language | undefined) ?? "ar");
   const [currency, setCurrency] = useState<ContractCurrency>(edit?.currency ?? "EGP");
   const [rent, setRent] = useState(old?.kind === "rent" ? {
@@ -63,14 +66,6 @@ export function ContractForm({ edit, onClose, onSaved }: { edit?: ContractDetail
   const parsed = ContractTerms.safeParse(termsOf(kind, rent, ranges, sale));
   const made = parsed.success ? requestPlan(parsed.data) : { problem: parsed.error.issues[0]!.message };
 
-  const pickDeal = (id: string) => {
-    setDealId(id);
-    const d = deals.find((x) => x.id === id);
-    if (!d) return;
-    setKind(d.type === "Rent" ? "rent" : "sale"); // a guess from the deal: the salesperson can change it
-    if (!space) setSpace(String(d.space));
-    if (!address) setAddress(d.location);
-  };
   const send = () => {
     if ("problem" in made || !parsed.success) return;
     const body = {
@@ -78,24 +73,24 @@ export function ContractForm({ edit, onClose, onSaved }: { edit?: ContractDetail
       ...(locked ? {} : { currency, terms: parsed.data }),
     };
     return run(async () => {
-      const c = !edit ? await api.post<ContractDetail>("/contracts", { dealId, ...body })
+      const c = !edit ? await api.post<PaperRow>("/papers", { templateId: doc?.templateId, ...(dealId ? { dealId } : {}), contract: body })
         : await api.patch<ContractDetail>(asRequester ? `/contracts/${edit.id}` : `/contracts/${edit.id}/data`, body);
-      await refresh();
+      await (edit ? refresh() : qc.invalidateQueries({ queryKey: ["papers"] }));
       onSaved(c.id);
     }, t(edit ? "request.fixed" : "request.sent"));
   };
 
   return (
-    <Modal title={edit ? t("request.editTitle", { code: edit.code }) : t("newContract")} onClose={onClose}>
+    <Modal title={edit ? t("request.editTitle", { code: edit.code }) : doc?.name ?? ""} onClose={onClose}>
       {step === 1 ? (
         <form className="grid" onSubmit={onFormSubmit(() => setStep(2))}>
-          <Field label={t("fields.deal")} req wide>
-            <select required value={dealId} onChange={(e) => pickDeal(e.target.value)}>
-              <option value="" disabled>{form.isPending ? t("loading") : deals.length ? t("form.pickDeal") : t("form.noDeals")}</option>
-              {deals.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.company} · {x.unitCode}</option>)}
+          <Field label={t("fields.deal")} wide>
+            <select value={dealId} onChange={(e) => setDealId(e.target.value)}>
+              <option value="">{form.isPending ? t("loading") : t("form.noDeal")}</option>
+              {deals.map((x) => <option key={x.id} value={x.id}>{x.label} · {x.sub}</option>)}
             </select>
+            <span className="hint">{t(dealId ? "form.withDeal" : "form.withoutDeal")}</span>
           </Field>
-          <Choice label={t("request.kind")} value={kind} onChange={setKind} items={[["rent", t("kind.rent")], ["sale", t("kind.sale")]]} />
           <Choice label={t("request.language")} value={language} onChange={setLanguage} items={[["ar", t("language.ar")], ["ar-en", t("language.ar-en")]]} />
           <div className="row end wide"><span className="hint spacer">{t("request.step1Hint")}</span><button className="btn">{t("request.next")}</button></div>
         </form>
@@ -202,7 +197,7 @@ function PartyFields({ title, v, set }: { title: string; v: ContractParty; set: 
 }
 
 /** The table the request makes, as the API will save it (the same rule from @places/contracts). */
-function Preview({ plan, endsOn, currency, grace }: { plan: PlanLine[]; endsOn: string; currency: string; grace: { months: number; days: number } | null }) {
+export function Preview({ plan, endsOn, currency, grace }: { plan: PlanLine[]; endsOn: string; currency: string; grace: { months: number; days: number } | null }) {
   const t = useTranslations("contracts");
   const deposit = plan.filter((l) => l.kind === "deposit").reduce((s, l) => s + l.amount, 0);
   return (

@@ -43,8 +43,8 @@ export const SaleTerms = z.object({
 export const ContractTerms = z.discriminatedUnion("kind", [RentTerms, SaleTerms]);
 export type ContractTerms = z.infer<typeof ContractTerms>;
 
-/** What a request holds besides the deal (also what an edit sends). */
-const RequestData = z.object({
+/** What a request holds besides the deal (also what an edit sends, and a contract type's request in «المستندات»). */
+export const ContractRequestData = z.object({
   language: z.enum(CONTRACT_LANGUAGES),
   currency: z.enum(CONTRACT_CURRENCIES),
   address: text(300),
@@ -56,11 +56,13 @@ const RequestData = z.object({
   attachments: z.array(Id).max(10).optional(),
 });
 
+export type ContractRequestData = z.infer<typeof ContractRequestData>;
+
 /** «عقد جديد» (client 29/11): the salesperson asks for the contract of their Done Deal; Operations writes it. */
-export const RequestContract = RequestData.extend({ dealId: Id });
+export const RequestContract = ContractRequestData.extend({ dealId: Id });
 export type RequestContract = z.infer<typeof RequestContract>;
 /** Fixing a request's data: the whole of it while it's a request; after the upload, money stays with «تغيير قيمة العقد» (2.2). */
-export const EditContract = RequestData.extend({ terms: ContractTerms.optional(), currency: z.enum(CONTRACT_CURRENCIES).optional() });
+export const EditContract = ContractRequestData.extend({ terms: ContractTerms.optional(), currency: z.enum(CONTRACT_CURRENCIES).optional() });
 export type EditContract = z.infer<typeof EditContract>;
 /** «ارفع العقد»: the written contract, a finished PDF upload. */
 export const UploadContract = z.object({ fileId: Id });

@@ -55,6 +55,16 @@
         "sub": "{unit} · {end} · فرصة تجديد",
         "button": "افتح العقد"
       },
+      "paperPrepare": {
+        "title": "جهّز «{name}» · {code}",
+        "sub": "طلبه {by}",
+        "button": "افتح"
+      },
+      "paperApprove": {
+        "title": "«{name}» · {code} مستني موافقتك",
+        "sub": "طلبه {by}",
+        "button": "قرّر"
+      },
       "purchaseApprove": {
         "title": "طلب شراء: {item}",
         "sub": "{amount} · {line}",

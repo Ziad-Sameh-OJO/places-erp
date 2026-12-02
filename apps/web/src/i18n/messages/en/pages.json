@@ -55,6 +55,16 @@
         "sub": "{unit} · {end} · a renewal chance",
         "button": "Open contract"
       },
+      "paperPrepare": {
+        "title": "Prepare «{name}» · {code}",
+        "sub": "Requested by {by}",
+        "button": "Open"
+      },
+      "paperApprove": {
+        "title": "«{name}» · {code} waits for your approval",
+        "sub": "Requested by {by}",
+        "button": "Decide"
+      },
       "purchaseApprove": {
         "title": "Purchase request: {item}",
         "sub": "{amount} · {line}",
