@@ -294,7 +294,7 @@ a.meter-a:hover { background: var(--surface-2); }
 .dash-teams th:nth-child(n+2), .dash-teams td:nth-child(n+2) { text-align: center; }
 .dash-teams td:first-child { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .dash-teams .chip { padding-inline: 6px; }
-.dash-teams td { min-width: 0; }
+.dash-teams td { min-width: 0; height: auto; } /* modern.css gives every td 56px: these tables are compact */
 .dash-teams tr.click { cursor: pointer; }
 .dash-teams tr.click:hover td { background: var(--surface-2); }
 .dash-teams tr.sub td:first-child { padding-inline-start: 28px; color: var(--ink-2); }
