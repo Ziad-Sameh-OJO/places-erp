@@ -530,8 +530,11 @@
     "confirm": "Close {year}? Its net result {net} moves to retained earnings with an entry on the year's last day. Edits to the year stay allowed."
   },
   "usd": {
-    "title": "Dollar box",
-    "sub": "The company's dollars · its balance shows on the owners' dashboard",
+    "title": "Dollar safe",
+    "sub": "Account 11106 · every movement in dollars at the day's rate, its pounds entry against the other account · its dollar balance shows on the owners' dashboard",
+    "rate": "Dollar rate",
+    "egp": "In pounds",
+    "counter": "The other account (the main safe when buying dollars, a revenue or client when collecting, an expense when paying)",
     "date": "Date",
     "type": "Type",
     "note": "Description",

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView } from "@places/contracts";
 import {
   ADVANCES_PARENT, BUDGET_PERIODS, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate,
-  periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdMoveProblem, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
+  periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { esc, layout } from "../../core/documents/documents.service";
@@ -14,6 +14,8 @@ import { VouchersRepository, type MoveRow } from "./vouchers.repository";
 import { blankHidden } from "./hidden-fields";
 
 const CASH_KINDS = new Set(["treasury", "bank", "wallet"]);
+/** client 2/12: a pounds-only voucher on 11106 would move its book value without its dollars, so it moves from its own card. */
+const USD_SAFE_ONLY = "خزنة الدولار بتتحرك من كارت «خزنة الدولار» بالمبلغ بالدولار وسعره";
 /** Vouchers whose money leaves the company's safes («صرف» today); a transfer and a settlement stay inside. */
 const MONEY_OUT = new Set(["pay", "advance", "custody", "payroll", "commission"]);
 /** ايرادات النشاط الرئيسي (عمولات تسويق عقاري …), the chart's 41 */
@@ -139,6 +141,7 @@ export class VouchersService {
     const { accounts, balance } = await this.ledger.balances(tx);
     const from = accounts.find((a) => a.id === p.fromId);
     if (!from || !from.kind || !CASH_KINDS.has(from.kind) || accounts.some((a) => a.parentId === from.id)) throw new BadRequestException("اختار الخزنة / البنك");
+    if (from.code === USD_SAFE_ACCOUNT) throw new BadRequestException(USD_SAFE_ONLY);
     const sides: VoucherSides = { from: from.id, account: p.accountId, amount: p.amount };
     const problem = voucherProblem("pay", sides, { from: balance.get(from.id) ?? 0, fromName: from.name });
     if (problem) throw new BadRequestException(problem);
@@ -173,7 +176,11 @@ export class VouchersService {
       if (parents.has(a.id) || !ok(a)) throw new BadRequestException(`«${a.name}» مينفعش يبقى ${label}`);
       return a;
     };
-    const cash = (id: string | undefined, label: string) => leaf(id, label, (a) => !!a.kind && CASH_KINDS.has(a.kind));
+    const cash = (id: string | undefined, label: string) => {
+      const a = leaf(id, label, (x) => !!x.kind && CASH_KINDS.has(x.kind));
+      if (a.code === USD_SAFE_ACCOUNT) throw new BadRequestException(USD_SAFE_ONLY);
+      return a;
+    };
     const amount = input.amount ? fromDecimal(input.amount) : 0;
 
     let from: AccountRow | undefined, to: AccountRow | undefined, account: AccountRow | undefined, expense: AccountRow | undefined;
@@ -245,28 +252,54 @@ export class VouchersService {
   }
 
   /**
-   * «خزنة الدولار» (client 29/11): the dollars the accountant keeps, apart from the pounds ledger. Contract payments in
-   * dollars aren't added: that money reaches the company already converted to pounds.
+   * «خزنة الدولار» (client 29/11 · 2/12): account 11106. Its dollars are its movements (Σ in − Σ out, the owners'
+   * dashboard «رصيد الدولار»); each one since 2/12 also posted its pounds (dollars × the day's rate) on 11106.
+   * Contract installments in dollars aren't added: they aren't journaled and name no safe (M-11 7.2).
    */
   async usdBox(): Promise<UsdBoxView> {
     const moves = await this.repo.usdMoves();
-    const names = new Map((await this.repo.names([...new Set(moves.map((m) => m.createdById))])).map((n) => [n.userId, n.name]));
+    const [names, nos] = await Promise.all([this.repo.names([...new Set(moves.map((m) => m.createdById))]), this.repo.entryNo(moves.flatMap((m) => (m.entryId ? [m.entryId] : [])))]);
+    const by = new Map(names.map((n) => [n.userId, n.name])), no = new Map(nos.map((n) => [n.id, `JV-${n.no}`]));
     return {
       balance: toDecimal(usdBalance(moves.map((m) => ({ direction: m.direction as UsdMoveView["direction"], amount: dec(m.amount) })))),
-      moves: moves.map((m) => ({ id: m.id, date: m.date.toISOString().slice(0, 10), direction: m.direction as UsdMoveView["direction"], amount: m.amount.toFixed(2), note: m.note, by: names.get(m.createdById) ?? "" })),
+      moves: moves.map((m) => ({
+        id: m.id, date: m.date.toISOString().slice(0, 10), direction: m.direction as UsdMoveView["direction"], amount: m.amount.toFixed(2), note: m.note, by: by.get(m.createdById) ?? "",
+        rate: m.rate?.toString() ?? null, egp: m.rate ? toDecimal(usdInPounds(dec(m.amount), m.rate.toFixed(4))) : null,
+        counter: m.counter ? `${m.counter.code} · ${m.counter.name}` : null, entry: m.entryId ? no.get(m.entryId) ?? null : null,
+      })),
     };
   }
 
+  /**
+   * client 2/12: a dollar movement posts one balanced pounds entry between 11106 and the account the accountant picks
+   * («وارد» Dr 11106 / Cr it, «صادر» the other way round), at dollars × the day's rate, in one transaction with the
+   * movement and its audit. No more dollars out than the safe holds; buying dollars from a safe needs its pounds.
+   */
   async addUsdMove(me: CurrentUser, input: NewUsdMove, run: Run): Promise<UsdBoxView> {
     if (input.date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
     await run(async (tx) => {
       await this.ledger.lock("usd-box", tx); // two «صرف» at once would both see the same balance
+      await this.ledger.lockBalances([input.counterId], tx);
       const moves = await this.repo.usdMoves(tx);
-      const balance = usdBalance(moves.map((m) => ({ direction: m.direction as UsdMoveView["direction"], amount: dec(m.amount) })));
-      const problem = usdMoveProblem(balance, { direction: input.direction, amount: fromDecimal(input.amount) });
+      const amount = fromDecimal(input.amount);
+      const problem = usdMoveProblem(usdBalance(moves.map((m) => ({ direction: m.direction as UsdMoveView["direction"], amount: dec(m.amount) }))), { direction: input.direction, amount });
       if (problem) throw new BadRequestException(problem);
-      const m = await this.repo.createUsdMove({ date: day(input.date), direction: input.direction, amount: input.amount, note: input.note, createdById: me.id }, tx);
-      await this.audit.record({ module: "finance", entity: "UsdMove", entityId: m.id, action: "create", userId: me.id, after: { date: input.date, direction: input.direction, amount: input.amount, note: input.note } }, tx);
+      const { accounts, balance } = await this.ledger.balances(tx);
+      const safe = accounts.find((a) => a.code === USD_SAFE_ACCOUNT);
+      const counter = accounts.find((a) => a.id === input.counterId);
+      if (!safe) throw new BadRequestException("الحساب مش موجود");
+      if (!counter || counter.id === safe.id || accounts.some((a) => a.parentId === counter.id)) throw new BadRequestException("اختار الحساب التاني");
+      const egp = usdInPounds(amount, input.rate);
+      if (input.direction === "in" && counter.kind && CASH_KINDS.has(counter.kind)) {
+        const short = voucherProblem("pay", { from: counter.id, amount: egp }, { from: balance.get(counter.id) ?? 0, fromName: counter.name });
+        if (short) throw new BadRequestException(short);
+      }
+      const entry = await this.ledger.post(me, { date: input.date, nature: input.direction === "in" ? "وارد خزنة الدولار" : "صادر خزنة الدولار", source: "usd", memo: input.note,
+        lines: usdMoveLines(input.direction, safe.id, counter.id, egp) }, tx);
+      const m = await this.repo.createUsdMove({ date: day(input.date), direction: input.direction, amount: input.amount, note: input.note, rate: input.rate, counterId: counter.id, entryId: entry.id, createdById: me.id }, tx);
+      await this.ledger.linkEntry(entry.id, m.id, tx);
+      await this.audit.record({ module: "finance", entity: "UsdMove", entityId: m.id, action: "create", userId: me.id,
+        after: { date: input.date, direction: input.direction, amount: input.amount, rate: input.rate, egp: toDecimal(egp), counter: counter.code, entry: entry.no, note: input.note } }, tx);
     });
     return this.usdBox();
   }

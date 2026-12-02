@@ -116,6 +116,17 @@ test("the dollar box: balance = in − out; no more out than it holds (client 29
   assert.equal(usdMoveProblem(bal, { direction: "in", amount: 0 }), "المبلغ لازم يبقى أكبر من صفر");
 });
 
+test("the dollar safe posts dollars × the day's rate in pounds, to the piaster (client 2/12)", async () => {
+  const { usdInPounds, usdMoveLines } = await import("../src/index.ts");
+  assert.equal(usdInPounds(1_000_00, "50"), 50_000_00); // $1,000 at 50 = 50,000 EGP
+  assert.equal(usdInPounds(1_000_00, "48.3512"), 48_351_20);
+  assert.equal(usdInPounds(1_23, "47.5"), 58_43); // 58.425 → 58.43 (half up)
+  assert.equal(usdInPounds(33_33, "0.0001"), 0); // 0.3333 piasters rounds away
+  assert.equal(usdInPounds(9_999_999_99, "9999.9999"), 99_999_998_900_00); // product past 2^53, still exact
+  assert.deepEqual(usdMoveLines("in", "usd", "main", 50_000_00), [{ accountId: "usd", debit: 50_000_00, credit: 0 }, { accountId: "main", debit: 0, credit: 50_000_00 }]);
+  assert.deepEqual(usdMoveLines("out", "usd", "exp", 10_00), [{ accountId: "exp", debit: 10_00, credit: 0 }, { accountId: "usd", debit: 0, credit: 10_00 }]);
+});
+
 test("income statement stages: revenue − commissions − selling − admin − other = net = account 34 (9.7)", async () => {
   const { incomeStatement } = await import("../src/index.ts");
   const leaves = [

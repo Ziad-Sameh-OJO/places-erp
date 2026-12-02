@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import type { AccountLedger, AccountNode, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
 import {
   PERIOD_STATUS_LABEL, RETAINED_EARNINGS, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
-  toDecimal, nextQuarter, quarterDays, quarterLabel, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
+  toDecimal, nextQuarter, quarterDays, quarterLabel, usdBalance, USD_SAFE_ACCOUNT, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -250,14 +250,15 @@ export class LedgerService {
   }
 
   async chart(): Promise<ChartView> {
-    const [{ accounts, balance }, sums] = await Promise.all([this.balances(), this.repo.sums()]);
+    const [{ accounts, balance }, sums, usdTotals] = await Promise.all([this.balances(), this.repo.sums(), this.repo.usdTotals()]);
     const moved = new Set(sums.map((s) => s.accountId));
+    const usd = toDecimal(usdBalance(usdTotals.map((u) => ({ direction: u.direction as "in" | "out", amount: dec(u._sum.amount) }))));
     const kids = new Map<string | null, AccountRow[]>();
     for (const a of accounts) kids.set(a.parentId, [...(kids.get(a.parentId) ?? []), a]);
     const node = (a: AccountRow): AccountNode => {
       const children = (kids.get(a.id) ?? []).map(node);
       return { id: a.id, code: a.code, name: a.name, nature: a.nature as Nature, kind: a.kind, fixed: a.fixed, balance: toDecimal(balance.get(a.id) ?? 0),
-        removable: !a.fixed && !children.length && !moved.has(a.id), children };
+        removable: !a.fixed && !children.length && !moved.has(a.id), ...(a.code === USD_SAFE_ACCOUNT ? { usd } : {}), children };
     };
     const roots = (kids.get(null) ?? []).map(node);
     const root = (code: string) => balance.get(accounts.find((a) => a.code === code)?.id ?? "") ?? 0;
