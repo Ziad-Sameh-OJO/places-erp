@@ -9,7 +9,8 @@ export class PapersRepository {
   constructor(@Inject(PRISMA) readonly db: PrismaClient) {}
 
   templates(where: Prisma.WordTemplateWhereInput = {}) {
-    return this.db.wordTemplate.findMany({ where: { AND: [{ archivedAt: null }, where] }, orderBy: { name: "asc" }, include: { _count: { select: { documents: true } } } });
+    // the custom types by name, then the two built-in contracts
+    return this.db.wordTemplate.findMany({ where: { AND: [{ archivedAt: null }, where] }, orderBy: [{ kind: "asc" }, { name: "asc" }], include: { _count: { select: { documents: true } } } });
   }
   template(id: string) {
     return this.db.wordTemplate.findFirst({ where: { id, archivedAt: null } });
@@ -21,10 +22,14 @@ export class PapersRepository {
     return tx.$queryRaw<Array<{ n: bigint }>>`SELECT nextval('system.word_document_code_seq') AS n`.then((r) => `DOC-${r[0]!.n}`); // the word_templates migration
   }
   documents(where: Prisma.WordDocumentWhereInput) {
-    return this.db.wordDocument.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { template: { select: { id: true, name: true, fields: true } } } });
+    return this.db.wordDocument.findMany({ where, orderBy: { createdAt: "desc" }, take: 200, include: { template: { select: { id: true, name: true, kind: true, fields: true, approverIds: true, prepareRoles: true, prepareUserIds: true } } } });
   }
   document(id: string) {
     return this.db.wordDocument.findUnique({ where: { id }, include: { template: true } });
+  }
+  /** A contract request still open on this deal (one contract per deal). */
+  openForDeal(dealId: string) {
+    return this.db.wordDocument.count({ where: { dealId, status: { in: ["pending", "preparing"] } } });
   }
   /** Names by access.User id (who issued, who decided, the people pickers). */
   names(userIds: string[]) {

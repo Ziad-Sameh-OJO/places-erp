@@ -21,6 +21,8 @@ const LOOK: Record<TodayKind, { icon: IconName; href: (id: string) => string }> 
   dealSeller: { icon: "users", href: (id) => `/deals?open=${id}` },
   tcrSign: { icon: "file", href: (id) => `/deals?open=${id}` },
   contractEnding: { icon: "file", href: (id) => `/contracts?open=${id}` },
+  paperPrepare: { icon: "file", href: () => "/papers?tab=assigned" },
+  paperApprove: { icon: "check", href: () => "/papers?tab=approvals" },
   purchaseApprove: { icon: "cart", href: (id) => `/procurement?open=${id}` },
   purchasePay: { icon: "wallet", href: (id) => `/procurement?open=${id}` },
   leaveTl: { icon: "calendar", href: () => "/hr?tab=leaves" },
@@ -41,7 +43,7 @@ const LOOK: Record<TodayKind, { icon: IconName; href: (id: string) => string }> 
 };
 
 /** Which `/home/<module>` this person may call: the same grants the endpoints require. */
-export interface TodaySources { tasks: boolean; tickets: boolean; deals: boolean; contracts: boolean; procurement: boolean; hr: boolean; marketing: boolean }
+export interface TodaySources { tasks: boolean; tickets: boolean; deals: boolean; contracts: boolean; procurement: boolean; hr: boolean; marketing: boolean; papers: boolean }
 
 export function useTodayLines(sources: TodaySources): InboxLine[] {
   const t = useTranslations("pages.home.today");

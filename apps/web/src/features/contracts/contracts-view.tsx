@@ -9,7 +9,6 @@ import { useFields, useMe } from "@/lib/me";
 import { day, money, moneyIn, num } from "@/lib/format";
 import { useCalendar, useCollections, useContracts, useSummary, statusChip } from "./use-contracts";
 import { ContractDrawer } from "./contract-drawer";
-import { ContractForm } from "./contract-form";
 
 type Tab = "list" | "requests" | "calendar" | "collections";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
@@ -30,10 +29,11 @@ export function ContractsView() {
     setOpen(linked);
     router.replace("/contracts", { scroll: false });
   }, [linked, router]);
-  const [form, setForm] = useState(false);
   const fields = useFields("contracts");
-  // M-09: a contract can't be asked for without its value and table, so a role that may not set them doesn't get the form
-  const uploader = can("contracts", "create") && ["value", "installments"].every((k) => fields.edits(k));
+  // «عقد جديد» lives in «المستندات» now (client 2/12): «عقد إيجار» / «عقد بيع» there. M-09: a contract can't be asked
+  // for without its value and table, so a role that may not set them doesn't get the way there
+  const asker = can("papers", "create") && ["value", "installments"].every((k) => fields.edits(k));
+  const newContract = () => router.push("/papers");
   return (
     <>
       {s.data && <Kpis s={s.data} />}
@@ -41,12 +41,11 @@ export function ContractsView() {
       <div className="row">
         <Tabs items={[["list", t("tabs.list")], ["requests", t("tabs.requests")], ["calendar", t("tabs.calendar")], ["collections", t("tabs.collections")]]} value={tab} onChange={setTab} />
         <span className="spacer" />
-        {uploader && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("newContract")}</button>}
+        {asker && <button className="btn" onClick={newContract}><Icon name="plus" />{t("newContract")}</button>}
       </div>
       {tab === "list" ? <List aging={s.data?.aging} usdAging={s.data?.usd?.aging} onOpen={setOpen} /> : tab === "requests" ? <List key="requests" status="Requested" onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
-      {uploader && <Fab onClick={() => setForm(true)} label={t("newContract")} />}
+      {asker && <Fab onClick={newContract} label={t("newContract")} />}
       {open && <ContractDrawer id={open} onClose={() => setOpen(null)} />}
-      {form && <ContractForm onClose={() => setForm(false)} onSaved={(id) => { setForm(false); setOpen(id); }} />}
     </>
   );
 }

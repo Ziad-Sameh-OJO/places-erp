@@ -100,7 +100,7 @@
     "rate": "Today's dollar rate",
     "inPounds": "In pounds: {amount}"
   },
-  "form": { "pickDeal": "Choose the deal", "noDeals": "No approved deals without a contract" },
+  "form": { "noDeal": "No deal", "withDeal": "Once Operations uploads the contract, it goes on into «Contracts & collection» with its installments, collections and renewal.", "withoutDeal": "Without a deal it is only a document, with no installments. If the contract is for a Done Deal, pick it." },
   "actions": {
     "valueChanged": "Value changed · the unpaid installments were spread again",
     "requestRejected": "Request rejected",
@@ -129,7 +129,7 @@
     "kind": "Contract type",
     "language": "Contract language",
     "currency": "Currency",
-    "step1Hint": "First pick the deal, the contract's type and language, then the data.",
+    "step1Hint": "First the deal (if there is one) and the contract's language, then the data.",
     "next": "Next",
     "back": "Back",
     "locked": "The contract was uploaded: money changes go through «Change the contract value» with management's approval.",

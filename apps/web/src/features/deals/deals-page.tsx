@@ -1,15 +1,13 @@
 "use client";
-import { useNewParam } from "@/lib/new-param";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { Achievements, DealSheetRow } from "@places/contracts";
-import { Fab, Kanban, KpiTile } from "@/components/blocks";
+import { Kanban, KpiTile } from "@/components/blocks";
 import { Card, Chip, Empty, ExportButton, Icon, Note, Table, Tabs, More } from "@/components/ui";
 import { day, money, num, short } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { DealDrawer } from "./deal-drawer";
-import { DealForm } from "./deal-form";
 import { PeriodPicker } from "@/components/period-picker";
 import { LANES, ST_TONE, monthOf, names, onSheet, useAchievements, useDealSheet, useDealSheetRow } from "./use-deals";
 import { fromDecimal, localDate, toDecimal } from "@places/domain";
@@ -20,17 +18,16 @@ const Bar = ({ p, tone = "" }: { p: number; tone?: string }) => <div className={
 
 /**
  * M-02 · الصفقات (demo deals.js): «لوحة الإيرادات» on top, then the Done Deals board, the done-deals sheet, «تفاصيل
- * الصفقات» per salesperson, Achievements and «إنجازاتي». What each person sees is the API's scope.
+ * الصفقات» per salesperson, Achievements and «إنجازاتي». What each person sees is the API's scope. No «سجّل صفقة» here
+ * (client 2/12: «مش عايزة خانة صفقات يضيف صفقة من حتة تانية»): a deal is made only from its lead, by setting Done Deal.
  */
 export function DealsPage() {
   const tr = useTranslations("deals");
-  const { can, me } = useMe();
+  const { me } = useMe();
   const isSales = !!me?.roles.includes("sales");
   const [tab, setTab] = useState<Tab | null>(null);
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  useNewParam("1", () => setCreating(true), can("deals", "create")); // «جديد ← صفقة» from any page (0.16)
   const [period, setPeriod] = useState(""); // 14.12: "" = every deal
   const sheet = useDealSheet(period);
   const fields = useFields("deals"); // M-09: what the role doesn't see has no tile, column or tab
@@ -73,7 +70,6 @@ export function DealsPage() {
           query={new URLSearchParams(t === "sheet" ? { sheet: "1", ...(q.trim() ? { q: q.trim() } : {}) } : {})} />
         <ExportButton module="deals" path="/deals/split/export" filename={tr("export.splitFile")} label={tr("export.splitLabel")} />
         </More>
-        {can("deals", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{tr("newDeal")}</button>}
       </div>
       {sheet.error && <Note kind="warn">{sheet.error.message}</Note>}
       {open && one.data && !openRow && <Note kind="warn">{tr("notFound")}</Note>}
@@ -94,8 +90,6 @@ export function DealsPage() {
       {sheet.data && t === "sheet" && <Sheet rows={items.filter((d) => onSheet(d.status))} q={q} setQ={setQ} onOpen={setOpen} />}
       {sheet.data && t === "split" && fields.shows("shares") && <Split rows={items} onOpen={setOpen} />}
       {(t === "achv" || t === "me") && <Board mine={t === "me"} />}
-      {can("deals", "create") && <Fab onClick={() => setCreating(true)} label={tr("newDeal")} />}
-      {creating && <DealForm onClose={() => setCreating(false)} onSaved={(id) => { setCreating(false); setOpen(id); }} />}
       {openRow && <DealDrawer d={openRow} onClose={() => setOpen(null)} />}
     </>
   );

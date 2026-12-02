@@ -17,7 +17,7 @@ export const NAV: Record<NavKey, { code: string; icon: IconName; section: NavSec
   deals: { code: "M-02", icon: "handshake", section: "sales" },
   clients: { code: "M-10", icon: "id", section: "sales" },
   contracts: { code: "M-11", icon: "file", section: "sales" },
-  papers: { code: "Docs", icon: "folder", section: "sales" }, // «المستندات» (client, 25 Nov): everyone signed in; each template says who sees it
+  papers: { code: "Docs", icon: "folder", section: "sales" }, // «المستندات» (client 2/12): its «view» in the matrix (M-09 «papers»)
   inventory: { code: "M-03", icon: "building", section: "ops" },
   companies: { code: "M-01", icon: "board", section: "ops" }, // «شيت الشركات» under the units (client, 11 Nov)
   notactive: { code: "M-03", icon: "layers", section: "ops" },

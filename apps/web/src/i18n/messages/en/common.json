@@ -40,7 +40,6 @@
     "items": {
       "lead": "New lead",
       "bulk": "Bulk entry (numbers)",
-      "deal": "Deal",
       "unit": "New unit",
       "campaign": "Campaign",
       "post": "Post in the Content plan",
