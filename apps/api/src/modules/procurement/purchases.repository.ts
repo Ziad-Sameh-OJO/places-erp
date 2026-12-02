@@ -44,6 +44,15 @@ export class PurchasesRepository {
     return this.db.purchase.findMany({ where: { status: "Settled" }, select: PURCHASE, orderBy: { settledAt: "asc" } });
   }
 
+  /** The requests procurement paid («اتسوّى») in [from, to), newest first (the first `take`), with their count and sum. */
+  bought(scope: Scope, from: Date, to: Date, take: number) {
+    const where: Prisma.PurchaseWhereInput = { ...scope, status: { in: ["Settled", "Posted"] }, settledAt: { gte: from, lt: to } };
+    return this.db.$transaction([
+      this.db.purchase.findMany({ where, select: PURCHASE, orderBy: { settledAt: "desc" }, take }),
+      this.db.purchase.aggregate({ where, _count: true, _sum: { amount: true } }),
+    ]);
+  }
+
   counts(scope: Scope) {
     return this.db.purchase.groupBy({ by: ["status"], where: scope, _count: true });
   }

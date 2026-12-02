@@ -200,6 +200,22 @@
       "title": "Advances",
       "sub": "Every employee with an advance · now",
       "none": "No open advances"
+    },
+    "purchases": {
+      "title": "Purchases",
+      "sub": "{n} bought in this period",
+      "total": "Total purchases",
+      "by": "{no} · {name} · {day}",
+      "more": "and {n} more on the Purchases page",
+      "none": "No purchases in this period"
+    },
+    "penalties": {
+      "title": "Penalties",
+      "sub": "{n} penalties in this period",
+      "total": "Total deductions",
+      "pending": "Waiting for HR",
+      "days": "{n} days",
+      "none": "No penalties in this period"
     }
   }
 }

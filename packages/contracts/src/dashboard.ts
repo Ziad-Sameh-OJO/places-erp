@@ -2,6 +2,8 @@ import { z } from "zod";
 import { DASHBOARD_LAYOUTS, DASH_PERIODS, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
+import type { PenaltyView } from "./hr.ts";
+import type { PurchaseView } from "./procurement.ts";
 
 /**
  * 14.1–14.3 · the dashboards. Read only: every number comes from the module that owns it, in the caller's scope, and
@@ -131,6 +133,16 @@ export interface AhmedDashboard {
   balances: { company: string; usd: string | null; charity: string | null; custody: { name: string; balance: string }[] } | null;
   /** client 29/11 «السلف»: every employee with an open advance; null = may not see finance */
   advances: { name: string; balance: string }[] | null;
+  /**
+   * client 2/12 «المشتريات»: what procurement bought in the period (settled — «اتسوّى» — by its day, posted or not), the
+   * total and the count of all of them, the newest 100; null = may not see procurement. A hidden «المبلغ»: total "".
+   */
+  purchases: { total: string; count: number; items: PurchaseView[] } | null;
+  /**
+   * client 2/12 «الجزاءات»: the penalties given in the period (by their day), approved or still waiting for HR — not the
+   * rejected — and the total of their deductions; null = may not see HR. A hidden «قيمة الخصم»: total "".
+   */
+  penalties: { total: string; items: PenaltyView[] } | null;
   /** client 29/11: the period's units added, rented and sold, never added together; null = may not see the inventory */
   inventory: {
     added: number; rented: number; sold: number;
