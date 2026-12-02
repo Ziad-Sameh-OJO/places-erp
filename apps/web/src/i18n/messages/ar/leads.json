@@ -37,7 +37,7 @@
   },
   "bulkBar": {
     "applied": "اتطبّق على {count} ليد",
-    "archived": "اتأرشف {count} ليد",
+    "archived": "اتنقل {count} ليد لـ {tab}",
     "someFailed": "{what} · {failed} متطبقش: {error}",
     "pickOne": "اختار سيلز أو مرحلة",
     "label": "الليدز المتحددة",
@@ -47,8 +47,10 @@
     "changeStage": "غيّر المرحلة",
     "changeStageAll": "غيّر المرحلة…",
     "apply": "طبّق",
-    "archive": "أرشفة",
-    "clear": "إلغاء التحديد"
+    "archive": "أرشفة لـ…",
+    "clear": "إلغاء التحديد",
+    "confirmApply": "هتطبّق التغيير ده على {count} ليد مرة واحدة.",
+    "confirmArchive": "هتنقل {count} ليد لـ {tab}"
   },
   "bulk": {
     "read": "اتقرا {count} رقم من الملف",
@@ -218,7 +220,12 @@
     "giveBack": "{name} (رجّعه)",
     "alarm": "Alarm: {count} Not Interested / Cancellation مستنيين قرارك",
     "alarmToday": " · {count} النهارده",
-    "review": "راجعي"
+    "review": "راجعي",
+    "pickAll": "اختار الكل",
+    "pickOne": "اختار {name}",
+    "deleteSel": "امسح المحدد ({count})",
+    "deleteConfirm": "هتمسح {count} ليد نهائياً من الأرشيف",
+    "deleted": "اتمسح {count} ليد من الأرشيف"
   },
   "queue": {
     "title": "طلبات مستنية الأوبريشن",
@@ -330,7 +337,10 @@
     "yes": "أيوه",
     "no": "لأ",
     "moveConfirm": "متأكد؟ {name} هيتحوّل لـ {to}",
-    "archiveTo": { "admin": "Draft Admin", "draft": "Taken back" },
+    "archiveTo": {
+      "admin": "Draft Admin",
+      "draft": "Taken back"
+    },
     "edit": "تعديل البيانات",
     "archive": "أرشفة",
     "logDeal": "سجّل الصفقة",

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
 import { SEAT_STATUSES, SHEET_COLUMN_TYPES, nextSort, sortOrder, type SortDir } from "@places/domain";
-import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { amount, day, fullDay } from "@/lib/format";
@@ -39,6 +39,7 @@ function AccountsCard() {
   const { can } = useMe();
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const q = useQuery({ queryKey: GRID, queryFn: () => api.get<SheetGrid>("/sheets/accounts") });
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<{ col: string; dir: SortDir } | null>(null);
@@ -54,7 +55,7 @@ function AccountsCard() {
   // raw values sort right: numbers by value, ISO dates and text in order (domain sortOrder)
   const order = sortCol && sort ? sortOrder(rows.map((r) => r.cells[sortCol.id] ?? ""), sort.dir, new Date()).map((i) => rows[i]!) : rows;
   const addRow = () => void run(async () => { await api.post("/sheets/accounts/rows"); await refresh(); }, t("added"));
-  const removeRow = (r: SheetRowView) => confirm(t("confirmRow")) && void run(async () => { await api.del(`/sheets/accounts/rows/${r.id}`); await refresh(); }, t("deleted"));
+  const removeRow = async (r: SheetRowView) => (await ask({ verb: "delete", text: t("confirmRow") })) && void run(async () => { await api.del(`/sheets/accounts/rows/${r.id}`); await refresh(); }, t("deleted"));
   const save = (r: SheetRowView, c: SheetColumnView, value: string) => {
     setEditing(null);
     if (value.trim() === (r.cells[c.id] ?? "")) return;
@@ -158,9 +159,10 @@ function ColumnTools({ column, first, last, onClose, onSaved }: { column: SheetC
   const t = useTranslations("sheets.accounts");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const rename = (d: FormData) => void run(async () => { await api.patch(`/sheets/accounts/columns/${column.id}`, { name: String(d.get("name") ?? "") }); await onSaved(); onClose(); }, t("saved"));
   const move = (by: -1 | 1) => void run(async () => { await api.post(`/sheets/accounts/columns/${column.id}/move`, { by }); await onSaved(); onClose(); });
-  const remove = () => confirm(t("confirmColumn", { name: column.name })) && void run(async () => { await api.del(`/sheets/accounts/columns/${column.id}`); await onSaved(); onClose(); }, t("deleted"));
+  const remove = async () => (await ask({ verb: "delete", text: t("confirmColumn", { name: column.name }) })) && void run(async () => { await api.del(`/sheets/accounts/columns/${column.id}`); await onSaved(); onClose(); }, t("deleted"));
   return (
     <Modal title={t("columnTitle", { name: column.name })} onClose={onClose}>
       {can("sheets_accounts", "edit") && (
@@ -216,14 +218,15 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
   const { can } = useMe();
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const key = [...FOLDERS, folder.id];
   const q = useQuery({ queryKey: key, queryFn: () => api.get<SheetFileView[]>(`/sheets/folders/${folder.id}/files`) });
   const files = q.data ?? [];
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: key }), qc.invalidateQueries({ queryKey: FOLDERS, exact: true })]);
   const base = `/sheets/folders/${folder.id}`;
   const rename = (d: FormData) => void run(async () => { await api.patch(base, { name: String(d.get("name") ?? "") }); await refresh(); }, t("saved"));
-  const removeFolder = () => confirm(t("confirmFolder", { name: folder.name })) && void run(async () => { await api.del(base); await refresh(); onClose(); }, t("deleted"));
-  const removeFile = (f: SheetFileView) => confirm(t("confirmFile", { name: f.name })) && void run(async () => { await api.del(`${base}/files/${f.id}`); await refresh(); }, t("deleted"));
+  const removeFolder = async () => (await ask({ verb: "delete", text: t("confirmFolder", { name: folder.name }) })) && void run(async () => { await api.del(base); await refresh(); onClose(); }, t("deleted"));
+  const removeFile = async (f: SheetFileView) => (await ask({ verb: "delete", text: t("confirmFile", { name: f.name }) })) && void run(async () => { await api.del(`${base}/files/${f.id}`); await refresh(); }, t("deleted"));
   return (
     <Modal title={folder.name} onClose={onClose}>
       <Table head={[t("file"), t("size"), t("by"), t("at"), ""]} empty={q.isPending ? t("loading") : t("empty")}

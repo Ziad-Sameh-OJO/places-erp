@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { OfficeAssetView, OfficeBoyShiftView } from "@places/contracts";
-import { Card, Chip, Field, Icon, Modal, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Chip, Field, Icon, Modal, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -67,12 +67,13 @@ function AssetsCard({ keeps }: { keeps: boolean }) {
 function AssetEditor({ asset, onClose, onSaved }: { asset: OfficeAssetView; onClose: () => void; onSaved: () => Promise<unknown> }) {
   const t = useTranslations("procurement");
   const run = useAction();
+  const ask = useConfirm();
   const save = (d: FormData) => void run(async () => {
     await api.patch(`/procurement/office-assets/${asset.id}`, { name: String(d.get("name") ?? ""), place: String(d.get("place") ?? ""), needsRepair: d.get("state") === "repair" });
     await onSaved();
     onClose();
   }, t("assets.edited"));
-  const remove = () => void run(async () => { await api.del(`/procurement/office-assets/${asset.id}`); await onSaved(); onClose(); }, t("assets.removed"));
+  const remove = async () => (await ask({ verb: "delete", what: asset.name })) && void run(async () => { await api.del(`/procurement/office-assets/${asset.id}`); await onSaved(); onClose(); }, t("assets.removed"));
   return (
     <Modal title={t("assets.editTitle")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>
@@ -110,13 +111,14 @@ function OfficeBoysCard({ keeps }: { keeps: boolean }) {
 function ShiftEditor({ shift, onClose, onSaved }: { shift: OfficeBoyShiftView | null; onClose: () => void; onSaved: () => Promise<unknown> }) {
   const t = useTranslations("procurement");
   const run = useAction();
+  const ask = useConfirm();
   const save = (d: FormData) => void run(async () => {
     const body = { area: String(d.get("area") ?? ""), name: String(d.get("name") ?? ""), slots: String(d.get("slots") ?? "") };
     if (shift) await api.patch(`/procurement/office-boys/${shift.id}`, body); else await api.post("/procurement/office-boys", body);
     await onSaved();
     onClose();
   }, shift ? t("boys.edited") : t("boys.added"));
-  const remove = (id: string) => void run(async () => { await api.del(`/procurement/office-boys/${id}`); await onSaved(); onClose(); }, t("boys.removed"));
+  const remove = async (id: string) => (await ask({ verb: "delete" })) && void run(async () => { await api.del(`/procurement/office-boys/${id}`); await onSaved(); onClose(); }, t("boys.removed"));
   return (
     <Modal title={shift ? t("boys.editTitle") : t("boys.newTitle")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>

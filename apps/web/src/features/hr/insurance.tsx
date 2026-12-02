@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { activeValues, type InsuranceRow, type InsuranceView, type Settings, type StoredFile } from "@places/contracts";
-import { DateInput, Chip, Empty, ExportButton, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Empty, ExportButton, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
@@ -59,13 +59,14 @@ export function Insurance() {
 function InsuranceForm({ row, onClose }: { row: InsuranceRow; onClose: () => void }) {
   const t = useTranslations("hr");
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const [insured, setInsured] = useState(row.recorded ? row.insured : true);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [kept, setKept] = useState(row.files);
   const providers = useQuery({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings") }).data;
   const refresh = () => qc.invalidateQueries({ queryKey: ["hr", "insurance"] });
-  const remove = (id: string) => run(async () => { await api.del(`/hr/insurance/${row.userId}/files/${id}`); setKept((x) => x.filter((f) => f.id !== id)); await refresh(); }, t("insurance.fileRemoved"));
+  const remove = async (id: string) => (await ask({ verb: "delete" })) && run(async () => { await api.del(`/hr/insurance/${row.userId}/files/${id}`); setKept((x) => x.filter((f) => f.id !== id)); await refresh(); }, t("insurance.fileRemoved"));
   const save = onFormSubmit((d) => run(async () => {
     const text = (k: string) => String(d.get(k) ?? "").trim();
     await api.put(`/hr/insurance/${row.userId}`, insured

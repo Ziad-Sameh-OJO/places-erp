@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { HISTORICAL_KINDS, type HistoricalFigures } from "@places/contracts";
 import { periodChoices, quarterLabel } from "@places/domain";
-import { Card, Empty, Icon, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Empty, Icon, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
 import { api } from "@/lib/api";
 import { money } from "@/lib/format";
@@ -17,6 +17,7 @@ export function HistoryFigures({ period, edit = false }: { period: string; edit?
   const t = useTranslations("kpis.history");
   const q = useHistory(period);
   const run = useAction(), qc = useQueryClient();
+  const ask = useConfirm();
   const refresh = () => qc.invalidateQueries({ queryKey: ["kpis", "history", period] });
   if (!q.data) return null;
   const v = q.data;
@@ -29,7 +30,7 @@ export function HistoryFigures({ period, edit = false }: { period: string; edit?
     });
     await refresh();
   }, t("saved"));
-  const del = (id: string) => void run(async () => { await api.del(`/kpis/history/${id}`); await refresh(); }, t("removed"));
+  const del = async (id: string) => (await ask({ verb: "delete" })) && void run(async () => { await api.del(`/kpis/history/${id}`); await refresh(); }, t("removed"));
   return (
     <Card title={t("title", { period: quarterLabel(period) })} icon="clock">
       <Table head={[t("person"), t("kind"), t("value"), t("note2"), t("by"), ...(edit ? [""] : [])]} empty={t("empty")}

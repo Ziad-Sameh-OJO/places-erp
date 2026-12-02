@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { UnitDetail, UnitLayoutView } from "@places/contracts";
 import { fillsUnitFolder } from "@places/domain";
-import { Icon, Modal, Note, useAction, useToast } from "@/components/ui";
+import { Icon, Modal, Note, useAction, useToast, useConfirm } from "@/components/ui";
 import { FILE_LINKS, api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -34,6 +34,7 @@ function Folder({ u }: { u: U }) {
   const t = useTranslations("inventory.layout");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const toast = useToast();
   const { me, can } = useMe();
   const fields = useFields("inventory");
@@ -41,8 +42,8 @@ function Folder({ u }: { u: U }) {
   const base = `/inventory/units/${u.id}/layout`;
   const files = useQuery({ queryKey: ["unit-layout", u.id], queryFn: () => api.get<UnitLayoutView[]>(base), ...FILE_LINKS }).data ?? [];
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["unit-layout", u.id] }), qc.invalidateQueries({ queryKey: ["units"] }), qc.invalidateQueries({ queryKey: ["unit"] })]);
-  const remove = (f: UnitLayoutView) => {
-    if (!window.confirm(t("deleteConfirm"))) return;
+  const remove = async (f: UnitLayoutView) => {
+    if (!(await ask({ verb: "delete", text: t("deleteConfirm") }))) return;
     void run(async () => { await api.del(`${base}/${f.id}`); await refresh(); }, t("deleted", { name: f.name }));
   };
 

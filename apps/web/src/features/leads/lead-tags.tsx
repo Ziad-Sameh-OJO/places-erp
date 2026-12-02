@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadTags } from "@places/contracts";
-import { Chip, Icon, Modal, Note, Table, useAction } from "@/components/ui";
+import { Chip, Icon, Modal, Note, Table, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, day } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -72,9 +72,10 @@ function TagRows({ data, decide }: { data: LeadTags | undefined; decide: (id: st
 export function TagsView() {
   const t = useTranslations("leads.tags");
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const q = useLeadTags(true);
-  const decide = (id: string, approve: boolean) => void run(async () => {
+  const decide = async (id: string, approve: boolean) => (await ask({ verb: approve ? "approve" : "reject" })) && void run(async () => {
     await api.post(`/lead-tags/${id}/decide`, { approve });
     await Promise.all([qc.invalidateQueries({ queryKey: KEY }), qc.invalidateQueries({ queryKey: ["leads"] })]);
   }, approve ? t("approved") : t("rejected"));
@@ -103,6 +104,7 @@ export function LeadTagsButton({ leadId, ownerId }: { leadId: string; ownerId: s
 function LeadTagsModal({ leadId, ownerId, onClose }: { leadId: string; ownerId: string | null; onClose: () => void }) {
   const t = useTranslations("leads.tags");
   const run = useAction();
+  const ask = useConfirm();
   const qc = useQueryClient();
   const q = useLeadTags(true, leadId);
   const [picked, setPicked] = useState<string[]>([]);
@@ -112,7 +114,7 @@ function LeadTagsModal({ leadId, ownerId, onClose }: { leadId: string; ownerId: 
     setPicked([]);
     await qc.invalidateQueries({ queryKey: KEY });
   }, t("sent"));
-  const decide = (id: string, approve: boolean) => void run(async () => {
+  const decide = async (id: string, approve: boolean) => (await ask({ verb: approve ? "approve" : "reject" })) && void run(async () => {
     await api.post(`/lead-tags/${id}/decide`, { approve });
     await qc.invalidateQueries({ queryKey: KEY });
   }, approve ? t("approved") : t("rejected"));

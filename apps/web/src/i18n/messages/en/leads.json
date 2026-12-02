@@ -37,7 +37,7 @@
   },
   "bulkBar": {
     "applied": "Applied to {count, plural, one {# lead} other {# leads}}",
-    "archived": "Archived {count, plural, one {# lead} other {# leads}}",
+    "archived": "Moved {count, plural, one {# lead} other {# leads}} to {tab}",
     "someFailed": "{what} · {failed} not applied: {error}",
     "pickOne": "Pick a salesperson or a stage",
     "label": "Selected leads",
@@ -47,8 +47,10 @@
     "changeStage": "Change stage",
     "changeStageAll": "Change stage…",
     "apply": "Apply",
-    "archive": "Archive",
-    "clear": "Clear selection"
+    "archive": "Archive to…",
+    "clear": "Clear selection",
+    "confirmApply": "You will apply this change to {count} leads at once.",
+    "confirmArchive": "You will move {count} leads to {tab}"
   },
   "bulk": {
     "read": "Read {count, plural, one {# number} other {# numbers}} from the file",
@@ -218,7 +220,12 @@
     "giveBack": "{name} (give back)",
     "alarm": "Alarm: {count} Not Interested / Cancellation waiting for your decision",
     "alarmToday": " · {count} today",
-    "review": "Review"
+    "review": "Review",
+    "pickAll": "Select all",
+    "pickOne": "Select {name}",
+    "deleteSel": "Delete selected ({count})",
+    "deleteConfirm": "You will delete {count} leads from the archive for good",
+    "deleted": "{count} leads deleted from the archive"
   },
   "queue": {
     "title": "Requests waiting for Operations",
@@ -330,7 +337,10 @@
     "yes": "Yes",
     "no": "No",
     "moveConfirm": "Are you sure? {name} will move to {to}",
-    "archiveTo": { "admin": "Draft Admin", "draft": "Taken back" },
+    "archiveTo": {
+      "admin": "Draft Admin",
+      "draft": "Taken back"
+    },
     "edit": "Edit details",
     "archive": "Archive",
     "logDeal": "Log the deal",

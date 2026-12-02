@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ExcuseView } from "@places/contracts";
-import { DateInput, Card, Chip, Field, Icon, Modal, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Field, Icon, Modal, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
@@ -43,10 +43,11 @@ export function ExcusesCard({ office = false }: { office?: boolean }) {
   const q = useQuery({ queryKey: ["hr", "excuses", office ? "office" : "list"], queryFn: () => api.get<ExcuseView[]>(office ? "/hr/excuses/office" : "/hr/excuses") });
   const [reject, setReject] = useState<ExcuseView | null>(null);
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefresh();
   if (!q.data || (office && !q.data.length)) return null;
   const rows = [...q.data].sort((a, b) => Number(!!b.canDecide) - Number(!!a.canDecide));
-  const approve = (x: ExcuseView) => run(async () => { await api.post(`/hr/excuses/${x.id}/approve`); await refresh(); }, x.canDecide === "tl" ? t("common.approvedToHr") : t("excuses.confirmedOk"));
+  const approve = async (x: ExcuseView) => (await ask({ verb: "approve" })) && run(async () => { await api.post(`/hr/excuses/${x.id}/approve`); await refresh(); }, x.canDecide === "tl" ? t("common.approvedToHr") : t("excuses.confirmedOk"));
   return (
     <Card title={t("excuses.title")} icon="ticket" sub={t("excuses.sub")} extra={rows.some((x) => x.canDecide) ? <Chip tone="warn">{rows.filter((x) => x.canDecide).length}</Chip> : undefined}>
       <Table head={[t("common.employee"), t("common.day"), "#", t("excuses.cost"), t("common.reason"), t("common.status"), ""]} empty={t("common.none")} rows={rows.map((x) => [<b key="n">{x.name}</b>, x.day, x.number, serverText(x.cost), x.reason,
@@ -54,7 +55,7 @@ export function ExcusesCard({ office = false }: { office?: boolean }) {
         x.canDecide ? <span key="a" className="row"><button className="btn sm" onClick={() => void approve(x)}>{x.canDecide === "hr" ? t("excuses.confirm") : t("common.approve")}</button><button className="btn ghost sm" onClick={() => setReject(x)}>{t("common.reject")}</button></span> : ""])} />
       {reject && (
         <Modal title={t("excuses.rejectTitle")} onClose={() => setReject(null)}>
-          <form className="grid" onSubmit={onFormSubmit(async (f) => run(async () => { await api.post(`/hr/excuses/${reject.id}/reject`, { reason: f.get("reason") }); await refresh(); setReject(null); }, t("common.rejected")))}>
+          <form className="grid" onSubmit={onFormSubmit(async (f) => (await ask({ verb: "reject" })) && run(async () => { await api.post(`/hr/excuses/${reject.id}/reject`, { reason: f.get("reason") }); await refresh(); setReject(null); }, t("common.rejected")))}>
             <Field label={t("common.reason")} req wide><input name="reason" required minLength={2} /></Field>
             <div className="row end wide"><button className="btn danger">{t("common.reject")}</button></div>
           </form>

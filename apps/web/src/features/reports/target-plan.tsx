@@ -6,7 +6,7 @@ import type { TargetMetric, TargetPlan, TargetPlanResult } from "@places/contrac
 import { fromDecimal, spreadTotal, toDecimal, yearQuarters } from "@places/domain";
 import { api } from "@/lib/api";
 import { dateLocale, num } from "@/lib/format";
-import { Card, Empty, Icon, Note, useAction, useToast } from "@/components/ui";
+import { Card, Empty, Icon, Note, useAction, useToast, useConfirm } from "@/components/ui";
 
 /** A cell's amount in whole units: piasters for money, a count for Transactions and visits. */
 const unitsOf = (metric: TargetMetric, c: TargetPlan["people"][number]["cells"][string]) => {
@@ -29,6 +29,7 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
   const t = useTranslations("reports.plan");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const toast = useToast();
   const [year, setYear] = useState(startYear);
   const [view, setView] = useState<number>(startQuarter); // 1–4 a quarter, 0 the year
@@ -65,7 +66,7 @@ export function TargetPlanner({ startYear, startQuarter }: { startYear: number; 
   };
   // only what really changed goes to the API
   const changed = [...edits].filter(([k, u]) => { const [emp, m] = k.split("|") as [string, string]; return u !== unitsOf(metric, p.people.find((x) => x.employeeId === emp)!.cells[m]!); });
-  const switchTo = (fn: () => void) => { if (changed.length && !window.confirm(t("discard"))) return; setEdits(new Map()); fn(); };
+  const switchTo = async (fn: () => void) => { if (changed.length && !(await ask({ verb: "continue", text: t("discard") }))) return; setEdits(new Map()); fn(); };
   const save = () => {
     setBusy(true);
     void run(async () => {

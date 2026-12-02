@@ -8,7 +8,7 @@ import { managesTemplates } from "@places/domain";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Card, Chip, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { Card, Chip, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useToast, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { MultiPick } from "@/features/leads/multi-pick";
 
@@ -171,8 +171,9 @@ function Approvals({ rows }: { rows: PaperRow[] }) {
   const t = useTranslations("papers");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [rejecting, setRejecting] = useState<PaperRow | null>(null);
-  const decide = (d: PaperRow, approve: boolean, note?: string) => void run(async () => {
+  const decide = async (d: PaperRow, approve: boolean, note?: string) => (await ask({ verb: approve ? "approve" : "reject", what: d.code })) && void run(async () => {
     await api.post(`/papers/${d.id}/decide`, { approve, ...(note ? { note } : {}) });
     await qc.invalidateQueries({ queryKey: KEY });
     setRejecting(null);
@@ -252,6 +253,7 @@ function Setup({ v, fresh, onClose }: { v: TemplateView; fresh: boolean; onClose
   const t = useTranslations("papers.templates");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const toast = useToast();
   const opts = useQuery({ queryKey: [...KEY, "options"], queryFn: () => api.get<PaperOptions>("/papers/templates/options") });
   const [fields, setFields] = useState(v.fields);
@@ -263,7 +265,7 @@ function Setup({ v, fresh, onClose }: { v: TemplateView; fresh: boolean; onClose
     await qc.invalidateQueries({ queryKey: KEY });
     onClose();
   }, t("saved"));
-  const archive = () => confirm(t("archiveConfirm", { name: v.name })) && void run(async () => { await api.del(`/papers/templates/${v.id}`); await qc.invalidateQueries({ queryKey: KEY }); onClose(); toast(t("archived")); });
+  const archive = async () => (await ask({ verb: "archive", text: t("archiveConfirm", { name: v.name }) })) && void run(async () => { await api.del(`/papers/templates/${v.id}`); await qc.invalidateQueries({ queryKey: KEY }); onClose(); toast(t("archived")); });
   const people = opts.data?.people ?? [];
   return (
     <Modal title={t("setupOf", { name: v.name })} onClose={onClose}>

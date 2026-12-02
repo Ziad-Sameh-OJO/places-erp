@@ -161,11 +161,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   const ref = useRef<HTMLDivElement>(null);
   // once, when it opens: the first field (not the ✕ in the header, which comes first in the markup)
   useEffect(() => {
-    const first = ref.current?.querySelector<HTMLElement>(".modal-body input, .modal-body select, .modal-body textarea") ?? ref.current?.querySelector<HTMLElement>("button");
+    const first = ref.current?.querySelector<HTMLElement>(".modal-body input, .modal-body select, .modal-body textarea, .modal-body [data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("button");
     first?.focus();
   }, []);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // only the top one: Esc on a «متأكد؟» over a form closes the question, not the form under it
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && [...document.querySelectorAll(".modal-wrap")].at(-1) === ref.current?.parentElement && onClose();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
@@ -195,6 +196,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
   // alert for errors so a screen reader reads them at once (#210)
   return <ToastCtx.Provider value={show}>{children}<div className={`toast ${msg?.tone ?? ""}`} role={msg?.tone === "bad" ? "alert" : "status"} hidden={!msg}>{msg?.text}</div></ToastCtx.Provider>;
+}
+
+/** What the «أيوه» button says; each has its own generic sentence (ui.confirm.text) when the caller gives none. */
+export type ConfirmVerb = "delete" | "archive" | "disable" | "reject" | "approve" | "cancel" | "close" | "end" | "apply" | "reset" | "remove" | "continue" | "start" | "send";
+type ConfirmAsk = { verb: ConfirmVerb; what?: string | undefined; text?: string | undefined };
+type Pending = ConfirmAsk & { resolve: (yes: boolean) => void };
+// outside the provider (a test rendering one component) the browser's own box still asks
+const ConfirmCtx = createContext<(a: ConfirmAsk) => Promise<boolean>>(async (a) => window.confirm(a.text ?? a.what ?? ""));
+/**
+ * «أي حاجة ممكن أدوس عليها بالغلط وتروح — تطلعلي رسالة تأكيد أيوه / لأ» (client 2/12): `if (!(await ask({ verb: "delete",
+ * what: name }))) return;` before every delete, archive, disable, bulk change and irreversible decision. Esc / ✕ / outside = لأ.
+ */
+export const useConfirm = () => useContext(ConfirmCtx);
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const t = useTranslations("ui.confirm");
+  const [ask, setAsk] = useState<Pending | null>(null);
+  const open = useCallback((a: ConfirmAsk) => new Promise<boolean>((resolve) => setAsk({ ...a, resolve })), []);
+  const answer = (yes: boolean) => { ask?.resolve(yes); setAsk(null); };
+  return <ConfirmCtx.Provider value={open}>{children}
+    {ask && <Modal title={t("title")} onClose={() => answer(false)}>
+      <p>{ask.text ?? t(`text.${ask.verb}`, { what: ask.what ? `«${ask.what}»` : t("this") })}</p>
+      <div className="row end"><button type="button" className="btn ghost" data-autofocus onClick={() => answer(false)}>{t("no")}</button><button type="button" className="btn danger" onClick={() => answer(true)}>{t(`yes.${ask.verb}`)}</button></div>
+    </Modal>}
+  </ConfirmCtx.Provider>;
 }
 
 /**

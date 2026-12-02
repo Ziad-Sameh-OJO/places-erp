@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { AreaTabView } from "@places/contracts";
-import { Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { num } from "@/lib/format";
 
@@ -31,6 +31,7 @@ function AreaTabsEditor({ tabs, onClose, onRemoved }: { tabs: AreaTabView[]; onC
   const tc = useTranslations("inventory.common");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const [edit, setEdit] = useState<AreaTabView | null>(null);
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["area-tabs"] }), qc.invalidateQueries({ queryKey: ["units"] })]);
   const save = (d: FormData) => {
@@ -42,7 +43,7 @@ function AreaTabsEditor({ tabs, onClose, onRemoved }: { tabs: AreaTabView[]; onC
       setEdit(null);
     }, edit ? t("edited") : t("added"));
   };
-  const remove = (x: AreaTabView) => void run(async () => {
+  const remove = async (x: AreaTabView) => (await ask({ verb: "delete", what: x.label })) && void run(async () => {
     await api.del(`/inventory/area-tabs/${x.id}`);
     onRemoved(x.id);
     if (edit?.id === x.id) setEdit(null);

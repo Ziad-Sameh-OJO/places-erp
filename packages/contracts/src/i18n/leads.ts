@@ -103,6 +103,7 @@ export default [
   ["{name} ({code}) اتنقل لـ {tab} بإيد {by}", "{name} ({code}) was moved to {tab} by {by}"],
   ["مفيش Telesales متاح", "No Telesales available"],
   ["القرار ده اتاخد قبل كده", "This decision has already been made"],
+  ["فيه ليدز مش في {tab} · حدّث الصفحة وجرّب تاني", "Some leads aren't in {tab} · refresh the page and try again"],
   ["مفيش سيلز متاح على الـ area دي · اختار سيلز معيّن", "No salesperson available for this area · pick a specific one"],
   ["اتبعت من الـ Draft Admin لـ {name} (كان {stage} عند {from}) · رجع Fresh", "Sent from the Draft Admin to {name} (was {stage} with {from}) · back to Fresh"],
   ["اتوزع من {tab} لـ {name} (بالروتيشن)", "Assigned from {tab} to {name} (by rotation)"],

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { TicketDetail } from "@places/contracts";
 import { TICKET_STATUSES } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
-import { Avatar, Empty, Icon, Note, useAction } from "@/components/ui";
+import { Avatar, Empty, Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dayTime, listSep } from "@/lib/format";
 import { usePriority, TicketChips } from "./ticket-bits";
@@ -138,10 +138,11 @@ function AssignForm({ t, onClose }: { t: TicketDetail; onClose: () => void }) {
 function CloseButton({ t }: { t: TicketDetail }) {
   const tr = useTranslations("tickets.drawer.close");
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshTickets();
   return (
     <div className="row end">
-      <button className="btn" onClick={() => void run(async () => { await api.post(`/tickets/${t.id}/close`); await refresh(); }, tr("done"))}><Icon name="check" />{tr("button")}</button>
+      <button className="btn" onClick={async () => (await ask({ verb: "close" })) && void run(async () => { await api.post(`/tickets/${t.id}/close`); await refresh(); }, tr("done"))}><Icon name="check" />{tr("button")}</button>
     </div>
   );
 }

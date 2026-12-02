@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DeductionsView } from "@places/contracts";
-import { Empty, Icon, Note, Table, useAction } from "@/components/ui";
+import { Empty, Icon, Note, Table, useAction, useConfirm } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -20,10 +20,11 @@ export function Deductions() {
   const fields = useFields("hr");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const q = useQuery({ queryKey: ["hr", "deductions"], queryFn: () => api.get<DeductionsView>("/hr/deductions") });
   const d = q.data;
   if (!d) return <Empty text={t("common.loading")} icon="clock" />;
-  const approve = () => run(async () => { await api.post("/hr/deductions/approve"); await qc.invalidateQueries({ queryKey: ["hr", "deductions"] }); }, t("deductions.approvedOk"));
+  const approve = async () => (await ask({ verb: "approve" })) && run(async () => { await api.post("/hr/deductions/approve"); await qc.invalidateQueries({ queryKey: ["hr", "deductions"] }); }, t("deductions.approvedOk"));
   const rows = d.rows.filter((r) => Number(r.amount) || Number(r.kpi) || r.lateMinutes).sort((a, b) => Number(b.amount) - Number(a.amount));
   // M-09 field permissions: a hidden amount's column and tile aren't there (the API sends it blank anyway)
   const cols = ([
