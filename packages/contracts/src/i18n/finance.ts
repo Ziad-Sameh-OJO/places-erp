@@ -53,6 +53,11 @@ export default [
   ["إقفال سنة", "Year close"],
   ["رصيد خزنة الدولار مش مكفّي", "The dollar box doesn't hold enough"],
   ["اختار السنة", "Pick the year"],
+  // the dollar safe is 11106 in the chart (client 2/12)
+  ["اختار الحساب التاني", "Pick the other account"],
+  ["وارد خزنة الدولار", "Dollar safe in"],
+  ["صادر خزنة الدولار", "Dollar safe out"],
+  ["خزنة الدولار بتتحرك من كارت «خزنة الدولار» بالمبلغ بالدولار وسعره", "The dollar safe moves from the «Dollar safe» card, with the dollar amount and its rate"],
   ["الحساب مش موجود", "The account doesn't exist"],
   ["«{name}» حساب رئيسي · القيد بيتعمل على الحسابات الفرعية", "«{name}» is a parent account · entries go on its sub-accounts"],
   ["أرباح وخسائر العام بتتحسب لوحدها من الإيرادات والمصروفات", "The year's profit and loss is calculated automatically from revenue and expenses"],

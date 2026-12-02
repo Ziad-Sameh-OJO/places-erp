@@ -37,6 +37,11 @@
   "kind": "treasury"
  },
  {
+  "code": "11106",
+  "name": "خزنة الدولار",
+  "kind": "treasury"
+ },
+ {
   "code": "112",
   "name": "ارصدة البنوك"
  },
