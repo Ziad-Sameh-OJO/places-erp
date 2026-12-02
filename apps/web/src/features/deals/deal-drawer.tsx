@@ -1,8 +1,8 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import type { DealCollected, DealSheetRow, DealTcr } from "@places/contracts";
-import { DEAL_TYPES, execState, localDate } from "@places/domain";
+import type { DealCollected, DealCollection, DealSheetRow, DealTcr } from "@places/contracts";
+import { DEAL_TYPES, NO_DEDUCTIONS, collectionSplit, fromDecimal, localDate, toDecimal } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
 import { NewClaim } from "@/components/new-claim";
 import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
@@ -43,6 +43,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   const sellerWait = d.sellers.some((s) => !s.approved);
   const [editing, setEditing] = useState<DealTcr | null>(null);
   const fromSide = (side: "owner" | "client") => (side === "owner" ? td("fromOwner") : td("fromClient"));
+  const lastRest = detail?.collections.at(-1)?.rest ? detail.collections.at(-1) : undefined;
   // [label, value, field (none = always shown)]: a hidden field's row is left out (M-09)
   const kv = ([
     [t("kv.company"), d.company], [t("kv.unit"), <span key="u"><span className="mono">{d.unitCode}</span>{fields.shows("location") && ` · ${d.location}`}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
@@ -59,7 +60,9 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
       {sellerWait && <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: d.unitCode })} {can("inventory", "approve") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>}</Note>}
       <Stepper stages={LANES} current={d.status === "Rejected" ? "Pending Review" : d.status} />
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {fields.shows("note") && (d.note || d.targetBase) && <Note><b>note:</b> {d.note}{d.targetBase && <>{t("targetBasedOn", { base: money(d.targetBase), collected: money(d.collected) })}</>}</Note>}
+      {fields.shows("note") && d.note && <Note><b>note:</b> {d.note}</Note>}
+      {/* client 2/12: a salesperson with no commission % set shows 0% on his TCR — finance sees who, and where to set it */}
+      {!!detail?.noPct.length && <Note kind="warn">{t("noPct", { names: detail.noPct.map((p) => p.name).join("، ") })}</Note>}
       {fields.shows("shares") && <section className="card flat">
         <Head icon="users" title={t("split")} sub={t("splitSub")} />
         {d.shares.length ? d.shares.map((x) => (
@@ -69,42 +72,51 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
       </section>}
       {d.status === "Rejected" && detail?.reviewNote && <Note kind="warn">{t("rejectReason", { reason: detail.reviewNote })}</Note>}
       {d.status === "Pending Review" && (can("deals", "approve") ? <Review d={d} post={post} busy={run.busy} /> : <Note>{t("waitingReview")}</Note>)}
-      {live(d.status) && (fields.shows("execution") || fields.shows("papers")) && <ExecPapers d={d} post={post} />}
       {live(d.status) && fields.shows("note") && (can("deals", "approve") || can("finance", "edit")) && (
-        <form className="card flat" onSubmit={onFormSubmit((f) => post("note", { note: String(f.get("note") ?? ""), targetBase: String(f.get("targetBase") ?? "") || null }, t("noteForm.saved"), "put"))}>
+        <form className="card flat" onSubmit={onFormSubmit((f) => post("note", { note: String(f.get("note") ?? "") }, t("noteForm.saved"), "put"))}>
           <Head icon="file" title={t("noteForm.title")} sub={t("noteForm.sub")} />
-          <div className="grid">
-            {only("note", <Field label={t("noteForm.note")}><input name="note" defaultValue={d.note ?? ""} placeholder={t("noteForm.notePh")} /></Field>)}
-            {only("targetBase", <Field label={t("noteForm.targetBase")}><input name="targetBase" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue={d.targetBase ?? ""} /></Field>)}
-          </div>
+          {only("note", <Field label={t("noteForm.note")} wide><textarea name="note" rows={2} defaultValue={d.note ?? ""} placeholder={t("noteForm.notePh")} /></Field>)}
           <div className="row end"><button className="btn ghost sm">{t("noteForm.save")}</button></div>
         </form>
       )}
       <Claims d={d} />
       <section className="card flat">
-        <Head icon="wallet" title={t("collection")} extra={onSheet(d.status) && fields.shows("remaining") ? <Chip tone={Number(d.remaining) > 0 ? "warn" : "ok"}>{Number(d.remaining) > 0 ? t("left", { amount: money(d.remaining) }) : t("fullyCollected")}</Chip> : undefined} />
-        {detail?.tcrs.length ? detail.tcrs.map((x) => {
-          const left = x.signatures.filter((s) => !s.signedAt).length;
-          const mineOpen = x.signatures.some((s) => s.id === mine && !s.signedAt);
-          return (
-            <div key={x.id} className="line-item">
+        <Head icon="wallet" title={t("collection")} extra={d.status === "Fully Collected" ? <Chip tone="ok">{t("fullyCollected")}</Chip> : undefined} />
+        {d.status === "Partially Collected" && lastRest && <Note>{t("restNote", { amount: money(lastRest.rest!), date: day(lastRest.restDueOn) })}</Note>}
+        {detail?.collections.length ? detail.collections.map((c) => (
+          <div key={c.id} className="collection">
+            <div className="line-item">
               <span>
-                <b className="mono">{x.code}</b> · {day(x.date)} · {fromSide(x.side)}{fields.shows("payments") && <> · <b className="num">{money(x.amount)}</b></>}
-                <span className="sub">{x.signatures.map((s) => `${s.name} ${s.signedAt ? "✓" : t("notSigned")}`).join(" · ")}</span>
+                {day(c.date)} · {fromSide(c.side)}{fields.shows("payments") && <> · <b className="num">{money(c.amount)}</b></>}
+                {c.money && <span className="sub"><DeductionsLine m={c.money} /></span>}
+                {c.closes && <span className="sub">{t("closedHere")}</span>}
               </span>
-              <span className="row">
-                {left ? <Chip tone="warn">{t("waitingSigs", { count: String(left) })}</Chip> : <Chip tone="ok">{t("signed")}</Chip>}
-                <a className="btn ghost sm" href={`/api/v1/deals/${d.id}/tcrs/${x.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />TCR</a>
-                {mineOpen && d.status !== "Cancelled" && <button className="btn sm" onClick={() => void post(`tcrs/${x.id}/sign`, {}, t("signedToast", { code: x.code }))}>{t("sign")}</button>}
-                {onSheet(d.status) && can("finance", "edit") && fields.edits("collected") && fields.shows("payments") && <button className="btn ghost sm" title={t("editTitle")} onClick={() => setEditing(x)}>{t("edit")}</button>}
-              </span>
-              {x.edited && <span className="sub hint" style={{ flexBasis: "100%" }}>{t("edited", { from: money(x.edited.from), to: money(x.amount), reason: x.edited.reason })}</span>}
             </div>
-          );
-        }) : d.payments.length ? d.payments.map((p, i) => (
+            {detail.tcrs.filter((x) => x.paymentId === c.id).map((x) => {
+              const left = x.signatures.filter((s) => !s.signedAt).length;
+              const mineOpen = x.signatures.some((s) => s.id === mine && !s.signedAt);
+              return (
+                <div key={x.id} className="line-item sub-item">
+                  <span>
+                    <b className="mono">{x.code}</b>
+                    {x.employee ? <> · {x.employee.name}{x.share != null && <> · {t("tcrLine", { share: money(x.share), pct: String(x.pct ?? 0), commission: money(x.commission ?? "0") })}</>}</>
+                      : <span className="sub">{x.signatures.map((s) => `${s.name} ${s.signedAt ? "✓" : t("notSigned")}`).join(" · ")}</span>}
+                  </span>
+                  <span className="row">
+                    {left ? <Chip tone="warn">{t("waitingSigs", { count: String(left) })}</Chip> : <Chip tone="ok">{t("signed")}</Chip>}
+                    <a className="btn ghost sm" href={`/api/v1/deals/${d.id}/tcrs/${x.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />TCR</a>
+                    {mineOpen && d.status !== "Cancelled" && <button className="btn sm" onClick={() => void post(`tcrs/${x.id}/sign`, {}, t("signedToast", { code: x.code }))}>{t("sign")}</button>}
+                    {onSheet(d.status) && can("finance", "edit") && fields.edits("collected") && fields.shows("payments") && <button className="btn ghost sm" title={t("editTitle")} onClick={() => setEditing(x)}>{t("edit")}</button>}
+                  </span>
+                  {x.edited && <span className="sub hint" style={{ flexBasis: "100%" }}>{t("edited", { from: money(x.edited.from), to: money(x.amount), reason: x.edited.reason })}</span>}
+                </div>
+              );
+            })}
+          </div>
+        )) : d.payments.length ? d.payments.map((p, i) => (
           <div key={i} className="line-item"><span>{day(p.at)} · {fromSide(p.side)}</span>{fields.shows("payments") && <b className="num">{money(p.amount)}</b>}</div>
         )) : <p className="hint">{t("noCollection")}</p>}
-        {live(d.status) && fields.edits("collected") && fields.shows("remaining") && Number(d.remaining) > 0 && can("finance", "create") && <Collect d={d} onDone={refresh} />}
+        {live(d.status) && d.status !== "Fully Collected" && fields.edits("collected") && can("finance", "create") && <Collect d={d} onDone={refresh} />}
       </section>
       {editing && <EditCollection dealId={d.id} tcr={editing} onClose={() => setEditing(null)} onDone={refresh} />}
       {live(d.status) && can("deals", "delete") && (
@@ -114,43 +126,6 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
         </form>
       )}
     </Drawer>
-  );
-}
-
-const EXEC_CHIP = { "on-time": ["ok", "onTime"], late: ["warn", "late"], overdue: ["bad", "overdue"] } as const;
-
-/**
- * «التنفيذ والأوراق» (demo deals.js execPapers · M-02 3.1, KPIs in M-12): the Office Manager sets when the deal is due to
- * be carried out and marks it done; Finance checks its papers (contract · mandate · registration). Others only see them.
- */
-function ExecPapers({ d, post }: { d: DealSheetRow; post: (path: string, body: unknown, ok: string, method?: "post" | "put") => Promise<void> }) {
-  const t = useTranslations("deals.exec");
-  const { can } = useMe();
-  const { fields } = useOnly();
-  const om = can("deals", "approve") && fields.edits("execution"), fin = can("finance", "edit") && fields.edits("papers");
-  const state = execState(d.execDueAt, d.executedAt, localDate(new Date()));
-  const papers = (ok: boolean) => {
-    const note = ok ? "" : (window.prompt(t("whatsWrong")) ?? "").trim();
-    if (!ok && !note) return;
-    void post("papers", ok ? { ok } : { ok, note }, t("reviewed"), "put");
-  };
-  return (
-    <section className="card flat">
-      <Head icon="check" title={t("title")} extra={state && fields.shows("execution") ? <Chip tone={EXEC_CHIP[state][0]}>{t(`chip.${EXEC_CHIP[state][1]}`)}</Chip> : undefined} />
-      {fields.shows("execution") && <div className="row">
-        {om ? (
-          <>
-            <label className="row hint">{t("due")} <DateInput defaultValue={d.execDueAt ?? ""} onBlur={(e) => { if (e.target.value && e.target.value !== d.execDueAt) void post("execution", { execDueAt: e.target.value }, t("dueSaved"), "put"); }} /></label>
-            {d.executedAt ? <span className="hint">{t("executedOn", { date: day(d.executedAt) })}</span> : <button className="btn ghost sm" onClick={() => void post("execution", { executed: true }, t("executedToast"), "put")}><Icon name="check" />{t("executed")}</button>}
-          </>
-        ) : <span className="hint">{t("dueRead", { date: day(d.execDueAt) })}{d.executedAt && ` · ${t("executedOn", { date: day(d.executedAt) })}`}</span>}
-      </div>}
-      {fields.shows("papers") && <div className="row">
-        <span className="hint">{t("papers")}</span>
-        {d.papersOk == null ? <Chip plain>{t("notReviewed")}</Chip> : <><Chip tone={d.papersOk ? "ok" : "bad"}>{d.papersOk ? t("ok") : t("wrong")}</Chip>{d.papersNote && <small className="hint">{d.papersNote}</small>}</>}
-        {fin && <><button className="btn ghost sm" onClick={() => papers(true)}>{t("ok")}</button><button className="btn ghost sm" onClick={() => papers(false)}>{t("wrong")}</button></>}
-      </div>}
-    </section>
   );
 }
 
@@ -171,7 +146,6 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
     const sent = (k: string) => (f.get(k) == null ? {} : { [k]: k === "space" ? Number(f.get(k)) : f.get(k) });
     return post("review", {
       decision: "approve", ...sent("space"), ...sent("type"), ...sent("location"), ...sent("commissionOwner"), ...sent("commissionClient"), ...(buyers.length ? { buyers } : {}),
-      ...(f.get("externalCommission") ? { externalCommission: f.get("externalCommission") } : {}),
     }, t("approved"));
   };
   return (
@@ -183,7 +157,6 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
         {only("location", <Field label={t("location")}><input name="location" defaultValue={d.location} /></Field>)}
         {only("commissionOwner", <Field label={t("commOwner")}><input name="commissionOwner" inputMode="decimal" defaultValue={d.commissionOwner} /></Field>)}
         {only("commissionClient", <Field label={t("commClient")}><input name="commissionClient" inputMode="decimal" defaultValue={d.commissionClient} /></Field>)}
-        <Field label={t("external")}><input name="externalCommission" inputMode="decimal" placeholder="0" /></Field>
         <Field label={t("buyers")} wide>
           <div className="tag-picker">
             <select value="" onChange={(e) => e.target.value && setBuyers([...buyers, e.target.value])} aria-label={t("buyersPick")}>
@@ -231,35 +204,93 @@ function EditCollection({ dealId, tcr, onClose, onDone }: { dealId: string; tcr:
   );
 }
 
-/** «سجّل تحصيل» (5.3, the accountant's meeting 4 Nov): the side, the safe / bank, the amount; the first one needs the revenue line. */
+/** «الصافي … · ضريبة … · …»: what was taken off a collection, the parts that aren't zero (finance only). */
+function DeductionsLine({ m }: { m: NonNullable<DealCollection["money"]> }) {
+  const t = useTranslations("deals.money");
+  const nz = (v: string) => Number(v) > 0;
+  return <>{[
+    t("net", { amount: money(m.net) }),
+    nz(m.vat) && t("vat", { amount: money(m.vat) }), nz(m.incomeTax) && t("incomeTax", { amount: money(m.incomeTax) }),
+    nz(m.invoicePurchase) && t("invoice", { amount: money(m.invoicePurchase) }), nz(m.externalCommission) && t("external", { amount: money(m.externalCommission) }),
+    nz(m.officeManager) && t("om", { pct: String(m.officeManagerPct), amount: money(m.officeManager) }), nz(m.tl) && t("tl", { pct: String(m.tlPct), amount: money(m.tl) }),
+    nz(m.charity) && t("charity", { pct: String(m.charityPct), amount: money(m.charity) }), nz(m.ops) && t("ops", { amount: money(m.ops) }),
+  ].filter(Boolean).join(" · ")}</>;
+}
+
+/** Piasters from a typed amount: 0 when empty, NaN when it isn't one. */
+const typed = (v: FormDataEntryValue | null) => { const s = String(v ?? "").trim(); if (!s) return 0; try { return fromDecimal(s); } catch { return NaN; } };
+
+/**
+ * «سجّل تحصيل» (5.3, the accountant's meeting 4 Nov · client 2/12): from the client / owner, the safe / bank, the amount
+ * (any — the expected commission is only the salesperson's estimate), the date and the revenue line; the optional taxes
+ * and deductions with the NET they leave; and when a side brought less than expected, «فاضل فلوس من الصفقة؟».
+ */
 function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown> }) {
   const t = useTranslations("deals.collect");
   const td = useTranslations("deals");
   const run = useAction();
   const cash = useCashAccounts(true).data;
-  const first = d.payments.length === 0;
-  const incomes = useCollectForm(first).data?.incomes ?? [];
+  const opts = useCollectForm(true).data;
   const form = useRef<HTMLFormElement>(null);
-  const send = onFormSubmit((f) => run(async () => {
+  const [, redraw] = useState(0);
+  const [more, setMore] = useState<"" | "yes" | "no">("");
+  const f = form.current ? new FormData(form.current) : null;
+  const amount = typed(f?.get("amount") ?? null), side = (f?.get("side") ?? "client") as "owner" | "client";
+  const ded = { ...NO_DEDUCTIONS, vat: typed(f?.get("vat") ?? null), incomeTax: typed(f?.get("incomeTax") ?? null), invoicePurchase: typed(f?.get("invoicePurchase") ?? null),
+    external: typed(f?.get("externalCommission") ?? null), charityPct: Number(f?.get("charityPct") || 0), tlPct: Number(f?.get("tlPct") || 0) };
+  const ok = [amount, ded.vat, ded.incomeTax, ded.invoicePurchase, ded.external].every(Number.isFinite) && amount > 0;
+  const split = ok ? collectionSplit(amount, ded, opts?.officeManagerPct ?? 0) : null;
+  // the same rule as the API (domain asksRest): after this one, a side still brought less than the salesperson expected
+  const has = (v: string) => v !== "" && Number.isFinite(Number(v));
+  const asks = ok && has(d.collectedOwner) && has(d.collectedClient) &&
+    (fromDecimal(d.collectedOwner) + (side === "owner" ? amount : 0) < fromDecimal(d.commissionOwner) || fromDecimal(d.collectedClient) + (side === "client" ? amount : 0) < fromDecimal(d.commissionClient));
+  const send = onFormSubmit((v) => run(async () => {
+    const s = (k: string) => String(v.get(k) ?? "").trim() || undefined;
     const r = await api.post<DealCollected>(`/deals/${d.id}/collections`, {
-      side: f.get("side"), toId: f.get("toId"), amount: String(f.get("amount") ?? "").trim(), date: f.get("date"), ...(first ? { revenueId: f.get("revenueId") } : {}),
+      side: v.get("side"), toId: v.get("toId"), amount: s("amount"), date: v.get("date"), revenueId: v.get("revenueId"),
+      vat: s("vat"), incomeTax: s("incomeTax"), invoicePurchase: s("invoicePurchase"), externalCommission: s("externalCommission"),
+      charityPct: Number(v.get("charityPct") || 0) || undefined, tlPct: Number(v.get("tlPct") || 0) || undefined,
+      ...(asks && more ? { more: more === "yes", ...(more === "yes" ? { rest: s("rest"), restDueOn: s("restDueOn") } : {}) } : {}),
     });
     form.current?.reset(); // saved: an empty form for the next one, not this one's amount pressed again
+    setMore("");
     await onDone();
     return r;
   }, t("saved")));
   return (
-    <form className="grid" ref={form} onSubmit={send}>
+    <form className="grid" ref={form} onSubmit={send} onInput={() => redraw((n) => n + 1)} onReset={() => redraw((n) => n + 1)}>
       <Field label={t("from")} req><select name="side" defaultValue="client"><option value="client">{td("fromClient")}</option><option value="owner">{td("fromOwner")}</option></select></Field>
       <Field label={t("to")} req>
         <select name="toId" required defaultValue=""><option value="" disabled>{cash ? td("pick") : td("loading")}</option>{cash?.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       </Field>
-      <Field label={t("amountLeft", { left: money(d.remaining) })} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required placeholder={t("amount")} /></Field>
+      <Field label={t("amount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required placeholder={t("amountPh")} /></Field>
       <Field label={t("date")} req><DateInput name="date" defaultValue={localDate(new Date())} min={localDate(new Date(d.closedAt))} max={localDate(new Date())} required /></Field>
-      {first && (
-        <Field label={t("revenue")} req wide>
-          <select name="revenueId" required defaultValue=""><option value="" disabled>{td("pick")}</option>{incomes.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select>
-        </Field>
+      <Field label={t("revenue")} req wide>
+        <select name="revenueId" required defaultValue=""><option value="" disabled>{td("pick")}</option>{opts?.incomes.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select>
+      </Field>
+      <fieldset className="wide grid deductions">
+        <legend>{t("deductions")}</legend>
+        <Field label={t("vat")}><input name="vat" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
+        <Field label={t("incomeTax")}><input name="incomeTax" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
+        <Field label={t("invoice")}><input name="invoicePurchase" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
+        <Field label={t("external")}><input name="externalCommission" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
+        <Field label={t("charity")}><select name="charityPct" defaultValue=""><option value="">{t("none")}</option>{opts?.charityPcts.map((p) => <option key={p} value={p}>{p}%</option>)}</select></Field>
+        <Field label={t("tl")}><select name="tlPct" defaultValue=""><option value="">{t("none")}</option>{opts?.tlPcts.map((p) => <option key={p} value={p}>{p}%</option>)}</select></Field>
+        {split && <p className="hint wide">{split.net < 0 ? t("tooMuch") : t("netPreview", { net: money(toDecimal(split.net)), om: money(toDecimal(split.officeManager)), pct: String(split.officeManagerPct) })}</p>}
+      </fieldset>
+      {asks && (
+        <fieldset className="wide grid">
+          <legend>{t("more")}</legend>
+          <div className="row wide" role="radiogroup" aria-label={t("more")}>
+            <label className="row"><input type="radio" name="more" value="yes" checked={more === "yes"} onChange={() => setMore("yes")} required />{t("moreYes")}</label>
+            <label className="row"><input type="radio" name="more" value="no" checked={more === "no"} onChange={() => setMore("no")} required />{t("moreNo")}</label>
+          </div>
+          {more === "yes" && <>
+            <Field label={t("rest")} req><input name="rest" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required /></Field>
+            <Field label={t("restDueOn")} req><DateInput name="restDueOn" min={localDate(new Date())} required /></Field>
+          </>}
+          {more === "no" && <p className="hint wide">{t("closesHint")}</p>}
+        </fieldset>
       )}
       <div className="row end wide"><button className="btn ghost" disabled={run.busy}><Icon name="plus" />{t("submit")}</button></div>
     </form>

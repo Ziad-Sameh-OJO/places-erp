@@ -9,7 +9,7 @@ import { createPortal } from "react-dom";
 import type { IconName } from "@places/ui";
 import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
-import { Icon } from "./ui";
+import { Icon, useLeaveGuard } from "./ui";
 
 /** Side panel for one record (lead, unit, deal…). Esc or the scrim closes it; prev/next buttons are optional. */
 export function Drawer({ title, sub, chips, children, foot, onClose, onPrev, onNext, position }: {
@@ -19,12 +19,13 @@ export function Drawer({ title, sub, chips, children, foot, onClose, onPrev, onN
   const t = useTranslations("ui");
   const ref = useRef<HTMLElement>(null);
   const [shown, setShown] = useState(false);
+  const leave = useLeaveGuard(onClose); // client 2/12: a form typed in isn't lost to a click outside or Esc
   useEffect(() => {
     // a modal opened from the drawer takes the Escape; otherwise one key press would close both
-    const key = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".modal-wrap") && onClose();
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".modal-wrap") && void leave.close();
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [onClose]);
+  }, [leave]);
   // once, when it opens: callers pass an inline onClose, so this must not follow it (it would steal the focus on every refetch)
   useEffect(() => {
     requestAnimationFrame(() => setShown(true)); // .drawer.in slides it in
@@ -34,8 +35,8 @@ export function Drawer({ title, sub, chips, children, foot, onClose, onPrev, onN
   // on <body> for the same reason as Modal: a card's entrance animation would trap it (components/ui.tsx)
   return createPortal(
     <>
-      <div className="scrim" onClick={onClose} />
-      <aside className={`drawer ${shown ? "in" : ""}`} aria-label={title} tabIndex={-1} ref={ref}>
+      <div className="scrim" onClick={() => void leave.close()} />
+      <aside className={`drawer ${shown ? "in" : ""}`} aria-label={title} tabIndex={-1} ref={ref} {...leave.watch}>
         <header className="dr-head">
           <div className="dr-av" aria-hidden="true">{initial}</div>
           <div>
@@ -52,7 +53,7 @@ export function Drawer({ title, sub, chips, children, foot, onClose, onPrev, onN
                 <button className="round sm" onClick={onNext} disabled={!onNext} aria-label={t("drawer.next")}>‹</button>
               </span>
             )}
-            <button className="round" onClick={onClose} aria-label={t("close")}><Icon name="x" /></button>
+            <button className="round" onClick={() => void leave.close()} aria-label={t("close")}><Icon name="x" /></button>
           </div>
         </header>
         <div className="dr-body">{children}</div>

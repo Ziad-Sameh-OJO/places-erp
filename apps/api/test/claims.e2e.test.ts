@@ -33,6 +33,9 @@ after(async () => {
   await prisma.notification.deleteMany({ where: { createdAt: { gte: START }, OR: made.map((c) => ({ text: { contains: `CL-${c.no} ` } })) } });
   await prisma.auditLog.deleteMany({ where: { entityId: { in: claims } } });
   await prisma.claim.deleteMany({ where: { id: { in: claims } } });
+  const entities = (await prisma.entity.findMany({ where: { name: { startsWith: P } }, select: { id: true } })).map((e) => e.id);
+  await prisma.auditLog.deleteMany({ where: { entityId: { in: entities } } });
+  await prisma.entity.deleteMany({ where: { id: { in: entities } } });
   await cleanFinance(P, START);
   if (stampBefore === undefined) await prisma.setting.deleteMany({ where: { key: "stamp" } });
   else await prisma.setting.update({ where: { key: "stamp" }, data: { value: stampBefore as object } });
@@ -162,6 +165,23 @@ test("9.17 two different claims collected at the same moment: both go through wi
   const nos = (await prisma.claim.findMany({ where: { id: { in: ids } }, select: { receiptNo: true } })).map((c) => c.receiptNo);
   assert.equal(new Set(nos).size, 2);
   assert.ok(nos.every((n) => n !== null));
+});
+
+test("client 2/12 «المطالبة باسم»: finance / the Office Manager add another company and correct its name; a claim goes out under it", async () => {
+  assert.equal((await call("/settings/entities", { method: "POST", cookie: sales, body: { name: `${P} شركة تالتة` } })).status, 403);
+  const r = await call("/settings/entities", { method: "POST", cookie: acc, body: { name: `${P} شركة تالتة` } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal((await call("/settings/entities", { method: "POST", cookie: acc, body: { name: `${P} شركة تالتة` } })).status, 409); // once
+  const id = r.body.id as string;
+  const nancy = await session("nancy.islam@places.com");
+  assert.equal((await call(`/settings/entities/${id}/name`, { method: "PUT", cookie: nancy, body: { name: `${P} شركة تالتة للدعاية` } })).status, 204);
+  assert.equal((await call(`/settings/entities/places/name`, { method: "PUT", cookie: sales, body: { name: "x" } })).status, 403);
+  const list = (await call("/claims?status=open", { cookie: sales })).body.entities as Array<{ id: string; name: string }>;
+  assert.ok(list.some((e) => e.id === id && e.name === `${P} شركة تالتة للدعاية`));
+  const c = await call("/claims", { method: "POST", cookie: sales, body: { company: `${P} زي ما هتتكتب`, unit: "U-3", unitInfo: "x", amount: "1000", side: "owner", kind: "عمولة بيع", entityId: id } });
+  assert.equal(c.status, 201, JSON.stringify(c.body));
+  assert.deepEqual([c.body.entity.name, c.body.company, c.body.side], [`${P} شركة تالتة للدعاية`, `${P} زي ما هتتكتب`, "owner"]);
+  assert.equal(await prisma.auditLog.count({ where: { entity: "Entity", entityId: id } }), 2);
 });
 
 test("9.17 a rejected claim stops there, with the reason to the one who asked", async () => {

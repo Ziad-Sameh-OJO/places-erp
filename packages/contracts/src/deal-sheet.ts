@@ -24,5 +24,8 @@ export type AchievementsQuery = z.infer<typeof AchievementsQuery>;
 /** `mine`: the caller's own employee id, for «إنجازاتي». */
 export interface Achievements { month: string; label: string; mine: string | null; rows: Array<Omit<TargetRow, "pending">> }
 
-/** «سجّل تحصيل»: the commission revenue lines (41…) the first collection is booked to. */
-export interface DealCollectForm { incomes: Array<{ id: string; code: string; name: string }> }
+/**
+ * «سجّل تحصيل»: the commission revenue lines (41…) a collection is booked to, and (client 2/12) the % lists Ahmed picks
+ * from: «فلوس لله», the TL's, and Nancy's fixed one.
+ */
+export interface DealCollectForm { incomes: Array<{ id: string; code: string; name: string }>; charityPcts: number[]; tlPcts: number[]; officeManagerPct: number }

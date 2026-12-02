@@ -883,8 +883,32 @@ model Payment {
   /// 5.15 «اتعدّل يدوي»: the amount before the last manual correction, and why
   editedFrom  Decimal? @db.Decimal(14, 2)
   editReason  String?
-  tcr         Tcr?
+  /// client 2/12: the revenue line (41…) it was booked to, and what was taken off it (amounts typed, % picked)
+  revenueId        String?
+  vat              Decimal  @default(0) @db.Decimal(14, 2)
+  incomeTax        Decimal  @default(0) @db.Decimal(14, 2)
+  invoicePurchase  Decimal  @default(0) @db.Decimal(14, 2)
+  externalCommission Decimal @default(0) @db.Decimal(14, 2)
+  /// what the salespeople are paid on (amount − taxes − invoice purchase − external); null = recorded before 2/12 (= amount)
+  net              Decimal? @db.Decimal(14, 2)
+  /// on the NET, not taken off it
+  opsCommission    Decimal  @default(0) @db.Decimal(14, 2)
+  officeManagerPct Decimal  @default(0) @db.Decimal(5, 2)
+  officeManager    Decimal  @default(0) @db.Decimal(14, 2)
+  tlPct            Decimal  @default(0) @db.Decimal(5, 2)
+  tl               Decimal  @default(0) @db.Decimal(14, 2)
+  charityPct       Decimal  @default(0) @db.Decimal(5, 2)
+  charity          Decimal  @default(0) @db.Decimal(14, 2)
+  /// «فاضل فلوس من الصفقة؟»: لأ = closes the deal's collection; أيوه = the remainder expected and its day
+  closes           Boolean  @default(false)
+  rest             Decimal? @db.Decimal(14, 2)
+  restDueOn        DateTime? @db.Date
+  /// the accountant was told on restDueOn (the worker's deal-rest job)
+  restNotifiedAt   DateTime?
+  tcrs        Tcr[]
   createdAt   DateTime @default(now())
+
+  @@index([restDueOn])
 
   @@schema("sales")
 }
@@ -894,13 +918,21 @@ model Tcr {
   code       Int            @unique // T180, T181 … one sequence for the company
   dealId     String
   deal       Deal           @relation(fields: [dealId], references: [id])
-  paymentId  String         @unique
+  paymentId  String
   payment    Payment        @relation(fields: [paymentId], references: [id])
+  /// client 2/12: one TCR per salesperson per collection, with only his share of the NET and his commission (frozen);
+  /// null on the TCRs made before (one per collection, every salesperson on it)
+  employeeId String?
+  share      Decimal?       @db.Decimal(14, 2)
+  pct        Decimal?       @db.Decimal(5, 2)
+  commission Decimal?       @db.Decimal(14, 2)
   signatures TcrSignature[]
   payouts    CommissionPayout[]
   pdfKey     String?        // file in object storage
   createdAt  DateTime       @default(now())
 
+  @@unique([paymentId, employeeId])
+  @@index([employeeId])
   @@schema("sales")
 }
 

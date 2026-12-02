@@ -1,12 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@places/db";
 import type { DealExportQuery, DealSheet, DealSheetRow, DealsToCollect } from "@places/contracts";
-import { awaitsCollection, collected, collectedFrom, countsAsRevenue, countsInTarget, dealRowOf, placesCommission, remaining, revenueBoard, splitDeal, toDecimal } from "@places/domain";
+import { TL_PCTS, awaitsCollection, collected, collectedFrom, countsAsRevenue, countsInTarget, dealRowOf, localDate, placesCommission, remaining, revenueBoard, splitDeal, toDecimal } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { ownedBy } from "../../core/authz/scope";
 import { VouchersService } from "../finance/vouchers.service";
 import { TargetsService } from "../kpis/targets.service";
+import { SettingsService } from "../settings/settings.service";
 import { type DealSheetRecord, DealSheetRepository } from "./deal-sheet.repository";
 import { toRow } from "./deals.service";
 import { hideSheetRow, hideTotals } from "./deal-fields";
@@ -30,6 +31,7 @@ export class DealSheetService {
     private readonly audit: AuditService,
     private readonly vouchers: VouchersService,
     private readonly targets: TargetsService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** The same scope as the deals list (M-02 4.1): the deals the caller, their team or everyone is on. */
@@ -87,8 +89,10 @@ export class DealSheetService {
     return me.fields.hidden("deals").has("achieved") ? { ...board, rows: board.rows.map((r) => ({ ...r, achieved: "", percent: 0 })) } : board;
   }
 
+  /** client 2/12: the revenue lines, and the % lists Ahmed picks from on a collection. */
   async collectForm() {
-    return { incomes: await this.vouchers.commissionLines() };
+    const [incomes, s] = await Promise.all([this.vouchers.commissionLines(), this.settings.all()]);
+    return { incomes, charityPcts: s.charityPcts, tlPcts: [...TL_PCTS], officeManagerPct: s.officeManagerPct };
   }
 
   /**
@@ -98,8 +102,13 @@ export class DealSheetService {
   async toCollect(me: CurrentUser): Promise<DealsToCollect> {
     const rows = await this.repo.sheet({ AND: [this.scope(me), { status: { in: ["APPROVED", "PARTIALLY_COLLECTED"] } }] });
     const items = rows.map((d) => ({ d, m: money(d) })).filter((x) => awaitsCollection(x.m)).reverse();
-    const hidden = me.fields.hidden("deals");
-    return { items: items.map(({ d, m }) => ({ id: d.id, code: d.code, company: d.company,
-      commission: hidden.has("expected") ? "" : toDecimal(placesCommission(m)), remaining: hidden.has("remaining") ? "" : toDecimal(remaining(m)) })) };
+    const hidden = me.fields.hidden("deals"), today = localDate(new Date());
+    return { items: items.map(({ d, m }) => {
+      // client 2/12: the remainder Ahmed expects on the last collection, and its day
+      const last = d.payments.at(-1);
+      const rest = last?.rest && last.restDueOn && !hidden.has("remaining") ? { amount: last.rest.toFixed(2), dueOn: last.restDueOn.toISOString().slice(0, 10), due: last.restDueOn.toISOString().slice(0, 10) <= today } : null;
+      return { id: d.id, code: d.code, company: d.company, rest,
+        commission: hidden.has("expected") ? "" : toDecimal(placesCommission(m)), remaining: hidden.has("remaining") ? "" : toDecimal(remaining(m)) };
+    }) };
   }
 }
