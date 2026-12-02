@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts, TlDashboard } from "@places/contracts";
-import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, isOpenLead, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod, stageLabel } from "@places/domain";
+import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, isOpenLead, mergeDashLayout, STRIP_TILES, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod, stageLabel } from "@places/domain";
 import { Card, Chip, DateInput, Empty, Icon, Modal, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
@@ -16,6 +16,7 @@ import { Person, Tile } from "./dashboard-page";
 import { useAhmedDashboard, useMyDashLayout, useOfficeDashboard } from "./use-dashboard";
 import { AttendanceCard, FieldListCard, TeamTasksCard } from "./office-cards";
 import { ApprovalsCard } from "./tl-cards";
+import { MoneyCell, MoneyEye, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
 interface Pick { month: string; quarter: string; year: string; from: string; to: string }
@@ -50,6 +51,8 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   // client 2/12 «Nancy Dashboard»: the Office Manager's page adds today's attendance, her team's tasks and the field lists
   const o = useOfficeDashboard(periodQuery(period, pick), office).data;
   const lay = useMyDashLayout();
+  const strip = useStripTiles(q.data);
+  const [shown, setShown] = useMoneyShown();
   const d = q.data, ships = () => mergeDashLayout(null, dashCardsOf(kind));
   const [draft, setDraft] = useState<DashCardLayout[] | null>(null); // null = not arranging
   const qc = useQueryClient(), run = useAction();
@@ -64,7 +67,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   const fields = o ?? (d?.visits && d.meetings && d.farming ? { visits: d.visits, meetings: d.meetings, farming: d.farming } : null);
   // the cards the person may see; a section the API sent null is no card at all (and nothing to arrange)
   const cards: Partial<Record<DashCard, ReactNode>> = !d ? {} : {
-    strip: <Strip d={d} />,
+    ...strip,
     targets: <Targets d={d} onQuarter={setTq} />,
     rentFunnel: <FunnelCard d={d} side="rent" />,
     saleFunnel: <FunnelCard d={d} side="sale" />,
@@ -94,25 +97,30 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   };
   const layout = (draft ?? lay.data?.cards ?? ships()).filter((c) => cards[c.id]);
   return (
-    <div className="dash-a">
-      <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt}
+    <MoneyShown value={shown}><div className="dash-a">
+      <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt} eye={<MoneyEye shown={shown} onChange={setShown} />}
         arrange={!d || lay.isPending ? null : draft
           ? { editing: true, busy: run.busy, onSave: save, onReset: () => setDraft(ships()), onCancel: () => setDraft(null) }
           : { editing: false, onStart: () => setDraft(lay.data?.cards ?? ships()) }} />
       {!d || lay.isPending ? <Empty text={q.isError ? t("bad") : t("loading")} icon="clock" />
         : <Bento layout={layout} all={draft ?? []} cards={cards} editing={!!draft} onChange={setDraft} />}
       {person && <Person id={person} onClose={() => setPerson(null)} />}
-    </div>
+    </div></MoneyShown>
   );
 }
 
 /** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
-const DEFAULT_SPAN: Record<DashCard, number> = {
-  strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
+const DEFAULT_SPAN: Partial<Record<DashCard, number>> = {
+  targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
   attendance: 12, teamTasks: 12, visitsList: 4, meetingsList: 4, farmingList: 4, approvals: 12,
 };
 const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
-const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id]);
+// a strip tile never resized: the strip's own columns as before (6 / 4 / 3 / 2 a row by the page's width, «b-tile»), S on a laptop
+const TILES = new Set<DashCard>(STRIP_TILES);
+const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id] ?? 3);
+const cellClass = (c: DashCardLayout) => (!c.size && TILES.has(c.id) ? "b-tile" : `b-${spanOf(c)}`);
+/** client 2/12: the cards with money get their own small eye (to show that card's money alone). */
+const MONEY_CARDS = new Set<DashCard>(["collected", "received", "expenses", "paid", "targets", "collections", "ranking", "income", "money", "advances", "purchases", "penalties"]);
 const sizeOf = (c: DashCardLayout): DashSize => {
   const n = spanOf(c);
   return n <= 3 ? "s" : n < 8 ? "m" : n < 12 ? "l" : "full";
@@ -144,7 +152,7 @@ function Bento({ layout, all, cards, editing, onChange }: { layout: DashCardLayo
     )}
     <div className="bento">
       {shown.map((c, i) => (
-        <div key={c.id} className={`dash-cell b-${spanOf(c)}${editing ? " arranging" : ""}`} draggable={editing}
+        <div key={c.id} className={`dash-cell ${cellClass(c)}${editing ? " arranging" : ""}`} draggable={editing}
           {...(editing ? {
             onDragStart: (e: DragEvent) => { dragged.current = c.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", c.id); },
             onDragOver: (e: DragEvent) => e.preventDefault(),
@@ -162,7 +170,7 @@ function Bento({ layout, all, cards, editing, onChange }: { layout: DashCardLayo
               <button type="button" className="btn ghost sm" onClick={() => patch(c.id, { hidden: true })} title={t("hide")} aria-label={t("hide")}><Icon name="eye" /></button>
             </div>
           )}
-          {cards[c.id]}
+          {MONEY_CARDS.has(c.id) ? <MoneyCell>{cards[c.id]}</MoneyCell> : cards[c.id]}
         </div>
       ))}
     </div>
@@ -172,7 +180,7 @@ function Bento({ layout, all, cards, editing, onChange }: { layout: DashCardLayo
 /** The header's «رتّب الداشبورد», or while arranging «تمام» / «رجّع الترتيب الأصلي» / «إلغاء»; null while the page loads. */
 type Arrange = null | { editing: false; onStart: () => void } | { editing: true; busy: boolean; onSave: () => void; onReset: () => void; onCancel: () => void };
 
-function Header({ period, onPeriod, pick, onPick, updated, arrange }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; pick: Pick; onPick: (p: Pick) => void; updated: number; arrange: Arrange }) {
+function Header({ period, onPeriod, pick, onPick, updated, eye, arrange }: { period: DashPeriod; onPeriod: (p: DashPeriod) => void; pick: Pick; onPick: (p: Pick) => void; updated: number; eye: ReactNode; arrange: Arrange }) {
   const t = useTranslations("dashboard.ahmed");
   const { me } = useMe();
   const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
@@ -197,6 +205,7 @@ function Header({ period, onPeriod, pick, onPick, updated, arrange }: { period: 
       </>}
       <span className="spacer" />
       {updated > 0 && <small className="hint">{t("updated", { time: time(updated) })}</small>}
+      {eye}
       {arrange && !arrange.editing && <button type="button" className="btn ghost sm" onClick={arrange.onStart}><Icon name="board" />{t("edit.start")}</button>}
       {arrange?.editing && <>
         <button type="button" className="btn ghost sm" onClick={arrange.onReset}><Icon name="undo" />{t("edit.reset")}</button>
@@ -212,43 +221,48 @@ const delta = (c: Compared<number>) => (c.before > 0 ? ((c.now - c.before) / c.b
 const moneyDelta = (c: Compared<string>) => delta({ now: fromDecimal(c.now), before: fromDecimal(c.before) });
 const NEAR = encodeURIComponent("Near to Close");
 
-function Strip({ d }: { d: AhmedDashboard }) {
+/**
+ * The numbers strip's tiles (client 2/12 «كل رقم لوحده»: each a card of its own to move, resize or hide), in today's
+ * order; a tile the page has nothing for (the company's totals and the money on the TL's page) isn't there.
+ */
+function useStripTiles(d: AhmedDashboard | undefined): Partial<Record<DashCard, ReactNode>> {
   const t = useTranslations("dashboard.ahmed.strip");
+  if (!d) return {};
   const s = d.strip, co = s.company, days = `from=${d.from}&to=${d.to}`;
   const split = (x: { rent: number; sale: number }) => t("split", { rent: num(x.rent), sale: num(x.sale) });
+  const box = (tile: ReactNode) => <div className="dash-strip">{tile}</div>;
   const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units" | "approach" | "farming", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string | null, note?: string) =>
-    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} {...(href ? { href } : {})} />;
+    box(<Tile label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} {...(href ? { href } : {})} />);
   const m2 = (n: number) => t("m2", { n: num(n) });
-  const cash = (label: string, m: Compared<string>, icon: "bank" | "wallet") =>
-    <Tile label={label} value={money(m.now)} sub={t("before", { n: money(m.before) })} delta={moneyDelta(m)} icon={icon} href="/finance?tab=cash" />;
-  return (
-    <div className="dash-strip">
-      {/* client 2/12: the company's totals now, whatever the period (not on the TL's page) */}
-      {co && <div className="kpis sm" role="group" aria-label={t("company")}>
-        <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
-        <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
-        {/* client 2/12: the Seats' m² now, Available and Rented under it; only for who may open the Seats grid */}
-        {co.seats && <Tile label="Seats" value={m2(co.seats.total)} sub={t("seatsSplit", { available: num(co.seats.available), rented: num(co.seats.rented) })} note={t("now")} icon="board" href="/sheets" />}
-      </div>}
-      {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
-      <div className="kpis sm" role="group" aria-label={t("period")}>
-        {tile("leads", s.leads, "users", `/leads?${days}`)}
-        {tile("visits", s.visits, "pin", `/leads?visit=visit&visitFrom=${d.from}&visitTo=${d.to}`)}
-        {tile("meetings", s.meetings, "users", `/leads?visit=meeting&visitFrom=${d.from}&visitTo=${d.to}`)}
-        {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
-        <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
-        {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals))}
-        {/* client 2/12: the field work done in the period and what it opened (Approach: no activities list to open) */}
-        {s.approach && tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) }))}
-        {s.farming && tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) }))}
-        {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units))}
-        {s.collected && cash(t("collected"), s.collected, "bank")}
-        {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
-        {s.expenses && cash(t("expenses"), s.expenses, "wallet")}
-        {s.today && <Tile label={t("paid")} value={money(s.today.paid)} sub={t("today")} icon="wallet" tone="warn" href="/finance?tab=cash" />}
-      </div>
-    </div>
-  );
+  return {
+    // client 2/12: the company's totals now, whatever the period (not on the TL's page)
+    allLeads: co && box(<Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />),
+    allDeals: co && box(<Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />),
+    // client 2/12: the Seats' m² now, Available and Rented under it; only for who may open the Seats grid
+    seats: co?.seats && box(<Tile label="Seats" value={m2(co.seats.total)} sub={t("seatsSplit", { available: num(co.seats.available), rented: num(co.seats.rented) })} note={t("now")} icon="board" href="/sheets" />),
+    // client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov)
+    leads: tile("leads", s.leads, "users", `/leads?${days}`),
+    visits: tile("visits", s.visits, "pin", `/leads?visit=visit&visitFrom=${d.from}&visitTo=${d.to}`),
+    meetings: tile("meetings", s.meetings, "users", `/leads?visit=meeting&visitFrom=${d.from}&visitTo=${d.to}`),
+    // client 29/11: Near to Close now, and today's money in and out whatever the period
+    nearClose: box(<Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />),
+    doneDeals: tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals)),
+    // client 2/12: the field work done in the period and what it opened (Approach: no activities list to open)
+    approach: s.approach && tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) })),
+    farming: s.farming && tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) })),
+    units: tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units)),
+    collected: s.collected && box(<Cash label={t("collected")} now={s.collected.now} before={s.collected.before} icon="bank" />),
+    received: s.today && box(<Cash label={t("received")} now={s.today.received} sub={t("today")} icon="bank" tone="ok" />),
+    expenses: s.expenses && box(<Cash label={t("expenses")} now={s.expenses.now} before={s.expenses.before} icon="wallet" />),
+    paid: s.today && box(<Cash label={t("paid")} now={s.today.paid} sub={t("today")} icon="wallet" tone="warn" />),
+  };
+}
+
+/** A money tile: the amount (and the previous one) masked until the eye shows it (client 2/12); the ▲ / ▼ % stays. */
+function Cash({ label, now, before, sub, icon, tone }: { label: string; now: string; before?: string; sub?: string; icon: "bank" | "wallet"; tone?: "ok" | "warn" }) {
+  const t = useTranslations("dashboard.ahmed.strip"), hide = useMoneyMask();
+  const line = before == null ? sub : t("before", { n: hide(money(before)) });
+  return <Tile label={label} value={hide(money(now))} {...(line ? { sub: line } : {})} delta={before == null ? null : moneyDelta({ now, before })} icon={icon} {...(tone ? { tone } : {})} href="/finance?tab=cash" />;
 }
 
 /** client 29/11: Rent's leads or Sale's (Resale, Primary, Income) that came in the period, by their stage now, with their total. */
@@ -297,6 +311,7 @@ function Targets({ d, onQuarter }: { d: AhmedDashboard; onQuarter: (q: string) =
 const hasGoal = (bar: PacedBar) => bar.goal !== "" && fromDecimal(bar.goal) > 0;
 
 function Meter({ label, bar, href }: { label: string; bar: PacedBar; href: string }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.targets");
   const goal = bar.goal === "" ? 0 : fromDecimal(bar.goal);
   if (!goal) return (
@@ -314,9 +329,9 @@ function Meter({ label, bar, href }: { label: string; bar: PacedBar; href: strin
         <div className="gauge-t"><strong className="num">{bar.percent == null ? "—" : `${bar.percent}%`}</strong></div>
       </div>
       <small>{label}</small>
-      {bar.achieved !== "" && <b className="num" title={t("of", { achieved: money(bar.achieved), goal: money(bar.goal) })}>{t("of", { achieved: short(bar.achieved), goal: short(bar.goal) })}</b>}
-      {mark != null && <small className="hint"><i className="tick" />{t("should", { amount: short(bar.expected) })}</small>}
-      {bar.perDay && <small className="per">{t("perDay", { amount: short(bar.perDay) })}</small>}
+      {bar.achieved !== "" && <b className="num" title={t("of", { achieved: hide(money(bar.achieved)), goal: hide(money(bar.goal)) })}>{t("of", { achieved: hide(short(bar.achieved)), goal: hide(short(bar.goal)) })}</b>}
+      {mark != null && <small className="hint"><i className="tick" />{t("should", { amount: hide(short(bar.expected)) })}</small>}
+      {bar.perDay && <small className="per">{t("perDay", { amount: hide(short(bar.perDay)) })}</small>}
     </Link>
   );
 }
@@ -325,6 +340,7 @@ const STATE_TONE = { late: "bad", partial: "warn", due: "info" } as const;
 
 /** client 29/11 «التحصيل»: one table — client · amount expected · due from · state, overdue first; a row opens the contract. */
 function Collections({ d }: { d: AhmedDashboard }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.collections");
   const router = useRouter();
   const rows = d.collections ?? [];
@@ -333,7 +349,7 @@ function Collections({ d }: { d: AhmedDashboard }) {
       <div className="tbl-wrap">
         <Table head={[t("client"), t("amount"), t("from"), t("state")]} empty={t("none")} onRow={(i) => router.push(`/contracts?open=${rows[i]!.contractId}`)}
           rows={rows.map((r) => [
-            <span key="c">{r.client}<small className="hint"> · {r.code}</small></span>, <b key="a" className="num">{moneyIn(r.amount, r.currency)}</b>,
+            <span key="c">{r.client}<small className="hint"> · {r.code}</small></span>, <b key="a" className="num">{hide(moneyIn(r.amount, r.currency))}</b>,
             <span key="f" className="num">{day(r.dueOn)}</span>, <Chip key="s" tone={STATE_TONE[r.state]}>{t(`states.${r.state}`)}</Chip>,
           ])} />
       </div>
@@ -383,6 +399,7 @@ function Teams({ teams, onPerson, flat = false }: { teams: AhmedTeam[]; onPerson
 
 /** client 29/11: every salesperson by the money he brought in this quarter (never the period picked), against his money target. */
 function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) => void }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.ranking");
   const wrap = useTenRows<HTMLDivElement>(".acct", d.ranking.rows);
   return (
@@ -391,8 +408,8 @@ function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) =>
         {!d.ranking.rows.length ? <p className="hint">{t("none")}</p> : d.ranking.rows.map((r, i) => (
           <div key={r.employeeId} className="acct click" role="button" tabIndex={0} onClick={() => onPerson(r.employeeId)} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
             <span className="hint num">{i + 1}</span>
-            <span className="spacer">{r.name}{r.goal !== "" && <small>{t("of", { goal: short(r.goal) })}</small>}</span>
-            <b className="num">{r.achieved === "" ? "" : short(r.achieved)}</b><Chip tone={teamTone(r.percent)}>{pctText(r.percent)}</Chip>
+            <span className="spacer">{r.name}{r.goal !== "" && <small>{t("of", { goal: hide(short(r.goal)) })}</small>}</span>
+            <b className="num">{r.achieved === "" ? "" : hide(short(r.achieved))}</b><Chip tone={teamTone(r.percent)}>{pctText(r.percent)}</Chip>
           </div>
         ))}
       </div>
@@ -405,6 +422,7 @@ function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) =>
  * period: «اخد إجمالي» = «عمولات» + «مرتبات» + «مكافآت». A row opens his performance.
  */
 function Income({ income, onPerson }: { income: NonNullable<AhmedDashboard["income"]>; onPerson: (id: string) => void }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.income");
   const wrap = useTenRows<HTMLDivElement>("tbody tr", income.rows);
   const cols = ["hold", "total", "commissions", "salaries", "rewards"] as const;
@@ -415,10 +433,10 @@ function Income({ income, onPerson }: { income: NonNullable<AhmedDashboard["inco
         <thead><tr><th>{t("name")}</th>{cols.map((k) => <th key={k} title={hints[k]}>{t(k)}</th>)}</tr></thead>
         <tbody>{income.rows.map((r) => (
           <tr key={r.employeeId} className="click" onClick={() => onPerson(r.employeeId)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
-            <td>{r.name}</td>{cols.map((k) => <td key={k} className="num" title={money(r[k])}>{short(r[k])}</td>)}
+            <td>{r.name}</td>{cols.map((k) => <td key={k} className="num" title={hide(money(r[k]))}>{hide(short(r[k]))}</td>)}
           </tr>
         ))}</tbody>
-        <tfoot><tr><td>{t("sum")}</td>{cols.map((k) => <td key={k} className="num" title={money(income.total[k])}>{short(income.total[k])}</td>)}</tr></tfoot>
+        <tfoot><tr><td>{t("sum")}</td>{cols.map((k) => <td key={k} className="num" title={hide(money(income.total[k]))}>{hide(short(income.total[k]))}</td>)}</tr></tfoot>
       </table></div>}
     </Card>
   );
@@ -486,6 +504,7 @@ function AttentionList({ line, title, onClose }: { line: AttentionLine; title: s
 
 /** «الفلوس»: the period's collections, what clients owe, the next 7 days' installments, and the balances now (client 29/11). */
 function MoneyCard({ d }: { d: AhmedDashboard }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.money");
   const m = d.money, b = d.balances;
   // client 2/12: the balances now first, then what clients owe and the next 7 days' installments (the period's collected money is on the strip)
@@ -493,14 +512,14 @@ function MoneyCard({ d }: { d: AhmedDashboard }) {
     <Card title={t("title")} icon="wallet">
       {b && <>
         <small className="hint">{t("now")}</small>
-        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("company")}</span><b>{money(b.company)}</b></Link>
-        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("usd")}{b.usd == null && <small>{t("noUsd")}</small>}</span><b>{b.usd == null ? "—" : moneyIn(b.usd, "USD")}</b></Link>
-        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("charity")}</span><b>{money(b.charity)}</b></Link>
-        {b.custody.map((c) => <Link key={c.name} href="/finance?tab=custody" className="acct"><span className="spacer">{t("custody", { name: c.name.split(" ")[0] ?? c.name })}</span><b>{money(c.balance)}</b></Link>)}
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("company")}</span><b>{hide(money(b.company))}</b></Link>
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("usd")}{b.usd == null && <small>{t("noUsd")}</small>}</span><b>{b.usd == null ? "—" : hide(moneyIn(b.usd, "USD"))}</b></Link>
+        <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("charity")}</span><b>{hide(money(b.charity))}</b></Link>
+        {b.custody.map((c) => <Link key={c.name} href="/finance?tab=custody" className="acct"><span className="spacer">{t("custody", { name: c.name.split(" ")[0] ?? c.name })}</span><b>{hide(money(c.balance))}</b></Link>)}
       </>}
-      {m?.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
+      {m?.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{hide(money(m.receivables))}</b></Link>}
       {/* client 29/11: the dollar installments beside the pounds, never added to them */}
-      {m && <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && fromDecimal(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>}
+      {m && <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{hide(money(m.nextWeek.amount))}{m.usd && fromDecimal(m.usd.nextWeek) > 0 ? ` + ${hide(moneyIn(m.usd.nextWeek, "USD"))}` : ""}</b></Link>}
     </Card>
   );
 }
@@ -553,10 +572,11 @@ function MarketingCard({ d }: { d: AhmedDashboard }) {
 
 /** client 29/11 «السلف»: every employee with an open advance, and how much (as of now). */
 function Advances({ rows }: { rows: { name: string; balance: string }[] }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.advances");
   return (
     <Card title={t("title")} sub={t("sub")} icon="users">
-      {rows.length ? rows.map((r) => <Link key={r.name} href="/finance?tab=cash" className="acct"><span className="spacer">{r.name}</span><b>{money(r.balance)}</b></Link>)
+      {rows.length ? rows.map((r) => <Link key={r.name} href="/finance?tab=cash" className="acct"><span className="spacer">{r.name}</span><b>{hide(money(r.balance))}</b></Link>)
         : <p className="hint">{t("none")}</p>}
     </Card>
   );
@@ -564,18 +584,19 @@ function Advances({ rows }: { rows: { name: string; balance: string }[] }) {
 
 /** client 2/12 «المشتريات»: every purchase procurement made in the period (by the day it was settled), the total first. */
 function Purchases({ d }: { d: AhmedDashboard }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.purchases"), ts = useTranslations("procurement.status");
   const p = d.purchases!;
   return (
     <Card title={t("title")} sub={t("sub", { n: num(p.count) })} icon="cart">
-      <Link href="/procurement" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
+      <Link href="/procurement" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? hide(money(p.total)) : "—"}</b></Link>
       {p.items.length ? (
         <div className="attn-list dash-scroll">
           {p.items.map((x) => (
             <Link key={x.id} href={`/procurement?open=${x.id}`} className="acct">
               <span className="spacer">{x.item}<small>{t("by", { no: x.no, name: x.createdBy.name, day: day(x.settledAt ?? x.createdAt) })}</small></span>
               <Chip tone={x.status === "Posted" ? "ok" : "warn"}>{ts(x.status)}</Chip>
-              <b>{x.amount ? money(x.amount) : "—"}</b>
+              <b>{x.amount ? hide(money(x.amount)) : "—"}</b>
             </Link>
           ))}
           {p.count > p.items.length && <p className="hint">{t("more", { n: num(p.count - p.items.length) })}</p>}
@@ -587,18 +608,19 @@ function Purchases({ d }: { d: AhmedDashboard }) {
 
 /** client 2/12 «الجزاءات»: every penalty given in the period (approved or waiting for HR): who, the deduction, why. */
 function Penalties({ d }: { d: AhmedDashboard }) {
+  const hide = useMoneyMask();
   const t = useTranslations("dashboard.ahmed.penalties");
   const p = d.penalties!;
   return (
     <Card title={t("title")} sub={t("sub", { n: num(p.items.length) })} icon="alert">
-      <Link href="/hr?tab=care" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? money(p.total) : "—"}</b></Link>
+      <Link href="/hr?tab=care" className="acct total"><span className="spacer">{t("total")}</span><b>{p.total ? hide(money(p.total)) : "—"}</b></Link>
       {p.items.length ? (
         <div className="attn-list dash-scroll">
           {p.items.map((x) => (
             <Link key={x.id} href="/hr?tab=care" className="acct">
               <span className="spacer">{x.name}<small>{[x.type, x.text].filter(Boolean).join(" · ")}</small><small>{day(x.day)}</small></span>
               {x.status === "pending" && <Chip tone="warn">{t("pending")}</Chip>}
-              <b>{t("days", { n: x.deductionDays })}{x.deductionAmount ? <small>{money(x.deductionAmount)}</small> : null}</b>
+              <b>{t("days", { n: x.deductionDays })}{x.deductionAmount ? <small>{hide(money(x.deductionAmount))}</small> : null}</b>
             </Link>
           ))}
         </div>
