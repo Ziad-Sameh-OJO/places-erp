@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CALL_TARGETS, callGoal, callPeriodStart, firstCallOnTime } from "../src/calls.ts";
+import { CALL_TARGETS, callGoal, callLinesFromTable, callLinesFromText, callOnceKey, callPeriodStart, countedCalls, dayCalls, firstCallOnTime } from "../src/calls.ts";
 
 const cairo = (iso: string) => new Date(`${iso}+02:00`);
 
@@ -26,4 +26,34 @@ test("the day starts at Cairo midnight; the week is the last 7 days", () => {
   const now = new Date("2026-11-04T21:30:00Z"); // 23:30 in Cairo
   assert.equal(callPeriodStart({ period: "day", target: 100 }, now).toISOString(), "2026-11-03T22:00:00.000Z");
   assert.equal(callPeriodStart({ period: "week", target: 50 }, now).toISOString(), "2026-10-28T21:30:00.000Z");
+});
+
+test("client 2/12 «الكولز»: an action on a row is one call that day; the same row another day counts again", () => {
+  const row = { row: "r1" }, other = { row: "r2" }, lead = { lead: "l1" };
+  // two actions on the same row the same Cairo day = 1
+  assert.equal(countedCalls([{ target: row, at: cairo("2026-12-02T11:00:00") }, { target: row, at: cairo("2026-12-02T18:30:00") }]), 1);
+  // another row the same day, and the same row the next day, each count
+  assert.equal(countedCalls([{ target: row, at: cairo("2026-12-02T11:00:00") }, { target: other, at: cairo("2026-12-02T11:05:00") }, { target: row, at: cairo("2026-12-03T11:00:00") }]), 3);
+  // the day is Cairo's: 22:30 UTC on 2 Dec is already 3 Dec
+  assert.equal(callOnceKey(row, new Date("2026-12-02T22:30:00Z")), "row:r1:2026-12-03");
+  // a comment on a Draft lead is keyed apart from a row with the same id
+  assert.notEqual(callOnceKey(lead, cairo("2026-12-02T11:00:00")), callOnceKey({ row: "l1" }, cairo("2026-12-02T11:00:00")));
+  // Telesales keep their typed total: the day is the larger of it and the counted calls
+  assert.equal(dayCalls({ entered: 80, logged: 30, telesalesLead: false }), 80);
+  assert.equal(dayCalls({ entered: 20, logged: 30, telesalesLead: false }), 30);
+});
+
+test("client 2/12 «الكولز»: typed numbers and an Excel sheet become rows (number, name, company), repeats once", () => {
+  const typed = callLinesFromText("01001234567, أحمد علي, إعمار\n+20 100 123 4567\nمش رقم\n\n0111-222-3333 - منى");
+  assert.deepEqual(typed.rows, [
+    { phone: "01001234567", name: "أحمد علي", company: "إعمار" },
+    { phone: "01112223333", name: "منى", company: null },
+  ]);
+  assert.deepEqual(typed.bad, [3]);
+  const sheet = callLinesFromTable(["الاسم", "الموبايل", "الشركة"], [{ "الاسم": "سامي", "الموبايل": "01201234567", "الشركة": "سوديك" }, { "الموبايل": "x" }]);
+  assert.deepEqual(sheet.rows, [{ phone: "01201234567", name: "سامي", company: "سوديك" }]);
+  assert.deepEqual(sheet.bad, [3]);
+  // no header that says «number»: the first column holding numbers
+  assert.equal(callLinesFromTable(["Client", "Col B"], [{ Client: "Hany", "Col B": "01501234567" }]).rows[0]!.phone, "01501234567");
+  assert.deepEqual(callLinesFromTable(["a"], [{ a: "x" }]), { rows: [], bad: [2] });
 });

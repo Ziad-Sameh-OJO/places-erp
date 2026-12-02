@@ -7,6 +7,7 @@ import { Chip, Empty, Field, Icon, Modal, Note, Table, useAction } from "@/compo
 import { api } from "@/lib/api";
 import { ago, num, listSep } from "@/lib/format";
 import { useUnits } from "./use-units";
+import { NumbersModal } from "../calls/calls-page";
 
 const KEY = ["list-requests"];
 const HOUR = 3_600_000;
@@ -29,6 +30,7 @@ export function ListRequestsModal({ onClose }: { onClose: () => void }) {
   const data = useListRequests().data;
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState<ListRequestRow | null>(null);
+  const [numbers, setNumbers] = useState<ListRequestRow | null>(null); // client 2/12: a sheet of numbers lands in the requester's «الكولز»
   const ask = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget, text = String(new FormData(form).get("text") ?? "");
@@ -42,12 +44,14 @@ export function ListRequestsModal({ onClose }: { onClose: () => void }) {
     }, t("asked"));
   };
   if (sending) return <SendListModal request={sending} onClose={() => setSending(null)} />;
+  if (numbers) return <NumbersModal title={`${t("numbers")} · ${numbers.text}`} defaultTitle={numbers.text} parsePath="/inventory/list-requests/parse-numbers" submitPath={`/inventory/list-requests/${numbers.id}/numbers`}
+    done={t("sent")} note={t("numbersNote", { name: numbers.by.name })} onClose={() => { setNumbers(null); void qc.invalidateQueries({ queryKey: KEY }); }} />;
   const rows = (data?.items ?? []).map((x) => [
     <span key="t">{x.text}{x.units.length > 0 && <span className="sub mono">{x.units.join(" · ")}</span>}</span>,
     x.by.name,
     ago(x.createdAt),
     <Status key="s" x={x} />,
-    !x.doneAt && data?.canSend ? <button key="b" className="btn sm" onClick={() => setSending(x)}>{t("prepare")}</button> : null,
+    !x.doneAt && data?.canSend ? <span key="b" className="row"><button className="btn sm" onClick={() => setSending(x)}>{t("prepare")}</button><button className="btn ghost sm" onClick={() => setNumbers(x)}>{t("numbers")}</button></span> : null,
   ]);
   return (
     <Modal title={t("title")} onClose={onClose}>

@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
 import type { VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
-import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL } from "@places/domain";
+import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, callOnceKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { AuditService } from "../../core/audit/audit.service";
@@ -243,10 +243,19 @@ export class LeadsService {
       const lead = await this.repo.findInScope(leadScope(me) as never, id, tx);
       if (!lead) throw new NotFoundException(NO_LEAD);
       const activity = await this.repo.addActivity(tx, id, "comment", input.text, me.id);
-      await this.repo.markActed(tx, id, activity.at, me.employeeId);
+      await this.acted(tx, me, id, activity.at);
       await this.audit.record({ module: "leads", entity: "LeadActivity", entityId: activity.id, action: "comment", userId: me.id, after: { leadId: id, text: input.text } }, tx);
     });
     return this.get(me, id);
+  }
+
+  /**
+   * An action on the lead: stops the SLA clock (markActed) and, on a Draft lead sent to him (client 2/12 «الكولز»), counts
+   * one call that day — once per lead per Cairo day, whatever more he writes on it.
+   */
+  private async acted(tx: Prisma.TransactionClient, me: CurrentUser, id: string, at: Date) {
+    await this.repo.markActed(tx, id, at, me.employeeId);
+    if (me.employeeId) await this.repo.draftCall(tx, id, me.employeeId, me.id, at, callOnceKey({ lead: id }, at));
   }
 
   /** «سجّل مكالمة» (demo): a call is an action, so it stops the SLA clock; the first one is kept for the 30-minute KPI. */
@@ -319,7 +328,7 @@ export class LeadsService {
       if (!(await this.repo.findInScope(leadScope(me) as never, id, tx))) throw new NotFoundException(NO_LEAD);
       const text = unitListLine(units, hidden);
       const activity = await this.repo.addActivity(tx, id, "comment", text, me.id);
-      await this.repo.markActed(tx, id, activity.at, me.employeeId);
+      await this.acted(tx, me, id, activity.at);
       await this.repo.addSuggestedUnits(tx, id, units.map((u) => u.id), me.id);
       await this.unitSteps.addStep(tx, id, "list", units.map((u) => u.id), me.id); // 14.8: in the units log
       await this.audit.record({ module: "leads", entity: "LeadActivity", entityId: activity.id, action: "unit-list", userId: me.id,
@@ -666,7 +675,7 @@ export class LeadsService {
       const activity = await this.repo.addActivity(tx, id, "stage", `المرحلة بقت ${input.stage}${input.reason ? ` · السبب: ${input.reason}` : ""}${input.note ? ` · ${input.note}` : ""}`, me.id);
       // the Cancellation modal's «تعليق» is read on the Activity tab like any comment (the stage line is a system line)
       if (input.note) await this.repo.addActivity(tx, id, "comment", input.note, me.id);
-      await this.repo.markActed(tx, id, activity.at, me.employeeId); // before the lead may leave the salesperson for the Draft Admin
+      await this.acted(tx, me, id, activity.at); // before the lead may leave the salesperson for the Draft Admin
       const next = await tx.lead.update({
         where: { id },
         data: { stage: toDb(input.stage), qualified: isQualifiedAfter(lead.qualified, input.stage), cancelReason,
@@ -761,7 +770,7 @@ export class LeadsService {
       const at = new Date(input.at);
       const visit = await this.repo.addVisit(tx, id, { kind: input.kind.toLowerCase(), at, extra: input.extra ?? null, unitIds: input.unitIds }, me.id);
       const activity = await this.repo.addActivity(tx, id, input.kind === "Meeting" ? "meeting" : "visit", visitText(input, at, units), me.id);
-      await this.repo.markActed(tx, id, activity.at, me.employeeId);
+      await this.acted(tx, me, id, activity.at);
       await this.audit.record({ module: "leads", entity: "LeadVisit", entityId: visit.id, action: "create", userId: me.id,
         after: { leadId: id, kind: input.kind, at: input.at, unitIds: input.unitIds, extra: input.extra ?? null } }, tx);
       await this.moveStage(tx, me, id, lead, visitStage(stageOf(lead.stage), input.kind));

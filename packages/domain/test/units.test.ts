@@ -250,10 +250,11 @@ test("2.22: Manar, Randa and Sara / Marwa fill the Pic & Info folder; the sales 
   assert.equal(fillsUnitFolder(["sales"], g("inventory.view")), false);
 });
 
-test("Lists (M-12 Marwa): a Team Leader asks, sales don't; a unit 41 days without an update is «مش مؤكدة»", () => {
+test("Lists (M-12 Marwa): a Team Leader asks, and a salesperson since 2/12 («الكولز»), Telesales doesn't; a unit 41 days without an update is «مش مؤكدة»", () => {
   const can = (...g: string[]) => ({ can: (m: string, a: string) => g.includes(`${m}:${a}`) });
   assert.equal(asksForLists(["tl"], can("tickets:create")), true);
-  assert.equal(asksForLists(["sales"], can("tickets:create")), false);
+  assert.equal(asksForLists(["sales"], can("tickets:create")), true);
+  assert.equal(asksForLists(["telesales"], can("tickets:create")), false);
   assert.equal(asksForLists(["admin"], can("tickets:approve")), true);
   const now = new Date("2026-11-08T10:00:00Z"), daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
   // U-101 updated 3 days ago, U-104 41 days ago (demo data.js): only U-104 counts against the List

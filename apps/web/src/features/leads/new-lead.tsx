@@ -26,8 +26,14 @@ function sentToOperations(msg: string) {
  * «التوزيع», Operations may pick a salesperson by hand (uses up their turn), everyone else goes by area.
  * A mobile we already have is flagged while typing; only someone who may open that lead gets a link to it (M-01 Q7).
  */
-/** `kind`: the tab the list is on — the brokers tab opens the form on «Broker» (demo). */
-export function NewLead({ onClose, onOpenLead, kind = "client" }: { onClose: () => void; onOpenLead: (id: string) => void; kind?: "client" | "broker" }) {
+/**
+ * `kind`: the tab the list is on — the brokers tab opens the form on «Broker» (demo). `from`: «حوّله ليد» on a Calls row
+ * (client 2/12) — the row's number, name, company and the sheet's channel filled in, saved through the row's own path.
+ */
+export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
+  onClose: () => void; onOpenLead: (id: string) => void; kind?: "client" | "broker";
+  from?: { path: string; name: string | null; company: string | null; phone: string; channel: string | null };
+}) {
   const t = useTranslations("leads.form");
   const { me, can } = useMe();
   const toast = useToast();
@@ -39,10 +45,10 @@ export function NewLead({ onClose, onOpenLead, kind = "client" }: { onClose: () 
   const fields = useFields("leads");
   const only = (key: string, node: ReactNode, required = false) =>
     !fields.shows(key) ? null : required || fields.edits(key) ? node : <fieldset key={key} className="field-lock" disabled>{node}</fieldset>;
-  const [phones, setPhones] = useState("");
-  const [channel, setChannel] = useState("");
+  const [phones, setPhones] = useState(from?.phone ?? "");
+  const [channel, setChannel] = useState(from?.channel ?? "");
   const [area, setArea] = useState("");
-  const [company, setCompany] = useState("");
+  const [company, setCompany] = useState(from?.company ?? "");
   const [busy, setBusy] = useState(false);
   const checked = phonesOf(useSettled(phones)).filter((p) => /^01[0-25]\d{8}$/.test(p));
   const dup = useQuery({
@@ -81,7 +87,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client" }: { onClose: () 
     };
     setBusy(true);
     try {
-      const lead = await api.post<CreatedLead>("/leads", body);
+      const lead = await api.post<CreatedLead>(from?.path ?? "/leads", body);
       toast(lead.assignedTo === null ? t("savedNoSales")
         : lead.ownedByTelesales || ownLead ? t("savedYours") : t("savedTo", { name: lead.assignedTo.name }));
       // Tags (client, 11 Nov): asked once the lead exists; a refused tag doesn't undo the lead
@@ -101,7 +107,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client" }: { onClose: () 
     <Modal title={t("newTitle")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>
         <Field label={t("kind")} req><select name="kind" defaultValue={kind}><option value="client">{t("client")}</option><option value="broker">Broker</option></select></Field>
-        <Field label={t("name")} req><input name="name" required minLength={2} maxLength={120} /></Field>
+        <Field label={t("name")} req><input name="name" required minLength={2} maxLength={120} defaultValue={from?.name ?? ""} /></Field>
         {only("company", <Field label={t("company")}>
           <input name="company" maxLength={160} placeholder={t("companyPlaceholder")} list="coList" value={company} onChange={(e) => setCompany(e.target.value)} />
           <datalist id="coList">{(sheetNames ?? []).map((n) => <option key={n} value={n} />)}</datalist>

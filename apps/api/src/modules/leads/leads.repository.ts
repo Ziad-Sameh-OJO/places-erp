@@ -273,6 +273,12 @@ export class LeadsRepository {
     return tx.leadCall.create({ data: { leadId, byUserId } });
   }
 
+  /** A call for an action on a lead the Taken back sent to this person (client 2/12); `once` keeps it to one a day. */
+  async draftCall(tx: Prisma.TransactionClient, leadId: string, employeeId: string, byUserId: string, at: Date, once: string) {
+    const sent = await tx.leadDraft.findFirst({ where: { leadId, toId: employeeId, decidedAt: { not: null } }, select: { id: true } });
+    if (sent) await tx.leadCall.createMany({ data: [{ leadId, byUserId, at, once }], skipDuplicates: true });
+  }
+
   /** Only the first call is the one the 30-minute KPI looks at. */
   markFirstCall(tx: Prisma.TransactionClient, id: string, at: Date) {
     return tx.lead.updateMany({ where: { id, firstCallAt: null }, data: { firstCallAt: at } });

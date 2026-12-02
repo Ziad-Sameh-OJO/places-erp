@@ -293,9 +293,10 @@ export const seesMissingOf = confirmsClose;
 /**
  * M-12 (Marwa's card 2) «طلبات الـ Team Leaders من الـ Lists خلال 24 ساعة · طلب الـ List كتذكرة»: who asks the
  * inventory team for a List — a Team Leader (demo leads.js «اطلب List من الانفنتوري», TL only), and whoever sees
- * every ticket (the Super Admin).
+ * every ticket (the Super Admin). Client 2/12 «الكولز»: a salesperson asks too — a sheet of numbers («شيت District 5») that
+ * lands in his Calls.
  */
-export const asksForLists = (roles: readonly string[], g: Pick<Grants, "can">): boolean => roles.includes("tl") || g.can("tickets", "approve");
+export const asksForLists = (roles: readonly string[], g: Pick<Grants, "can">): boolean => roles.includes("tl") || roles.includes("sales") || g.can("tickets", "approve");
 
 /**
  * M-12 (Marwa's card 3) «صفر وحدات مش مؤكدة في أي List»: a List's units that aren't confirmed — no owner update for

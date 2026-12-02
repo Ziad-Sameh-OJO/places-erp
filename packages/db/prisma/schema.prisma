@@ -662,15 +662,63 @@ model DailyCalls {
   @@schema("sales")
 }
 
+/// A call the person made: one logged on a lead, or (client 2/12 «الكولز») an action on a row of his Calls page or a
+/// comment on a Draft lead sent to him. Every count (KPI «calls», the Teams table, «مكالماتي») reads this table.
 model LeadCall {
-  id       String   @id @default(cuid())
-  leadId   String
-  lead     Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  byUserId String
-  at       DateTime @default(now())
+  id        String   @id @default(cuid())
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  callRowId String?
+  callRow   CallRow? @relation(fields: [callRowId], references: [id], onDelete: SetNull) // the call stays counted
+  byUserId  String
+  at        DateTime @default(now())
+  /// once per row (or Draft lead) per Cairo day (domain callOnceKey); null on a call logged on a lead
+  once      String?
 
+  @@unique([byUserId, once])
   @@index([byUserId, at])
   @@index([leadId, at])
+  @@index([callRowId])
+  @@schema("sales")
+}
+
+/// client 2/12 «الكولز»: a sheet of numbers in a salesperson's Calls — sent by the inventory team for his List request
+/// («من الانفنتوري», approved as it comes), or added by himself («زوّدتها بنفسي», waits for Operations' approval).
+model CallSheet {
+  id            String    @id @default(cuid())
+  ownerId       String    // the salesperson's employee id
+  title         String
+  channel       String?   // the lead's channel when a row becomes a lead
+  source        String    // inventory · own
+  status        String    // pending · approved · rejected
+  reason        String?   // why Operations refused it
+  listRequestId String?   @unique
+  createdById   String
+  createdAt     DateTime  @default(now())
+  decidedById   String?
+  decidedAt     DateTime?
+  rows          CallRow[]
+
+  @@index([ownerId, source, status])
+  @@index([status, createdAt])
+  @@schema("sales")
+}
+
+model CallRow {
+  id      String     @id @default(cuid())
+  sheetId String
+  sheet   CallSheet  @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  phone   String
+  name    String?
+  company String?
+  outcome String?    // answered · no_answer · not_interested · interested (domain CALL_OUTCOMES)
+  comment String?
+  actedAt DateTime?  // the last action
+  leadId  String?    // «حوّله ليد»
+  line    Int        // the order in the sheet
+  calls   LeadCall[]
+
+  @@index([sheetId, line])
   @@schema("sales")
 }
 
