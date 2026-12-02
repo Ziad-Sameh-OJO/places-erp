@@ -3,9 +3,9 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { LeadBatchResult } from "@places/contracts";
+import type { DraftKind, LeadBatchResult } from "@places/contracts";
 import { PICKABLE_STAGES, needsCancelReason } from "@places/domain";
-import { Icon, useAction, useToast, useConfirm } from "@/components/ui";
+import { useAction, useToast, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -22,6 +22,7 @@ const STAGES = PICKABLE_STAGES.filter((s) => s !== "Visit" && s !== "Meeting" &&
  */
 export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const t = useTranslations("leads.bulkBar");
+  const td = useTranslations("leads.drawer");
   const { can } = useMe();
   const run = useAction();
   const ask = useConfirm();
@@ -32,17 +33,23 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
   const [stage, setStage] = useState("");
   // the toasts move up while the bar is on screen (app.css .has-bulk)
   useEffect(() => { document.body.classList.add("has-bulk"); return () => document.body.classList.remove("has-bulk"); }, []);
-  const after = async (r: LeadBatchResult, what: "applied" | "archived") => {
+  const after = async (r: LeadBatchResult, what: "applied" | "archived", tab = "") => {
     await Promise.all([qc.invalidateQueries({ queryKey: ["leads"] }), qc.invalidateQueries({ queryKey: ["leads-summary"] }), qc.invalidateQueries({ queryKey: ["lead"] })]);
     onDone();
-    toast(r.failed.length ? t("someFailed", { what: t(what, { count: r.done }), failed: r.failed.length, error: serverText(r.failed[0]!.error) }) : t(what, { count: r.done }), r.failed.length ? "bad" : undefined);
+    const done = t(what, { count: r.done, tab });
+    toast(r.failed.length ? t("someFailed", { what: done, failed: r.failed.length, error: serverText(r.failed[0]!.error) }) : done, r.failed.length ? "bad" : undefined);
   };
   const apply = async () => {
     if (!to && !stage) { toast(t("pickOne")); return; }
     if (!(await ask({ verb: "apply", text: t("confirmApply", { count: ids.length }) }))) return;
     void run(async () => after(await api.post<LeadBatchResult>("/leads/batch", { ids, ...(to ? { to } : {}), ...(stage ? { stage } : {}) }), "applied"));
   };
-  const archive = async () => (await ask({ verb: "archive", text: t("confirmArchive", { count: ids.length }) })) && void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/archive", { ids }), "archived"));
+  // «أرشفة» moves them to a Draft tab, like the drawer's (client 2/12): Draft Admin or Taken back, then «متأكد؟»
+  const archive = async (k: DraftKind) => {
+    const tab = td(`archiveTo.${k}`);
+    if (!(await ask({ verb: "archive", text: t("confirmArchive", { count: ids.length, tab }) }))) return;
+    void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/archive", { ids, to: k }), "archived", tab));
+  };
   // on <body>, like the Modal: the page's entrance animation makes a fixed bar inside it scroll with the page
   return createPortal(
     <div className="bulk" role="toolbar" aria-label={t("label")}>
@@ -58,7 +65,11 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
         </select>
       )}
       <button className="btn sm" onClick={apply}>{t("apply")}</button>
-      {can("leads", "delete") && <button className="btn ghost sm" onClick={archive}><Icon name="x" />{t("archive")}</button>}
+      {can("leads", "delete") && (
+        <select value="" onChange={(e) => e.target.value && void archive(e.target.value as DraftKind)} aria-label={t("archive")}>
+          <option value="">{t("archive")}</option>{(["admin", "draft"] as const).map((k) => <option key={k} value={k}>{td(`archiveTo.${k}`)}</option>)}
+        </select>
+      )}
       <button className="btn ghost sm" onClick={onDone}>{t("clear")}</button>
     </div>,
     document.body,

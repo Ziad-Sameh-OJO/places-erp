@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AddComment, ArchiveLead, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchIds, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import { AddComment, ArchiveLead, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchArchive, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendPdf } from "../../core/documents/documents.service";
 import { sendXlsx, type ExcelColumn } from "../../core/http/excel";
@@ -127,8 +127,8 @@ export class LeadsController {
   @Post("batch/archive")
   @HttpCode(200)
   @Requires("leads", "delete")
-  batchArchive(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchIds)) body: LeadBatchIds) {
-    return this.leads.batchArchive(me, body.ids);
+  batchArchive(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchArchive)) body: LeadBatchArchive) {
+    return this.leads.batchArchive(me, body.ids, body.to);
   }
 
   @Get(":id")

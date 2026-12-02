@@ -37,7 +37,7 @@
   },
   "bulkBar": {
     "applied": "اتطبّق على {count} ليد",
-    "archived": "اتأرشف {count} ليد",
+    "archived": "اتنقل {count} ليد لـ {tab}",
     "someFailed": "{what} · {failed} متطبقش: {error}",
     "pickOne": "اختار سيلز أو مرحلة",
     "label": "الليدز المتحددة",
@@ -47,10 +47,10 @@
     "changeStage": "غيّر المرحلة",
     "changeStageAll": "غيّر المرحلة…",
     "apply": "طبّق",
-    "archive": "أرشفة",
+    "archive": "أرشفة لـ…",
     "clear": "إلغاء التحديد",
     "confirmApply": "هتطبّق التغيير ده على {count} ليد مرة واحدة.",
-    "confirmArchive": "هتأرشف {count} ليد ويختفوا من القوايم."
+    "confirmArchive": "هتنقل {count} ليد لـ {tab}"
   },
   "bulk": {
     "read": "اتقرا {count} رقم من الملف",
@@ -337,7 +337,10 @@
     "yes": "أيوه",
     "no": "لأ",
     "moveConfirm": "متأكد؟ {name} هيتحوّل لـ {to}",
-    "archiveTo": { "admin": "Draft Admin", "draft": "Taken back" },
+    "archiveTo": {
+      "admin": "Draft Admin",
+      "draft": "Taken back"
+    },
     "edit": "تعديل البيانات",
     "archive": "أرشفة",
     "logDeal": "سجّل الصفقة",

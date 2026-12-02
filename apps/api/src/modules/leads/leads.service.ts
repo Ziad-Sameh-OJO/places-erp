@@ -586,21 +586,6 @@ export class LeadsService {
   }
 
   /**
-   * «أرشفة» (demo leads.js leadArchive · «leads: delete» = «يأرشف / يمسح»): the lead leaves every list, the board and
-   * the counts but is never deleted (archivedAt); audited. Only a lead in the caller's scope.
-   */
-  async archive(me: CurrentUser, id: string) {
-    await this.db.$transaction(async (tx) => {
-      const lead = await this.repo.findInScope(leadScope(me) as never, id, tx);
-      if (!lead) throw new NotFoundException(NO_LEAD);
-      const at = new Date();
-      if (!(await tx.lead.updateMany({ where: { id, archivedAt: null }, data: { archivedAt: at } })).count) throw new NotFoundException(NO_LEAD);
-      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "archive", userId: me.id, before: { archivedAt: null }, after: { archivedAt: at.toISOString() } }, tx);
-    });
-    return { id, archived: true };
-  }
-
-  /**
    * The drawer's «أرشفة» (client 2/12): asks where — «Draft Admin» or «Taken back» — and the lead leaves its
    * salesperson for that tab, the way Not Interested reaches the Draft Admin (1.27) and the idle job the Taken back
    * (1.26): a LeadDraft row, a Logs line, audited, the tab's notify rule told. Then the tab's people decide (DraftsService).
@@ -647,9 +632,12 @@ export class LeadsService {
     });
   }
 
-  /** «أرشفة» on the picked leads (demo shell.js bulkArchive): each one as «أرشفة» on one lead, audited on its own. */
-  batchArchive(me: CurrentUser, ids: string[]): Promise<LeadBatchResult> {
-    return this.eachLead(ids, (id) => this.archive(me, id));
+  /**
+   * «أرشفة» on the picked leads: each one as the drawer's «أرشفة» (client 2/12) — to the Draft Admin or the Taken back,
+   * audited on its own; one already in a Draft is reported, not moved twice.
+   */
+  batchArchive(me: CurrentUser, ids: string[], to: DraftKind): Promise<LeadBatchResult> {
+    return this.eachLead(ids, (id) => this.toDraft(me, id, to));
   }
 
   private async eachLead(ids: string[], fn: (id: string) => Promise<unknown>): Promise<LeadBatchResult> {
