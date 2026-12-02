@@ -39,6 +39,7 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
       ...(fields.edits("propertyType") && text("propertyType") ? { propertyType: text("propertyType") } : {}), // empty clears it, like the other fields
       ...(text("company") ? { company: text("company") } : {}), ...(text("space") ? { space: Number(text("space")) } : {}),
       ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}), ...(text("note") ? { note: text("note") } : {}),
+      ...(fields.edits("phones") && text("email") ? { email: text("email") } : {}), // left out when fixed: the API keeps it
     });
     await refresh(l.id);
     onClose();
@@ -53,6 +54,7 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
         {only("company", company.trim() && !sameName(company, l.company ?? "") ? <CloseCompanies name={company} onPick={setCompany} /> : null)}
         {only("phones", <Field label={t("phones")} req={leadNeedsPhone(l.channel)}><textarea name="phones" required={leadNeedsPhone(l.channel)} defaultValue={l.phones.join("\n")} />
           {!leadNeedsPhone(l.channel) && <small className="hint">{t("phoneOptional")}</small>}</Field>)}
+        {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" defaultValue={l.email ?? ""} /></Field>)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
         {only("area", <Field label="Area">
           <select name="area" defaultValue={l.area}>{withCurrent(activeValues(settings?.areas ?? []), l.area).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
         </Field>)}

@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadDetail, LeadLogRow } from "@places/contracts";
-import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, needsCancelReason, stageLabel } from "@places/domain";
+import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, needsCancelReason, stageLabel, whatsappNumber } from "@places/domain";
 import { CancelReasonModal } from "./cancel-reason";
 import { Drawer, Stepper } from "@/components/blocks";
-import { Chip, Empty, Icon, Note, Tabs, useAction, useToast } from "@/components/ui";
+import { Chip, Empty, Icon, Modal, Note, Tabs, useAction, useToast } from "@/components/ui";
 import type { Settings } from "@places/contracts";
 import { useFields, useMe } from "@/lib/me";
 import { ago, day, dayTime, money, num } from "@/lib/format";
@@ -87,6 +87,7 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
     [t("enteredBy"), <Who key="c" person={l.createdBy} />], ["Area", l.area ? serverText(l.area) : "—", "area"],
     [t("propertyType"), l.propertyType ?? "—", "propertyType"],
     [t("mobile"), l.phones.length ? <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}</> : "—", "phones"], // none on a «Safwat Deals» lead (client 2/12)
+    [t("email"), l.email ? <span className="mono" dir="ltr">{l.email}</span> : "—", "phones"], // client 2/12: shown and hidden with the mobiles (M-09)
     ["Budget", money(l.budget), "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
     ["Sales", <Who key="w" person={l.assignedTo} />], [t("cameIn"), `${day(l.createdAt)} · ${ago(l.createdAt)}`],
   ];
@@ -134,7 +135,7 @@ function Reassign({ l }: { l: LeadDetail }) {
   const [showOld, setShowOld] = useState(false); // 14.7: no by default
   const name = people.find((p) => p.id === to)?.name ?? "";
   return (
-    <form className="card flat" onSubmit={(e) => { e.preventDefault(); if (to && to !== l.assignedTo?.id) void run(async () => { await api.post(`/leads/${l.id}/assign`, { to, showOldComments: showOld }); await refresh(l.id); }, t("reassigned", { name })); }}>
+    <form className="card flat" onSubmit={(e) => { e.preventDefault(); if (to && to !== l.assignedTo?.id && confirm(t("moveConfirm", { name: l.name, to: name }))) void run(async () => { await api.post(`/leads/${l.id}/assign`, { to, showOldComments: showOld }); await refresh(l.id); }, t("reassigned", { name })); }}>
       <div className="card-head"><h3><span className="ico"><Icon name="swap" /></span><span>{t("reassignTitle")}<small>{t("reassignSub")}</small></span></h3></div>
       <div className="row">
         <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("moveTo")}>
@@ -191,8 +192,10 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
 }
 
 /**
- * The overview's buttons (demo leads.js leadDrawer): «سجّل مكالمة» (1.10) · «تعديل البيانات» («leads: edit»; Telesales
- * only on a lead she holds) · «أرشفة» («leads: delete») · «سجّل الصفقة» on a Done Deal with no deal yet.
+ * The overview's buttons (demo leads.js leadDrawer): «اتصل · واتساب · إيميل» (client 2/12: «اتصل» also logs the call
+ * that «سجّل مكالمة» used to, 1.10 — the SLA, the calls counts and the KPIs read it) · «تعديل البيانات» («leads: edit»;
+ * Telesales only on a lead she holds) · «أرشفة» («leads: delete»; asks which Draft tab, then «متأكد؟») · «سجّل الصفقة»
+ * on a Done Deal with no deal yet.
  */
 function LeadActions({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: string) => void; onArchived: () => void }) {
   const t = useTranslations("leads.drawer");
@@ -203,19 +206,51 @@ function LeadActions({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: st
   const [editing, setEditing] = useState(false);
   const telesales = !!me?.roles.includes("telesales");
   // gone from every list: the leads and the tiles
-  const archive = () => void run(async () => {
-    await api.post(`/leads/${l.id}/archive`);
+  const [archiving, setArchiving] = useState(false);
+  const archive = (to: "admin" | "draft") => void run(async () => {
+    await api.post(`/leads/${l.id}/archive`, { to });
     onArchived();
     await refresh(l.id);
-  }, t("archived", { name: l.name }));
+  }, t("archived", { name: l.name, tab: t(`archiveTo.${to}`) }));
+  const phone = l.phones[0]; // several mobiles: the first
+  const wa = phone ? whatsappNumber(phone) : null;
+  const noPhone = t("noPhone"), noEmail = t("noEmail");
   return (
     <div className="row">
       {editing && <EditLead l={l} onClose={() => setEditing(false)} />}
-      {can("leads", "edit") && <button className="btn ghost" onClick={() => void run(() => logCall(l.id), t("callLogged"))}><Icon name="phone" />{t("logCall")}</button>}
+      {archiving && <ArchiveModal name={l.name} onClose={() => setArchiving(false)} onPick={(to) => { setArchiving(false); archive(to); }} />}
+      {phone ? <a className="btn ghost" href={`tel:${phone}`} onClick={() => { if (can("leads", "edit")) void run(() => logCall(l.id), t("callLogged")); }}><Icon name="phone" />{t("call")}</a>
+        : <button className="btn ghost" disabled title={noPhone}><Icon name="phone" />{t("call")}</button>}
+      {wa ? <a className="btn ghost" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" />{t("whatsapp")}</a>
+        : <button className="btn ghost" disabled title={noPhone}><Icon name="chat" />{t("whatsapp")}</button>}
+      {l.email ? <a className="btn ghost" href={`mailto:${l.email}`}><Icon name="mail" />{t("emailBtn")}</a>
+        : <button className="btn ghost" disabled title={noEmail}><Icon name="mail" />{t("emailBtn")}</button>}
       {can("leads", "edit") && (!telesales || l.ownedByTelesales) && <button className="btn ghost" onClick={() => setEditing(true)}>{t("edit")}</button>}
-      {can("leads", "delete") && <button className="btn ghost" onClick={archive}><Icon name="x" />{t("archive")}</button>}
+      {can("leads", "delete") && <button className="btn ghost" onClick={() => setArchiving(true)}><Icon name="x" />{t("archive")}</button>}
       {l.stage === "Done Deal" && !l.hasDeal && can("deals", "create") && <button className="btn" onClick={() => onDeal(l.id)}><Icon name="handshake" />{t("logDeal")}</button>}
     </div>
+  );
+}
+
+/** «أرشفة» (client 2/12): where to — «Draft Admin» or «Taken back» — then «متأكد؟» before anything moves. */
+function ArchiveModal({ name, onClose, onPick }: { name: string; onClose: () => void; onPick: (to: "admin" | "draft") => void }) {
+  const t = useTranslations("leads.drawer");
+  const [to, setTo] = useState<"admin" | "draft" | null>(null);
+  return (
+    <Modal title={`${t("archive")} · ${name}`} onClose={onClose}>
+      {to ? <>
+        <p>{t("archiveSure", { tab: t(`archiveTo.${to}`) })}</p>
+        <div className="row end">
+          <button className="btn ghost" onClick={() => setTo(null)}>{t("no")}</button>
+          <button className="btn" onClick={() => onPick(to)}>{t("yes")}</button>
+        </div>
+      </> : <>
+        <p>{t("archiveWhere")}</p>
+        <div className="row end">
+          {(["admin", "draft"] as const).map((k) => <button key={k} className="btn ghost" onClick={() => setTo(k)}>{t(`archiveTo.${k}`)}</button>)}
+        </div>
+      </>}
+    </Modal>
   );
 }
 

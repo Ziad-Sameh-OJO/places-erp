@@ -19,6 +19,12 @@ test("a hidden price takes the total and the yield with it; read-only fields are
   assert.equal(a.hidden("leads").size, 0);
 });
 
+test("client 2/12 · the lead's e-mail goes with its mobiles: hidden or read only together", () => {
+  assert.ok(fieldAccess({ leads: { phones: "hide" } }).hidden("leads").has("email"));
+  assert.ok(fieldAccess({ leads: { phones: "read" } }).fixed("leads").has("email"));
+  assert.ok(!fieldAccess({}).hidden("leads").has("email"));
+});
+
 test("the unit's identity can't be hidden; an unknown field is refused", () => {
   assert.equal(fieldAccess({ inventory: { code: "hide" } }).mode("inventory", "code"), "show");
   assert.match(fieldRuleProblem("inventory", "project", "hide", false) ?? "", /لازم يفضل ظاهر/);

@@ -42,7 +42,7 @@ export class LeadImportService {
       const at = r.arrivedAt ? new Date(`${r.arrivedAt}T00:00:00Z`) : undefined;
       const lead = await tx.lead.create({
         data: {
-          code: `L-${n}`, name: r.name, phones: r.phones, area: r.area, type: r.type, space: r.space ?? null, budget: r.budget ?? null,
+          code: `L-${n}`, name: r.name, phones: r.phones, email: r.email ?? null, area: r.area, type: r.type, space: r.space ?? null, budget: r.budget ?? null,
           channel: r.channel, note: r.note ?? null, companyId: company?.id ?? null, createdById: me.id,
           clientId: await this.clients.fileOf(tx, r.phones), // M-10 2.3: a returning client's lead joins their file
           ...(at ? { arrivedAt: at, createdAt: at } : {}),
