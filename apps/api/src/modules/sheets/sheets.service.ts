@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { SHEET_CELL, type FolderInput, type SheetCellInput, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
-import { SHEET_FILES, seatTotals, type SheetCellType, type SheetFileKey, type SheetFixedKey } from "@places/domain";
+import { SHEET_CELL, type FolderInput, type SeatDueView, type SheetCellInput, type SheetColumnDue, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
+import { SHEET_FILES, localDate, seatTotals, seatsDue, type SeatDueKind, type SeatRepeat, type SheetCellType, type SheetFileKey, type SheetFixedKey } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { FilesService } from "../../core/files/files.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -14,8 +14,11 @@ const FOLDER = "SheetFolder";
 const ACCOUNTS = "sheets_accounts";
 
 const FIXED = "العمود ده ثابت · مينفعش يتمسح أو يتغير اسمه";
-const columnView = (c: { id: string; name: string; type: string; fixed: string | null }): SheetColumnView =>
-  ({ id: c.id, name: c.name, type: c.type as SheetCellType, fixed: c.fixed as SheetFixedKey | null });
+type ColumnRow = { id: string; name: string; type: string; fixed: string | null; dueKind: string | null; amountColumnId: string | null; repeat: string | null; alertDays: number | null };
+const dueOf = (c: ColumnRow): SheetColumnDue | null =>
+  c.dueKind ? { kind: c.dueKind as SeatDueKind, amountColumnId: c.amountColumnId, repeat: c.repeat as SeatRepeat | null, alertDays: c.alertDays } : null;
+const columnView = (c: ColumnRow): SheetColumnView =>
+  ({ id: c.id, name: c.name, type: c.type as SheetCellType, fixed: c.fixed as SheetFixedKey | null, due: dueOf(c) });
 const rowView = (r: { id: string; cells: unknown }): SheetRowView => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> });
 
 /**
@@ -39,6 +42,26 @@ export class SheetsService {
     const [columns, rows] = await Promise.all([this.repo.columns(), this.repo.rows()]);
     const space = columns.find((c) => c.fixed === "space")?.id, status = columns.find((c) => c.fixed === "status")?.id;
     return seatTotals(rows.map((r) => rowView(r).cells).map((c) => ({ space: space && c[space], status: status && c[status] })));
+  }
+
+  /** finance, client 2/12 «مواعيد Seats»: what's coming up in the sheet today (Cairo), for the Places dashboard. */
+  async due(now = new Date()): Promise<SeatDueView[]> {
+    const grid = await this.grid();
+    return seatsDue(grid.columns.map((c) => ({ ...c, ...c.due, dueKind: c.due?.kind ?? null })), grid.rows, localDate(now));
+  }
+
+  /** What a date column means for the alerts (or null to clear it); the amount must be a number column. Audited. */
+  setColumnDue(me: CurrentUser, id: string, due: SheetColumnDue | null): Promise<SheetColumnView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.column(tx, id);
+      if (!before) throw new NotFoundException(NO_COLUMN);
+      if (before.type !== "date") throw new BadRequestException("الإعدادات دي لعمود تاريخ بس");
+      if (due?.amountColumnId && (await this.repo.column(tx, due.amountColumnId))?.type !== "number") throw new BadRequestException("المبلغ لازم يبقى من عمود أرقام");
+      const data = { dueKind: due?.kind ?? null, amountColumnId: due?.amountColumnId ?? null, repeat: due?.repeat ?? null, alertDays: due?.alertDays ?? null };
+      const col = await tx.sheetColumn.update({ where: { id }, data, select: COLUMN });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { due: dueOf(before) }, after: { due: dueOf(col) } }, tx);
+      return columnView(col);
+    });
   }
 
   /** «تصدير Excel»: the grid as it stands, audited like every export. */

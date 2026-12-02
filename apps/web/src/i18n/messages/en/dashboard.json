@@ -31,7 +31,8 @@
     "stages": "Your leads by stage",
     "targets": "Your target",
     "month": "Month target",
-    "quarter": "Quarter target"
+    "quarter": "Quarter target",
+    "financeSub": "Today's finance numbers · your KPIs below"
   },
   "ahmed": {
     "loading": "Loading…",
@@ -302,7 +303,8 @@
         "visitsList": "Showings",
         "meetingsList": "Meetings",
         "farmingList": "Farming",
-        "approvals": "Requests waiting for you"
+        "approvals": "Requests waiting for you",
+        "seatsDue": "Seats dates"
       }
     },
     "eye": {
@@ -369,5 +371,21 @@
       "tomorrow": "Tomorrow",
       "days": "{n} days"
     }
+  },
+  "seatsDue": {
+    "title": "Seats dates",
+    "sub": "What's coming up in the Seats sheet · not linked to Places' accounts",
+    "none": "No dates coming up",
+    "open": "Open the sheet",
+    "today": "Today",
+    "left": "{n} days left",
+    "late": "Overdue",
+    "collect": "We collect {amount}",
+    "pay": "We pay {amount}",
+    "increase": "Annual increase {amount}",
+    "collectNo": "Collection",
+    "payNo": "Payment",
+    "increaseNo": "Annual increase",
+    "contractEnd": "Contract ending"
   }
 }

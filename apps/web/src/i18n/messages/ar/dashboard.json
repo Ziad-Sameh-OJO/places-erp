@@ -31,7 +31,8 @@
     "stages": "ليدزك حسب المرحلة",
     "targets": "التارجت بتاعك",
     "month": "تارجت الشهر",
-    "quarter": "تارجت الربع"
+    "quarter": "تارجت الربع",
+    "financeSub": "أرقام المالية النهارده · الـ KPIs بتاعتك تحت"
   },
   "ahmed": {
     "loading": "بنحمّل…",
@@ -302,7 +303,8 @@
         "visitsList": "Showings",
         "meetingsList": "Meetings",
         "farmingList": "Farming",
-        "approvals": "طلبات مستنية موافقتك"
+        "approvals": "طلبات مستنية موافقتك",
+        "seatsDue": "مواعيد Seats"
       }
     },
     "eye": {
@@ -369,5 +371,21 @@
       "tomorrow": "بكرة",
       "days": "{n} يوم"
     }
+  },
+  "seatsDue": {
+    "title": "مواعيد Seats",
+    "sub": "اللي قرّب في شيت Seats · مش مربوط بحسابات Places",
+    "none": "مفيش مواعيد قريبة",
+    "open": "افتح الشيت",
+    "today": "النهارده",
+    "left": "فاضل {n} يوم",
+    "late": "فات ميعاده",
+    "collect": "هنحصل {amount}",
+    "pay": "هندفع {amount}",
+    "increase": "زيادة سنوية {amount}",
+    "collectNo": "تحصيل",
+    "payNo": "دفع",
+    "increaseNo": "زيادة سنوية",
+    "contractEnd": "عقد هينتهي"
   }
 }

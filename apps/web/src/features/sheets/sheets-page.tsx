@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
-import { SEAT_STATUSES, SHEET_COLUMN_TYPES, nextSort, sortOrder, type SortDir } from "@places/domain";
+import { SEAT_DUE_KINDS, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, defaultAlertDays, defaultRepeat, nextSort, sortOrder, type SortDir } from "@places/domain";
 import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
@@ -106,7 +106,7 @@ function AccountsCard() {
         </>
       )}
       {adding && <NewColumn onClose={() => setAdding(false)} onSaved={refresh} />}
-      {tools && <ColumnTools column={tools} first={cols[0]?.id === tools.id} last={cols.at(-1)?.id === tools.id} onClose={() => setTools(null)} onSaved={refresh} />}
+      {tools && <ColumnTools column={tools} numbers={cols.filter((c) => c.type === "number")} first={cols[0]?.id === tools.id} last={cols.at(-1)?.id === tools.id} onClose={() => setTools(null)} onSaved={refresh} />}
     </Card>
   );
 }
@@ -155,7 +155,7 @@ function NewColumn({ onClose, onSaved }: { onClose: () => void; onSaved: () => P
 }
 
 /** Rename, move one step, or delete (after a confirm) a column. Its type stays: the cells were checked against it. */
-function ColumnTools({ column, first, last, onClose, onSaved }: { column: SheetColumnView; first: boolean; last: boolean; onClose: () => void; onSaved: () => Promise<unknown> }) {
+function ColumnTools({ column, numbers, first, last, onClose, onSaved }: { column: SheetColumnView; numbers: SheetColumnView[]; first: boolean; last: boolean; onClose: () => void; onSaved: () => Promise<unknown> }) {
   const t = useTranslations("sheets.accounts");
   const { can } = useMe();
   const run = useAction();
@@ -176,8 +176,55 @@ function ColumnTools({ column, first, last, onClose, onSaved }: { column: SheetC
           </div>
         </form>
       )}
+      {column.type === "date" && can("sheets_accounts", "edit") && <DueSettings column={column} numbers={numbers} onSaved={async () => { await onSaved(); onClose(); }} />}
       {can("sheets_accounts", "delete") && <div className="row end"><button className="btn ghost" onClick={remove}><Icon name="x" />{t("deleteColumn")}</button></div>}
     </Modal>
+  );
+}
+
+/**
+ * finance, client 2/12: what a date column means on the Places dashboard and in the alerts — its kind, the number
+ * column with the amount, how often it comes back, how early to alert. Empty = the kind's default.
+ */
+function DueSettings({ column, numbers, onSaved }: { column: SheetColumnView; numbers: SheetColumnView[]; onSaved: () => Promise<unknown> }) {
+  const t = useTranslations("sheets.accounts.due");
+  const run = useAction();
+  const [kind, setKind] = useState(column.due?.kind ?? "");
+  const save = (d: FormData) => void run(async () => {
+    const k = String(d.get("kind") ?? ""), days = String(d.get("alertDays") ?? "").trim();
+    const due = k ? { kind: k, amountColumnId: String(d.get("amount") ?? "") || null, repeat: String(d.get("repeat") ?? "") || null, alertDays: days ? Number(days) : null } : null;
+    await api.put(`/sheets/accounts/columns/${column.id}/due`, { due });
+    await onSaved();
+  }, t("saved"));
+  const k = kind ? (kind as (typeof SEAT_DUE_KINDS)[number]) : null;
+  return (
+    <form className="grid" onSubmit={onFormSubmit(save)}>
+      <p className="hint wide">{t("hint")}</p>
+      <Field label={t("kind")}>
+        <select name="kind" value={kind} onChange={(e) => setKind(e.currentTarget.value)}>
+          <option value="">{t("unset")}</option>
+          {SEAT_DUE_KINDS.map((x) => <option key={x} value={x}>{t(`kinds.${x}`)}</option>)}
+        </select>
+      </Field>
+      {k && <>
+        <Field label={t("amount")}>
+          <select name="amount" defaultValue={column.due?.amountColumnId ?? ""}>
+            <option value="">{t("noAmount")}</option>
+            {numbers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </Field>
+        <Field label={t("repeat")}>
+          <select name="repeat" defaultValue={column.due?.repeat ?? ""}>
+            <option value="">{t("byDefault", { v: t(`repeats.${defaultRepeat(k)}`) })}</option>
+            {SEAT_REPEATS.map((x) => <option key={x} value={x}>{t(`repeats.${x}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={t("alertDays")}>
+          <input name="alertDays" type="number" min={0} max={365} inputMode="numeric" defaultValue={column.due?.alertDays ?? ""} placeholder={String(defaultAlertDays(k))} />
+        </Field>
+      </>}
+      <div className="row end wide"><button className="btn">{t("save")}</button></div>
+    </form>
   );
 }
 
