@@ -1,5 +1,5 @@
-import { Controller, Get, Param, Query } from "@nestjs/common";
-import { AhmedQuery } from "@places/contracts";
+import { Body, Controller, Get, Param, Put, Query } from "@nestjs/common";
+import { AhmedQuery, MyDashLayout } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
@@ -17,6 +17,19 @@ export class DashboardController {
   @SignedIn()
   layout(@Me() me: CurrentUser) {
     return this.dashboard.layout(me);
+  }
+
+  /** client 2/12 «رتّب الداشبورد»: his own cards' order, size and hidden ones on the owners' page. */
+  @Get("my-layout")
+  @SignedIn()
+  myLayout(@Me() me: CurrentUser) {
+    return this.dashboard.myCards(me);
+  }
+
+  @Put("my-layout")
+  @SignedIn()
+  setMyLayout(@Me() me: CurrentUser, @Body(new ZodPipe(MyDashLayout)) b: MyDashLayout) {
+    return this.dashboard.setMyCards(me, b);
   }
 
   /** The owners' one page (Ahmed Islam's and Safwat's): `?period=today|week|month|quarter|year|range` (+ `month=`, `year=&quarter=`, `year=`, `from=&to=`). */

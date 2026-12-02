@@ -6,8 +6,9 @@
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "@places/db";
-import type { AdCountRow, AhmedDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
+import { Prisma, prisma } from "@places/db";
+import type { AdCountRow, AhmedDashboard, DashboardLayoutView, MyDashboard, MyDashLayout, PersonPerformance } from "@places/contracts";
+import { DASH_CARDS } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 
 const T = `DSH${Date.now().toString(36)}`;
@@ -173,7 +174,7 @@ test("client 2/12 · the strip: «Rent X · Sale Y» under Done Deals and New un
   assert.ok(same, "the company's totals change with the period");
   assert.ok(s.company.deals.rent >= 1 && s.company.deals.total === s.company.deals.rent + s.company.deals.sale && s.company.deals.total >= s.doneDeals.now);
   assert.ok(s.company.leads.rent >= 1 && s.company.leads.total >= s.company.leads.rent + s.company.leads.sale);
-  assert.equal(s.company.activeClients, await prisma.client.count({ where: { status: "active", archivedAt: null } }));
+  assert.equal("activeClients" in s.company, false); // client 2/12: «عملاء Active» is off the strip
   // the Inventory card: this test's Rent unit in «التجمع الخامس» is New Cairo's; each table adds up to its side of «وحدات جديدة»
   const inv = d.inventory!.byArea;
   assert.deepEqual(inv.rent.rows.slice(0, 5).map((r) => r.group), ["newCairo", "maadi", "heliopolis", "nasrCity", "zayed"]);
@@ -307,5 +308,93 @@ test("client 2/12 · «المشتريات» and «الجزاءات»: what was b
   } finally {
     await prisma.purchase.deleteMany({ where: { id: { in: purchases.map((p) => p.id) } } });
     await prisma.penalty.deleteMany({ where: { id: { in: penalties.map((p) => p.id) } } });
+  }
+});
+
+test("client 2/12 · «رتّب الداشبورد»: each person's own layout; an unknown card 400; not signed in 401", async () => {
+  // the two used here get theirs back after (the DB is shared)
+  const users = await prisma.user.findMany({ where: { email: { in: [SALES, MARKETING] } }, select: { id: true, dashboardCards: true } });
+  try {
+    await prisma.user.updateMany({ where: { email: MARKETING }, data: { dashboardCards: Prisma.DbNull } });
+    const cards = [{ id: "teams", size: "full", hidden: false }, { id: "strip", size: null, hidden: true }];
+    assert.equal((await call("/dashboard/my-layout", { method: "PUT", cookie: sales, body: { cards } })).status, 200);
+    const mine = await get<MyDashLayout>("/dashboard/my-layout", sales);
+    assert.deepEqual(mine.cards.slice(0, 2), cards);
+    assert.equal(mine.cards.length, DASH_CARDS.length); // the cards he didn't send come after, at their own size
+    assert.deepEqual(mine.cards[2], { id: "targets", size: null, hidden: false });
+    // someone else's page is untouched: today's order
+    assert.deepEqual((await get<MyDashLayout>("/dashboard/my-layout", marketing)).cards.map((c) => c.id), [...DASH_CARDS]);
+    for (const bad of [[{ id: "nope", size: "s", hidden: false }], [{ id: "teams", size: "huge", hidden: false }], [cards[0], cards[0]]])
+      assert.equal((await call("/dashboard/my-layout", { method: "PUT", cookie: sales, body: { cards: bad } })).status, 400);
+    assert.deepEqual((await get<MyDashLayout>("/dashboard/my-layout", sales)).cards.slice(0, 2), cards); // a refused one changed nothing
+    assert.equal((await call("/dashboard/my-layout")).status, 401);
+    assert.equal((await call("/dashboard/my-layout", { method: "PUT", body: { cards } })).status, 401);
+  } finally {
+    for (const u of users) await prisma.user.update({ where: { id: u.id }, data: { dashboardCards: u.dashboardCards ?? Prisma.DbNull } });
+  }
+});
+
+test("client 2/12 · «دخل السيلز»: a commission paid in the period shows, one outside doesn't; «هولد» shows a commission not paid yet", async () => {
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const [parent, expense] = await Promise.all(["21103", "5302"].map((code) => prisma.account.findUniqueOrThrow({ where: { code }, select: { id: true } })));
+  const cents = (x: string) => Math.round(Number(x) * 100);
+  const mine = (d: AhmedDashboard) => d.income!.rows.find((r) => r.employeeId === salesEmployeeId)!;
+  // his own 21103 account (one is opened at his first commission; this one goes away after when it's ours)
+  const own = await prisma.account.findFirst({ where: { partyType: "sales", partyId: salesEmployeeId }, select: { id: true } });
+  const acc = own ?? await prisma.account.create({ data: { code: `21103${T}`, name: `${T} عمولة`, parentId: parent!.id, nature: "cr", partyType: "sales", partyId: salesEmployeeId } });
+  const base = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  const baseOld = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.ok(base.income && mine(base), "he is on the ranking, so on «دخل السيلز»");
+  assert.deepEqual(base.income.rows.map((r) => r.employeeId), base.ranking.rows.map((r) => r.employeeId)); // the same people, the same order
+  const move = (date: string, amount: string) => prisma.treasuryMove.create({ data: {
+    kind: "commission", date: new Date(`${date}T00:00:00Z`), amount, party: T, memo: `${T} عمولة`, entryId: `${T}-${date}`, createdById: admin.id,
+  } });
+  const moves = [await move(cairoDay(), "1234.50"), await move("2020-01-15", "777.00")];
+  const payouts = await Promise.all(moves.map((m) => prisma.commissionPayout.create({ data: { employeeId: salesEmployeeId, amount: m.amount, moveId: m.id, createdById: admin.id } })));
+  // 2,500 commission booked to him (Dr 5302 / Cr his 21103), not paid yet
+  const entry = await prisma.journalEntry.create({ data: { date: new Date(), nature: "قيد يدوي", source: "manual", memo: `${T} عمولة مستحقة`, createdById: admin.id,
+    lines: { create: [{ accountId: expense!.id, debit: "2500" }, { accountId: acc.id, credit: "2500" }] } } });
+  try {
+    const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed), r = mine(d), b = mine(base);
+    assert.equal(cents(r.commissions), cents(b.commissions) + 123450); // today's, not 2020's
+    assert.equal(cents(r.total), cents(b.total) + 123450);
+    assert.equal(cents(r.hold), cents(b.hold) + 250000);
+    assert.equal(cents(r.total), cents(r.commissions) + cents(r.salaries) + cents(r.rewards));
+    for (const k of ["hold", "total", "commissions", "salaries", "rewards"] as const)
+      assert.equal(cents(d.income!.total[k]), d.income!.rows.reduce((s, x) => s + cents(x[k]), 0), k);
+    // the old one shows in its own period
+    assert.equal(cents(mine(await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed)).commissions), cents(mine(baseOld).commissions) + 77700);
+    // a salesperson gets neither the page nor the card
+    assert.equal((await call("/dashboard/ahmed", { cookie: sales })).status, 403);
+  } finally {
+    await prisma.journalEntry.delete({ where: { id: entry.id } });
+    await prisma.commissionPayout.deleteMany({ where: { id: { in: payouts.map((p) => p.id) } } });
+    await prisma.treasuryMove.deleteMany({ where: { id: { in: moves.map((m) => m.id) } } });
+    if (!own) await prisma.account.delete({ where: { id: acc.id } });
+  }
+});
+
+test("client 2/12 · «إجمالي الليدز في الشركة»: a lead waiting in the Draft Admin isn't counted, nor in «Rent X · Sale Y»", async () => {
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const lead = (n: string, draft: string | null) => prisma.lead.create({ data: {
+    code: `L-${T}${n}`, name: `${T} ${n}`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "FRESH", draft, assignedToId: draft ? null : salesEmployeeId, assignedAt: new Date(), createdById: admin.id,
+  } });
+  const leads = [await lead("DA", "admin"), await lead("OK", null)];
+  try {
+    // other test files add and remove leads meanwhile, so measure one lead's own effect: with its salesperson vs moved to
+    // the Draft Admin, back to back; retried until no other write fell between the two reads
+    const company = async () => (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
+    let diff: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const counted = await company();
+      await prisma.lead.update({ where: { id: leads[1]!.id }, data: { draft: "admin", assignedToId: null } });
+      const drafted = await company();
+      await prisma.lead.update({ where: { id: leads[1]!.id }, data: { draft: null, assignedToId: salesEmployeeId } });
+      diff = [counted.total - drafted.total, counted.rent - drafted.rent, counted.sale - drafted.sale];
+      if (diff[0] === 1 && diff[1] === 1 && diff[2] === 0) break;
+    }
+    assert.deepEqual(diff, [1, 1, 0]); // counted with its salesperson, not while waiting in the Draft Admin
+  } finally {
+    await prisma.lead.deleteMany({ where: { id: { in: leads.map((l) => l.id) } } });
   }
 });

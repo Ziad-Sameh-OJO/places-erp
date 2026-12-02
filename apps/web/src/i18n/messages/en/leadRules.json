@@ -96,12 +96,12 @@
     "notifyTo": "When it goes to Telesales the notification goes to"
   },
   "draft": {
-    "title": "Pulling to the Draft",
-    "says": "A lead with <b>{days} days</b> of no action or comment (or <b>{holdDays} days</b> on Hold) → is pulled from the salesperson into the Draft, and the notification goes to <b>{to}</b>. The Draft is visible to <b>{see}</b> only. It isn't pulled if it's Done Deal, Cancellation, Not Interested or No Answer (which has its own rotation).",
+    "title": "Pulling to the Taken back",
+    "says": "A lead with <b>{days} days</b> of no action or comment (or <b>{holdDays} days</b> on Hold) → is pulled from the salesperson into the Taken back, and the notification goes to <b>{to}</b>. The Taken back is visible to <b>{see}</b> only. It isn't pulled if it's Done Deal, Cancellation, Not Interested or No Answer (which has its own rotation).",
     "pullAfter": "Pulled after",
     "pullUnit": "days with no action",
     "holdAfter": "Hold pulled after",
-    "see": "Who sees the Draft and assigns from it",
+    "see": "Who sees the Taken back and assigns from it",
     "notifyTo": "When a lead is pulled the notification goes to",
     "adminSays": "Any lead marked <b>Not Interested</b> or <b>Cancellation</b> (by a salesperson or Telesales) is taken from them automatically and goes to the Draft Admin. Visible to <b>{see}</b> only, and every day they get an Alarm on the home page with what came in so they can decide.",
     "adminSee": "Who sees the Draft Admin and decides",

@@ -70,7 +70,6 @@
       "split": "Rent {rent} · Sale {sale}",
       "allLeads": "All leads in the company",
       "allDeals": "All deals in the company",
-      "activeClients": "Active clients",
       "tillToday": "Up to today",
       "company": "Company totals up to today",
       "period": "This period's numbers"
@@ -127,6 +126,21 @@
       "title": "Sales ranking",
       "sub": "By the money brought in · always {quarter} (not the filter)",
       "of": "of {goal}",
+      "none": "No salespeople"
+    },
+    "income": {
+      "title": "Sales income",
+      "sub": "«Hold» now · the rest paid in the period",
+      "name": "Name",
+      "hold": "Hold",
+      "holdHint": "Commission due, not paid yet",
+      "total": "Got in total",
+      "totalHint": "Commissions + salaries + rewards paid in the period",
+      "commissions": "Commissions",
+      "salaries": "Salaries",
+      "rewards": "Rewards",
+      "rewardsHint": "The KPI reward paid with the salary",
+      "sum": "Total",
       "none": "No salespeople"
     },
     "collections": {
@@ -216,6 +230,49 @@
       "pending": "Waiting for HR",
       "days": "{n} days",
       "none": "No penalties in this period"
+    },
+    "edit": {
+      "start": "Arrange the dashboard",
+      "save": "Done",
+      "reset": "Back to the original layout",
+      "cancel": "Cancel",
+      "saved": "Dashboard layout saved",
+      "hidden": "Hidden",
+      "show": "Bring it back",
+      "hide": "Hide it",
+      "before": "Before",
+      "after": "After",
+      "drag": "Drag it onto another card",
+      "size": "Size",
+      "sizes": {
+        "s": "S",
+        "m": "M",
+        "l": "L",
+        "full": "Full"
+      },
+      "sizeNames": {
+        "s": "Small",
+        "m": "Medium",
+        "l": "Large",
+        "full": "Full width"
+      },
+      "cards": {
+        "strip": "The numbers",
+        "targets": "Target",
+        "rentFunnel": "Rent leads",
+        "saleFunnel": "Sale leads",
+        "collections": "Collections",
+        "inventory": "Inventory",
+        "attention": "Needs your attention",
+        "teams": "Teams",
+        "ranking": "Sales ranking",
+        "income": "Sales income",
+        "money": "Money",
+        "marketing": "Marketing",
+        "advances": "Advances",
+        "purchases": "Purchases",
+        "penalties": "Penalties"
+      }
     }
   }
 }

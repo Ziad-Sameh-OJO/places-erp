@@ -708,10 +708,10 @@ export class LeadsService {
     if (!stay?.fromId) return null;
     const now = new Date();
     const moved = await tx.lead.updateMany({ where: { id: lead.id, draft: "draft" }, data: { draft: null, assignedToId: stay.fromId, assignedAt: now, slaWarnedAt: null } });
-    if (!moved.count) throw new ConflictException("الليد ده اتحرّك من الـ Draft دلوقتي · جرّب تاني");
+    if (!moved.count) throw new ConflictException("الليد ده اتحرّك من الـ Taken back دلوقتي · جرّب تاني");
     await tx.leadDraft.update({ where: { id: stay.id }, data: { decidedAt: now, decidedById: me.id, decision: "deal", toId: stay.fromId } });
     const [from] = await this.repo.employeeNames([stay.fromId], tx);
-    await this.repo.addActivity(tx, lead.id, "assign", `رجع من الـ Draft لـ ${from?.name ?? "—"} بصفقة ${dealCode}`, me.id);
+    await this.repo.addActivity(tx, lead.id, "assign", `رجع من الـ Taken back لـ ${from?.name ?? "—"} بصفقة ${dealCode}`, me.id);
     await this.audit.record({ module: "leads", entity: "Lead", entityId: lead.id, action: "draft-route", userId: me.id,
       before: { draft: "draft", assignedToId: null, from: stay.fromId }, after: { draft: null, assignedToId: stay.fromId, decision: "deal", deal: dealCode } }, tx);
     return { fromId: stay.fromId, fromName: from?.name ?? "—" };
@@ -722,7 +722,7 @@ export class LeadsService {
     const rules = await this.rules.get();
     const owner = await this.repo.ownerAccounts(back.fromId);
     const to = ruleRecipients(rules.draft.notify, { ownerUserId: owner?.userId ?? null, ownerTlUserId: owner?.teamLeader?.userId ?? null });
-    await this.notifications.notify({ event: "lead.assigned", text: `${back.fromName} فتح صفقة ${dealCode} على ${lead.name} من الـ Draft · الليد رجعله`,
+    await this.notifications.notify({ event: "lead.assigned", text: `${back.fromName} فتح صفقة ${dealCode} على ${lead.name} من الـ Taken back · الليد رجعله`,
       link: `/leads?open=${lead.id}`, to, channels: [...rules.draft.notify.ch] });
   }
 

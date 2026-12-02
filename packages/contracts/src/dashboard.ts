@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DASHBOARD_LAYOUTS, DASH_PERIODS, type AreaGroup } from "@places/domain";
+import { DASHBOARD_LAYOUTS, DASH_CARDS, DASH_PERIODS, DASH_SIZES, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 import type { PenaltyView } from "./hr.ts";
@@ -50,6 +50,13 @@ export const AhmedQuery = PeriodQuery.extend({
   .refine((q) => q.period !== "range" || (!!q.from && !!q.to && q.from <= q.to), { message: "اختار «من» و«إلى»، و«إلى» مش قبل «من»", path: ["to"] });
 export type AhmedQuery = z.infer<typeof AhmedQuery>;
 
+/** client 2/12 «رتّب الداشبورد»: PUT /dashboard/my-layout, every card once, in the order shown (GET returns the same, merged). */
+export const MyDashLayout = z.object({
+  cards: z.array(z.object({ id: z.enum(DASH_CARDS), size: z.enum(DASH_SIZES).nullable(), hidden: z.boolean() })).max(DASH_CARDS.length)
+    .refine((cs) => new Set(cs.map((c) => c.id)).size === cs.length, "كل كارت مرة واحدة"),
+});
+export type MyDashLayout = z.infer<typeof MyDashLayout>;
+
 /** A number of the period and the same number for the previous comparable one (the arrow). Money as a decimal string. */
 export interface Compared<T = number> { now: T; before: T }
 export interface RentSale { rent: number; sale: number }
@@ -88,6 +95,9 @@ export interface AttentionLine { key: (typeof ATTENTION_KEYS)[number]; count: nu
 export interface ExpectedInstallment { contractId: string; code: string; client: string; amount: string; currency: "EGP" | "USD"; dueOn: string; state: "due" | "partial" | "late" }
 export interface RankedSales { employeeId: string; userId: string; name: string; achieved: string; goal: string; percent: number | null }
 
+export interface SalesIncomeMoney { hold: string; total: string; commissions: string; salaries: string; rewards: string }
+export interface SalesIncomeRow extends SalesIncomeMoney { employeeId: string; name: string }
+
 export interface AhmedDashboard {
   period: (typeof DASH_PERIODS)[number];
   /** Cairo days of the period so far (both included), the teams' quarter, the target card's quarter and its year */
@@ -102,9 +112,9 @@ export interface AhmedDashboard {
     expenses: Compared<string> | null;
     /**
      * client 2/12: the company's totals now, whatever the period: every lead on the list (one with no type yet is in
-     * the total only), every Done Deal ever (not rejected or cancelled), the client files Active now (null = may not see clients).
+     * the total only; none waiting in the Draft Admin or the Taken back), every Done Deal ever (not rejected or cancelled).
      */
-    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number }; activeClients: number | null };
+    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number } };
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */
@@ -116,6 +126,12 @@ export interface AhmedDashboard {
   teams: AhmedTeam[];
   /** client 29/11: every salesperson by the money he brought in, always the current quarter (not the period) */
   ranking: { quarter: string; rows: RankedSales[] };
+  /**
+   * client 2/12 «دخل السيلز»: the ranking's people in its order, money as decimal strings: `hold` = commission owed to
+   * him now (his 21103 balance), the rest paid in the period (by the voucher's day): `total` = commissions + salaries +
+   * rewards. null = may not see finance's amounts.
+   */
+  income: { rows: SalesIncomeRow[]; total: SalesIncomeMoney } | null;
   /** client 29/11 «التحصيل»: the installments expected in the period, overdue first; null = may not see the installments */
   collections: ExpectedInstallment[] | null;
   attention: AttentionLine[];

@@ -16,7 +16,7 @@ export function LeadRulesPage() {
   const edit = can("settings", "edit");
   return (
     <>
-      <Tabs value={tab} onChange={setTab} items={[["routing", t("routing")], ["sla", t("sla")], ["na", "No Answer"], ["draft", "Draft"], ["visit", t("visit")], ["close", t("close")]]} />
+      <Tabs value={tab} onChange={setTab} items={[["routing", t("routing")], ["sla", t("sla")], ["na", "No Answer"], ["draft", "Taken back"], ["visit", t("visit")], ["close", t("close")]]} />
       {tab === "routing" ? <RoutingTab editable={edit} /> : <>{!edit && <Note>{t("viewOnly")}</Note>}<RulesTabs tab={tab} editable={edit} /></>}
     </>
   );
