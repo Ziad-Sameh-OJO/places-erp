@@ -17,7 +17,7 @@ const UNIT_COLUMNS = {
   maintenance: "الصيانة", commission: "الـ Commission", paymentMethod: "طريقة الدفع", lastOwnerUpdateAt: "Last update",
 };
 const LEAD_COLUMNS = {
-  name: "الاسم", phones: "الموبايل", company: "الشركة", area: "Area", type: "Type", space: "المساحة", budget: "البادجت", channel: "Channel",
+  name: "الاسم", phones: "الموبايل", email: "الإيميل", company: "الشركة", area: "Area", type: "Type", space: "المساحة", budget: "البادجت", channel: "Channel",
   arrivedAt: "التاريخ", note: "ملاحظة",
 };
 const COMPANY_COLUMNS = {
@@ -65,13 +65,13 @@ export class ImportsController {
 
   @Post("leads/preview") @Requires("leads", "import") @UseInterceptors(sheet) @HttpCode(200)
   async previewLeads(@Me() me: CurrentUser, @UploadedFile() file?: UploadedSheet) {
-    const p = await parseSheet(file, LEAD_COLUMNS, LeadImportRow);
+    const p = await parseSheet(file, LEAD_COLUMNS, LeadImportRow, undefined, ["email"]);
     return previewOf(p, await this.leads.leads(me, p, false));
   }
 
   @Post("leads") @Requires("leads", "import") @UseInterceptors(sheet) @HttpCode(200)
   async importLeads(@Me() me: CurrentUser, @UploadedFile() file?: UploadedSheet) {
-    return doneOf(await this.leads.leads(me, await parseSheet(file, LEAD_COLUMNS, LeadImportRow), true));
+    return doneOf(await this.leads.leads(me, await parseSheet(file, LEAD_COLUMNS, LeadImportRow, undefined, ["email"]), true));
   }
 
   @Get("companies/template") @Requires("leads", "import")

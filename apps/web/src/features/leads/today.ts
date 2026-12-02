@@ -2,6 +2,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadTodayItem } from "@places/contracts";
+import { stageLabel } from "@places/domain";
 import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { InboxLine } from "@/components/inbox";
@@ -23,7 +24,7 @@ function toLine(x: LeadTodayItem, t: LeadsT): InboxLine {
   if (x.kind === "draftAdmin" && x.drafts) { // 1.34: the Draft Admin's daily Alarm, not one lead
     const d = x.drafts;
     return { key: "draft-admin", tone: x.tone, icon: "alert", title: t("drafts.alarm", { count: d.waiting }) + (d.today ? t("drafts.alarmToday", { count: d.today }) : ""),
-      sub: d.leads.map((l) => t("today.draftItem", { name: l.name, stage: l.stage, from: l.from ?? "—" })).join(t("today.sep")) + (d.waiting > d.leads.length ? "…" : ""),
+      sub: d.leads.map((l) => t("today.draftItem", { name: l.name, stage: stageLabel(l.stage), from: l.from ?? "—" })).join(t("today.sep")) + (d.waiting > d.leads.length ? "…" : ""),
       href: "/leads?draft=admin", button: t("drafts.review") };
   }
   const lead = x.lead ?? { id: "", name: "" };
@@ -39,12 +40,12 @@ function toLine(x: LeadTodayItem, t: LeadsT): InboxLine {
     case "telesales":
       return { key: `ts-${lead.id}`, tone: x.tone, icon: "phone", title: t("today.backTitle", { name }), sub: t("today.backSub"), href, button: t("today.open") };
     case "postpone":
-      return { key: `pp-${x.visit?.id ?? lead.id}`, tone: x.tone, icon: "pin", title: t("today.postponeTitle", { kind: x.visit?.kind ?? "Visit", name }),
+      return { key: `pp-${x.visit?.id ?? lead.id}`, tone: x.tone, icon: "pin", title: t("today.postponeTitle", { kind: stageLabel(x.visit?.kind ?? "Visit"), name }),
         sub: t("today.postponeSub", { sales: x.salesperson ?? "—", at: x.visit ? dayTime(x.visit.at) : "—", reason: x.reason || "—" }), href, button: t("today.decide") };
     case "noAnswer":
       return { key: `na-${lead.id}`, tone: x.tone, icon: "phone", title: t("today.noAnswerTitle", { name }), sub: t("today.noAnswerSub", { h: x.remindH ?? 4 }), href, button: t("today.open") };
     case "visit":
-      if (x.visit) return { key: `visit-${x.visit.id}`, tone: x.tone, icon: "pin", title: `${x.visit.kind}: ${name}`, sub: t("today.visitSub", { at: dayTime(x.visit.at) }), href, button: t("today.open") };
+      if (x.visit) return { key: `visit-${x.visit.id}`, tone: x.tone, icon: "pin", title: `${stageLabel(x.visit.kind)}: ${name}`, sub: t("today.visitSub", { at: dayTime(x.visit.at) }), href, button: t("today.open") };
   }
   return { key: `sla-${lead.id}`, tone: x.tone, icon: "clock", title: t("today.noAction", { name }),
     sub: `${x.sla ? slaText(x.sla, t) : ""} · ${x.salesperson ?? "—"}`, href, button: t("today.openLead") };

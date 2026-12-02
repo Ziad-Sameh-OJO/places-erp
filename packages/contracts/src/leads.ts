@@ -15,6 +15,7 @@ export const LeadFields = z.object({
   companyCategory: z.string().trim().max(80).optional(), // Telesales: «أضيفها لشيت الشركات» under this category (1.20)
   // the same mobile written twice is kept once; none only on a «Safwat Deals» lead (client 2/12, phoneRequired)
   phones: z.array(EgyptianMobile).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
+  email: z.string().trim().toLowerCase().email("الإيميل مش صحيح").max(160, "الإيميل طويل").optional(), // client 2/12: the drawer's «إيميل»
   area: z.string().min(1, "اختار الـ Area"),
   type: z.enum(["Rent", "Resale", "Primary", "Income"]),
   propertyType: z.enum(PROPERTY_TYPES).optional(), // 14.6: Commercial · Residential · Admin office
@@ -40,7 +41,7 @@ export type CreateLead = z.infer<typeof CreateLead>;
  * «تعديل البيانات» (demo leads.js leadEdit): the whole form again; a field left empty is cleared. The mobiles go
  * through the same duplicate check as a new lead (M-01 Q7).
  */
-export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
+export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
   // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value.
   // No mobile is checked against the lead's channel in the service (client 2/12)
   .partial({ phones: true, area: true, type: true });
@@ -140,6 +141,7 @@ export interface LeadActivityRow {
 /** The lead drawer (M-01): the list row plus the details and the Activity, newest first. */
 export interface LeadDetail extends LeadRow {
   condition: string | null; note: string | null;
+  email: string | null; // client 2/12: optional; blank when the mobiles are hidden from the person (M-09)
   /** a deal is registered on it already: the drawer's «سجّل الصفقة» hides (demo) */
   hasDeal: boolean;
   post: string | null; // the campaign post it came from (demo «البوست اللي جابه»)
@@ -443,6 +445,9 @@ export const ROTATION = "rotation";
 export const DraftKind = z.enum(["draft", "admin"]);
 export type DraftKind = z.infer<typeof DraftKind>;
 export const DraftQuery = z.object({ kind: DraftKind.default("draft") });
+/** The drawer's «أرشفة» (client 2/12): which tab the lead goes to — there's no default, the person picks. */
+export const ArchiveLead = z.object({ to: DraftKind });
+export type ArchiveLead = z.infer<typeof ArchiveLead>;
 export type DraftQuery = z.infer<typeof DraftQuery>;
 
 /** One lead waiting in a Draft tab (demo: الليد · المرحلة · كان عند · اتسحب · آخر أكشن · وزّعه على). */

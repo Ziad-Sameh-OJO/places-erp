@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow } from "@places/contracts";
-import { LEAD_STAGES, LeadRouter, draftMinutesLeft, isNamedIn } from "@places/domain";
+import { LEAD_STAGES, LeadRouter, draftMinutesLeft, isNamedIn, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -85,7 +85,7 @@ export class DraftsService {
       await tx.leadDraft.update({ where: { id }, data: { decidedAt: now, decidedById: me.id, decision, toId: to } });
       const [person, from] = await this.repo.employeeNames([to, ...(d.fromId ? [d.fromId] : [])], tx).then((rows) => [to, d.fromId].map((x) => rows.find((r) => r.id === x)));
       await this.repo.addActivity(tx, d.lead.id, "assign", kind === "admin"
-        ? `اتبعت من الـ Draft Admin لـ ${person?.name ?? "—"} (كان ${STAGE.get(d.stage) ?? d.stage} عند ${from?.name ?? "—"}) · رجع Fresh`
+        ? `اتبعت من الـ Draft Admin لـ ${person?.name ?? "—"} (كان ${stageLabel(STAGE.get(d.stage) ?? d.stage)} عند ${from?.name ?? "—"}) · رجع Fresh`
         : `اتوزع من ${TAB[kind]} لـ ${person?.name ?? "—"}${decision === "rotation" ? " (بالروتيشن)" : ""}`, me.id);
       await this.audit.record({ module: "leads", entity: "Lead", entityId: d.lead.id, action: "draft-route", userId: me.id,
         before: { draft: kind, assignedToId: null, from: d.fromId }, after: { draft: null, assignedToId: to, decision } }, tx);

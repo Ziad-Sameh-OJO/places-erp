@@ -142,7 +142,54 @@
       }
     },
     "lateOnlySub": "المتأخر بس",
-    "showAll": "اعرض الكل"
+    "showAll": "اعرض الكل",
+    "checklist": {
+      "title": "Checklist",
+      "sub": "ليستاتك انت بس · محدش غيرك بيشوفها",
+      "newList": "ليستة",
+      "empty": "اعمل ليستة لحاجات بتعملها كل يوم أو كل أسبوع",
+      "name": "اسم الليستة",
+      "namePlaceholder": "الصبح · الأسبوع · متابعة السيلز",
+      "repeat": "بتتكرر",
+      "repeats": {
+        "once": "مرة واحدة",
+        "day": "كل يوم",
+        "week": "كل أسبوع",
+        "month": "كل شهر",
+        "quarter": "كل ربع"
+      },
+      "editList": "تعديل الليستة",
+      "deleteList": "امسح الليستة",
+      "deleteListConfirm": "تمسح ليستة «{name}»؟",
+      "addItem": "بند",
+      "newItem": "بند جديد",
+      "editItem": "تعديل البند",
+      "text": "البند",
+      "textPlaceholder": "مكالمات · Farming · Broadcast",
+      "kind": "النوع",
+      "kinds": {
+        "tick": "صح (✓)",
+        "count": "عدد بهدف"
+      },
+      "target": "الهدف",
+      "time": "الساعة (اختياري)",
+      "up": "لفوق",
+      "down": "لتحت",
+      "edit": "تعديل",
+      "delete": "امسح",
+      "deleteItemConfirm": "تمسح «{text}»؟",
+      "save": "حفظ",
+      "less": "أقل",
+      "more": "أكتر",
+      "count": "وصلت لكام",
+      "noItems": "لسه مفيش بنود · دوس «+ بند»",
+      "progress": "{done}/{total} · {percent}%",
+      "past": "اللي فات",
+      "pastLine": "{done}/{total} خلصت",
+      "week": "أسبوع {date}",
+      "saved": "اتحفظ",
+      "deleted": "اتمسح"
+    }
   },
   "profile": {
     "mobile": "الموبايل",

@@ -61,13 +61,20 @@ test("Interested + Visit → Visit (14.5: no «Follow up to Visit») → Alarm a
   assert.equal(v.due, true); // its time came, nobody marked it
   assert.deepEqual(v.units.map((u: { id: string }) => u.id), [open]);
   assert.equal(v.extra, "دور 4 في مبنى B6");
+  // client 2/12: the stage Visit reads «Showing» in the texts; the data and the filter stay «Visit»
+  const texts = r.body.activities.map((a: { text: string }) => a.text);
+  assert.ok(texts.includes("المرحلة اتنقلت لوحدها لـ Showing"), JSON.stringify(texts));
+  assert.ok(texts.some((x: string) => x.startsWith("Showing ")), JSON.stringify(texts));
+  const listed = await call(`/leads?pageSize=100&stage=Visit&q=${encodeURIComponent(`E2E ${stamp}`)}`, { cookie: mohsen });
+  assert.equal(listed.status, 200, JSON.stringify(listed.body));
+  assert.deepEqual(listed.body.items.map((x: { id: string; stage: string }) => [x.id, x.stage]), [[ids.interested, "Visit"]]);
 
   // the worker's Alarm: once, to the salesperson, even when the job runs twice
   await visitAlarmTick();
   await visitAlarmTick();
   const alarms = await prisma.notification.findMany({ where: { userId: mohsenUser, text: { contains: `E2E ${stamp} زيارة 0` } } });
   assert.equal(alarms.length, 1);
-  assert.match(alarms[0]!.text, /Alarm: ميعاد الـ Visit/);
+  assert.match(alarms[0]!.text, /Alarm: ميعاد الـ Showing/);
   assert.equal(alarms[0]!.important, true);
 
   const done = await call(`/leads/${ids.interested}/visits/${v.id}/outcome`, { method: "POST", cookie: mohsen, body: { outcome: "done" } });

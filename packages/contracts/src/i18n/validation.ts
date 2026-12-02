@@ -285,6 +285,7 @@ export default [
   // leads.ts
   ["الاسم قصير", "The name is too short"],
   ["اكتب رقم موبايل", "Enter a mobile number"],
+  ["الإيميل طويل", "The email is too long"],
   ["5 أرقام بالكتير", "5 numbers at most"],
   ["اختار الـ Area", "Choose the Area"],
   ["الملاحظة طويلة · 2000 حرف بالكتير", "The note is too long · 2000 characters at most"],

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts, TlDashboard } from "@places/contracts";
-import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, isOpenLead, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
+import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, isOpenLead, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod, stageLabel } from "@places/domain";
 import { Card, Chip, DateInput, Empty, Icon, Modal, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
@@ -263,7 +263,7 @@ function FunnelCard({ d, side }: { d: AhmedDashboard; side: "rent" | "sale" }) {
       <div className="hbars">
         {f.steps.map((s) => (
           <Link key={s.stage} href={isOpenLead(s.stage) ? leads(`&stage=${encodeURIComponent(s.stage)}`) : `/deals?from=${d.from}&to=${d.to}`} className="hb">
-            <span className="hb-l">{s.stage}</span><div className="bar"><i style={{ width: `${(s.count / max) * 100}%` }} /></div>
+            <span className="hb-l">{stageLabel(s.stage)}</span><div className="bar"><i style={{ width: `${(s.count / max) * 100}%` }} /></div>
             <span className="hb-v">{num(s.count)}</span>
             <small className="hint conv">{s.next == null ? "" : t("next", { pct: s.next })}</small>
           </Link>

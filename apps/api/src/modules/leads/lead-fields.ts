@@ -23,7 +23,7 @@ export function hideLeadDetail<T extends Omit<LeadDetail, "canSeeLogs" | "logCou
   const h = (k: string) => hidden.has(k);
   // the duplicate-attempt line repeats the typed mobiles: gone with the phones
   const activities = h("phones") ? d.activities.filter((a) => a.kind !== "duplicate") : d.activities;
-  return { ...hideLeadRow(d, hidden), activities, condition: h("condition") ? null : d.condition, note: h("note") ? null : d.note, post: h("post") ? null : d.post,
+  return { ...hideLeadRow(d, hidden), activities, email: h("email") ? null : d.email, condition: h("condition") ? null : d.condition, note: h("note") ? null : d.note, post: h("post") ? null : d.post,
     channelType: h("channelType") ? null : d.channelType };
 }
 
@@ -79,11 +79,11 @@ export function keepFixedUpdate(input: UpdateLead, before: StoredLead, fixed: Hi
     type: keep("type") || !input.type ? (before.type as UpdateLead["type"] & string) : input.type,
     ...(keep("company") ? { company: before.company ?? undefined } : {}), ...(keep("space") ? { space: before.space ?? undefined } : {}),
     ...(keep("condition") ? { condition: before.condition ?? undefined } : {}), ...(keep("budget") ? { budget: before.budget ?? undefined } : {}),
-    ...(keep("note") ? { note: before.note ?? undefined } : {}),
+    ...(keep("note") ? { note: before.note ?? undefined } : {}), ...(keep("email") ? { email: before.email ?? undefined } : {}),
     ...(keep("propertyType") ? { propertyType: (before.propertyType ?? undefined) as UpdateLead["propertyType"] } : {}),
   } as Required<Pick<UpdateLead, "phones" | "area" | "type">> & UpdateLead;
 }
-export interface StoredLead { phones: string[]; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; note: string | null }
+export interface StoredLead { phones: string[]; email: string | null; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; note: string | null }
 
 // ───────── the units shown from a lead: the inventory's rules ─────────
 

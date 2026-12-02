@@ -403,6 +403,7 @@ model Lead {
   companyId      String?
   company        Company?      @relation(fields: [companyId], references: [id])
   phones         String[]
+  email          String?       // optional (client 2/12): the drawer's «إيميل» button; hidden with the phones (M-09)
   area           String
   type           String        // Rent · Resale · Primary · Income
   propertyType   String?       // 14.6: Commercial · Residential · Admin office (PROPERTY_TYPES); older leads have none
@@ -2507,4 +2508,54 @@ model CareerMove {
 
   @@index([employeeId, day])
   @@schema("hr")
+}
+
+// ───────────────────────────── client 2/12 · «Checklist» on «مهامي النهارده» ─────────────────────────────
+
+/// A person's own checklist: private to them (no manager sees it). repeat: once · day · week · month · quarter (domain CHECKLIST_REPEATS).
+model Checklist {
+  id         String          @id @default(cuid())
+  userId     String          // the owner; every query is scoped to it
+  name       String
+  repeat     String          @default("day")
+  position   Int             @default(0)
+  archivedAt DateTime?
+  items      ChecklistItem[]
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([userId, archivedAt])
+  @@schema("system")
+}
+
+/// One line of a checklist: a tick, or a count towards a target («200 مكالمة»); an optional time shown next to it.
+model ChecklistItem {
+  id          String           @id @default(cuid())
+  checklistId String
+  checklist   Checklist        @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  text        String
+  kind        String           @default("tick") // tick · count
+  target      Int?             // count only
+  time        String?          // "HH:MM"
+  position    Int              @default(0)
+  entries     ChecklistEntry[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([checklistId])
+  @@schema("system")
+}
+
+/// How far an item got in one period (domain periodKey): no row = not done, 0. Past periods are the list's history.
+model ChecklistEntry {
+  id        String        @id @default(cuid())
+  itemId    String
+  item      ChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  periodKey String
+  done      Boolean       @default(false)
+  count     Int           @default(0)
+  updatedAt DateTime      @updatedAt
+
+  @@unique([itemId, periodKey])
+  @@schema("system")
 }
