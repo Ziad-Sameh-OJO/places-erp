@@ -34,10 +34,10 @@ export async function draftTick(now = new Date(), pinned?: LeadRules): Promise<n
       const from = await ownerOf(l.assignedToId, tx);
       await tx.leadDraft.create({ data: { leadId: l.id, kind: "draft", at: now, fromId: l.assignedToId, stage: l.stage, days } });
       await tx.leadActivity.create({ data: { leadId: l.id, kind: "assign", byUserId: null,
-        text: `اتسحب أوتوماتيك من ${from?.name ?? "—"} للـ Draft بعد ${days} يوم من غير أكشن${stage === "Hold" ? " (Hold)" : ""}` } });
+        text: `اتسحب أوتوماتيك من ${from?.name ?? "—"} للـ Taken back بعد ${days} يوم من غير أكشن${stage === "Hold" ? " (Hold)" : ""}` } });
       await tx.auditLog.create({ data: { module: "leads", entity: "Lead", entityId: l.id, action: "to-draft", userId: null,
         before: { assignedToId: l.assignedToId, draft: null }, after: { assignedToId: null, draft: "draft", days } } });
-      return tellRule(tx, rules.draft.notify, from, { text: `${l.name} (${l.code}) اتسحب من ${from?.name ?? "—"} للـ Draft · ${days} يوم من غير أكشن`, link: `/leads?open=${l.id}`, important: false });
+      return tellRule(tx, rules.draft.notify, from, { text: `${l.name} (${l.code}) اتسحب من ${from?.name ?? "—"} للـ Taken back · ${days} يوم من غير أكشن`, link: `/leads?open=${l.id}`, important: false });
     });
     if (done) moved++;
     await done?.push();

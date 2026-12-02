@@ -96,12 +96,12 @@
     "notifyTo": "لما يروح لـ Telesales الإشعار بيروح لـ"
   },
   "draft": {
-    "title": "السحب للـ Draft",
-    "says": "ليد عدّى عليه <b>{days} يوم</b> من غير أي أكشن أو كومنت (أو <b>{holdDays} يوم</b> وهو على Hold) ← بيتسحب من السيلز ويروح Draft، والإشعار لـ <b>{to}</b>. الـ Draft ظاهر لـ <b>{see}</b> بس. مابيتسحبش لو Done Deal أو Cancellation أو Not Interested أو No Answer (ليه روتيشن خاص بيه).",
+    "title": "السحب للـ Taken back",
+    "says": "ليد عدّى عليه <b>{days} يوم</b> من غير أي أكشن أو كومنت (أو <b>{holdDays} يوم</b> وهو على Hold) ← بيتسحب من السيلز ويروح الـ Taken back، والإشعار لـ <b>{to}</b>. الـ Taken back ظاهر لـ <b>{see}</b> بس. مابيتسحبش لو Done Deal أو Cancellation أو Not Interested أو No Answer (ليه روتيشن خاص بيه).",
     "pullAfter": "يتسحب بعد",
     "pullUnit": "يوم من غير أكشن",
     "holdAfter": "الـ Hold يتسحب بعد",
-    "see": "مين يشوف الـ Draft ويوزّع منه",
+    "see": "مين يشوف الـ Taken back ويوزّع منه",
     "notifyTo": "الإشعار لما ليد يتسحب بيروح لـ",
     "adminSays": "أي ليد يتعلّم <b>Not Interested</b> أو <b>Cancellation</b> (من السيلز أو Telesales) بيتشال أوتوماتيك من عنده ويروح الـ Draft Admin. ظاهر لـ <b>{see}</b> بس، وكل يوم بيظهرلهم Alarm في الرئيسية باللي دخل عشان يقرروا.",
     "adminSee": "مين يشوف الـ Draft Admin ويقرر",

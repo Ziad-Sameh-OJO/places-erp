@@ -13,9 +13,9 @@ export default [
   ["Alarm: {waiting} Not Interested / Cancellation مستنيين قرارك · {today} النهارده", "Alarm: {waiting} Not Interested / Cancellation waiting for your decision · {today} today"],
   ["Alarm: {waiting} Not Interested / Cancellation مستنيين قرارك", "Alarm: {waiting} Not Interested / Cancellation waiting for your decision"],
   // draft.ts
-  ["اتسحب أوتوماتيك من {from} للـ Draft بعد {days} يوم من غير أكشن (Hold)", "Pulled automatically from {from} to Draft after {days} days with no action (Hold)"],
-  ["اتسحب أوتوماتيك من {from} للـ Draft بعد {days} يوم من غير أكشن", "Pulled automatically from {from} to Draft after {days} days with no action"],
-  ["{lead} ({code}) اتسحب من {from} للـ Draft · {days} يوم من غير أكشن", "{lead} ({code}) was pulled from {from} to Draft · {days} days with no action"],
+  ["اتسحب أوتوماتيك من {from} للـ Taken back بعد {days} يوم من غير أكشن (Hold)", "Pulled automatically from {from} to the Taken back after {days} days with no action (Hold)"],
+  ["اتسحب أوتوماتيك من {from} للـ Taken back بعد {days} يوم من غير أكشن", "Pulled automatically from {from} to the Taken back after {days} days with no action"],
+  ["{lead} ({code}) اتسحب من {from} للـ Taken back · {days} يوم من غير أكشن", "{lead} ({code}) was pulled from {from} to the Taken back · {days} days with no action"],
   // hr-action-alarm.ts
   ["ميعاد حل الـ HR مع {name}: {action}", "Time for the HR resolution with {name}: {action}"],
   // installment-alerts.ts — written out in full so the whole line comes out in English
