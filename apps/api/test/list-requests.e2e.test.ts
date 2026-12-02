@@ -2,8 +2,8 @@
  * 2.32 · «طلبات الـ Lists» (M-12 Marwa 2 · 3) against the real API: a Team Leader asks from the leads page (a «list»
  * ticket opens for the inventory team, 2.19), Marwa sends the open, confirmed units (a unit a month without an update
  * is «مش مؤكدة»: refused until sent anyway, and counted), the ticket is settled and the TL hears; the KPI job then
- * fills Marwa's lists24 / listsClean items. Mahmoud Ali = TL · Marwa = inventory_staff (Inventory) · Mohamed Mohsen =
- * sales (can't ask) · Manar adds the units.
+ * fills Marwa's lists24 / listsClean items. Mahmoud Ali = TL · Marwa = inventory_staff (Inventory) · Hadeer =
+ * Telesales (can't ask; a salesperson can since 2/12, «الكولز») · Manar adds the units.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ let kpiBefore: { id: string; value: unknown }[] = [];
 let requestId = "";
 
 before(async () => {
-  [tl, marwa, sales, manar] = await Promise.all(["mahmoud.ali@places.com", "marwa.mostafa@places.com", "m.mohsen@places.com", "manar.ahmed@places.com"].map((e) => session(e)));
+  [tl, marwa, sales, manar] = await Promise.all(["mahmoud.ali@places.com", "marwa.mostafa@places.com", "hadeer.tarek@places.com", "manar.ahmed@places.com"].map((e) => session(e)));
   tlId = (await prisma.user.findUniqueOrThrow({ where: { email: "mahmoud.ali@places.com" } })).id;
   marwaEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "marwa.mostafa@places.com" } } })).id;
   kpiBefore = await prisma.kpiItem.findMany({ where: { card: { quarter: "2026-Q4", employeeId: marwaEmp } }, select: { id: true, value: true } });
@@ -54,7 +54,7 @@ const lists = async (cookie: string) => {
 };
 const send = (cookie: string, body: object) => call(`/inventory/list-requests/${requestId}/send`, { method: "POST", cookie, body });
 
-test("a TL asks: a «list» ticket opens for the inventory team; sales can't ask", async () => {
+test("a TL asks: a «list» ticket opens for the inventory team; Telesales can't ask", async () => {
   assert.equal((await call("/inventory/list-requests", { method: "POST", cookie: sales, body: { text: `${P} إيجار التجمع` } })).status, 403);
   assert.equal((await call("/inventory/list-requests", { method: "POST", cookie: tl, body: { text: "" } })).status, 400);
   const r = await call("/inventory/list-requests", { method: "POST", cookie: tl, body: { text: `${P} إيجار التجمع 100–150 م متشطب` } });
@@ -73,7 +73,7 @@ test("a TL asks: a «list» ticket opens for the inventory team; sales can't ask
   const team = await lists(marwa);
   assert.deepEqual([team.canAsk, team.canSend], [false, true]);
   assert.ok(team.items.some((x) => x.id === requestId));
-  assert.ok(!(await lists(sales)).items.some((x) => x.id === requestId), "sales see only their own");
+  assert.ok(!(await lists(sales)).items.some((x) => x.id === requestId), "the others see only their own");
 });
 
 test("Marwa sends the confirmed units: a draft is refused, an unconfirmed one warns, then the ticket is settled", async () => {

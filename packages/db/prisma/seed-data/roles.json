@@ -182,6 +182,15 @@
       "sheets_profile": [
         "view",
         "edit"
+      ],
+      "calls": [
+        "view",
+        "create",
+        "edit",
+        "approve",
+        "delete",
+        "import",
+        "export"
       ]
     }
   },
@@ -261,6 +270,15 @@
       "sheets_profile": [
         "view",
         "edit"
+      ],
+      "calls": [
+        "view",
+        "create",
+        "edit",
+        "approve",
+        "delete",
+        "import",
+        "export"
       ]
     }
   },
@@ -428,6 +446,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "calls": [
+        "view",
+        "edit"
       ]
     }
   },
@@ -470,6 +492,10 @@
       ],
       "sheets_profile": [
         "view"
+      ],
+      "calls": [
+        "view",
+        "edit"
       ]
     }
   },
@@ -544,6 +570,11 @@
       "contracts": [
         "view",
         "import"
+      ],
+      "calls": [
+        "view",
+        "edit",
+        "approve"
       ]
     }
   },

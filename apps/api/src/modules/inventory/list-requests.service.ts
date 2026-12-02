@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { PrismaClient } from "@places/db";
+import type { Prisma, PrismaClient } from "@places/db";
 import type { ListRequestInput, ListRequestRow, ListRequests, SendListInput } from "@places/contracts";
 import { asksForLists, ticketType, unconfirmedUnits } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -83,6 +83,21 @@ export class ListRequestsService {
       await this.audit.record({ module: "inventory", entity: "ListRequest", entityId: id, action: "send", userId: me.id, after: { units: codes, unconfirmed: bad } }, tx);
     });
     await this.notifications.notify({ event: "list.sent", text: `الـ List بتاعة «${r.text}» جاهزة: ${codes.join("، ")}`, link: TL_LINK, userIds: [r.requestedBy] });
+  }
+
+  /**
+   * Client 2/12 «الكولز»: the request answered with a sheet of numbers instead of units — settled like «ابعت», in the
+   * caller's transaction; CallsService puts the rows in the requester's Calls and tells him.
+   */
+  async sendNumbers(tx: Prisma.TransactionClient, me: CurrentUser, id: string, count: number) {
+    if (!prepares(me)) throw new ForbiddenException("الـ List بيجهّزها فريق الانفنتوري");
+    const r = await tx.listRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException(NOT_FOUND);
+    const done = await tx.listRequest.updateMany({ where: { id, doneAt: null }, data: { doneById: me.id, doneAt: new Date() } });
+    if (done.count === 0) throw new BadRequestException("الـ List دي اتبعتت قبل كده");
+    if (r.ticketId) await this.tickets.settleSystem(tx, r.ticketId, `اتبعت شيت فيه ${count} رقم`, me.id);
+    await this.audit.record({ module: "inventory", entity: "ListRequest", entityId: id, action: "send", userId: me.id, after: { numbers: count } }, tx);
+    return { requestedBy: r.requestedBy, text: r.text };
   }
 }
 
