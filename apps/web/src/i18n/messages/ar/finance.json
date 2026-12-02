@@ -349,7 +349,12 @@
     "safesTitle": "رصيد الخزن والبنوك",
     "periodOpen": "الحركات بتتسجّل",
     "periodClosed": "اتقفل",
-    "owesNow": "عليه دلوقتي"
+    "owesNow": "عليه دلوقتي",
+    "accrued": "المصروفات المستحقة",
+    "accruedSub": "لحد {date}",
+    "accruedTitle": "المصروفات المستحقة · التحليلي",
+    "accruedAsOf": "الأرصدة لحد {date} · دوس على أي سطر تشوف كشف حسابه",
+    "accruedNone": "مفيش مصروفات مستحقة"
   },
   "entry": {
     "edited": "اتعدّل القيد",

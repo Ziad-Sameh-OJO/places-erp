@@ -3,7 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { PeriodView } from "@places/contracts";
+import type { AccruedLine, AccruedView, PeriodView } from "@places/contracts";
+import { fullDay } from "@/lib/format";
 import { Card, Chip, Empty, Icon, Modal, Table } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import type { IconName } from "@places/ui";
@@ -11,7 +12,7 @@ import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { money, short } from "./money";
 import { serverText } from "@/lib/server-text";
-import { useCash, useIncome } from "./use-finance";
+import { useAccrued, useCash, useIncome } from "./use-finance";
 import { LedgerModal } from "./ledger-modal";
 import { useFinanceTodo } from "./today";
 import { fromDecimal, toDecimal } from "@places/domain";
@@ -32,6 +33,7 @@ export function Dashboard({ go }: { go: (t: FinanceTab) => void }) {
   const periods = useQuery({ queryKey: ["finance", "periods"], queryFn: () => api.get<PeriodView[]>("/finance/periods") });
   const [advances, setAdvances] = useState(false);
   const [ledger, setLedger] = useState<string | null>(null);
+  const accrued = useAccrued(), [showAccrued, setShowAccrued] = useState(false);
   // M-09: a hidden amount comes blank, so what's summed here stays blank too (and the waterfall goes)
   const showsMoney = useFields("finance").shows("amount");
   const d = (n: number) => (showsMoney ? toDecimal(n) : ""); // piasters
@@ -63,6 +65,7 @@ export function Dashboard({ go }: { go: (t: FinanceTab) => void }) {
         <KpiTile label={t("dash.wf.revenue")} value={money(p.revenue)} sub={serverText(p.label)} icon="handshake" onClick={() => go("pnl")} />
         <KpiTile label={t("dash.sellingAdmin")} value={money(d(sa))} sub={t("dash.sellingAdminSub", { selling: short(p.selling), admin: short(d(ao)) })} icon="wallet" tone="warn" onClick={() => go("pnl")} />
         <KpiTile label={t("common.employeeAdvances")} value={money(showsMoney ? toDecimal(adv) : "")} sub={t("dash.advancesSub")} icon="users" onClick={() => setAdvances(true)} />
+        {accrued.data && <KpiTile label={t("dash.accrued")} value={money(accrued.data.balance)} sub={t("dash.accruedSub", { date: fullDay(accrued.data.asOf) })} icon="clock" tone="bad" onClick={() => setShowAccrued(true)} />}
       </div>
       <div className="cols wide">
         {showsMoney && <Card title={t("dash.wfTitle")} icon="chart" sub={t("dash.wfSub")}>
@@ -84,8 +87,28 @@ export function Dashboard({ go }: { go: (t: FinanceTab) => void }) {
             rows={c.advances.map((h) => [<span key="c" className="mono">{h.code}</span>, h.name, money(h.balance)])} />
         </Modal>
       )}
+      {showAccrued && accrued.data && (
+        <Modal title={t("dash.accruedTitle")} onClose={() => setShowAccrued(false)}>
+          <p className="hint">{t("dash.accruedAsOf", { date: fullDay(accrued.data.asOf) })}</p>
+          {accrued.data.groups.length ? accrued.data.groups.map((g) => <AccruedGroup key={g.id} g={g} open={(id) => { setShowAccrued(false); setLedger(id); }} />) : <Empty text={t("dash.accruedNone")} icon="check" />}
+          <div className="acct"><b className="spacer">{t("dash.accrued")}</b><b className="num">{money(accrued.data.balance)}</b></div>
+        </Modal>
+      )}
       {ledger && <LedgerModal id={ledger} onClose={() => setLedger(null)} />}
     </>
+  );
+}
+
+/** «التحليلي» of one 211 sub-account (same look as the balance sheet's): its people under it, or the account itself, each opens its statement. */
+function AccruedGroup({ g, open }: { g: AccruedView["groups"][number]; open: (id: string) => void }) {
+  const line = (x: AccruedLine, sub: boolean) => (
+    <div key={x.id} className={`acct click${sub ? " sub" : ""}`} onClick={() => open(x.id)}><span className="spacer"><span className="mono hint">{x.code}</span> {serverText(x.name)} <span className="hint"><Icon name="search" /></span></span>{sub ? <span className="num">{money(x.balance)}</span> : <b className="num">{money(x.balance)}</b>}</div>
+  );
+  if (!g.items.length) return line(g, false);
+  return (
+    <details className="bs-acct"><summary className="acct"><span className="spacer"><span className="mono hint">{g.code}</span> {serverText(g.name)}</span><b className="num">{money(g.balance)}</b></summary>
+      {g.items.map((x) => line(x, true))}
+    </details>
   );
 }
 

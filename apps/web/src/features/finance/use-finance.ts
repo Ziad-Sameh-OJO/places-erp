@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CommissionPerson, CommissionStatement, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView } from "@places/contracts";
+import type { AccruedView, CommissionPerson, CommissionStatement, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView } from "@places/contracts";
 import { api } from "@/lib/api";
 import { periodParams } from "@/components/period-picker";
 
@@ -37,6 +37,8 @@ export function flatten(nodes: AccountNode[], path: string[] = []): { node: Acco
 export const SYSTEM_CODES = new Set(["33", "34"]);
 
 /* ---- 9.2 · 9.3 · 9.11 ---- */
+/** «المصروفات المستحقة» (client 2/12): 211 today, by sub-account. */
+export const useAccrued = () => useQuery({ queryKey: ["finance", "accrued"], queryFn: () => api.get<AccruedView>("/finance/accrued") });
 export const useCash = () => useQuery({ queryKey: ["finance", "cash"], queryFn: () => api.get<CashView>("/finance/cash") });
 export function useMoves(accountId: string, page: number, pageSize = 20) {
   const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize), ...(accountId ? { accountId } : {}) }).toString();
