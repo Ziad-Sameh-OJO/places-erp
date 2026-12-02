@@ -184,6 +184,25 @@ export class DashboardRepository {
   }
 
   /** The people holding one of these roles, by user id (the custody balances on the dashboard). */
+  /** client 2/12 «دخل السيلز»: each salesperson's / Team Leader's commission account (under 21103). */
+  salesAccounts() {
+    return this.db.account.findMany({ where: { partyType: "sales", partyId: { not: null } }, select: { id: true, partyId: true } });
+  }
+
+  /** «صرف عمولة سيلز» vouchers dated in the Cairo days [from, to], by employee. */
+  async commissionsPaid(from: string, to: string) {
+    const moves = await this.db.treasuryMove.findMany({ where: { kind: "commission", date: { gte: day(from), lte: day(to) } }, select: { id: true } });
+    return this.db.commissionPayout.groupBy({ by: ["employeeId"], where: { moveId: { in: moves.map((m) => m.id) } }, _sum: { amount: true } });
+  }
+
+  /** «صرف مرتبات» vouchers dated in the Cairo days [from, to]: each person's net, and his month's approved deduction lines (the KPI reward, 11.6). */
+  async payrollPaid(from: string, to: string) {
+    const moves = await this.db.treasuryMove.findMany({ where: { kind: "payroll", date: { gte: day(from), lte: day(to) } }, select: { id: true } });
+    const runs = await this.db.payrollRun.findMany({ where: { moveId: { in: moves.map((m) => m.id) } }, select: { month: true, lines: { select: { userId: true, net: true } } } });
+    const approvals = await this.db.deductionApproval.findMany({ where: { month: { in: runs.map((r) => r.month) } }, select: { month: true, lines: true } });
+    return { runs, approvals };
+  }
+
   async usersWithRoles(keys: readonly string[]) {
     const users = await this.db.user.findMany({
       where: { roles: { some: { role: { key: { in: [...keys] } } } }, employee: { isNot: null } },

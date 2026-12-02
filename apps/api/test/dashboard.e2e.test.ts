@@ -327,3 +327,43 @@ test("client 2/12 · «رتّب الداشبورد»: each person's own layout; 
     for (const u of users) await prisma.user.update({ where: { id: u.id }, data: { dashboardCards: u.dashboardCards ?? Prisma.DbNull } });
   }
 });
+
+test("client 2/12 · «دخل السيلز»: a commission paid in the period shows, one outside doesn't; «هولد» shows a commission not paid yet", async () => {
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const [parent, expense] = await Promise.all(["21103", "5302"].map((code) => prisma.account.findUniqueOrThrow({ where: { code }, select: { id: true } })));
+  const cents = (x: string) => Math.round(Number(x) * 100);
+  const mine = (d: AhmedDashboard) => d.income!.rows.find((r) => r.employeeId === salesEmployeeId)!;
+  // his own 21103 account (one is opened at his first commission; this one goes away after when it's ours)
+  const own = await prisma.account.findFirst({ where: { partyType: "sales", partyId: salesEmployeeId }, select: { id: true } });
+  const acc = own ?? await prisma.account.create({ data: { code: `21103${T}`, name: `${T} عمولة`, parentId: parent!.id, nature: "cr", partyType: "sales", partyId: salesEmployeeId } });
+  const base = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
+  const baseOld = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
+  assert.ok(base.income && mine(base), "he is on the ranking, so on «دخل السيلز»");
+  assert.deepEqual(base.income.rows.map((r) => r.employeeId), base.ranking.rows.map((r) => r.employeeId)); // the same people, the same order
+  const move = (date: string, amount: string) => prisma.treasuryMove.create({ data: {
+    kind: "commission", date: new Date(`${date}T00:00:00Z`), amount, party: T, memo: `${T} عمولة`, entryId: `${T}-${date}`, createdById: admin.id,
+  } });
+  const moves = [await move(cairoDay(), "1234.50"), await move("2020-01-15", "777.00")];
+  const payouts = await Promise.all(moves.map((m) => prisma.commissionPayout.create({ data: { employeeId: salesEmployeeId, amount: m.amount, moveId: m.id, createdById: admin.id } })));
+  // 2,500 commission booked to him (Dr 5302 / Cr his 21103), not paid yet
+  const entry = await prisma.journalEntry.create({ data: { date: new Date(), nature: "قيد يدوي", source: "manual", memo: `${T} عمولة مستحقة`, createdById: admin.id,
+    lines: { create: [{ accountId: expense!.id, debit: "2500" }, { accountId: acc.id, credit: "2500" }] } } });
+  try {
+    const d = await get<AhmedDashboard>("/dashboard/ahmed", ahmed), r = mine(d), b = mine(base);
+    assert.equal(cents(r.commissions), cents(b.commissions) + 123450); // today's, not 2020's
+    assert.equal(cents(r.total), cents(b.total) + 123450);
+    assert.equal(cents(r.hold), cents(b.hold) + 250000);
+    assert.equal(cents(r.total), cents(r.commissions) + cents(r.salaries) + cents(r.rewards));
+    for (const k of ["hold", "total", "commissions", "salaries", "rewards"] as const)
+      assert.equal(cents(d.income!.total[k]), d.income!.rows.reduce((s, x) => s + cents(x[k]), 0), k);
+    // the old one shows in its own period
+    assert.equal(cents(mine(await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed)).commissions), cents(mine(baseOld).commissions) + 77700);
+    // a salesperson gets neither the page nor the card
+    assert.equal((await call("/dashboard/ahmed", { cookie: sales })).status, 403);
+  } finally {
+    await prisma.journalEntry.delete({ where: { id: entry.id } });
+    await prisma.commissionPayout.deleteMany({ where: { id: { in: payouts.map((p) => p.id) } } });
+    await prisma.treasuryMove.deleteMany({ where: { id: { in: moves.map((m) => m.id) } } });
+    if (!own) await prisma.account.delete({ where: { id: acc.id } });
+  }
+});

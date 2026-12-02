@@ -129,6 +129,21 @@
       "of": "of {goal}",
       "none": "No salespeople"
     },
+    "income": {
+      "title": "Sales income",
+      "sub": "«Hold» now · the rest paid in the period",
+      "name": "Name",
+      "hold": "Hold",
+      "holdHint": "Commission due, not paid yet",
+      "total": "Got in total",
+      "totalHint": "Commissions + salaries + rewards paid in the period",
+      "commissions": "Commissions",
+      "salaries": "Salaries",
+      "rewards": "Rewards",
+      "rewardsHint": "The KPI reward paid with the salary",
+      "sum": "Total",
+      "none": "No salespeople"
+    },
     "collections": {
       "title": "Collections",
       "sub": "Installments expected in the period · overdue first",
@@ -252,6 +267,7 @@
         "attention": "Needs your attention",
         "teams": "Teams",
         "ranking": "Sales ranking",
+        "income": "Sales income",
         "money": "Money",
         "marketing": "Marketing",
         "advances": "Advances",

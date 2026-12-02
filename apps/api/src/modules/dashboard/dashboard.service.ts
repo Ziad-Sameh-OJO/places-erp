@@ -4,7 +4,7 @@ import type {
   AhmedDashboard, AhmedPerson, AhmedQuery, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
 } from "@places/contracts";
 import {
-  CHARITY_ACCOUNT, CLIENTS_PARENT, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
+  CHARITY_ACCOUNT, CLIENTS_PARENT, USD_SAFE_ACCOUNT, incomeTotals, salesIncome, type SalesIncome, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
   dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, mergeDashLayout, localDate, monthBounds,
   opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, targetProgress, unitsByArea,
   teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
@@ -118,7 +118,7 @@ export class DashboardService {
     ]);
     const [leadsEver, dealsEver, activeClients, expenses] = totals;
     const doneDeals = split(deals), units = split(unitRows);
-    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties] = await Promise.all([
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
@@ -130,6 +130,8 @@ export class DashboardService {
       // client 2/12 «المشتريات» and «الجزاءات», by the period
       can("procurement") ? this.purchases.bought(me, cur.from, cur.to) : null,
       can("hr") ? this.care.between(me, from, to, true) : null,
+      // client 2/12 «دخل السيلز»: the commissions and salaries paid in the period
+      seesMoney ? Promise.all([this.repo.commissionsPaid(from, to), this.repo.payrollPaid(from, to)]) : null,
     ]);
 
     const hide = me.fields.hidden("reports");
@@ -169,6 +171,7 @@ export class DashboardService {
       };
     };
     const ranked = rankByAchieved((nowFig ?? quarterFig).map((f) => ({ f, achieved: f.achieved, percent: targetProgress(f.achieved, f.goal) })));
+    const income = finance && paid && salesIncomeRows(ranked.map(({ f }) => f), finance.hold, ...paid);
     const closedOf = (rent: boolean) => (closed ?? []).filter((x) => (x.type === "Rent") === rent).reduce((n, x) => n + x._count._all, 0);
     return {
       period: q.period, from, to, quarter, targetQuarter: tq, year,
@@ -188,6 +191,7 @@ export class DashboardService {
           goal: hide.has("value") ? "" : toDecimal(f.goal), percent: hide.has("percent") ? null : percent,
         })),
       },
+      income,
       collections,
       attention: [...attention, ...(finance ? [{ key: "budget" as const, count: finance.broken, href: "/finance?tab=budget", items: null }] : [])],
       staleDays: settings.dashboardStaleNearClose,
@@ -322,18 +326,23 @@ export class DashboardService {
    * the broken budget lines.
    */
   private async finance() {
-    const [cash, budget, { accounts, balance }, holders, usd] = await Promise.all([this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES), this.vouchers.usdBox()]);
+    const [cash, budget, { accounts, balance }, holders, usd, sales] = await Promise.all([
+      this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES), this.vouchers.usdBox(), this.repo.salesAccounts(),
+    ]);
     const of = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? toDecimal(balance.get(a.id) ?? 0) : null; };
     return {
       today: cash.today,
       receivables: of(CLIENTS_PARENT) ?? "0.00",
       balances: {
-        company: toDecimal(cash.accounts.filter((a) => a.code !== CHARITY_ACCOUNT).reduce((s, a) => s + fromDecimal(a.balance), 0)),
+        // client 2/12: the dollar safe is shown apart (its dollars), never added to the pounds
+        company: toDecimal(cash.accounts.filter((a) => a.code !== CHARITY_ACCOUNT && a.code !== USD_SAFE_ACCOUNT).reduce((s, a) => s + fromDecimal(a.balance), 0)),
         usd: usd.balance, // «خزنة الدولار» the accountant keeps (client 29/11)
         charity: of(CHARITY_ACCOUNT),
         custody: holders.map((u) => ({ name: u.employee?.name ?? "", balance: cash.custody.find((h) => h.userId === u.id)?.balance ?? "0.00" })),
       },
       advances: cash.advances.filter((h) => fromDecimal(h.balance) > 0).map((h) => ({ name: h.name, balance: h.balance })),
+      /** client 2/12 «هولد»: each employee's 21103 balance now (commission booked, not paid yet) */
+      hold: new Map(sales.map((a) => [a.partyId!, balance.get(a.id) ?? 0])),
       broken: budget.rows.filter((b) => b.active && budgetBroken(fromDecimal(b.spent), b.budget ? fromDecimal(b.budget) : null)).length,
     };
   }
@@ -357,6 +366,26 @@ function ranges(now: Date, cal: WorkCalendar) {
     week: { from: dayStart(p.week.from, cal), to: new Date(dayStart(p.week.to, cal).getTime() + DAY) },
     month: months(p.month, p.month), quarter: months(p.quarterMonths[0], p.quarterMonths[2]),
   };
+}
+
+type Paid = Awaited<ReturnType<DashboardRepository["commissionsPaid"]>>;
+type Payroll = Awaited<ReturnType<DashboardRepository["payrollPaid"]>>;
+
+/** client 2/12 «دخل السيلز»: the ranking's people, each with what he's owed and what he was paid in the period, and the totals. */
+function salesIncomeRows(people: { employeeId: string; userId: string; name: string }[], hold: Map<string, Piasters>, commissions: Paid, payroll: Payroll): AhmedDashboard["income"] {
+  // 11.6: the KPI reward (+) each approved month carried, per user (a line approved before 11.6 has none)
+  const kpi = new Map<string, Piasters>();
+  for (const a of payroll.approvals) for (const l of Array.isArray(a.lines) ? a.lines : []) {
+    const line = l as { userId?: unknown; kpi?: unknown };
+    if (typeof line.userId === "string" && typeof line.kpi === "string") kpi.set(`${a.month}:${line.userId}`, fromDecimal(line.kpi));
+  }
+  const money = (x: SalesIncome) => ({ hold: toDecimal(x.hold), total: toDecimal(x.total), commissions: toDecimal(x.commissions), salaries: toDecimal(x.salaries), rewards: toDecimal(x.rewards) });
+  const figures = people.map((p) => salesIncome({
+    hold: hold.get(p.employeeId) ?? 0,
+    commissions: fromDecimal(commissions.find((c) => c.employeeId === p.employeeId)?._sum.amount?.toFixed(2) ?? "0"),
+    payroll: payroll.runs.flatMap((r) => r.lines.filter((l) => l.userId === p.userId).map((l) => ({ net: fromDecimal(l.net.toFixed(2)), kpi: kpi.get(`${r.month}:${p.userId}`) ?? 0 }))),
+  }));
+  return { rows: people.map((p, i) => ({ employeeId: p.employeeId, name: p.name, ...money(figures[i]!) })), total: money(incomeTotals(figures)) };
 }
 
 /** The last Cairo day of a [from, to) window (its first when it's empty). */

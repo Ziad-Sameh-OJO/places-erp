@@ -95,6 +95,9 @@ export interface AttentionLine { key: (typeof ATTENTION_KEYS)[number]; count: nu
 export interface ExpectedInstallment { contractId: string; code: string; client: string; amount: string; currency: "EGP" | "USD"; dueOn: string; state: "due" | "partial" | "late" }
 export interface RankedSales { employeeId: string; userId: string; name: string; achieved: string; goal: string; percent: number | null }
 
+export interface SalesIncomeMoney { hold: string; total: string; commissions: string; salaries: string; rewards: string }
+export interface SalesIncomeRow extends SalesIncomeMoney { employeeId: string; name: string }
+
 export interface AhmedDashboard {
   period: (typeof DASH_PERIODS)[number];
   /** Cairo days of the period so far (both included), the teams' quarter, the target card's quarter and its year */
@@ -123,6 +126,12 @@ export interface AhmedDashboard {
   teams: AhmedTeam[];
   /** client 29/11: every salesperson by the money he brought in, always the current quarter (not the period) */
   ranking: { quarter: string; rows: RankedSales[] };
+  /**
+   * client 2/12 «دخل السيلز»: the ranking's people in its order, money as decimal strings: `hold` = commission owed to
+   * him now (his 21103 balance), the rest paid in the period (by the voucher's day): `total` = commissions + salaries +
+   * rewards. null = may not see finance's amounts.
+   */
+  income: { rows: SalesIncomeRow[]; total: SalesIncomeMoney } | null;
   /** client 29/11 «التحصيل»: the installments expected in the period, overdue first; null = may not see the installments */
   collections: ExpectedInstallment[] | null;
   attention: AttentionLine[];

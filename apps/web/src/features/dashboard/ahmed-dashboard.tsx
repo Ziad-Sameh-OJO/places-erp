@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,6 +59,7 @@ export function AhmedPage() {
     attention: <Attention d={d} />,
     teams: <Teams teams={d.teams} onPerson={setPerson} />,
     ranking: <Ranking d={d} onPerson={setPerson} />,
+    income: d.income && <Income income={d.income} onPerson={setPerson} />,
     money: (d.money || d.balances) && <MoneyCard d={d} />,
     marketing: d.marketing && <MarketingCard d={d} />,
     advances: d.advances && <Advances rows={d.advances} />,
@@ -81,7 +82,7 @@ export function AhmedPage() {
 
 /** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
 const DEFAULT_SPAN: Record<DashCard, number> = {
-  strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
+  strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
 };
 const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
 const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id]);
@@ -316,9 +317,10 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
   // client 2/12: these columns in this order, for a team and for each of its people
   const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"];
   const counts = (x: TeamCounts) => cols.map((k) => <td key={k} className="num">{x[k] == null ? "—" : num(x[k])}</td>);
+  const wrap = useTenRows<HTMLDivElement>("tbody tr", [teams, open]);
   return (
     <Card title={t("title")} icon="users">
-      {!teams.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap"><table className="dash-teams">
+      {!teams.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap ten" ref={wrap}><table className="dash-teams">
         <thead><tr>
           <th>{t("team")}</th><th title={t("percent")}>{t("short.percent")}</th><th title={t("kpiHint")}>{t("kpi")}</th>
           {cols.map((k) => <th key={k} title={t(`hint.${k}`)}>{t(`short.${k}`)}</th>)}
@@ -347,9 +349,10 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
 /** client 29/11: every salesperson by the money he brought in this quarter (never the period picked), against his money target. */
 function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) => void }) {
   const t = useTranslations("dashboard.ahmed.ranking");
+  const wrap = useTenRows<HTMLDivElement>(".acct", d.ranking.rows);
   return (
     <Card title={t("title")} sub={t("sub", { quarter: d.ranking.quarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} icon="star">
-      <div className="tbl-wrap">
+      <div className="tbl-wrap ten" ref={wrap}>
         {!d.ranking.rows.length ? <p className="hint">{t("none")}</p> : d.ranking.rows.map((r, i) => (
           <div key={r.employeeId} className="acct click" role="button" tabIndex={0} onClick={() => onPerson(r.employeeId)} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
             <span className="hint num">{i + 1}</span>
@@ -360,6 +363,52 @@ function Ranking({ d, onPerson }: { d: AhmedDashboard; onPerson: (id: string) =>
       </div>
     </Card>
   );
+}
+
+/**
+ * client 2/12 «دخل السيلز»: the ranking's people — «هولد» (commission owed to him now) first, then what he was paid in the
+ * period: «اخد إجمالي» = «عمولات» + «مرتبات» + «مكافآت». A row opens his performance.
+ */
+function Income({ income, onPerson }: { income: NonNullable<AhmedDashboard["income"]>; onPerson: (id: string) => void }) {
+  const t = useTranslations("dashboard.ahmed.income");
+  const wrap = useTenRows<HTMLDivElement>("tbody tr", income.rows);
+  const cols = ["hold", "total", "commissions", "salaries", "rewards"] as const;
+  const hints: Partial<Record<(typeof cols)[number], string>> = { hold: t("holdHint"), total: t("totalHint"), rewards: t("rewardsHint") };
+  return (
+    <Card title={t("title")} sub={t("sub")} icon="wallet">
+      {!income.rows.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap ten" ref={wrap}><table className="dash-teams">
+        <thead><tr><th>{t("name")}</th>{cols.map((k) => <th key={k} title={hints[k]}>{t(k)}</th>)}</tr></thead>
+        <tbody>{income.rows.map((r) => (
+          <tr key={r.employeeId} className="click" onClick={() => onPerson(r.employeeId)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onPerson(r.employeeId); }}>
+            <td>{r.name}</td>{cols.map((k) => <td key={k} className="num" title={money(r[k])}>{short(r[k])}</td>)}
+          </tr>
+        ))}</tbody>
+        <tfoot><tr><td>{t("sum")}</td>{cols.map((k) => <td key={k} className="num" title={money(income.total[k])}>{short(income.total[k])}</td>)}</tr></tfoot>
+      </table></div>}
+    </Card>
+  );
+}
+
+/**
+ * client 2/12: a long table shows its first 10 rows and scrolls the rest inside the card (its header and totals row
+ * stay put, CSS sticky): the wrapper's height is measured to the 10th row's bottom, again whenever the card resizes.
+ */
+function useTenRows<T extends HTMLElement>(rows: string, data: unknown) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      const tenth = el.querySelectorAll<HTMLElement>(rows)[9], more = el.querySelectorAll(rows).length > 10;
+      const foot = el.querySelector("tfoot")?.getBoundingClientRect().height ?? 0;
+      el.style.maxHeight = more && tenth ? `${Math.ceil(tenth.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop + foot)}px` : "";
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rows, data]);
+  return ref;
 }
 
 /** «محتاج انتباهك» (client 29/11): a count each, opening its page or its list. */
