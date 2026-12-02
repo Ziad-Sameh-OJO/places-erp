@@ -49,6 +49,7 @@
     "bs": "Balance sheet",
     "budget": "Budget",
     "cost": "Cost Center",
+    "tcrs": "TCRs",
     "payroll": "Payroll",
     "tree": "Chart of accounts"
   },
@@ -547,5 +548,34 @@
     "add": "Record the movement",
     "added": "Movement recorded",
     "empty": "No dollar movements yet"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "Deal",
+    "sales": "Salesperson",
+    "amount": "Collection",
+    "share": "Their share of the net",
+    "commission": "Commission",
+    "signed": "Signatures",
+    "paid": "Paid",
+    "remaining": "Remaining",
+    "search": "Search by deal code or company",
+    "allSales": "All salespeople",
+    "anySigned": "Signatures: all",
+    "signedAll": "Everyone signed",
+    "signedWaiting": "Waiting for signature",
+    "anyPaid": "Commission payout: all",
+    "state": {
+      "paid": "Paid",
+      "none": "Not yet",
+      "partial": "Part"
+    },
+    "file": "TCRs.xlsx",
+    "count": "TCRs",
+    "collections": "Collections",
+    "empty": "No TCRs with these filters",
+    "signedBy": "{name} signed {date}",
+    "waitingFor": "Waiting for {name}",
+    "perSales": "{count, plural, one {1 TCR} other {# TCRs}}"
   }
 }

@@ -16,7 +16,7 @@ import { LedgerModal } from "./ledger-modal";
 import { useFinanceTodo } from "./today";
 import { fromDecimal, toDecimal } from "@places/domain";
 
-export type FinanceTab = "dash" | "cash" | "custody" | "journal" | "bills" | "claims" | "pnl" | "bs" | "budget" | "cost" | "payroll" | "tree";
+export type FinanceTab = "dash" | "cash" | "custody" | "journal" | "bills" | "claims" | "pnl" | "bs" | "budget" | "cost" | "tcrs" | "payroll" | "tree";
 interface Todo { tone: "warn" | "bad"; icon: IconName; title: string; sub: string; tab?: FinanceTab; href?: string; btn: string }
 
 /**

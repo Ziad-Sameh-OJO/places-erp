@@ -49,6 +49,7 @@
     "bs": "الميزانية العمومية",
     "budget": "البادجت",
     "cost": "Cost Center",
+    "tcrs": "الـ TCRs",
     "payroll": "المرتبات",
     "tree": "شجرة الحسابات"
   },
@@ -547,5 +548,34 @@
     "add": "سجّل الحركة",
     "added": "الحركة اتسجّلت",
     "empty": "مفيش حركات دولار لسه"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "الصفقة",
+    "sales": "السيلز",
+    "amount": "التحصيل",
+    "share": "نصيبه من الصافي",
+    "commission": "العمولة",
+    "signed": "الإمضا",
+    "paid": "اتصرف",
+    "remaining": "الباقي",
+    "search": "دوّر بكود الصفقة أو الشركة",
+    "allSales": "كل السيلز",
+    "anySigned": "الإمضا: الكل",
+    "signedAll": "كلهم مضوا",
+    "signedWaiting": "مستني توقيع",
+    "anyPaid": "صرف العمولة: الكل",
+    "state": {
+      "paid": "اتصرفت",
+      "none": "لسه",
+      "partial": "جزء"
+    },
+    "file": "الـ TCRs.xlsx",
+    "count": "عدد الـ TCRs",
+    "collections": "التحصيلات",
+    "empty": "مفيش TCRs بالفلاتر دي",
+    "signedBy": "{name} مضى {date}",
+    "waitingFor": "مستني {name}",
+    "perSales": "{count, plural, one {TCR واحدة} other {# TCR}}"
   }
 }

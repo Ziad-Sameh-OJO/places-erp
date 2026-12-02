@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, formatEGP } from "../src/money.ts";
-import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, tlParts, transactionsOf } from "../src/commission.ts";
+import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, tcrPaid, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, tlParts, transactionsOf } from "../src/commission.ts";
 import { teamResult, tlAdjustment } from "../src/team-leader.ts";
 import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
 
@@ -297,4 +297,11 @@ test("formatEGP: messages use the screens' 0-9 digits and keep the piasters", ()
   const s = formatEGP(275_050);
   assert.match(s, /2,750\.50/);
   assert.doesNotMatch(s, /[٠-٩]/);
+});
+
+test("client 2/12 «الـ TCRs»: a TCR's commission is paid, not yet, or partly", () => {
+  assert.equal(tcrPaid(egp(5_000), 0), "none");
+  assert.equal(tcrPaid(egp(5_000), egp(2_000)), "partial");
+  assert.equal(tcrPaid(egp(5_000), egp(5_000)), "paid");
+  assert.equal(tcrPaid(0, 0), "none");
 });
