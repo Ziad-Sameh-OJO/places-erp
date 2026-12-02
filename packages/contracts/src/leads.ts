@@ -227,7 +227,7 @@ export interface DuplicateRow {
 }
 
 /** The tiles follow the tab: clients or brokers. */
-export const SummaryQuery = z.object({ kind: LeadKind.default("client"), ...PeriodQuery.shape });
+export const SummaryQuery = z.object({ kind: LeadKind.default("client"), ...PeriodQuery.shape, /** client 2/12 «Safwat Deals» tab: that channel, both kinds */ channel: z.string().trim().max(80).optional() });
 export type SummaryQuery = z.infer<typeof SummaryQuery>;
 /** Each tab's count under the current filters (they stay when moving between tabs · 1.28). */
 export interface LeadTabCounts { client: number; broker: number; safwat: number } // safwat: the «Safwat Deals» tab (client 2/12)
