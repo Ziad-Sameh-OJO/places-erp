@@ -410,8 +410,8 @@ a.btn, a.btn:hover { text-decoration: none; }
 /* ---------- no boxes in boxes (client, 17 Nov) ---------- */
 .card .card.flat { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 18px 0 0; }
 /* a notification is a link to its record, read as text (not the browser's blue underline) */
-.ntf a { color: var(--ink); text-decoration: none; }
-.ntf a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ntf a, .timeline a { color: var(--ink); text-decoration: none; } /* the bell and «آخر الإشعارات» read the same, not as raw blue links */
+.ntf a:hover, .timeline a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- UI polish (17 Nov) ---- */
 /* a date field reads «17 نوفمبر 2026» (DateInput's data-day) until it is focused; then the browser's own editable parts */
@@ -431,7 +431,7 @@ input[type="date"][data-day] { display: inline-flex; align-items: center; gap: 6
 .more-menu .btn:hover { background: var(--sunken); }
 
 /* the home page: a short card («آخر الإشعارات» with one line) keeps its own height next to a long one */
-.cols.top { align-items: start; }
+.cols.align-start { align-items: start; } /* not «.top»: that is the sticky, blurred page header (app.css), which made this row stick and blur what scrolled under it */
 
 @media (max-width: 600px) {
   /* a card's counters go under its title instead of squeezing it into three lines */
