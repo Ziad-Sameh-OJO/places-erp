@@ -25,6 +25,15 @@ export const PICKABLE_STAGES: readonly LeadStage[] = [...STAGE_PICKER.main, ...S
 export const isPickableStage = (s: string): boolean => (PICKABLE_STAGES as readonly string[]).includes(s);
 
 /**
+ * Client 2/12 «الدان ديل معناه إنه بقى كلاينت»: a lead at Done Deal is a client now (its file on «العملاء والملاك»). It
+ * leaves the leads page (list, tabs, tiles, exports) and isn't worked as a lead any more (SLA, Draft, rotation, idle
+ * alerts); the record stays and opens by its link. What counts results (deals, funnels, KPIs) still counts it.
+ */
+export const isOpenLead = (stage: string): boolean => stage !== "Done Deal";
+/** The stages a lead on the leads page can be on. */
+export const LEAD_LIST_STAGES: readonly LeadStage[] = LEAD_STAGES.filter(isOpenLead);
+
+/**
  * Client, 22 Nov (the list as she wrote it on 25 Nov): Cancellation isn't saved straight away; the salesperson picks one of these reasons (and may add a
  * comment). The reason is kept on the lead: «سبب الإلغاء» filters the leads by it.
  */
@@ -66,7 +75,7 @@ export const LEAD_PIPELINE: readonly LeadStage[] = ["Fresh", "Interested", "Visi
  */
 export const STAGE_TABS: readonly { readonly stage: LeadStage; readonly sub?: readonly LeadStage[] }[] = [
   { stage: "Fresh" }, { stage: "No Answer" }, { stage: "Interested", sub: ["Visit", "Meeting"] }, { stage: "Not Interested" },
-  { stage: "Near to Close" }, { stage: "Done Deal" }, { stage: "Cancellation" },
+  { stage: "Near to Close" }, { stage: "Cancellation" }, // no Done Deal: those leads are clients now (client 2/12)
 ];
 
 /** 14.6 · what the space is for: a new field on the lead, optional (older leads have none), and a filter. */

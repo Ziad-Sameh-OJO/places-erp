@@ -104,10 +104,11 @@ export class LeadsService {
   /** The KPI tiles («كل الليدز» · Fresh · Qualified · No Answer) and the saved views' counts, in the caller's scope. */
   async summary(me: CurrentUser, q: SummaryQuery): Promise<LeadSummary> {
     const now = Date.now(), DAY = 24 * 60 * 60 * 1000, period = periodOf(q); // 14.12: the leads that came in that quarter
-    const kind = q.kind === "broker" ? "BROKER" : "CLIENT";
+    // the «Safwat Deals» tab's tiles are that channel's leads (both kinds), not the whole list's (client 2/12)
+    const on: Prisma.LeadWhereInput = q.channel ? { channel: q.channel } : { kind: q.kind === "broker" ? "BROKER" : "CLIENT" };
     const [[total, fresh, qualified, noAnswer, interested, thisWeek, lastWeek], byStage, rules, holidayMode] = await Promise.all([
-      this.repo.summary(leadScope(me) as never, kind, new Date(now - 7 * DAY), new Date(now - 14 * DAY), period ? quarterBounds(period) : null),
-      this.repo.stageCounts(leadScope(me) as never, kind), this.rules.get(), this.time.isHolidayToday(),
+      this.repo.summary(leadScope(me) as never, on, new Date(now - 7 * DAY), new Date(now - 14 * DAY), period ? quarterBounds(period) : null),
+      this.repo.stageCounts(leadScope(me) as never, on), this.rules.get(), this.time.isHolidayToday(),
     ]);
     const stages = Object.fromEntries(byStage.map((c) => [STAGE_LABEL.get(c.stage) ?? c.stage, c._count._all]));
     return { total, fresh, qualified, noAnswer, interested, stages, thisWeek, lastWeek, holidayMode, slaRules: slaRulesOf(rules), slaOn: rules.sla.on,

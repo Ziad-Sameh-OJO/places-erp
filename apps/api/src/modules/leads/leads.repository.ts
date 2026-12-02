@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Prisma, type PrismaClient, areaPool, lockRouting, saveRouting } from "@places/db";
 import type { LeadFilters } from "@places/contracts";
-import { dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
+import { LEAD_LIST_STAGES, dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /**
@@ -22,9 +22,10 @@ export class LeadsRepository {
   }
 
   /** The KPI tiles and saved views' counts over the whole scope (one round trip). */
-  summary(scope: Prisma.LeadWhereInput, kind: "CLIENT" | "BROKER", weekAgo: Date, twoWeeksAgo: Date, came?: { from: Date; to: Date } | null) {
+  /** `on`: the tab — a kind, or a channel over both kinds (client 2/12 «Safwat Deals»). */
+  summary(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput, weekAgo: Date, twoWeeksAgo: Date, came?: { from: Date; to: Date } | null) {
     const inPeriod: Prisma.LeadWhereInput = came ? { createdAt: { gte: came.from, lt: came.to } } : {};
-    const count = (w: Prisma.LeadWhereInput) => this.db.lead.count({ where: { AND: [scope, { archivedAt: null, draft: null, kind }, inPeriod, w] } });
+    const count = (w: Prisma.LeadWhereInput) => this.db.lead.count({ where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD, inPeriod, w] } });
     return this.db.$transaction([
       count({}), count({ stage: "FRESH" }), count({ qualified: true }), count({ stage: "NO_ANSWER" }), count({ stage: "INTERESTED" }),
       count({ createdAt: { gte: weekAgo } }), count({ createdAt: { gte: twoWeeksAgo, lt: weekAgo } }),
@@ -32,8 +33,8 @@ export class LeadsRepository {
   }
 
   /** 14.5 · the stage tabs' counts over the same scope as the tiles. */
-  stageCounts(scope: Prisma.LeadWhereInput, kind: "CLIENT" | "BROKER") {
-    return this.db.lead.groupBy({ by: ["stage"], where: { AND: [scope, { archivedAt: null, draft: null, kind }] }, _count: { _all: true } });
+  stageCounts(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput) {
+    return this.db.lead.groupBy({ by: ["stage"], where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD] }, _count: { _all: true } });
   }
 
   /** 14.6 · «التيم»: the Team Leader and the people under him. */
@@ -439,13 +440,16 @@ function leadOrder(f: LeadQuery): Prisma.LeadOrderByWithRelationInput[] {
   return [...by, { createdAt: "desc" }, { id: "desc" }];
 }
 
+/** Client 2/12: a Done Deal lead is a client now; the leads page (list, board, tabs, tiles, export) leaves it out (domain isOpenLead). */
+const OPEN_LEAD: Prisma.LeadWhereInput = { stage: { in: LEAD_LIST_STAGES.map((s) => s.toUpperCase().replace(/ /g, "_")) as never } };
+
 function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhereInput {
   // a mobile typed any way («+20 100 …», «0100-…»): leads keep it as 01x…, as the clients' search already does
   const digits = f.q ? normalizePhone(f.q) ?? f.q.replace(/\D/g, "") : "";
   return {
     // a lead in a Draft tab shows only there (1.26, demo): not in the list, the board or the counts
     // the cancel reason also finds the cancelled leads still waiting in the Draft Admin for Operations' decision
-    AND: [scope, f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
+    AND: [scope, OPEN_LEAD, f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
       f.stage ? { stage: f.stage.toUpperCase().replace(/ /g, "_") as Prisma.LeadWhereInput["stage"] } : {},
       f.kind ? { kind: f.kind === "broker" ? "BROKER" : "CLIENT" } : {},
       // 14.6: the area typed or picked, any part of its name

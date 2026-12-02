@@ -59,6 +59,11 @@ test("the «Safwat Deals» tab: its leads and count; they stay in «الليدز
   assert.deepEqual(await list(mohsen, "&kind=client"), [...ids].sort()); // also in the main list
   assert.deepEqual((await call(`/leads/tabs?${q}`, { cookie: mohsen })).body, { client: 3, broker: 0, safwat: 2 });
   assert.equal((await call(`/leads/tabs?${q}&channel=Facebook`, { cookie: mohsen })).body.safwat, 0);
+  // the tab's tiles are that channel's leads only, not the whole list's (client 2/12)
+  const tiles = async (extra: string) => (await call(`/leads/summary?kind=client${extra}`, { cookie: ops })).body as { total: number };
+  const [all, saf] = [await tiles(""), await tiles("&channel=Safwat%20Deals")];
+  assert.equal(saf.total, await prisma.lead.count({ where: { channel: "Safwat Deals", archivedAt: null, draft: null } }));
+  assert.ok(saf.total >= 2 && saf.total < all.total);
 
   assert.deepEqual(await list(ops, "&channel=Safwat%20Deals"), safwat); // Operations: everyone's
   assert.deepEqual(await list(other, "&channel=Safwat%20Deals"), []); // another team's salesperson: not his
