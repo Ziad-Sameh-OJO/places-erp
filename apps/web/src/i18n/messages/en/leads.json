@@ -501,20 +501,6 @@
     },
     "visited": "Visited"
   },
-  "secondCalls": {
-    "title": "Verification calls (Second Calls)",
-    "sub": "Every lead that came in today (except those a salesperson entered themselves and the excluded Channels) · must be done today",
-    "doneToday": "{done} of {total} today",
-    "fromPast": "{count} from past days",
-    "late": "From {day} · late",
-    "called": "The salesperson called",
-    "sent": "Sent what they needed",
-    "note": "Note",
-    "notePlaceholder": "What did the client say?",
-    "cancel": "Cancel",
-    "showAll": "Show all ({count})",
-    "showLess": "Show less"
-  },
   "visits": {
     "doneToast": "The {kind} is done · counted as a Showing",
     "notDoneToast": "Recorded as not done · visible to HR in attendance",

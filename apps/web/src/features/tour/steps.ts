@@ -24,7 +24,6 @@ export const TOUR: TourStep[] = [
   { key: "bell", sec: "start", page: "home", sel: ".top-actions .round:last-child" },
 
   { key: "leadNew", sec: "leads", page: "leads", sel: TOOLBAR },
-  { key: "leadVerify", sec: "leads", page: "leads", sel: TABS },
   { key: "leadFilters", sec: "leads", page: "leads", sel: TOOLBAR },
   { key: "leadTable", sec: "leads", page: "leads", sel: `${TABLE}, #view .board` },
   { key: "leadFile", sec: "leads", page: "leads", sel: TABLE },
