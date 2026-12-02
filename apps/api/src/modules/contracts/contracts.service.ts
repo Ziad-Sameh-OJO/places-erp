@@ -64,7 +64,7 @@ export class ContractsService {
     const ending: Prisma.ContractWhereInput = f.ending ? { status: "ACTIVE", kind: "rent", endsOn: { gte: new Date(today), lte: new Date(addDays(today, RENEWAL_WINDOW_DAYS)) } } : {};
     const [rows, total] = await this.repo.list(this.scope(me), f, { ...(f.status ? { status: f.status.toUpperCase() as never } : {}), ...(f.kind ? { kind: f.kind } : {}), ...ending });
     const hidden = me.fields.hidden("contracts");
-    return { items: rows.map((r) => hideRow(toRow(r, today), hidden)), total, page: f.page, pageSize: f.pageSize };
+    return { items: rows.filter(hasDeal).map((r) => hideRow(toRow(r, today), hidden)), total, page: f.page, pageSize: f.pageSize };
   }
 
   /** 0.18 · demo home.js «عقد … بينتهي قريب · فرصة تجديد»: my scope's Active contracts ending within 30 days. */
@@ -109,7 +109,7 @@ export class ContractsService {
   /** The demo's tiles (active · ending · late installments · collected), the renewals card and the Aging (M-11 5.1 · 6.1). */
   async summary(me: CurrentUser, now = new Date()): Promise<ContractSummary> {
     const today = localDate(now);
-    const all = await this.repo.forSummary(this.scope(me));
+    const all = (await this.repo.forSummary(this.scope(me))).filter(hasDeal);
     const rows = all.map((c) => toRow(c, today));
     const renewals = rows.filter((r) => r.endingSoon).sort((a, b) => a.daysLeft - b.daysLeft);
     const h = me.fields.hidden("contracts"); // M-09: the tiles and the Aging are made of the installments and the payments
@@ -478,6 +478,12 @@ function money(cs: ContractRecord[], today: string) {
 }
 
 const addDays = (today: string, n: number) => day(new Date(new Date(`${today}T00:00:00Z`).getTime() + n * 86_400_000));
+
+/**
+ * Prisma reads a contract's deal and unit in a second query: a deal deleted in between (only test clean-ups delete
+ * deals) comes back null although the relation is required, and `c.deal.id` took the whole dashboard down with a 500.
+ */
+const hasDeal = (c: ContractRecord): boolean => (c.deal as ContractRecord["deal"] | null)?.unit != null;
 
 function toRow(c: ContractRecord, today: string): ContractRow {
   const status = label(c.status), endsOn = day(c.endsOn);

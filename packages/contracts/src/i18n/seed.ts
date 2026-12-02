@@ -61,6 +61,7 @@ export default [
   ["خزينة نانسي", "Nancy's safe"],
   ["خزينة مختار", "Mokhtar's safe"],
   ["خزينة احمد اشرف", "Ahmed Ashraf's safe"],
+  ["خزنة الدولار", "Dollar safe"],
   ["ارصدة البنوك", "Bank balances"],
   ["بنك CIB", "CIB bank"],
   ["بنك QNB", "QNB bank"],

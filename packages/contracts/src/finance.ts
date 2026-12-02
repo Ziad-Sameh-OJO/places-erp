@@ -10,6 +10,8 @@ export interface AccountNode {
   balance: string;
   /** can it be removed: added later, no movements, no sub-accounts */
   removable: boolean;
+  /** «خزنة الدولار» (11106, client 2/12): its dollars, next to its pounds book value */
+  usd?: string;
   children: AccountNode[];
 }
 export interface ChartView {
@@ -167,10 +169,18 @@ export interface YearCloseView { year: string; net: string; closed: string | nul
 export const CloseYear = z.object({ year: z.string().regex(/^\d{4}$/, "اختار السنة") });
 export type CloseYear = z.infer<typeof CloseYear>;
 
-/** «خزنة الدولار» (client 29/11): amounts in USD. */
-export const NewUsdMove = z.object({ date: CalendarDay, direction: z.enum(["in", "out"]), amount: Money, note: z.string().trim().min(2, "اكتب البيان").max(200) });
+/**
+ * «خزنة الدولار» (client 29/11 · 2/12): amounts in USD, the day's rate, and the account on the other side of its pounds
+ * entry on 11106 (the main safe when buying dollars, a revenue / client account when collecting, an expense when paying).
+ */
+export const NewUsdMove = z.object({
+  date: CalendarDay, direction: z.enum(["in", "out"]), amount: Money, note: z.string().trim().min(2, "اكتب البيان").max(200),
+  rate: z.string().regex(/^\d{1,6}(\.\d{1,4})?$/, "سعر الصرف رقم، ولحد 4 أرقام بعد العلامة").refine((r) => Number(r) > 0, "اكتب سعر الدولار النهارده"),
+  counterId: z.string().min(1, "اختار الحساب التاني"),
+});
 export type NewUsdMove = z.infer<typeof NewUsdMove>;
-export interface UsdMoveView { id: string; date: string; direction: "in" | "out"; amount: string; note: string; by: string }
+/** `rate` / `egp` / `counter` / `entry`: null on the moves recorded before the dollar safe joined the chart (client 2/12). */
+export interface UsdMoveView { id: string; date: string; direction: "in" | "out"; amount: string; note: string; by: string; rate: string | null; egp: string | null; counter: string | null; entry: string | null }
 export interface UsdBoxView { balance: string; moves: UsdMoveView[] }
 
 /* ---- 9.7 · the income statement ---- */

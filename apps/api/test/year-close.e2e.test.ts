@@ -1,7 +1,7 @@
 /**
  * Client 29/11: «أحمد أشرف اللي يعمل إقفال آخر السنة، ولا منقفلش التعديلات على السنة القديمة». The accountant closes
  * 2025: one entry on 31 Dec moves its result into 33, 34 keeps only the years not closed; a 2025 entry can still be
- * edited, the year then shows changed, and closing again rewrites the same entry. Sales get 403. Plus «خزنة الدولار».
+ * edited, the year then shows changed, and closing again rewrites the same entry. Sales get 403 («خزنة الدولار»: usd-safe.e2e).
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +16,6 @@ let safe: { id: string }, revenue: { id: string };
 let entryId = "";
 // the shared database may already hold a 2025 close: put it back as it was afterwards
 let previous: { id: string; date: Date; memo: string; lines: { accountId: string; debit: string; credit: string }[] } | null = null;
-const usdIds: string[] = [];
 
 before(async () => {
   [ahmed, sales] = await Promise.all(["ahmed.ashraf@places.com", "m.mohsen@places.com"].map((e) => session(e)));
@@ -32,8 +31,6 @@ after(async () => {
   if (close) await prisma.auditLog.deleteMany({ where: { entityId: close.id, at: { gte: START } } });
   if (previous) await prisma.journalEntry.update({ where: { id: previous.id }, data: { date: previous.date, memo: previous.memo, lines: { deleteMany: {}, create: previous.lines } } });
   else if (close) await prisma.journalEntry.delete({ where: { id: close.id } });
-  await prisma.auditLog.deleteMany({ where: { entityId: { in: usdIds } } });
-  await prisma.usdMove.deleteMany({ where: { id: { in: usdIds } } });
   await prisma.$disconnect();
 });
 
@@ -82,20 +79,4 @@ test("editing a 2025 entry still works; the year shows changed; closing again re
   assert.equal(r.body.entryId, before.entryId);
   assert.equal(r.body.closed, stale.net);
   assert.ok(await prisma.auditLog.findFirst({ where: { entityId: before.entryId!, action: "update" } }));
-});
-
-test("«خزنة الدولار»: the accountant records in and out, the balance moves, no overdraw; sales 403", async () => {
-  const b0 = cents((await call("/finance/usd", { cookie: ahmed })).body.balance);
-  const add = async (direction: string, amount: string, cookie = ahmed) => call("/finance/usd", { method: "POST", cookie, body: { date: "2026-11-01", direction, amount, note: `${P} دولار` } });
-  const inn = await add("in", "1000");
-  assert.equal(inn.status, 201, JSON.stringify(inn.body));
-  const out = await add("out", "250");
-  assert.equal(out.status, 201);
-  usdIds.push(...(await prisma.usdMove.findMany({ where: { note: `${P} دولار` }, select: { id: true } })).map((m) => m.id));
-  assert.equal(cents(out.body.balance), b0 + 750_00);
-  assert.equal(out.body.moves[0].by.length > 0, true);
-  assert.equal((await add("out", String((b0 + 750_00) / 100 + 1))).body.error, "رصيد خزنة الدولار مش مكفّي");
-  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "UsdMove", entityId: { in: usdIds } } }));
-  assert.equal((await add("in", "10", sales)).status, 403);
-  assert.equal((await call("/finance/usd", { cookie: sales })).status, 403);
 });

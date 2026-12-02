@@ -44,6 +44,11 @@ export class LedgerRepository {
     return tx.journalLine.groupBy({ by: ["accountId"], _sum: { debit: true, credit: true } });
   }
 
+  /** «خزنة الدولار» (client 2/12): the dollars in and out, for the «$ X» next to 11106. */
+  usdTotals() {
+    return this.db.usdMove.groupBy({ by: ["direction"], _sum: { amount: true } });
+  }
+
   createAccount(data: { code: string; name: string; parentId: string; nature: string; kind: string | null; holderId?: string; partyType?: string; partyId?: string }, tx: Tx) {
     return tx.account.create({ data, select: ACCOUNT });
   }
