@@ -9,7 +9,7 @@ import { useSettings } from "./use-leads";
 import { useRefreshLead } from "./use-lead";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
-import { sameName } from "@places/domain";
+import { leadNeedsPhone, sameName } from "@places/domain";
 import { CloseCompanies } from "./company-names";
 
 const TYPES = ["Rent", "Resale", "Primary", "Income"] as const; // as the new-lead form (requirements M-01)
@@ -51,7 +51,8 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
         {only("company", <Field label={t("company")}><input name="company" maxLength={160} value={company} onChange={(e) => setCompany(e.target.value)} /></Field>)}
         {/* a changed company that may be the sheet's spelled another way (client, 22 Nov) */}
         {only("company", company.trim() && !sameName(company, l.company ?? "") ? <CloseCompanies name={company} onPick={setCompany} /> : null)}
-        {only("phones", <Field label={t("phones")} req><textarea name="phones" required defaultValue={l.phones.join("\n")} /></Field>)}
+        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(l.channel)}><textarea name="phones" required={leadNeedsPhone(l.channel)} defaultValue={l.phones.join("\n")} />
+          {!leadNeedsPhone(l.channel) && <small className="hint">{t("phoneOptional")}</small>}</Field>)}
         {only("area", <Field label="Area">
           <select name="area" defaultValue={l.area}>{withCurrent(activeValues(settings?.areas ?? []), l.area).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
         </Field>)}
