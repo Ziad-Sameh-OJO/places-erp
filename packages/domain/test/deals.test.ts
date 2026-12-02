@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, formatEGP } from "../src/money.ts";
-import { type DealMoney, awaitsCollection, collectionEditProblem, collectionProblem, payoutDue, payoutProblem, payoutState, collectionStatus, revenueOnCollection, splitDeal, targetAchieved, transactionsOf } from "../src/commission.ts";
+import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, tlParts, transactionsOf } from "../src/commission.ts";
 import { teamResult, tlAdjustment } from "../src/team-leader.ts";
 import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
 
@@ -141,20 +141,88 @@ test("the note goes on a deal that is on the sheet only", () => {
   assert.equal(takesNote("Cancelled"), false);
 });
 
-test("5.3 · a collection: approved deals only, above zero, never above what's left; revenue is the whole commission at the first one", () => {
+test("5.3 · client 2/12: a collection is on an approved deal, above zero, with no upper limit (less or more than expected)", () => {
   const none = deal({ payments: [] }), part = deal({ status: "Partially Collected", payments: [{ side: "client", amount: egp(30_000) }] });
-  assert.equal(collectionProblem(none, egp(30_000), "client"), null);
-  assert.equal(collectionProblem(part, egp(50_000), "owner"), null);
-  assert.match(collectionProblem(part, egp(70_001), "owner")!, /أكبر من الباقي/);
-  assert.match(collectionProblem(none, 0, "client")!, /أكبر من صفر/);
-  assert.match(collectionProblem(deal({ status: "Fully Collected" }), egp(1), "client")!, /اتوافق عليها/);
-  assert.match(collectionProblem(deal({ status: "Pending Review", payments: [] }), egp(1), "client")!, /اتوافق عليها/);
-  // review 3: each side is capped by its own commission — 20,000 left from the client, 0 owed by an owner with no commission
-  assert.equal(collectionProblem(part, egp(20_000), "client"), null);
-  assert.equal(collectionProblem(part, egp(20_001), "client"), `المبلغ أكبر من الباقي من عمولة الـ Client (${formatEGP(egp(20_000))})`);
-  assert.match(collectionProblem(deal({ payments: [], commissionOwner: 0, commissionClient: egp(100_000) }), egp(1), "owner")!, /عمولة الـ Owner \(/);
-  assert.equal(revenueOnCollection(none), egp(100_000));
-  assert.equal(revenueOnCollection(part), 0);
+  assert.equal(collectionProblem(none, egp(30_000)), null);
+  assert.equal(collectionProblem(part, egp(70_001)), null); // more than the whole expected commission is fine
+  assert.equal(collectionProblem(deal({ payments: [], commissionOwner: 0 }), egp(1)), null); // even from a side nobody expected
+  assert.match(collectionProblem(none, 0)!, /أكبر من صفر/);
+  assert.match(collectionProblem(deal({ status: "Fully Collected" }), egp(1))!, /اتوافق عليها/);
+  assert.match(collectionProblem(deal({ status: "Pending Review", payments: [] }), egp(1))!, /اتوافق عليها/);
+});
+
+test("client 2/12 «فاضل فلوس من الصفقة؟»: asked while a side brought less than expected; لأ closes, أيوه needs the rest and its day", () => {
+  const short = deal({ payments: [{ side: "client", amount: egp(30_000) }] });
+  assert.equal(asksRest(short), true);
+  assert.equal(asksRest(deal()), false); // both sides covered: Fully Collected without asking
+  assert.equal(asksRest(deal({ payments: [{ side: "client", amount: egp(80_000) }, { side: "owner", amount: egp(50_000) }] })), false); // more is fine
+  assert.equal(restProblem(short, undefined, "2026-12-02"), "جاوب: فاضل فلوس من الصفقة؟");
+  assert.equal(restProblem(short, { more: false }, "2026-12-02"), null);
+  assert.equal(restProblem(short, { more: true }, "2026-12-02"), "اكتب الباقي المتوقع كام");
+  assert.equal(restProblem(short, { more: true, rest: egp(70_000) }, "2026-12-02"), "اختار تاريخ تحصيل الباقي");
+  assert.equal(restProblem(short, { more: true, rest: egp(70_000), dueOn: "2026-12-01" }, "2026-12-02"), "تاريخ تحصيل الباقي مينفعش يبقى قبل تاريخ التحصيل");
+  assert.equal(restProblem(short, { more: true, rest: egp(70_000), dueOn: "2026-12-20" }, "2026-12-02"), null);
+  assert.equal(restProblem(deal(), undefined, "2026-12-02"), null); // not asked
+  // لأ → Fully Collected though less came in; أيوه → Partially, and what's left is what Ahmed said, not the estimate
+  assert.equal(collectionStatus(deal({ payments: [{ side: "client", amount: egp(30_000), closes: true }] })), "Fully Collected");
+  assert.equal(remaining(deal({ payments: [{ side: "client", amount: egp(30_000), closes: true }] })), 0);
+  const open = deal({ payments: [{ side: "client", amount: egp(30_000), rest: egp(40_000) }] });
+  assert.equal(collectionStatus(open), "Partially Collected");
+  assert.equal(remaining(open), egp(40_000));
+  assert.equal(remaining(short), egp(70_000)); // recorded before 2/12: the estimate left
+});
+
+test("client 2/12: the NET — the client's own example, 1,000,000 collected", () => {
+  const s = collectionSplit(egp(1_000_000), { ...NO_DEDUCTIONS, vat: egp(100_000), incomeTax: egp(50_000), external: egp(50_000), charityPct: 3, tlPct: 6 }, 0.5);
+  assert.equal(s.net, egp(800_000)); // 1,000,000 − 200,000 of deductions
+  assert.equal(s.taxes, egp(150_000)); // → «مكاسب ضرائب»
+  assert.equal(s.officeManager, egp(4_000)); // Nancy 0.5% of the NET
+  assert.equal(s.tl, egp(48_000)); // the TL 6%
+  assert.equal(s.charity, egp(24_000)); // فلوس لله 3%
+  // each salesperson's share is on the 800,000: two buyers and a seller → 200,000 · 200,000 · 400,000
+  const shares = splitDeal(deal({ payments: [{ side: "client", amount: s.gross, net: s.net }] }), scheme);
+  assert.deepEqual(shares.map((x) => [x.salesId, x.share, x.commission]), [["ahmed", egp(200_000), egp(60_000)], ["ziad", egp(200_000), egp(60_000)], ["mohamed", egp(400_000), egp(120_000)]]);
+  // the invoice bought comes off the NET too; Nancy / TL / charity never do
+  assert.equal(collectionSplit(egp(100_000), { ...NO_DEDUCTIONS, invoicePurchase: egp(10_000), tlPct: 10 }, 0.5).net, egp(90_000));
+  assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, vat: egp(60_000), external: egp(40_001) }, [3]), "الخصومات أكبر من المبلغ المتحصّل");
+  assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, tlPct: 5 }, [3]), "نسبة التيم ليدر: 4 / 6 / 8 / 10%");
+  assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, charityPct: 4 }, [3, 3.5]), "اختار نسبة «فلوس لله» من القايمة");
+  assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, charityPct: 3.5, tlPct: 8 }, [3, 3.5]), null);
+});
+
+test("client 2/12: the collection's entry — the client's example posts balanced, to the right lines", () => {
+  const s = { ...collectionSplit(egp(1_000_000), { ...NO_DEDUCTIONS, vat: egp(100_000), incomeTax: egp(50_000), external: egp(50_000), charityPct: 3, tlPct: 6 }, 0.5), ops: 0 };
+  const a = {
+    client: "113001", revenue: "4101", taxGains: "4203", invoiceExpense: "5215", invoiceDue: "211inv", externalExpense: "5304", externalDue: "211ext",
+    opsExpense: "5303", opsDue: "21104", officeManagerExpense: "5318", officeManagerDue: "21103nancy", tlExpense: "5305",
+    tls: [{ accountId: "21103tl", amount: s.tl }], charity: "11105", cash: "11201",
+  };
+  const lines = collectionLines(s, a, false)!;
+  const on = (id: string) => lines.filter((l) => l.accountId === id).reduce((t, l) => t + l.credit - l.debit, 0);
+  assert.equal(on("4101"), egp(850_000)); // the commission revenue: what came in less the taxes
+  assert.equal(on("4203"), egp(150_000)); // مكاسب ضرائب
+  assert.equal(on("113001"), -egp(1_000_000)); // the receipt voucher credits it back
+  assert.equal(on("5304"), -egp(50_000));
+  assert.equal(on("211ext"), egp(50_000)); // عمولات خارجية owed
+  assert.equal(on("21103nancy"), egp(4_000));
+  assert.equal(on("21103tl"), egp(48_000));
+  assert.equal(on("11105"), -egp(24_000)); // into «حساب لله» from the bank it came into
+  assert.equal(on("11201"), egp(24_000));
+  assert.equal(lines.reduce((t, l) => t + l.debit, 0), lines.reduce((t, l) => t + l.credit, 0));
+  // a deal whose whole commission was booked at its first collection (before 2/12): only the taxes move to «مكاسب ضرائب»
+  const old = collectionLines({ ...collectionSplit(egp(100_000), { ...NO_DEDUCTIONS, vat: egp(14_000) }, 0), ops: 0 }, { ...a, officeManagerDue: null, tls: [] }, true)!;
+  assert.deepEqual(old, [{ accountId: "4101", debit: egp(14_000), credit: 0 }, { accountId: "4203", debit: 0, credit: egp(14_000) }]);
+  assert.equal(collectionLines({ ...collectionSplit(egp(100_000), NO_DEDUCTIONS, 0), ops: 0 }, { ...a, officeManagerDue: null, tls: [] }, true), null);
+});
+
+test("client 2/12: the TL's % goes to each share's TL in proportion; one team → all to its TL", () => {
+  assert.deepEqual(allocateBy(100, [1, 1, 1]), [34, 33, 33]);
+  assert.deepEqual(allocateBy(egp(48_000), [0, 0]), [0, 0]);
+  const shares = [{ salesId: "ahmed", share: egp(200_000) }, { salesId: "ziad", share: egp(200_000) }, { salesId: "mohamed", share: egp(400_000) }];
+  assert.deepEqual([...tlParts(egp(48_000), shares, () => "tl1")], [["tl1", egp(48_000)]]);
+  const two = tlParts(egp(48_000), shares, (id) => (id === "mohamed" ? "tl2" : "tl1"));
+  assert.deepEqual([...two], [["tl1", egp(24_000)], ["tl2", egp(24_000)]]);
+  assert.deepEqual([...tlParts(egp(48_000), shares, (id) => (id === "mohamed" ? null : "tl1"))], [["tl1", egp(48_000)]]);
 });
 
 test("M-02 · «حصّل عمولة» waits on the accountant from the approval until the deal is fully collected", () => {
@@ -174,17 +242,20 @@ test("12 · 9.6: only a deal on the sheet is cancelled, once, with a reason", ()
   assert.equal(cancelProblem("Approved", "  "), "اكتب سبب الإلغاء");
 });
 
-test("5.15 · finance corrects a collection: a reason, above zero, never above the commission, a fully collected deal can't drop back", () => {
+test("5.15 · finance corrects a collection: a reason, above zero, no upper limit, a fully collected deal can't drop back", () => {
   const part = deal({ status: "Partially Collected", payments: [{ side: "client", amount: egp(30_000) }, { side: "owner", amount: egp(20_000) }] });
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(35_000), "المبلغ اتسجّل غلط", "client"), null);
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(50_000), "x", "client"), null); // the client's whole 50,000
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(50_001), "x", "client"), `المبلغ أكبر من الباقي من عمولة الـ Client (${formatEGP(egp(50_000))})`);
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(80_001), "x", "client"), `المبلغ أكبر من الباقي (${formatEGP(egp(80_000))})`);
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(35_000), "  ", "client"), "اكتب السبب");
-  assert.equal(collectionEditProblem(part, egp(30_000), 0, "x", "client"), "المبلغ لازم يبقى أكبر من صفر");
-  assert.equal(collectionEditProblem(part, egp(30_000), egp(30_000), "x", "client"), "ده نفس المبلغ");
-  assert.match(collectionEditProblem(deal({ status: "Fully Collected" }), egp(50_000), egp(40_000), "x", "client")!, /اتحصّلت بالكامل/);
-  assert.equal(collectionEditProblem(deal({ status: "Cancelled" }), egp(50_000), egp(40_000), "x", "client"), "التعديل بيبقى على تحصيل صفقة شغالة");
+  const as = (amount: number) => ({ ...part, payments: [{ side: "client" as const, amount }, { side: "owner" as const, amount: egp(20_000) }] });
+  assert.equal(collectionEditProblem(part, as(egp(35_000)), egp(30_000), egp(35_000), "المبلغ اتسجّل غلط"), null);
+  assert.equal(collectionEditProblem(part, as(egp(90_000)), egp(30_000), egp(90_000), "x"), null);
+  assert.equal(collectionEditProblem(part, as(egp(35_000)), egp(30_000), egp(35_000), "  "), "اكتب السبب");
+  assert.equal(collectionEditProblem(part, as(0), egp(30_000), 0, "x"), "المبلغ لازم يبقى أكبر من صفر");
+  assert.equal(collectionEditProblem(part, as(egp(30_000)), egp(30_000), egp(30_000), "x"), "ده نفس المبلغ");
+  const full = deal({ status: "Fully Collected" });
+  assert.match(collectionEditProblem(full, { ...full, payments: [{ side: "owner", amount: egp(40_000) }, { side: "client", amount: egp(50_000) }] }, egp(50_000), egp(40_000), "x")!, /اتحصّلت بالكامل/);
+  // closed by «لأ»: a lower amount keeps it closed
+  const closed = deal({ status: "Fully Collected", payments: [{ side: "client", amount: egp(30_000), closes: true }] });
+  assert.equal(collectionEditProblem(closed, { ...closed, payments: [{ side: "client", amount: egp(20_000), closes: true }] }, egp(30_000), egp(20_000), "x"), null);
+  assert.equal(collectionEditProblem(deal({ status: "Cancelled" }), deal(), egp(50_000), egp(40_000), "x"), "التعديل بيبقى على تحصيل صفقة شغالة");
 });
 
 test("9.15: commission is payable once fully collected, less what was paid; never above what's due or the 21103 balance", () => {

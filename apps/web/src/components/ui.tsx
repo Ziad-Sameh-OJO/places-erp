@@ -159,6 +159,7 @@ export function Avatar({ id, name, sm }: { id: string; name: string; sm?: boolea
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = useTranslations("ui");
   const ref = useRef<HTMLDivElement>(null);
+  const leave = useLeaveGuard(onClose);
   // once, when it opens: the first field (not the ✕ in the header, which comes first in the markup)
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>(".modal-body input, .modal-body select, .modal-body textarea, .modal-body [data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("button");
@@ -166,21 +167,42 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   useEffect(() => {
     // only the top one: Esc on a «متأكد؟» over a form closes the question, not the form under it
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && [...document.querySelectorAll(".modal-wrap")].at(-1) === ref.current?.parentElement && onClose();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && [...document.querySelectorAll(".modal-wrap")].at(-1) === ref.current?.parentElement && void leave.close();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onClose]);
+  }, [leave]);
   // Rendered on <body>: the design-2 entrance animation (transform, fill «both») turns the page's top-level cards into
   // the containing block of anything position:fixed inside them, which trapped a modal opened from a card in that card.
   return createPortal(
-    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && void leave.close()}>
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
-        <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label={t("close")}>✕</button></div>
-        <div className="modal-body">{children}</div>
+        <div className="modal-head"><h2>{title}</h2><button className="icon-btn" onClick={() => void leave.close()} aria-label={t("close")}>✕</button></div>
+        <div className="modal-body" {...leave.watch}>{children}</div>
       </div>
     </div>,
     document.body,
   );
+}
+
+/**
+ * client 2/12 «فورم فيه كلام متكتب ميتقفلش بالغلط»: typing in a form inside a modal or drawer marks it; an outside click,
+ * Esc or ✕ then asks «هتخرج من غير ما تحفظ؟» first. Sending (or resetting) the form clears it. Only fields inside a
+ * <form>: a field that saves by itself (a date picked, a filter) isn't unsaved work.
+ */
+export function useLeaveGuard(onClose: () => void) {
+  const ask = useConfirm();
+  const dirty = useRef(false);
+  const close = useCallback(async () => {
+    if (dirty.current && !(await ask({ verb: "leave" }))) return;
+    dirty.current = false;
+    onClose();
+  }, [ask, onClose]);
+  const watch = useMemo(() => ({
+    onInput: (e: FormEvent) => { if ((e.target as HTMLElement).closest?.("form")) dirty.current = true; },
+    onSubmit: () => { dirty.current = false; },
+    onReset: () => { dirty.current = false; },
+  }), []);
+  return useMemo(() => ({ close, watch }), [close, watch]);
 }
 
 type ToastTone = "ok" | "bad";
@@ -199,7 +221,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 /** What the «أيوه» button says; each has its own generic sentence (ui.confirm.text) when the caller gives none. */
-export type ConfirmVerb = "delete" | "archive" | "disable" | "reject" | "approve" | "cancel" | "close" | "end" | "apply" | "reset" | "remove" | "continue" | "start" | "send";
+export type ConfirmVerb = "delete" | "archive" | "disable" | "reject" | "approve" | "cancel" | "close" | "end" | "apply" | "reset" | "remove" | "continue" | "start" | "send" | "leave";
 type ConfirmAsk = { verb: ConfirmVerb; what?: string | undefined; text?: string | undefined };
 type Pending = ConfirmAsk & { resolve: (yes: boolean) => void };
 // outside the provider (a test rendering one component) the browser's own box still asks

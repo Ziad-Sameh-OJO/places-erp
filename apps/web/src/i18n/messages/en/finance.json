@@ -85,6 +85,7 @@
     "title": "Deal closed · collect commission {code}",
     "subNew": "{company} · {commission} · an account was opened under Clients",
     "subPart": "{company} · {remaining} left of {commission}",
+    "subRest": "{company} · {amount} still expected · due {date}",
     "button": "Collect"
   },
   "accountForm": {
@@ -306,10 +307,11 @@
     "net": "Deal net",
     "note": "A deal's marketing cost = the spend of the campaign that brought the lead ÷ the number of Qualified leads it brought. Commission = sales commission on what was collected + operations commission + external commission. In the accounts (income statement) the campaign stays at its full amount.",
     "ratesSaved": "Saved · applies to upcoming collections",
-    "ratesTitle": "Operations and external commission rates",
-    "ratesSub": "Of Places' commission, posted with the deal's first collection · an external commission entered in the deal review overrides the rate",
+    "ratesTitle": "Operations, Nancy's and charity rates",
+    "ratesSub": "Of each collection's net (after taxes, invoice purchase and external commissions) · the charity rates finance picks from",
     "ops": "Operations",
-    "external": "External"
+    "om": "Nancy (Office Manager)",
+    "charity": "Charity"
   },
   "custody": {
     "note": "A custody or an advance is a payment voucher to a person. Each person has their own account in the chart (custody under 134, advances under 131), opened with the first move. Settlement: how much was spent and on which line, and how much cash came back and to which safe.",
@@ -408,7 +410,7 @@
     "recipientPlaceholder": "Name of the person receiving the money",
     "ref": "Invoice / reference number",
     "toSafe": "To safe / bank",
-    "source": "Source",
+    "source": "Source", "sourceMain": "Main account", "sourceSub": "Sub-account",
     "fromWhom": "From whom",
     "fromWhomPlaceholder": "Name of the party",
     "custodyWith": "Custody held by",

@@ -26,15 +26,12 @@ export const ReviewDeal = z.object({
   commissionOwner: Money.optional(),
   commissionClient: Money.optional(),
   buyers: z.array(Id).min(1, "اختار سيلز الـ Buyer").max(10).optional(),
-  /** 9.6: the external commission on this deal, if any (5304) */
-  externalCommission: Money.refine((m) => !m.startsWith("-"), "المبلغ مايبقاش بالسالب").optional(),
 });
 export type ReviewDeal = z.infer<typeof ReviewDeal>;
 
-/** «note» (M-02 3.1): the Office Manager or Finance; a different amount here changes the target only. */
+/** «note» (M-02 3.1): the Office Manager or Finance — a plain comment (client 2/12: no «التارجت يتحسب بمبلغ» any more). */
 export const DealNote = z.object({
   note: z.string().trim().max(1000, "الملاحظة طويلة"),
-  targetBase: Money.refine((m) => !m.startsWith("-"), "المبلغ مايبقاش بالسالب").nullable(),
 });
 export type DealNote = z.infer<typeof DealNote>;
 
@@ -68,12 +65,25 @@ export type DealExportQuery = z.infer<typeof DealExportQuery>;
  * «سجّل تحصيل» (5.3, 4 Nov): a receive voucher (9.11) into a safe / bank against the client's account (113…).
  * The first collection also books the whole commission as revenue, so it needs the revenue line (41…).
  */
+const Amount = Money.refine((m) => !m.startsWith("-"), "المبلغ مايبقاش بالسالب");
 export const CollectDeal = z.object({
   side: z.enum(["owner", "client"]),
   toId: Id,
   amount: Money,
-  revenueId: Id.optional(),
+  /** client 2/12: every collection books its revenue (the expected commission is only an estimate) */
+  revenueId: Id,
   date: CalendarDay.optional(),
+  /** client 2/12: what's taken off it, all optional (typed amounts; the % picked from their lists, 0 = none) */
+  vat: Amount.optional(),
+  incomeTax: Amount.optional(),
+  invoicePurchase: Amount.optional(),
+  externalCommission: Amount.optional(),
+  charityPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
+  tlPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
+  /** «فاضل فلوس من الصفقة؟» — asked when a side brought less than expected: لأ (false) or أيوه with the rest and its day */
+  more: z.boolean().optional(),
+  rest: Amount.optional(),
+  restDueOn: CalendarDay.optional(),
 });
 export type CollectDeal = z.infer<typeof CollectDeal>;
 /** 5.15 «تعديل يدوي» (demo deals.js payEdit): the right amount of a recorded collection / TCR, and why (required). */
@@ -85,10 +95,13 @@ export type EditCollection = z.infer<typeof EditCollection>;
 /** «الغي الصفقة» (M-02 2.3 (12) · 9.6): the reason is required; its revenue and commission entries are reversed. */
 export const CancelDeal = z.object({ reason: z.string().trim().min(1, "اكتب سبب الإلغاء").max(1000, "السبب طويل") });
 export type CancelDeal = z.infer<typeof CancelDeal>;
-/** A recorded collection: the deal's new status, what's left, the voucher and entry numbers, and its TCR (5.12). */
-export interface DealCollected { status: DealStatus; collected: string; remaining: string; move: string; entry: string; tcr: string }
-/** «صفقة اتقفلت · حصّل عمولة» (M-02, meeting 4 Nov · demo finance.js financeInbox): approved deals still to collect. */
-export interface DealsToCollect { items: Array<{ id: string; code: string; company: string; commission: string; remaining: string }> }
+/** A recorded collection: the deal's new status, what's left, its NET, the voucher and entry numbers, and a TCR per salesperson (client 2/12). */
+export interface DealCollected { status: DealStatus; collected: string; remaining: string; net: string; move: string; entry: string; tcrs: string[] }
+/**
+ * «صفقة اتقفلت · حصّل عمولة» (M-02, meeting 4 Nov · demo finance.js financeInbox): approved deals still to collect;
+ * `rest` (client 2/12): the remainder Ahmed expects and its day, `due` once the day came.
+ */
+export interface DealsToCollect { items: Array<{ id: string; code: string; company: string; commission: string; remaining: string; rest: { amount: string; dueOn: string; due: boolean } | null }> }
 
 /** 9.15 «صرف عمولة سيلز»: on one deal and its TCR; without a deal it is a Team Leader's commission (5.8). */
 export const PayCommission = z.object({
@@ -144,17 +157,33 @@ export interface DealRow {
   /** M-02 3.1 · KPI 2202: execution due / done (YYYY-MM-DD), and Finance's check of the papers (null = not reviewed yet). */
   execDueAt: string | null; executedAt: string | null; papersOk: boolean | null; papersNote: string | null;
 }
-/** 5.12: the TCR made by one collection, with each salesperson on the deal and whether they signed. */
+/**
+ * 5.12 · client 2/12: a TCR — one per salesperson per collection (`employee`), with only his share of the NET, his % and
+ * his commission; the ones made before (one per collection, `employee` null) list every salesperson. `paymentId` = its collection.
+ */
 export interface DealTcr {
-  id: string; code: string; date: string; side: "owner" | "client"; amount: string;
+  id: string; code: string; paymentId: string; date: string; side: "owner" | "client"; amount: string;
+  employee: DealPerson | null; share: string | null; pct: number | null; commission: string | null;
   /** 5.15 «اتعدّل يدوي»: the amount before the last manual correction, and why */
   edited: { from: string; reason: string } | null;
   signatures: Array<DealPerson & { side: "buyer" | "seller"; signedAt: string | null }>;
 }
+/**
+ * client 2/12: one collection with what was taken off it (finance only: null for anyone else, who sees only his TCR) and
+ * Ahmed's answer to «فاضل فلوس من الصفقة؟».
+ */
+export interface DealCollection {
+  id: string; date: string; side: "owner" | "client"; amount: string; closes: boolean; rest: string | null; restDueOn: string | null;
+  money: { net: string; vat: string; incomeTax: string; invoicePurchase: string; externalCommission: string; ops: string; officeManager: string; officeManagerPct: number; tl: string; tlPct: number; charity: string; charityPct: number } | null;
+}
 export interface DealDetail extends Omit<DealRow, "tcrs"> {
   leadId: string | null; leadCode: string | null; source: string; unitId: string;
   reviewNote: string | null; reviewedBy: string | null; reviewedAt: string | null; createdAt: string;
+  /** the TCRs the caller may see: a salesperson only his own (client 2/12) */
   tcrs: DealTcr[];
+  collections: DealCollection[];
+  /** client 2/12: the salespeople on the deal whose commission % isn't set yet (HR ← the employee ← «نسبة العمولة»), for finance */
+  noPct: DealPerson[];
 }
 /** What «سجّل صفقة» offers: the caller's leads (with their company) and the salespeople for «حد معاك». */
 export interface DealForm {

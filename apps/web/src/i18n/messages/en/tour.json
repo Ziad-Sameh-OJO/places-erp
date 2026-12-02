@@ -40,7 +40,7 @@
     "dealNew": { "t": "Closing a Done Deal", "x": "The sales picks the unit from inventory, the commission from the owner and from the client, and who is with them on the Buyer side. The Seller comes from the unit's agent." },
     "dealReview": { "t": "Review and approval", "x": "Every new deal goes to the Office Manager, who can edit any field before approving. Once approved it joins the Done Deals sheet and marketing gets an alarm with only the data it may see." },
     "dealSheet": { "t": "Done Deals sheet", "x": "The same sheet you work with: every deal with unit, size, commission, collected, remaining and the sales on each side." },
-    "dealMoney": { "t": "Collection, TCR and papers", "x": "Collections from the client or the owner; each one issues a TCR with a serial code, printable as PDF, and the commission is split between Buyer and Seller. Deal papers and the execution date are reviewed here too." },
+    "dealMoney": { "t": "Collection and TCR", "x": "Collections from the client or the owner, any amount, with the taxes and deductions recorded on them; each collection issues every salesperson his own TCR with a serial code, his net and his commission, printable as PDF." },
     "dealAchv": { "t": "Achievements", "x": "Each sales person's share of commission, transactions and how much of the target is done. Sales see only «My achievements»." },
 
     "units": { "t": "Unit inventory", "x": "Rent · Resale · Income in one filtered list, with size tabs like the sheet. A unit can be available for Rent and Resale at once." },

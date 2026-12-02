@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
-import { DocTemplateInput, EntityPatch, HolidayInput, HolidayRow, Id, SettingKeyParam, StampInput, type SettingKey } from "@places/contracts";
+import { DocTemplateInput, EntityPatch, HolidayInput, NewEntity, HolidayRow, Id, SettingKeyParam, StampInput, type SettingKey } from "@places/contracts";
 import { DOC_KINDS, localDate, type DocKind } from "@places/domain";
 import { z } from "zod";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
@@ -67,6 +67,13 @@ export class SettingsController {
   /** «master: edit» reaches it; the service lets only the Super Admin through. Declared before `:key`, which would catch it. */
   @Put("stamp") @Requires("master", "edit") @HttpCode(204)
   stamp(@Me() me: CurrentUser, @Body(new ZodPipe(StampInput)) b: StampInput) { return this.docs.setStamp(me, b); }
+
+  /** client 2/12: another company claims can go out under, and a name corrected — the Office Manager / finance. */
+  @Post("entities") @Requires("master", "edit")
+  addEntity(@Me() me: CurrentUser, @Body(new ZodPipe(NewEntity)) b: NewEntity) { return this.docs.addEntity(me, b.name); }
+
+  @Put("entities/:id/name") @Requires("master", "edit") @HttpCode(204)
+  renameEntity(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(NewEntity)) b: NewEntity) { return this.docs.renameEntity(me, id, b.name); }
 
   @Put("entities/:id") @Requires("master", "edit") @HttpCode(204)
   entity(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(EntityPatch)) b: EntityPatch) { return this.docs.setEntity(me, id, b); }
