@@ -5,6 +5,7 @@
  * «تعديل الميعاد» clears alarmedAt, so a new time gets its own Alarm.
  */
 import { prisma } from "@places/db";
+import { stageLabel } from "@places/domain";
 import { pushEvent } from "../push.ts";
 
 /** A visit older than this when the worker first sees it (it was down, or just deployed) gets no late Alarm. */
@@ -22,7 +23,7 @@ export async function visitAlarmTick(now = new Date()): Promise<void> {
   })).map((e) => [e.id, e.userId]));
 
   for (const v of due) {
-    const kind = v.kind === "meeting" ? "Meeting" : "Visit";
+    const kind = v.kind === "meeting" ? "Meeting" : stageLabel("Visit"); // client 2/12: Visit reads Showing
     // demo wording; important: an Alarm stays until read (M-14)
     const text = `Alarm: ميعاد الـ ${kind} مع ${v.lead.name} جه · دوس Done`, link = `/leads?open=${v.lead.id}`;
     const userId = await prisma.$transaction(async (tx) => {

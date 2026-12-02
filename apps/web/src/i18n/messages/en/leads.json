@@ -316,7 +316,7 @@
     "stageNow": "Stage is now {stage}",
     "stageToOps": "Stage is now {stage} · the lead went to Operations (Draft Admin)",
     "changeStage": "Change stage",
-    "stageHint": "Once the lead reaches Interested or any later stage it's marked Qualified automatically, and stays counted for the campaign and channel. Visit opens the Visits tab to set the time and units.",
+    "stageHint": "Once the lead reaches Interested or any later stage it's marked Qualified automatically, and stays counted for the campaign and channel. Showing opens the Visits tab to set the time and units.",
     "archived": "{name} moved to {tab}",
     "callLogged": "Call logged · SLA stopped",
     "email": "Email",
@@ -432,7 +432,7 @@
       "call": "Call",
       "stage": "Stage change",
       "comment": "Comment",
-      "visit": "Visit",
+      "visit": "Showing",
       "meeting": "Meeting",
       "whatsapp": "WhatsApp",
       "assign": "Assign / transfer"
@@ -543,8 +543,8 @@
     "sendRequest": "Send request",
     "saved": "The {kind} was saved",
     "editTime": "Edit the time",
-    "newTitle": "New Visit / Meeting",
-    "newSub": "Moves the lead to the Visit or Meeting stage",
+    "newTitle": "New Showing / Meeting",
+    "newSub": "Moves the lead to the Showing or Meeting stage",
     "kind": "Type",
     "time": "Time",
     "unitsFromInventory": "Units (from the inventory)",
@@ -571,7 +571,7 @@
     "loading": "Loading…",
     "stage": {
       "list": "List of options",
-      "visit": "Visits",
+      "visit": "Showings",
       "shortlist": "Short list",
       "meeting": "Meeting"
     },

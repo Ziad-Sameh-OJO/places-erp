@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
 import type { DraftKind, VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
-import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL } from "@places/domain";
+import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { AuditService } from "../../core/audit/audit.service";
@@ -673,7 +673,7 @@ export class LeadsService {
     return rows.map((r) => ({
       code: r.code, name: r.name, company: r.company?.name ?? "", phones: r.phones.join(" / "), email: r.email ?? "", area: r.area, type: r.type, propertyType: r.propertyType ?? "", space: r.space,
       budget: r.budget?.toFixed(2) ?? "", channel: r.channel, channelType: r.channelType ?? "", campaign: r.campaign?.name ?? "", sales: r.assignedToId ? names.get(r.assignedToId) ?? "" : "",
-      stage: STAGE_LABEL.get(r.stage) ?? r.stage, qualified: r.qualified ? "Yes" : "No", createdAt: r.createdAt,
+      stage: stageLabel(STAGE_LABEL.get(r.stage) ?? r.stage), qualified: r.qualified ? "Yes" : "No", createdAt: r.createdAt, // client 2/12: Visit reads Showing
     }));
   }
 
@@ -691,7 +691,7 @@ export class LeadsService {
       const toAdmin = goesToDraftAdmin(input.stage, rules, lead);
       // the reason belongs to a Cancellation only: a lead that moves on doesn't stay under the «سبب الإلغاء» filter
       const cancelReason = input.stage === "Cancellation" ? input.reason ?? lead.cancelReason : null;
-      const activity = await this.repo.addActivity(tx, id, "stage", `المرحلة بقت ${input.stage}${input.reason ? ` · السبب: ${input.reason}` : ""}${input.note ? ` · ${input.note}` : ""}`, me.id);
+      const activity = await this.repo.addActivity(tx, id, "stage", `المرحلة بقت ${stageLabel(input.stage)}${input.reason ? ` · السبب: ${input.reason}` : ""}${input.note ? ` · ${input.note}` : ""}`, me.id);
       // the Cancellation modal's «تعليق» is read on the Activity tab like any comment (the stage line is a system line)
       if (input.note) await this.repo.addActivity(tx, id, "comment", input.note, me.id);
       await this.repo.markActed(tx, id, activity.at, me.employeeId); // before the lead may leave the salesperson for the Draft Admin
@@ -720,7 +720,7 @@ export class LeadsService {
   private async notifyDraftAdmin(lead: { id: string; code: string; name: string }, stage: string, fromId: string | null, rules: LeadRules) {
     const owner = fromId ? await this.repo.ownerAccounts(fromId) : null;
     const to = ruleRecipients(rules.draftAdmin.notify, { ownerUserId: owner?.userId ?? null, ownerTlUserId: owner?.teamLeader?.userId ?? null });
-    await this.notifications.notify({ event: "lead.draft_admin", text: `${lead.name} (${lead.code}) بقى ${stage} عند ${owner?.name ?? "—"} · راح الـ Draft Admin`,
+    await this.notifications.notify({ event: "lead.draft_admin", text: `${lead.name} (${lead.code}) بقى ${stageLabel(stage)} عند ${owner?.name ?? "—"} · راح الـ Draft Admin`,
       link: `/leads?open=${lead.id}`, to, channels: [...rules.draftAdmin.notify.ch] });
   }
 
@@ -835,7 +835,7 @@ export class LeadsService {
       const codes = (await this.inventory.codes(visit.units.map((u) => u.unitId))).map((u) => u.code);
       const shown = [...codes, ...(visit.extra ? [visit.extra] : [])].join("، ");
       await this.repo.addActivity(tx, id, kind === "Meeting" ? "meeting" : "visit",
-        input.outcome === "done" ? `${kind} Done · نزلت معاه على ${shown || "—"} · اتحسبت Showing` : `الـ ${kind} اتعلّمت إنها محصلتش`, me.id);
+        input.outcome === "done" ? `${stageLabel(kind)} Done · نزلت معاه على ${shown || "—"} · اتحسبت Showing` : `الـ ${stageLabel(kind)} اتعلّمت إنها محصلتش`, me.id);
       await this.audit.record({ module: "leads", entity: "LeadVisit", entityId: visitId, action: input.outcome === "done" ? "done" : "not-done", userId: me.id,
         before: { leadId: id, outcome: null }, after: { leadId: id, outcome: input.outcome } }, tx);
       if (input.outcome === "done") await this.moveStage(tx, me, id, lead, visitStage(stageOf(lead.stage), kind));
@@ -845,7 +845,7 @@ export class LeadsService {
       const [rules, owner] = await Promise.all([this.rules.get(), this.repo.ownerAccounts(marked.ownerId)]);
       if (owner) {
         const to = ruleRecipients(rules.visit.notDone, { ownerUserId: owner.userId, ownerTlUserId: owner.teamLeader?.userId ?? null });
-        await this.notifications.notify({ event: "lead.visit_not_done", text: `${owner.name}: ${marked.kind} ${cairo(marked.at)} مع ${marked.name} اتعلّمت إنها محصلتش`,
+        await this.notifications.notify({ event: "lead.visit_not_done", text: `${owner.name}: ${stageLabel(marked.kind)} ${cairo(marked.at)} مع ${marked.name} اتعلّمت إنها محصلتش`,
           link: `/leads?open=${id}`, to, channels: [...rules.visit.notDone.ch] });
       }
     }
@@ -856,7 +856,7 @@ export class LeadsService {
   private async moveStage(tx: Prisma.TransactionClient, me: CurrentUser, id: string, lead: { stage: string; qualified: boolean }, to: LeadStage | null) {
     if (!to) return;
     await this.repo.setStage(tx, id, toDb(to), isQualifiedAfter(lead.qualified, to));
-    await this.repo.addActivity(tx, id, "stage", `المرحلة اتنقلت لوحدها لـ ${to}`, null);
+    await this.repo.addActivity(tx, id, "stage", `المرحلة اتنقلت لوحدها لـ ${stageLabel(to)}`, null);
     await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "stage", userId: me.id, before: { stage: lead.stage }, after: { stage: toDb(to) } }, tx);
   }
 
@@ -887,12 +887,12 @@ const kindOf = (db: string): VisitKind => (db === "meeting" ? "Meeting" : "Visit
 const cairo = (d: Date) => d.toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
 /** Demo: «Visit 5 نوف 11:30 على: U-101، U-102 · دور 4 في مبنى B6». */
 const visitText = (v: VisitInput, at: Date, codes: Map<string, string>) =>
-  `${v.kind} ${cairo(at)} على: ${v.unitIds.map((u) => codes.get(u)).join("، ") || "—"}${v.extra ? ` · ${v.extra}` : ""}`;
+  `${stageLabel(v.kind)} ${cairo(at)} على: ${v.unitIds.map((u) => codes.get(u)).join("، ") || "—"}${v.extra ? ` · ${v.extra}` : ""}`;
 
 /** An audit entry as one readable line of the Logs tab. */
 function auditText(a: { entity: string; action: string; before: unknown; after: unknown }): string {
   const field = (v: unknown, k: string) => (v && typeof v === "object" && k in v ? String((v as Record<string, unknown>)[k]) : "");
-  const stage = (v: unknown) => STAGE_LABEL.get(field(v, "stage")) ?? field(v, "stage");
+  const stage = (v: unknown) => stageLabel(STAGE_LABEL.get(field(v, "stage")) ?? field(v, "stage"));
   switch (`${a.entity}:${a.action}`) {
     case "Lead:create": return "اتعمل الليد";
     case "Lead:update": return "اتعدّلت بيانات الليد";
@@ -903,8 +903,8 @@ function auditText(a: { entity: string; action: string; before: unknown; after: 
     case "Lead:reassign": return field(a.before, "name") && field(a.before, "name") !== "null" ? `اتسحب يدوي من ${field(a.before, "name")} لـ ${field(a.after, "name")}` : `اتحوّل يدوي لـ ${field(a.after, "name")}`;
     case "LeadActivity:comment": return `كومنت: ${field(a.after, "text")}`;
     case "LeadCall:call": return "مكالمة اتسجّلت";
-    case "LeadVisit:create": return `اتحدد ${field(a.after, "kind")}`;
-    case "LeadVisit:update": return `اتعدّل ميعاد الـ ${field(a.after, "kind")}`;
+    case "LeadVisit:create": return `اتحدد ${stageLabel(field(a.after, "kind"))}`;
+    case "LeadVisit:update": return `اتعدّل ميعاد الـ ${stageLabel(field(a.after, "kind"))}`;
     case "LeadVisit:done": return "الميعاد اتعلّم Done";
     case "LeadVisit:not-done": return "الميعاد اتعلّم «معملتهاش»";
     case "LeadUnitStep:list": return "اتبعتله List of options";
