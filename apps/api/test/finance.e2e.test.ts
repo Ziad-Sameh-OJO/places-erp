@@ -88,6 +88,20 @@ test("a loan under 22 with an opening balance from CIB: code from the parent, a 
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "JournalEntry", entityId: e.id, action: "post" } }));
 });
 
+test("sub-accounts under a leaf (suppliers under «الموردين»): a 4th level; the leaf's money moves to «(عام)», the parent stays the sum", async () => {
+  const chart = (await call("/finance/accounts", { cookie: ahmed })).body;
+  const leaf = (await call("/finance/accounts", { method: "POST", cookie: ahmed, body: { parentId: find(chart.roots, "21")!.id, name: `${P} موردين`, opening: "5000" } })).body as { id: string; code: string };
+  const sup = await call("/finance/accounts", { method: "POST", cookie: ahmed, body: { parentId: leaf.id, name: `${P} مورد الرخام` } });
+  assert.equal(sup.status, 201, JSON.stringify(sup.body));
+  assert.equal(sup.body.code, `${leaf.code}02`); // «(عام)» took 01
+  const after = (await call("/finance/accounts", { cookie: ahmed })).body;
+  const parent = find(after.roots, leaf.code)!;
+  assert.deepEqual(parent.children.map((c) => c.code), [`${leaf.code}01`, `${leaf.code}02`]);
+  assert.equal(cents(find(after.roots, `${leaf.code}01`)!.balance), 5_000_00);
+  assert.equal(cents(parent.balance), 5_000_00);
+  assert.equal(after.check.balanced, true);
+});
+
 test("a used account can't be removed; a new empty one can (M-07, 4 Nov)", async () => {
   const chart = (await call("/finance/accounts", { cookie: ahmed })).body;
   const used = find(chart.roots, "22")!.children.find((c: Node) => c.name.startsWith(P))!;

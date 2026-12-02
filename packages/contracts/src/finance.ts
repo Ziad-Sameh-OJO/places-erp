@@ -112,6 +112,8 @@ export interface CashView {
   /** expense leaves (5…) with what's left of their budget, for «نوع المصروف» */
   expenses: { id: string; code: string; name: string; left: string | null }[];
   revenues: { id: string; code: string; name: string }[];
+  /** «إذن توريد خزنة» (client 2/12): any account of the chart, picked main (parent) → sub (leaf); not only revenues */
+  sources: { id: string; code: string; name: string; parent: { id: string; code: string; name: string } | null }[];
   /** Q3 «رد فلوس للعميل»: client accounts (113…) with a credit balance, what a payment voucher may give back */
   refunds: { id: string; code: string; name: string; credit: string }[];
   people: { userId: string; name: string }[];

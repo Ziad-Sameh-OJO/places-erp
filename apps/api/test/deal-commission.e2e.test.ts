@@ -1,12 +1,13 @@
 /**
  * 5.4 · 5.8 against the real API and database, on a team of our own (a TL, a Buyer at a 30% scheme, a Seller at 20%,
  * targets 1,000,000 each): the client's example of 100,000 collected → the Buyer's half is 50,000 (commission 15,000);
- * the Seller (the unit's agent) waits for Manar; approved after full collection, their 10,000 is posted then. The TL's
- * balance under 21103 = the tier of the team's achievement (below 70% → 4%) × the team's share of what was collected.
+ * the Seller (the unit's agent) waits for Manar; approved after full collection, their 10,000 is posted then.
+ * client 2/12: the TL's balance under 21103 = the % Ahmed picks on each collection (4 / 6 / 8 / 10) × its NET.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
+import { localDate } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 import { balance, cents, cleanFinance, fresh } from "./finance-helpers.ts";
 
@@ -90,25 +91,26 @@ test("5.4: only Manar («inventory: approve») approves the Seller", async () =>
   assert.equal((await approveSeller(ashraf)).status, 403);
 });
 
-test("5.8: every collection moves the TL's balance: 4% (team at 3% of 2,000,000) of the Buyer's share", async () => {
-  const r = await collect({ side: "client", toId: bankId, amount: "60000", revenueId });
+test("client 2/12: the TL's % picked on each collection, of its NET, is owed to the Buyer's TL", async () => {
+  assert.equal((await collect({ side: "client", toId: bankId, amount: "60000", revenueId, tlPct: 5, more: false })).status, 400); // 4 / 6 / 8 / 10 only
+  const r = await collect({ side: "client", toId: bankId, amount: "60000", revenueId, tlPct: 4, more: true, rest: "40000", restDueOn: localDate(new Date()) });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(await dueOf(people.tl.id), cents("1200")); // 4% × 30,000 (the Buyer's half of 60,000)
+  assert.equal(await dueOf(people.tl.id), cents("2400")); // 4% × 60,000
   assert.equal(await dueOf(people.buyer.id), 0); // sales commission waits for full collection
-  const full = await collect({ side: "owner", toId: bankId, amount: "40000" });
+  const full = await collect({ side: "owner", toId: bankId, amount: "40000", revenueId, tlPct: 6 });
   assert.equal(full.body.status, "Fully Collected");
   assert.equal(await dueOf(people.buyer.id), cents("15000")); // 30% × 50,000
   assert.equal(await dueOf(people.seller.id), 0); // still waiting for Manar
-  assert.equal(await dueOf(people.tl.id), cents("2000")); // 4% × 50,000
+  assert.equal(await dueOf(people.tl.id), cents("4800")); // + 6% × 40,000
 });
 
-test("5.4: the Seller approved after full collection gets their commission then, and the TL their share of it", async () => {
+test("5.4: the Seller approved after full collection gets their commission then; the TL's stays what was picked", async () => {
   const r = await approveSeller(manar);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.sellers[0].approved, true);
   assert.equal(await dueOf(people.seller.id), cents("10000")); // 20% × 50,000
   assert.equal(await dueOf(people.buyer.id), cents("15000")); // unchanged
-  assert.equal(await dueOf(people.tl.id), cents("4000")); // 4% × 100,000
+  assert.equal(await dueOf(people.tl.id), cents("4800"));
   assert.ok(await prisma.auditLog.findFirst({ where: { module: "deals", entityId: dealId, action: "approve-seller" } }));
   assert.ok(await prisma.notification.findFirst({ where: { userId: people.seller.userId, text: { contains: `D-M${stamp}` } } }));
   assert.equal((await approveSeller(manar)).status, 400); // nothing waiting any more
@@ -128,22 +130,21 @@ test("review Q1: his commission due keeps the % it was posted with, whatever his
   }
 });
 
-test("review L12: a changed target or a deal's «ملاحظة» amount moves the TL's commission in the books at once", async () => {
+test("client 2/12: a changed target doesn't move the TL's commission any more, and the «ملاحظة» is a comment only", async () => {
   const month = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }).slice(0, 7);
-  // targets 50,000 each: the team made 100,000 of 100,000 → the «وأكتر» tier, 6% × 100,000
   for (const p of [people.buyer, people.seller]) {
     const r = await call("/reports/targets", { method: "PUT", cookie: admin, body: { employeeId: p.id, month, value: "50000", deals: 1, visits: 1 } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.body.pending, false);
   }
-  assert.equal(await dueOf(people.tl.id), cents("6000"));
-  // the Office Manager / finance counts only 20,000 of it in the targets: 20% → back to 4%
+  assert.equal(await dueOf(people.tl.id), cents("4800"));
   const n = await call(`/deals/${dealId}/note`, { method: "PUT", cookie: ashraf, body: { note: `${C} حالة خاصة`, targetBase: "20000" } });
   assert.equal(n.status, 200, JSON.stringify(n.body));
-  assert.equal(await dueOf(people.tl.id), cents("4000"));
+  assert.equal(n.body.note, `${C} حالة خاصة`);
+  assert.equal(n.body.targetBase, null); // «التارجت يتحسب بمبلغ» is gone
+  assert.equal(await dueOf(people.tl.id), cents("4800"));
 });
 
-test("9.6 · 5.8: cancelling the deal books the TL's share back too", async () => {
+test("9.6 · client 2/12: cancelling the deal books the TL's share back too", async () => {
   const r = await call(`/deals/${dealId}/cancel`, { method: "POST", cookie: nancy, body: { reason: `${C} إلغاء` } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(await dueOf(people.tl.id), 0);
