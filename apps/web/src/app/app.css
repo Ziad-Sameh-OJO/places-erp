@@ -215,6 +215,20 @@ a.chip { text-decoration: none; }
 .dash-a .dash-scroll { max-height: 320px; overflow-y: auto; }
 .dash-a .dash-scroll .acct b small { display: block; font-weight: 400; }
 .dash-a .inv-t .acct b { text-align: end; min-width: 3ch; }
+/* client 2/12 «Nancy Dashboard»: today's attendance as a compact grid of people, and a box per back-office person */
+.dash-a .att-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); max-height: 340px; overflow-y: auto; }
+.dash-a .att-p { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.dash-a .att-p b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-a .att-p .num { font-size: 12px; color: var(--ink-3); }
+.dash-a .att-p .chip { grid-column: 1 / -1; justify-self: start; }
+.dash-a .att-p.m-late, .dash-a .att-p.m-absent { border-color: var(--bad, #d33); }
+.dash-a .att-p.m-notYet { opacity: .75; }
+.dash-a .team-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.dash-a .team-box { display: grid; align-content: start; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); min-width: 0; }
+.dash-a .team-half { display: grid; align-content: start; max-height: 190px; overflow-y: auto; min-width: 0; }
+.dash-a .team-half + .team-half { border-top: 1px dashed var(--line); padding-top: 6px; }
+.dash-a .team-half .acct { font-size: 12.5px; gap: 6px; }
+.dash-a .team-half .acct small { display: inline; }
 .dash-a .kpi svg.spark { display: none; }
 .dash-a .kpi .ico { width: 22px; height: 22px; }
 /* the bento (design-lab «modern»): 12 columns on a laptop, 2 on a tablet, 1 on a phone */

@@ -679,4 +679,11 @@ export default [
   ["% من التذاكر «{t}» اللي اتقفلت في ميعادها", "% of «{t}» tickets closed on time"],
   ["% من التذاكر بتاعة قسم {d} اللي اتقفلت في ميعادها", "% of the {d} department's tickets closed on time"],
   ["تسليم «{r}» في ميعاده · مطلوب {n} مرة في الربع", "Hand in «{r}» on time · required {n} times this quarter"],
+  // client 2/12 «Nancy Dashboard» · «اللوجز» (domain auditLine): what was done, and on what
+  ["تغيير المرحلة", "Stage change"], ["تغيير الحالة", "Status change"], ["تعليق", "Comment"], ["قفل", "Close"], ["موافقة", "Approval"],
+  ["رفع", "Upload"], ["خلّص", "Done"], ["تعيين", "Assign"], ["نشر", "Publish"], ["ترحيل", "Post"], ["تحويل", "Transfer"], ["تحصيل", "Collection"], ["أرشفة", "Archive"],
+  ["إضافة صور", "Add photos"], ["مسح صور", "Remove photos"], ["إضافة ميديا", "Add media"], ["تسليم", "Hand in"], ["تأكيد", "Confirm"], ["تحديث", "Update"],
+  ["وحدة", "Unit"], ["ليد", "Lead"], ["صفقة", "Deal"], ["عقد", "Contract"], ["مهمة", "Task"], ["تذكرة", "Ticket"], ["شركة", "Company"], ["مشترى", "Purchase"],
+  ["بوست", "Post"], ["كامبين", "Campaign"], ["صف في Seats", "Seats row"], ["كارت KPI", "KPI card"], ["حضور", "Attendance"], ["أجازة", "Leave"],
+  ["جزاء", "Penalty"], ["حركة خزنة", "Safe move"], ["قيد", "Journal entry"], ["حساب", "Account"], ["نشاط على ليد", "Lead activity"], ["موظف", "Employee"],
 ] satisfies Pair[];

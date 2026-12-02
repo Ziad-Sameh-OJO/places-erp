@@ -8,9 +8,10 @@ import type { LeadStage } from "./leads.ts";
 import type { Piasters } from "./money.ts";
 import { weekOf } from "./broadcasts.ts";
 
-export const DASHBOARD_LAYOUTS = ["ahmed", "role"] as const;
+export const DASHBOARD_LAYOUTS = ["ahmed", "nancy", "role"] as const;
 export type DashboardLayout = (typeof DASHBOARD_LAYOUTS)[number];
-const COMPANY_LAYOUTS: readonly string[] = ["ahmed"];
+/** client 2/12: «nancy» = the Office Manager's: Ahmed's page with today's attendance and her team's tasks on top */
+const COMPANY_LAYOUTS: readonly string[] = ["ahmed", "nancy"];
 
 /**
  * The layout a person gets: a company layout only for one who sees the whole company's targets (reports, every

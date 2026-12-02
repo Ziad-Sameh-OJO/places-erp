@@ -39,6 +39,13 @@ export class DashboardController {
     return this.dashboard.ahmed(me, q);
   }
 
+  /** client 2/12 «Nancy Dashboard»: what the Office Manager's page adds to the owners' one (the same period parameters). */
+  @Get("office")
+  @Requires("reports", "view")
+  office(@Me() me: CurrentUser, @Query(new ZodPipe(AhmedQuery)) q: AhmedQuery) {
+    return this.dashboard.office(me, q);
+  }
+
   @Get("mine")
   @SignedIn()
   mine(@Me() me: CurrentUser) {

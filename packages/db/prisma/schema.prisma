@@ -46,8 +46,9 @@ model User {
   lastLoginAt   DateTime?
   passwordChangedAt DateTime? // 12.15 «آخر تغيير للباسورد»: activation, reset, change
   endDate       DateTime?     // last working day: the account stops by itself
-  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" (client 29/11: Safwat too); null = the role's (domain dashboardLayout)
+  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" (client 29/11: Safwat too), "nancy" (client 2/12: the Office Manager's); null = the role's (domain dashboardLayout)
   dashboardCards Json?        // client 2/12 «رتّب الداشبورد»: his own cards' order, size, hidden ([{ id, size, hidden }], domain mergeDashLayout); null = as it ships
+  dashboardPeople String[]    @default([]) // client 2/12 «Team tasks»: the people Nancy picked to show (user ids); empty = everyone
   employee      Employee?
   roles         UserRole[]
   overrides     PermissionOverride[]

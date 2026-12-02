@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts } from "@places/contracts";
-import { DASH_PERIODS, DASH_SIZES, fromDecimal, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
+import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
 import { Card, Chip, DateInput, Empty, Icon, Modal, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
@@ -13,7 +13,8 @@ import { dateLocale, day, money, moneyIn, num, short } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Gauge } from "./charts";
 import { Person, Tile } from "./dashboard-page";
-import { useAhmedDashboard, useMyDashLayout } from "./use-dashboard";
+import { useAhmedDashboard, useMyDashLayout, useOfficeDashboard } from "./use-dashboard";
+import { AttendanceCard, FieldListCard, TeamTasksCard } from "./office-cards";
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
 interface Pick { month: string; quarter: string; year: string; from: string; to: string }
@@ -30,7 +31,7 @@ function periodQuery(period: DashPeriod, p: Pick): string {
  * grid (design-lab «modern»): the numbers and the target above the fold on a laptop, cards stacked on a phone. Every
  * card follows the period picked unless it says otherwise; every number opens the page or the list behind it.
  */
-export function AhmedPage() {
+export function AhmedPage({ office = false }: { office?: boolean }) {
   const t = useTranslations("dashboard.ahmed");
   const [period, setPeriod] = useState<DashPeriod>("today");
   const [pick, setPick] = useState<Pick>(() => {
@@ -40,14 +41,20 @@ export function AhmedPage() {
   const [tq, setTq] = useState(""); // the target card's quarter; "" = the API's default: the period's quarter
   const [person, setPerson] = useState<string | null>(null);
   const q = useAhmedDashboard(periodQuery(period, pick), tq);
+  // client 2/12 «Nancy Dashboard»: the Office Manager's page adds today's attendance, her team's tasks and the field lists
+  const o = useOfficeDashboard(periodQuery(period, pick), office).data;
   const lay = useMyDashLayout();
-  const d = q.data;
+  const d = q.data, ships = () => mergeDashLayout(null, dashCardsOf(office ? "nancy" : "ahmed"));
   const [draft, setDraft] = useState<DashCardLayout[] | null>(null); // null = not arranging
   const qc = useQueryClient(), run = useAction();
   const save = () => run(async () => {
     qc.setQueryData(["dashboard", "my-layout"], await api.put<MyDashLayout>("/dashboard/my-layout", { cards: draft }));
     setDraft(null);
   }, t("edit.saved"));
+  // «Team tasks»' people, remembered with her layout
+  const pickPeople = (people: string[]) => run(async () => {
+    qc.setQueryData(["dashboard", "my-layout"], await api.put<MyDashLayout>("/dashboard/my-layout", { cards: lay.data?.cards ?? ships(), people }));
+  });
   // the cards the person may see; a section the API sent null is no card at all (and nothing to arrange)
   const cards: Partial<Record<DashCard, ReactNode>> = !d ? {} : {
     strip: <Strip d={d} />,
@@ -56,23 +63,30 @@ export function AhmedPage() {
     saleFunnel: <FunnelCard d={d} side="sale" />,
     collections: d.collections && <Collections d={d} />,
     inventory: d.inventory && <InventoryCard d={d} />,
-    attention: <Attention d={d} />,
+    attention: <Attention d={d} more={o?.attention ?? []} />,
     teams: <Teams teams={d.teams} onPerson={setPerson} />,
     ranking: <Ranking d={d} onPerson={setPerson} />,
     income: d.income && <Income income={d.income} onPerson={setPerson} />,
     money: (d.money || d.balances) && <MoneyCard d={d} />,
-    marketing: d.marketing && <MarketingCard d={d} />,
+    marketing: !office && d.marketing && <MarketingCard d={d} />,
+    ...(o ? {
+      attendance: <AttendanceCard a={o.attendance} />,
+      teamTasks: <TeamTasksCard team={o.team} picked={lay.data?.people ?? o.people} onPick={pickPeople} />,
+      visitsList: <FieldListCard kind="visits" list={o.visits} multiDay={d.from !== d.to} />,
+      meetingsList: <FieldListCard kind="meetings" list={o.meetings} multiDay={d.from !== d.to} />,
+      farmingList: <FieldListCard kind="farming" list={o.farming} multiDay={d.from !== d.to} />,
+    } : {}),
     advances: d.advances && <Advances rows={d.advances} />,
     purchases: d.purchases && <Purchases d={d} />,
     penalties: d.penalties && <Penalties d={d} />,
   };
-  const layout = (draft ?? lay.data?.cards ?? mergeDashLayout(null)).filter((c) => cards[c.id]);
+  const layout = (draft ?? lay.data?.cards ?? ships()).filter((c) => cards[c.id]);
   return (
     <div className="dash-a">
       <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt}
         arrange={!d || lay.isPending ? null : draft
-          ? { editing: true, busy: run.busy, onSave: save, onReset: () => setDraft(mergeDashLayout(null)), onCancel: () => setDraft(null) }
-          : { editing: false, onStart: () => setDraft(lay.data?.cards ?? mergeDashLayout(null)) }} />
+          ? { editing: true, busy: run.busy, onSave: save, onReset: () => setDraft(ships()), onCancel: () => setDraft(null) }
+          : { editing: false, onStart: () => setDraft(lay.data?.cards ?? ships()) }} />
       {!d || lay.isPending ? <Empty text={q.isError ? t("bad") : t("loading")} icon="clock" />
         : <Bento layout={layout} all={draft ?? []} cards={cards} editing={!!draft} onChange={setDraft} />}
       {person && <Person id={person} onClose={() => setPerson(null)} />}
@@ -83,6 +97,7 @@ export function AhmedPage() {
 /** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
 const DEFAULT_SPAN: Record<DashCard, number> = {
   strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
+  attendance: 12, teamTasks: 12, visitsList: 4, meetingsList: 4, farmingList: 4,
 };
 const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
 const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id]);
@@ -417,13 +432,14 @@ function useTenRows<T extends HTMLElement>(rows: string, data: unknown) {
 }
 
 /** «محتاج انتباهك» (client 29/11): a count each, opening its page or its list. */
-function Attention({ d }: { d: AhmedDashboard }) {
+function Attention({ d, more }: { d: AhmedDashboard; more: AttentionLine[] }) {
   const t = useTranslations("dashboard.ahmed.attention");
   const [open, setOpen] = useState<AttentionLine | null>(null);
   const label = (a: AttentionLine) => t(a.key, { days: d.staleDays });
   return (
     <Card title={t("title")} icon="alert">
-      {d.attention.map((a) => {
+      {/* client 2/12 (Nancy): anyone's late tasks and the tickets past their SLA come first */}
+      {[...more, ...d.attention].map((a) => {
         const body = <><Chip tone={a.count ? "bad" : "ok"}>{num(a.count)}</Chip><span className="spacer">{label(a)}</span></>;
         return a.href ? <Link key={a.key} href={a.href} className="acct">{body}</Link>
           : <button key={a.key} type="button" className="acct" onClick={() => setOpen(a)} disabled={!a.count}>{body}</button>;
