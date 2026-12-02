@@ -29,6 +29,15 @@ export function normalizePhone(raw: string): string | null {
 }
 
 /**
+ * The number as WhatsApp's wa.me link wants it (client 2/12, the lead drawer's «واتساب»): digits only, an Egyptian
+ * mobile 01x… with the country code (201x…). Null when it isn't a phone number.
+ */
+export function whatsappNumber(raw: string): string | null {
+  const n = normalizePhone(raw);
+  return n && /^01[0-25]\d{8}$/.test(n) ? `2${n}` : n;
+}
+
+/**
  * M-10 4.1: owners' numbers are for the people who keep the inventory (Manar and Randa, M-03 1.2) and for Operations,
  * who merge files by number (M-10 2.2) — never for sales. A file that is an owner (or both) shows its numbers only to them.
  */

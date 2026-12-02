@@ -84,7 +84,7 @@ export class LeadsRepository {
 
   /** «تصدير الليدز»: the list under the same scope, filters and sort (newest first by default), up to `limit` rows. */
   exportRows(scope: Prisma.LeadWhereInput, f: LeadQuery, limit: number) {
-    return this.db.lead.findMany({ where: leadWhere(scope, f), select: { ...LEAD_ROW, channelType: true, company: { select: { name: true } } }, orderBy: leadOrder(f), take: limit });
+    return this.db.lead.findMany({ where: leadWhere(scope, f), select: { ...LEAD_ROW, email: true, channelType: true, company: { select: { name: true } } }, orderBy: leadOrder(f), take: limit });
   }
 
   /**
@@ -307,7 +307,7 @@ export class LeadsRepository {
   /** What «تعديل البيانات» changes, when the lead is in the caller's scope (M-01 «تعديل البيانات»). */
   editable(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient) {
     return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] },
-      select: { id: true, code: true, name: true, kind: true, phones: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true, company: { select: { name: true } } } });
+      select: { id: true, code: true, name: true, kind: true, phones: true, email: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true, company: { select: { name: true } } } });
   }
 
   /** Every arrival counts for its channel / campaign, the duplicate ones too (M-04 Q22). */
@@ -405,7 +405,7 @@ const LEAD_ROW = {
 export type LeadRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_ROW }>;
 
 const LEAD_DETAIL = {
-  ...LEAD_ROW, condition: true, note: true, post: true, channelType: true, firstCallAt: true, noAnswerCount: true, rotation: true, firstActionAt: true,
+  ...LEAD_ROW, email: true, condition: true, note: true, post: true, channelType: true, firstCallAt: true, noAnswerCount: true, rotation: true, firstActionAt: true,
   newLeadRequestedAt: true, newLeadRoutedAt: true, tlNote: true, tlNoteAt: true, tlNoteById: true, commentsFrom: true, createdById: true,
   company: { select: { name: true } }, _count: { select: { deals: true } },
   activities: { select: { id: true, kind: true, text: true, byUserId: true, at: true }, orderBy: [{ at: "desc" }, { id: "desc" }] },

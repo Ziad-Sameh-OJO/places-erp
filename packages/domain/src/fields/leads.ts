@@ -10,7 +10,7 @@ export const leads: readonly FieldDef[] = [
   { key: "name", label: "الاسم", locked: true },
   { key: "stage", label: "Stage", locked: true },
   { key: "assignedTo", label: "Sales", locked: true },
-  { key: "phones", label: "الموبايل", required: true },
+  { key: "phones", label: "الموبايل", required: true, covers: ["email"] }, // the e-mail goes with the mobiles (client 2/12)
   { key: "company", label: "الشركة", covers: ["companyCategory"] },
   { key: "area", label: "Area", required: true },
   { key: "type", label: "Type", required: true },

@@ -10,7 +10,7 @@ import type { SavedFilter } from "@/lib/saved-filters";
 import { SaveModal, SavedChip } from "@/components/saved-filters";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
-import { CANCEL_REASONS, PICKABLE_STAGES, PROPERTY_TYPES, isOpenLead } from "@places/domain";
+import { CANCEL_REASONS, PICKABLE_STAGES, PROPERTY_TYPES, isOpenLead, stageLabel } from "@places/domain";
 import { stageTone } from "./lead-bits";
 import { MultiPick } from "./multi-pick";
 
@@ -45,9 +45,9 @@ export function StageDashboard({ s, f, onPick }: { s: LeadSummary; f: LeadQuery;
       {PICKABLE_STAGES.filter(isOpenLead).map((st) => {
         const n = s.stages[st] ?? 0, pct = s.total ? Math.round((n / s.total) * 100) : 0;
         return (
-          <button key={st} type="button" className={`sd-tile ${stageTone(st) || "plain"}`} aria-pressed={f.stage === st} title={t("open", { stage: st })}
+          <button key={st} type="button" className={`sd-tile ${stageTone(st) || "plain"}`} aria-pressed={f.stage === st} title={t("open", { stage: stageLabel(st) })}
             onClick={() => onPick({ ...f, stage: f.stage === st ? "" : st })}>
-            <span className="sd-name">{serverText(st)}</span>
+            <span className="sd-name">{serverText(stageLabel(st))}</span>
             <strong className="num">{num(n)}</strong>
             <span className="sd-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
             <small>{t("pct", { pct })}</small>
@@ -80,7 +80,7 @@ export function ViewsBar({ f, views, onPick, onAdd, onRemove }: {
       <button className="vchip" aria-pressed={!f.stage} onClick={() => stage("")}>{t("presets.total")}</button>
       {STAGE_TAB_LIST.map((x) => (
         <button key={x.stage} className="vchip" aria-pressed={f.stage === x.stage || !!x.sub?.some((y) => y === f.stage)} onClick={() => stage(x.stage)}>
-          {x.stage}
+          {stageLabel(x.stage)}
         </button>
       ))}
       {views.map((v, i) => (
@@ -96,7 +96,7 @@ export function ViewsBar({ f, views, onPick, onAdd, onRemove }: {
     {sub.length > 0 && (
       <div className="views-bar" role="toolbar" aria-label={t("insideInterested")}>
         <span className="lbl">{t("insideInterested")}</span>
-        {sub.map((x) => <button key={x} className="vchip" aria-pressed={f.stage === x} onClick={() => stage(f.stage === x ? "Interested" : x)}>{x}</button>)}
+        {sub.map((x) => <button key={x} className="vchip" aria-pressed={f.stage === x} onClick={() => stage(f.stage === x ? "Interested" : x)}>{stageLabel(x)}</button>)}
       </div>
     )}
     </>
