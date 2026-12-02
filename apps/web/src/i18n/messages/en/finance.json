@@ -408,7 +408,7 @@
     "recipientPlaceholder": "Name of the person receiving the money",
     "ref": "Invoice / reference number",
     "toSafe": "To safe / bank",
-    "source": "Source",
+    "source": "Source", "sourceMain": "Main account", "sourceSub": "Sub-account",
     "fromWhom": "From whom",
     "fromWhomPlaceholder": "Name of the party",
     "custodyWith": "Custody held by",

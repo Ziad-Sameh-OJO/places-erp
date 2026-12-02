@@ -408,7 +408,7 @@
     "recipientPlaceholder": "اسم اللي هيستلم الفلوس",
     "ref": "رقم الفاتورة / المرجع",
     "toSafe": "لخزنة / بنك",
-    "source": "المصدر",
+    "source": "المصدر", "sourceMain": "الحساب الرئيسي", "sourceSub": "الحساب الفرعي",
     "fromWhom": "من مين",
     "fromWhomPlaceholder": "اسم الجهة",
     "custodyWith": "العهدة مع",
