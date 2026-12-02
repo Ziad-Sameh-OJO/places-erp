@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isInactive, mergedFile, mergedKind, normalizePhone, partyBalance, showsNumbers, withRole } from "../src/clients.ts";
+import { isInactive, mergedFile, mergedKind, normalizePhone, partyBalance, showsNumbers, whatsappNumber, withRole } from "../src/clients.ts";
 
 test("Inactive after a year without dealing (M-10 3.3): a day under a year stays Active, a day over goes Inactive", () => {
   const now = new Date("2026-11-05T09:00:00Z");
@@ -77,6 +77,14 @@ test("landlines and numbers abroad stay as digits; junk is not a number", () => 
   assert.equal(normalizePhone("—"), null);
   assert.equal(normalizePhone("123"), null);
   assert.equal(normalizePhone("0100abc4567"), null);
+});
+
+// client 2/12: the lead drawer's «واتساب» opens wa.me/<the number with Egypt's code>
+test("an Egyptian mobile goes to wa.me with the country code", () => {
+  for (const raw of ["01001234567", "0100 123 4567", "+20 100 123 4567", "00201001234567"]) assert.equal(whatsappNumber(raw), "201001234567", raw);
+  assert.equal(whatsappNumber("01512345678"), "201512345678");
+  assert.equal(whatsappNumber("+971 50 123 4567"), "971501234567");
+  assert.equal(whatsappNumber("—"), null);
 });
 
 test("a client who brings a unit becomes «client + owner» (M-10 3.1 النوع: عميل / مالك / الاتنين)", () => {

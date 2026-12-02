@@ -30,7 +30,7 @@ export function RotationCard({ editable }: { editable: boolean }) {
         <div key={p.id} className="line-item">
           <b className="num">{i + 1}</b>
           <span className="who"><Avatar id={p.id} name={p.name} sm /><span>{p.name}</span></span>
-          <small className="hint num">{p.visit ? `Visit ${p.visit}` : p.start ? t("fingerprinted", { time: p.start }) : t("notYet")}</small>
+          <small className="hint num">{p.visit ? `Showing ${p.visit}` : p.start ? t("fingerprinted", { time: p.start }) : t("notYet")}</small>
           {editable && <>
             <button className="btn ghost sm" disabled={!i} onClick={() => move(i, -1)} aria-label={t("up", { name: p.name })}>↑</button>
             <button className="btn ghost sm" disabled={i === people.length - 1} onClick={() => move(i, 1)} aria-label={t("down", { name: p.name })}>↓</button>

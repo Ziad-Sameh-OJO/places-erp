@@ -403,6 +403,7 @@ model Lead {
   companyId      String?
   company        Company?      @relation(fields: [companyId], references: [id])
   phones         String[]
+  email          String?       // optional (client 2/12): the drawer's «إيميل» button; hidden with the phones (M-09)
   area           String
   type           String        // Rent · Resale · Primary · Income
   propertyType   String?       // 14.6: Commercial · Residential · Admin office (PROPERTY_TYPES); older leads have none

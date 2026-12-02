@@ -11,6 +11,12 @@ export const LEAD_STAGES = [
 export type LeadStage = (typeof LEAD_STAGES)[number];
 
 /**
+ * Client, 2 Dec: the stage «Visit» reads «Showing» wherever a person sees it, like the dashboards' Showings. Display only:
+ * the stored value, the API, the filters (`stage=Visit`) and the settings / KPI keys stay «Visit».
+ */
+export const stageLabel = (stage: string): string => (stage === "Visit" ? "Showing" : stage);
+
+/**
  * «غيّر المرحلة» in the lead's window (client, 11 Nov): only these buttons, in this order, Hold and Cancellation in a
  * row under the rest. The other stages stay (old leads, the Visit / Meeting outcomes, the Kanban); they're just not
  * picked by hand from there any more.

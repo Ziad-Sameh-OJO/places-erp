@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HolidayView, Settings } from "@places/contracts";
-import { durationText, type LeadRules } from "@places/domain";
+import { durationText, type LeadRules, stageLabel } from "@places/domain";
 import { Holidays } from "@/components/holidays";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -43,7 +43,7 @@ export function SettingsPage() {
       {tab === "brand" && <StampTab />}
 
       {tab === "stages" && <Card title={t("stages.title")} icon="layers" sub={t("stages.sub")}>
-        <Table head={["#", t("stages.stage"), t("stages.qualified")]} rows={(stages.data ?? []).map((x, i) => [i + 1, <b key="s">{serverText(x.stage)}</b>, x.qualified ? <Chip tone="ok">{t("stages.yes")}</Chip> : <Chip plain>{t("stages.no")}</Chip>])} />
+        <Table head={["#", t("stages.stage"), t("stages.qualified")]} rows={(stages.data ?? []).map((x, i) => [i + 1, <b key="s">{serverText(stageLabel(x.stage))}</b>, x.qualified ? <Chip tone="ok">{t("stages.yes")}</Chip> : <Chip plain>{t("stages.no")}</Chip>])} />
       </Card>}
 
       {tab === "time" && <div className="cols">

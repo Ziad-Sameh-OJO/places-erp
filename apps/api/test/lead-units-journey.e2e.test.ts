@@ -84,7 +84,7 @@ test("14.10 · Done records a Showing «نزلت معاه على …»; after it
   const done = await call(`/leads/${lead}/visits/${vid}/outcome`, { method: "POST", cookie: mohsen, body: { outcome: "done" } });
   assert.equal(done.status, 200);
   const line = await prisma.leadActivity.findFirst({ where: { leadId: lead, text: { contains: "نزلت معاه على" } } });
-  assert.equal(line?.text, `Visit Done · نزلت معاه على U-J${stamp}1، U-J${stamp}2، دور 4 في مبنى X · اتحسبت Showing`);
+  assert.equal(line?.text, `Showing Done · نزلت معاه على U-J${stamp}1، U-J${stamp}2، دور 4 في مبنى X · اتحسبت Showing`);
   // the Showing: a Visit marked Done (the KPI's «visitsDone»)
   assert.equal(await prisma.leadVisit.count({ where: { id: vid, outcome: "done" } }), 1);
 

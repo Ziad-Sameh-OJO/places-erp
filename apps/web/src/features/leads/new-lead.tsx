@@ -84,6 +84,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
       ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}),
       ...(text("campaignId") ? { campaignId: text("campaignId") } : {}), ...(text("assignToId") ? { assignToId: text("assignToId") } : {}),
       ...(isTelesales ? { keep: text("keep") === "keep" } : {}), ...(text("companyCategory") && text("company") ? { companyCategory: text("companyCategory") } : {}), ...(text("note") ? { note: text("note") } : {}),
+      ...(text("email") ? { email: text("email") } : {}),
     };
     setBusy(true);
     try {
@@ -127,6 +128,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           <textarea name="phones" required={leadNeedsPhone(channel)} placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
           {!leadNeedsPhone(channel) && <small className="hint">{t("phoneOptional")}</small>}
         </Field>, true)}
+        {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" /></Field>, true)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
         {dup && (
           <div className="wide">
             <Note kind="warn">

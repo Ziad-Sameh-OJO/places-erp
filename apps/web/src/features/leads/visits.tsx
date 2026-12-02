@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadDetail, VisitRow, VisitUnit } from "@places/contracts";
+import { stageLabel } from "@places/domain";
 import { Chip, Empty, Field, Icon, Modal, onFormSubmit, useAction } from "@/components/ui";
 import { useMe } from "@/lib/me";
 import { api } from "@/lib/api";
@@ -26,7 +27,7 @@ export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
   const edit = can("leads", "edit");
   const mark = (v: VisitRow, outcome: "done" | "not_done") => void run(async () => {
     try { await api.post(`/leads/${l.id}/visits/${v.id}/outcome`, { outcome }); } finally { await refresh(l.id); }
-  }, outcome === "done" ? t("doneToast", { kind: v.kind }) : t("notDoneToast"));
+  }, outcome === "done" ? t("doneToast", { kind: stageLabel(v.kind) }) : t("notDoneToast"));
   const decide = (v: VisitRow, approve: boolean) => void run(async () => {
     try { await api.post(`/leads/${l.id}/visits/${v.id}/postpone/decision`, { approve }); } finally { await refresh(l.id); }
   }, approve ? t("approvedToast") : t("rejectedToast"));
@@ -39,10 +40,10 @@ export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
           <div key={v.id} className={`visit ${v.outcome === "done" ? "done" : v.due ? "due" : ""}`}>
             <div className="v-date"><b>{d.toLocaleDateString("en-US", { timeZone: "Africa/Cairo", day: "numeric" })}</b><small>{d.toLocaleDateString(dateLocale(), { timeZone: "Africa/Cairo", month: "short" })}</small></div>
             <div className="v-main">
-              <b>{v.kind} · {d.toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })} · {v.units.map((u) => u.code).join(t("sep")) || t("unitsTbd")}</b>
+              <b>{stageLabel(v.kind)} · {d.toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })} · {v.units.map((u) => u.code).join(t("sep")) || t("unitsTbd")}</b>
               {v.extra && <small>{t("extra", { extra: v.extra })}</small>}
               {v.postpone && <small>{t("postponeReason", { reason: v.postpone.reason })}</small>}
-              {v.due && <small className="bad-t"><Icon name="bell" />{t("alarm", { kind: v.kind })}</small>}
+              {v.due && <small className="bad-t"><Icon name="bell" />{t("alarm", { kind: stageLabel(v.kind) })}</small>}
             </div>
             {v.outcome ? <>
                 {v.outcome === "done" ? <Chip tone="ok">{t("done")}</Chip> : <Chip tone="bad">{t("notDone")}</Chip>}
@@ -63,7 +64,7 @@ export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
         );
       }) : <Empty text={t("empty")} icon="pin" />}
       {edit && <VisitForm key={editing?.id ?? `new-${kind}`} l={l} kind={kind} editing={editing} onDone={() => setEditing(null)} />}
-      {postponing && <Modal title={t("postponeTitle", { kind: postponing.kind, name: l.name })} onClose={() => setPostponing(null)}>
+      {postponing && <Modal title={t("postponeTitle", { kind: stageLabel(postponing.kind), name: l.name })} onClose={() => setPostponing(null)}>
         <form className="grid" onSubmit={onFormSubmit((f) => run(async () => {
           try { await api.post(`/leads/${l.id}/visits/${postponing.id}/postpone`, { reason: f.get("reason") }); setPostponing(null); } finally { await refresh(l.id); }
         }, t("sentToTl")))}>
@@ -96,14 +97,14 @@ function VisitForm({ l, kind, editing, onDone }: { l: LeadDetail; kind: Kind; ed
       else await api.post(`/leads/${l.id}/visits`, body);
       onDone(); setAt(""); setPicked([]); setExtra(""); setQ("");
     } finally { await refresh(l.id); }
-  }, t("saved", { kind: k }));
+  }, t("saved", { kind: stageLabel(k) }));
   return (
     <form className="card flat" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <div className="card-head"><h3><span className="ico"><Icon name="pin" /></span><span>{editing ? t("editTime") : t("newTitle")}<small>{t("newSub")}</small></span></h3></div>
       <div className="grid">
         {editing?.outcome && <p className="hint wide">{t("lockedAfterDone")}</p>}
         <Field label={t("kind")} req>
-          <select disabled={!!editing?.outcome} value={k} onChange={(e) => setK(e.target.value as Kind)}>{(["Visit", "Meeting"] as const).map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          <select disabled={!!editing?.outcome} value={k} onChange={(e) => setK(e.target.value as Kind)}>{(["Visit", "Meeting"] as const).map((x) => <option key={x} value={x}>{stageLabel(x)}</option>)}</select>
         </Field>
         <Field label={t("time")} req><input type="datetime-local" required disabled={!!editing?.outcome} value={at} onChange={(e) => setAt(e.target.value)} /></Field>
         <Field label={t("unitsFromInventory")} wide>

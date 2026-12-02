@@ -87,7 +87,7 @@ export function AttendanceToday() {
           rows={board.map(({ row: r, ...b }) => [
             <span key="n"><b>{b.name}</b><span className="sub">{serverText(b.department)}{r?.fixedSchedule ? ` · ${t("attendance.specialSchedule", { schedule: r.fixedSchedule })}` : ""}{r?.customTiers ? ` · ${t("attendance.customTiers")}` : ""}</span></span>,
             // 7.3: HR sees the Visit that started the day and the real fingerprint, both
-            r?.visitAt ? <span key="i">Visit {r.visitAt}{r.checkIn && <span className="sub">{t("attendance.fingerprinted", { time: r.checkIn })}</span>}</span> : r?.checkIn ?? "—",
+            r?.visitAt ? <span key="i">Showing {r.visitAt}{r.checkIn && <span className="sub">{t("attendance.fingerprinted", { time: r.checkIn })}</span>}</span> : r?.checkIn ?? "—",
             r?.checkOut ?? "—", r?.lateMinutes ? t("common.minutes", { n: r.lateMinutes }) : "—",
             <span key="s"><Chip tone={STATUS_TONE[r?.status ?? "none"]}>{t(`attendance.st.${r?.status ?? "none"}`)}</Chip>{r && <span className="sub">{serverText(r.label)}</span>}</span>,
             r?.deduction ? <span key="d">{r.deduction === 1 ? t("common.fullDay") : r.deduction === 0.5 ? t("common.halfDay") : r.deduction === 0.25 ? t("common.quarterDay") : t("attendance.days", { n: r.deduction })}{amounts && <span className="sub">{money(r.deductionAmount)}</span>}</span> : r?.confirmForgot ? t("attendance.awaitingConfirm") : "—",
