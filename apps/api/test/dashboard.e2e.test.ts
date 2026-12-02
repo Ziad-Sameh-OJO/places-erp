@@ -164,8 +164,14 @@ test("client 2/12 · the strip: «Rent X · Sale Y» under Done Deals and New un
   assert.equal(s.expenses!.now, s.today!.paid);
   const old = await get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed);
   assert.deepEqual([old.strip.expenses!.now, old.strip.doneDeals.now, old.strip.units.now], ["0.00", 0, 0]);
-  // the company's totals don't follow the period; a lead with no type yet is in the total only
-  assert.deepEqual(old.strip.company, s.company);
+  // the company's totals don't follow the period; a lead with no type yet is in the total only. Other test files run at
+  // the same time and add or remove leads and deals, so compare a pair fetched together, retried until no write fell between
+  let same = false;
+  for (let i = 0; i < 5 && !same; i++) {
+    const [a, b] = await Promise.all([get<AhmedDashboard>("/dashboard/ahmed", ahmed), get<AhmedDashboard>("/dashboard/ahmed?period=range&from=2020-01-01&to=2020-01-31", ahmed)]);
+    same = JSON.stringify(a.strip.company) === JSON.stringify(b.strip.company);
+  }
+  assert.ok(same, "the company's totals change with the period");
   assert.ok(s.company.deals.rent >= 1 && s.company.deals.total === s.company.deals.rent + s.company.deals.sale && s.company.deals.total >= s.doneDeals.now);
   assert.ok(s.company.leads.rent >= 1 && s.company.leads.total >= s.company.leads.rent + s.company.leads.sale);
   assert.equal("activeClients" in s.company, false); // client 2/12: «عملاء Active» is off the strip
