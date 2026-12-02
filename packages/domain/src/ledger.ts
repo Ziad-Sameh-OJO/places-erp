@@ -159,14 +159,32 @@ export function yearCloseLines(net: Piasters, retainedEarningsId: string, yearRe
 /** Not closed, closed, or changed after its close (an edit to the old year: «السنة اتعدّلت بعد الإقفال · اقفلها تاني»). */
 export const yearStatus = (net: Piasters, closedNet: Piasters | null): YearStatus => (closedNet === null ? "open" : closedNet === net ? "closed" : "stale");
 
-/* ---- «خزنة الدولار» (client 29/11): the company's dollars, kept apart from the pounds ledger ---- */
+/* ---- «خزنة الدولار» (client 29/11 · 2/12): the company's dollars, account 11106 under «الخزينة» ---- */
+/** client 2/12: the dollar safe is a chart account; its pounds side is in the ledger, its dollars on its movements. */
+export const USD_SAFE_ACCOUNT = "11106";
 export interface UsdMove { readonly direction: "in" | "out"; readonly amount: Piasters }
-/** The dollar box's balance in cents: Σ in − Σ out. */
+/** The dollar safe's balance in cents: Σ in − Σ out. */
 export const usdBalance = (moves: readonly UsdMove[]): Piasters => moves.reduce((s, m) => s + (m.direction === "in" ? m.amount : -m.amount), 0);
 /** Why a movement can't be recorded, or null: a positive amount, and no more out than the box holds. */
 export function usdMoveProblem(balance: Piasters, move: UsdMove): string | null {
   if (!Number.isInteger(move.amount) || move.amount <= 0) return "المبلغ لازم يبقى أكبر من صفر";
   return move.direction === "out" && move.amount > balance ? "رصيد خزنة الدولار مش مكفّي" : null;
+}
+
+/**
+ * client 2/12: what a dollar movement posts in pounds = dollars × that day's rate, to the piaster (half up). `rate` is
+ * the decimal string (up to 4 places), multiplied as integers so 1,000.00 × 48.3512 can't drift.
+ */
+export function usdInPounds(usd: Piasters, rate: string): Piasters {
+  const [whole = "0", frac = ""] = rate.split(".");
+  const r10k = BigInt(whole + frac.padEnd(4, "0").slice(0, 4));
+  return Number((BigInt(usd) * r10k + 5000n) / 10000n);
+}
+
+/** client 2/12: «وارد» Dr the dollar safe / Cr the other account; «صادر» the other way round. */
+export function usdMoveLines(direction: UsdMove["direction"], safeId: string, counterId: string, egp: Piasters): EntryLine[] {
+  const [dr, cr] = direction === "in" ? [safeId, counterId] : [counterId, safeId];
+  return [{ accountId: dr, debit: egp, credit: 0 }, { accountId: cr, debit: 0, credit: egp }];
 }
 
 /* ---- the income statement (M-07 9.7): the stages Dr. Ali reads, from the chart ---- */

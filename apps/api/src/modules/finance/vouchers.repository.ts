@@ -117,7 +117,7 @@ export class VouchersRepository {
 
   /** «خزنة الدولار» (client 29/11): every movement, newest first. */
   usdMoves(tx: Tx | PrismaClient = this.db) {
-    return tx.usdMove.findMany({ orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+    return tx.usdMove.findMany({ include: { counter: { select: { code: true, name: true } } }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
   }
 
   createUsdMove(data: Prisma.UsdMoveUncheckedCreateInput, tx: Tx) {

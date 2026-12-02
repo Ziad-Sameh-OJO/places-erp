@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { AccountNode } from "@places/contracts";
 import { Empty, Icon, Note, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
+import { moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { money, short } from "./money";
 import { serverText } from "@/lib/server-text";
@@ -41,7 +42,7 @@ export function ChartTree() {
     </details>
   ) : (
     <div key={n.id} className="kid click" onClick={() => setLedger(n.id)}>
-      <span className="mono">{n.code}</span><span className="spacer">{serverText(n.name)}{!n.fixed && <span className="hint"> · {t("tree.newTag")}</span>}</span><b className="num">{money(n.balance)}</b>
+      <span className="mono">{n.code}</span><span className="spacer">{serverText(n.name)}{!n.fixed && <span className="hint"> · {t("tree.newTag")}</span>}</span>{n.usd !== undefined && <span className="hint num">{moneyIn(n.usd, "USD")}</span>}<b className="num">{money(n.balance)}</b>
       {n.removable && canEdit && <button className="icon-btn sm" aria-label={t("tree.remove")} onClick={(e) => { e.stopPropagation(); void remove(n); }}><Icon name="x" /></button>}
     </div>
   );

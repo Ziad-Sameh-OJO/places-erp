@@ -1454,6 +1454,7 @@ model Account {
   movesFrom  TreasuryMove[] @relation("MoveFrom")
   movesTo    TreasuryMove[] @relation("MoveTo")
   movesOn    TreasuryMove[] @relation("MoveAccount")
+  usdMoves   UsdMove[]     @relation("UsdMoveCounter")
   archivedAt DateTime?
   createdAt  DateTime      @default(now())
   payments   Payment[]
@@ -2016,6 +2017,11 @@ model UsdMove {
   direction   String   // in · out
   amount      Decimal  @db.Decimal(14, 2) // USD
   note        String
+  /// client 2/12: the day's rate, the account on the other side and the pounds entry on 11106 (null on the moves before it)
+  rate        Decimal? @db.Decimal(12, 4)
+  counterId   String?
+  counter     Account? @relation("UsdMoveCounter", fields: [counterId], references: [id])
+  entryId     String?  @unique
   createdById String
   createdAt   DateTime @default(now())
 

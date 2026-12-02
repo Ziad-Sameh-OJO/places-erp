@@ -10,7 +10,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = host.switchToHttp().getResponse();
     if (isZodError(err)) return res.status(HttpStatus.BAD_REQUEST).json({ error: "validation", issues: err.issues });
     if (err instanceof HttpException) return res.status(err.getStatus()).json({ error: err.message });
-    this.log.error(err);
+    // the request and the whole stack: a bare `error(err)` prints only «TypeError: …» with no place to start from
+    const req = host.switchToHttp().getRequest<{ method?: string; originalUrl?: string }>();
+    this.log.error(`${req.method ?? ""} ${req.originalUrl ?? ""} · ${err instanceof Error ? err.stack ?? err.message : String(err)}`);
     return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ error: "internal" });
   }
 }
