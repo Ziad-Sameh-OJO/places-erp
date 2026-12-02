@@ -1,7 +1,7 @@
 /**
- * 5.12 · 5.13 against the real API and database: every collection makes a new TCR (one company sequence, same deal
- * code, the collection's date) with a line for each salesperson on the deal; each signs their own line once; the TCR
- * prints as a PDF for whoever sees the deal.
+ * 5.12 · 5.13 · client 2/12 against the real API and database: every collection makes a TCR per salesperson sharing it
+ * (one company sequence, the collection's date) with only his share of the NET, his % and his commission; he alone (and
+ * finance) sees it, signs it once and prints it.
  * Mohsen closes it with another salesperson on the Buyer side (the unit's agent waits for Manar, so isn't on it); Nancy approves;
  * Ahmed Ashraf collects; Basant (HR) can't see deals.
  */
@@ -16,7 +16,7 @@ const C = `E2E-TCR ${stamp}`;
 const since = new Date();
 let mohsen: string, eid: string, nancy: string, ashraf: string, hr: string;
 let dealId: string, bankId: string, revenueId: string, mohsenId: string, eidId: string;
-let first: { id: string; code: string };
+let first: { id: string; code: string }, eids: { id: string; code: string };
 
 before(async () => {
   [mohsen, eid, nancy, ashraf, hr] = await Promise.all(["m.mohsen@places.com", "ahmed.younes@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
@@ -65,48 +65,63 @@ const pdf = async (cookie: string, tcrId: string) => {
   return { status: r.status, type: r.headers.get("content-type") };
 };
 
-test("5.12: a collection makes a TCR (T…) dated that day, with an unsigned line for each Buyer; the sheet shows its month and code", async () => {
-  const r = await collect({ side: "client", toId: bankId, amount: "30000", revenueId, date: "2026-11-02" });
+const pctOf = async (id: string) => Number((await prisma.employee.findUniqueOrThrow({ where: { id } })).commissionPct ?? 0);
+
+test("client 2/12: a collection makes a TCR per Buyer — his share of the NET (after the VAT) and his commission, nobody else's", async () => {
+  const r = await collect({ side: "client", toId: bankId, amount: "30000", revenueId, date: "2026-11-02", vat: "3000", more: true, rest: "70000", restDueOn: "2026-12-20" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.match(r.body.tcr, /^T\d+$/);
-  const d = (await call(`/deals/${dealId}`, { cookie: mohsen })).body;
-  assert.equal(d.tcrs.length, 1);
-  first = d.tcrs[0];
-  assert.equal(first.code, r.body.tcr);
-  assert.deepEqual({ date: d.tcrs[0].date, side: d.tcrs[0].side, amount: d.tcrs[0].amount }, { date: "2026-11-02", side: "client", amount: "30000.00" });
-  assert.deepEqual(d.tcrs[0].signatures.map((s: { id: string; side: string; signedAt: null }) => [s.id, s.side, s.signedAt]).sort(), [[eidId, "buyer", null], [mohsenId, "buyer", null]].sort());
+  assert.equal(r.body.net, "27000.00");
+  assert.equal(r.body.tcrs.length, 2); // the two Buyers; the Seller waits for Manar
+  r.body.tcrs.forEach((c: string) => assert.match(c, /^T\d+$/));
+  // NET 27,000 → the Buyer half 13,500 → 6,750 each, at his own %
+  const mine = (await call(`/deals/${dealId}`, { cookie: mohsen })).body;
+  assert.equal(mine.tcrs.length, 1);
+  first = mine.tcrs[0];
+  assert.deepEqual({ who: mine.tcrs[0].employee.id, date: mine.tcrs[0].date, share: mine.tcrs[0].share, pct: mine.tcrs[0].pct }, { who: mohsenId, date: "2026-11-02", share: "6750.00", pct: await pctOf(mohsenId) });
+  assert.equal(Number(mine.tcrs[0].commission), Math.round(6750 * (await pctOf(mohsenId))) / 100);
+  assert.deepEqual(mine.tcrs[0].signatures.map((s: { id: string }) => s.id), [mohsenId]);
+  assert.equal(mine.collections[0].money, null); // the taxes are finance's
+  const his = (await call(`/deals/${dealId}`, { cookie: eid })).body;
+  assert.deepEqual(his.tcrs.map((t: { employee: { id: string } }) => t.employee.id), [eidId]);
+  eids = his.tcrs[0];
+  // finance sees both, and what was taken off the collection
+  const all = (await call(`/deals/${dealId}`, { cookie: ashraf })).body;
+  assert.equal(all.tcrs.length, 2);
+  assert.equal(all.collections[0].money.net, "27000.00");
+  assert.equal(all.collections[0].money.vat, "3000.00");
+  assert.equal(all.collections[0].rest, "70000.00");
   const row = (await call(`/deals?q=${encodeURIComponent(C)}`, { cookie: mohsen })).body.items[0];
   assert.equal(row.month, "2026-11");
-  assert.deepEqual(row.tcrs, [first.code]);
   assert.ok(await prisma.notification.findFirst({ where: { text: { contains: `${first.code}: TCR جديدة على` } } }));
-  assert.ok(await prisma.auditLog.findFirst({ where: { entityId: dealId, action: "collect", after: { path: ["tcr"], equals: first.code } } }));
+  assert.ok(await prisma.auditLog.findFirst({ where: { entityId: dealId, action: "collect", after: { path: ["net"], equals: "27000.00" } } }));
 });
 
-test("5.12: only a salesperson on the TCR signs it, once; HR can't reach it", async () => {
+test("client 2/12: a salesperson can't open, print or sign another's TCR; HR can't reach any", async () => {
   assert.equal((await sign(hr, first.id)).status, 403);
-  assert.equal((await sign(ashraf, first.id)).status, 400); // sees the deal, not on the TCR
+  assert.equal((await sign(eid, first.id)).status, 404); // Mohsen's: not his to see
+  assert.equal((await pdf(eid, first.id)).status, 404);
+  assert.equal((await sign(ashraf, first.id)).status, 400); // finance sees it, but isn't on it
   const r = await sign(mohsen, first.id);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const line = r.body.tcrs[0].signatures.find((s: { id: string }) => s.id === mohsenId);
-  assert.ok(line.signedAt);
-  assert.equal(r.body.tcrs[0].signatures.find((s: { id: string }) => s.id === eidId).signedAt, null);
+  assert.ok(r.body.tcrs[0].signatures[0].signedAt);
   assert.equal((await sign(mohsen, first.id)).status, 400); // already signed
-  assert.equal((await sign(eid, first.id)).status, 200);
-  assert.equal(await prisma.auditLog.count({ where: { module: "deals", entity: "Tcr", entityId: first.id, action: "sign" } }), 2);
+  assert.equal((await sign(eid, eids.id)).status, 200);
+  assert.equal(await prisma.auditLog.count({ where: { module: "deals", entity: "Tcr", entityId: { in: [first.id, eids.id] }, action: "sign" } }), 2);
 });
 
-test("5.12: more collected later = a second TCR on the same deal, later in the sequence, to sign again", async () => {
+test("5.12: more collected later = new TCRs on the same deal, later in the sequence, to sign again", async () => {
   // not all of it: fully collected posts commissions on the salespeople's shared accounts (5.3's test covers that)
-  const r = await collect({ side: "owner", toId: bankId, amount: "20000" });
+  const r = await collect({ side: "owner", toId: bankId, amount: "20000", revenueId, more: true, rest: "50000", restDueOn: "2026-12-20" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.ok(Number(r.body.tcr.slice(1)) > Number(first.code.slice(1)));
+  assert.ok(r.body.tcrs.every((c: string) => Number(c.slice(1)) > Number(first.code.slice(1))));
   const d = (await call(`/deals/${dealId}`, { cookie: mohsen })).body;
-  assert.deepEqual(d.tcrs.map((t: { code: string }) => t.code), [first.code, r.body.tcr]);
-  assert.ok(d.tcrs[1].signatures.every((s: { signedAt: string | null }) => s.signedAt === null));
+  assert.equal(d.tcrs.length, 2);
+  assert.equal(d.tcrs[1].share, "5000.00"); // NET 20,000 → 10,000 Buyer half → 5,000 each
+  assert.equal(d.tcrs[1].signatures[0].signedAt, null);
   assert.equal(d.month, "2026-11"); // still the first collection's month
 });
 
-test("5.13: the TCR prints as a PDF for whoever sees the deal; HR gets 403; an unknown TCR is 404", async () => {
+test("5.13: his TCR prints as a PDF for him and finance; HR gets 403; an unknown TCR is 404", async () => {
   const p = await pdf(mohsen, first.id);
   assert.equal(p.status, 200);
   assert.equal(p.type, "application/pdf");

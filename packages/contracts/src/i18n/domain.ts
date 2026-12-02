@@ -707,4 +707,14 @@ export default [
   ["وحدة", "Unit"], ["ليد", "Lead"], ["صفقة", "Deal"], ["عقد", "Contract"], ["مهمة", "Task"], ["تذكرة", "Ticket"], ["شركة", "Company"], ["مشترى", "Purchase"],
   ["بوست", "Post"], ["كامبين", "Campaign"], ["صف في Seats", "Seats row"], ["كارت KPI", "KPI card"], ["حضور", "Attendance"], ["أجازة", "Leave"],
   ["جزاء", "Penalty"], ["حركة خزنة", "Safe move"], ["قيد", "Journal entry"], ["حساب", "Account"], ["نشاط على ليد", "Lead activity"], ["موظف", "Employee"],
+  // client 2/12: «فاضل فلوس من الصفقة؟» and the collection's deductions
+  ["جاوب: فاضل فلوس من الصفقة؟", "Answer: is more money left from the deal?"],
+  ["اكتب الباقي المتوقع كام", "Enter how much is still expected"],
+  ["اختار تاريخ تحصيل الباقي", "Pick the date to collect the rest"],
+  ["تاريخ تحصيل الباقي مينفعش يبقى قبل تاريخ التحصيل", "The date to collect the rest can't be before the collection's date"],
+  ["نسبة التيم ليدر: {list}%", "Team Leader %: {list}%"],
+  ["اختار نسبة «فلوس لله» من القايمة", "Pick the charity % from the list"],
+  ["الخصومات أكبر من المبلغ المتحصّل", "The deductions are more than the amount collected"],
+  ["باقي تحصيل صفقة جه ميعاده", "A deal's remainder is due to collect"],
+  ["شراء فواتير مستحقة", "Invoice purchases due"],
 ] satisfies Pair[];
