@@ -6,7 +6,7 @@ import { ReportInput, type ReportsAccessView, type ReportsPage as ReportsData, t
 import { isReportsHead, quarterDays } from "@places/domain";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
 import { useFields, useMe } from "@/lib/me";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tabs, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Tabs, Table, onFormSubmit, useAction, useConfirm, MoneyInput } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { day, dayTime, money } from "@/lib/format";
@@ -129,7 +129,7 @@ function TargetForm({ r, month, onClose }: { r: TargetRow; month: string; onClos
     <Modal title={tr("targetForm.title", { name: r.name })} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>
         {/* M-09: a hidden value has no input, a read-only one is locked (the API keeps the stored value either way) */}
-        {f.shows("value") && (f.edits("value") ? <Field label={tr("targets.target")} req><input name="value" type="number" min="0" step="0.01" defaultValue={Number(r.value)} required /></Field>
+        {f.shows("value") && (f.edits("value") ? <Field label={tr("targets.target")} req><MoneyInput name="value" defaultValue={Number(r.value)} required /></Field>
           : <fieldset className="field-lock" disabled><Field label={tr("targets.target")}><input type="number" defaultValue={Number(r.value)} /></Field></fieldset>)}
         <Field label="Transactions" req><input name="deals" type="number" min="0" defaultValue={r.deals} required /></Field>
         <Field label={tr("visits")} req><input name="visits" type="number" min="0" defaultValue={r.visits} required /></Field>

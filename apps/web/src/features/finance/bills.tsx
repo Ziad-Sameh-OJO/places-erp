@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { BillView, CashView, MoveEffect, MoveView } from "@places/contracts";
-import { Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { only } from "./field-lock";
@@ -98,7 +98,7 @@ export function Bills() {
           <Field label={t("bills.bill")} req><input name="name" required placeholder={t("bills.namePlaceholder")} /></Field>
           {only(fields, "vendor", <Field label={t("bills.vendor")} req><input name="vendor" required /></Field>)}
           <Field label={t("common.item")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.expenses.map((e) => <option key={e.id} value={e.id}>{e.code} · {serverText(e.name)}</option>)}</select></Field>
-          <Field label={t("bills.usualAmount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required /></Field>
+          <Field label={t("bills.usualAmount")} req><MoneyInput name="amount" required /></Field>
           <Field label={t("bills.dayOfMonth")} req><input name="day" type="number" min={1} max={28} defaultValue={1} required /></Field>
           <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((x) => <option key={x.id} value={x.id}>{serverText(x.name)}</option>)}</select></Field>
           <div className="row end wide"><button className="btn"><Icon name="plus" />{t("bills.add")}</button></div>

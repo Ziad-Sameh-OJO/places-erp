@@ -1,11 +1,20 @@
 "use client";
+import { useMemo } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CommissionPerson, CommissionStatement, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView } from "@places/contracts";
+import { accountWithParents, parentsByCode } from "@places/domain";
+import type { CommissionPerson, CommissionStatement, CommissionVoucher, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView } from "@places/contracts";
 import { api } from "@/lib/api";
 import { periodParams } from "@/components/period-picker";
+import { serverText } from "@/lib/server-text";
 
 /** M-07 · the chart with live balances (9.1). */
 export const useChart = () => useQuery({ queryKey: ["finance", "chart"], queryFn: () => api.get<ChartView>("/finance/accounts") });
+/** Client 2/12: an account with its parents, codes kept («21103 عمولة مبيعات مستحقة › 2110301 عبدالله سليم»), from the chart; `keep` = how many parents (1 in a picker, to fit a phone). */
+export function useAccountLabel(keep = 2) {
+  const roots = useChart().data?.roots;
+  const parents = useMemo(() => parentsByCode(roots ?? [], keep), [roots, keep]);
+  return (a: { code: string; name: string }) => accountWithParents(a, parents, serverText);
+}
 /** One account's movements, while its ledger is open; `range` = only a period's (the income statement's drill-down). */
 export interface LedgerRange { from: string; to: string | null }
 export function useLedger(id: string | null, range?: LedgerRange) {
@@ -57,3 +66,5 @@ export const usePayroll = () => useQuery({ queryKey: ["finance", "payroll"], que
 /* ---- 9.15 ---- */
 export const useCommissionPeople = () => useQuery({ queryKey: ["finance", "commissions"], queryFn: () => api.get<CommissionPerson[]>("/finance/commissions") });
 export const useCommission = (employeeId: string) => useQuery({ queryKey: ["finance", "commissions", employeeId], queryFn: () => api.get<CommissionStatement>(`/finance/commissions/${employeeId}`) });
+/** Client 2/12: a «صرف عمولة» voucher's basis (the deal or the TL's months it paid on). */
+export const useCommissionVoucher = (moveId: string | null) => useQuery({ queryKey: ["finance", "commission-voucher", moveId], queryFn: () => api.get<CommissionVoucher>(`/finance/commissions/vouchers/${moveId}`), enabled: !!moveId });

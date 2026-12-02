@@ -6,7 +6,8 @@ import { Empty, Icon, Modal } from "@/components/ui";
 import { money } from "./money";
 import { serverText } from "@/lib/server-text";
 import { printBlock } from "./print";
-import { useEntry, useMove } from "./use-finance";
+import { useAccountLabel, useCommissionVoucher, useEntry, useMove } from "./use-finance";
+import { CommissionBasis } from "./commission-basis";
 
 /** The voucher (demo `voucher()`): its fields, its journal entry, «الأثر على شجرة الحسابات» after saving, signatures and «اطبع السند». */
 export function Voucher({ move, effect, onClose }: { move: MoveView; effect?: MoveEffect[]; onClose: () => void }) {
@@ -14,7 +15,8 @@ export function Voucher({ move, effect, onClose }: { move: MoveView; effect?: Mo
   const ref = useRef<HTMLDivElement>(null);
   const entry = useEntry(move.entry.id).data;
   const label = serverText(move.label);
-  const acct = (a: { code: string; name: string }) => `${a.code} · ${serverText(a.name)}`;
+  const acct = useAccountLabel(); // client 2/12: each account under its parents
+  const basis = useCommissionVoucher(move.kind === "commission" ? move.id : null).data;
   const kv: [string, string][] = [
     [t("common.date"), move.date], [t("common.amount"), money(move.amount)], [t("voucher.entry"), `${move.entry.no} · ${label}`],
     ...(move.ref ? [[t("move.ref"), move.ref] as [string, string]] : []),
@@ -34,19 +36,20 @@ export function Voucher({ move, effect, onClose }: { move: MoveView; effect?: Mo
           {!entry ? <Empty text={t("common.loading")} icon="clock" /> : (
             <table className="je">
               <thead><tr><th>{t("common.account")}</th><th>{t("common.debit")}</th><th>{t("common.credit")}</th></tr></thead>
-              <tbody>{entry.lines.map((l, i) => <tr key={i}><td><span className="mono">{l.code}</span> {serverText(l.name)}</td><td className="num">{Number(l.debit) ? money(l.debit) : ""}</td><td className="num">{Number(l.credit) ? money(l.credit) : ""}</td></tr>)}</tbody>
+              <tbody>{entry.lines.map((l, i) => <tr key={i}><td>{acct(l)}</td><td className="num">{Number(l.debit) ? money(l.debit) : ""}</td><td className="num">{Number(l.credit) ? money(l.credit) : ""}</td></tr>)}</tbody>
             </table>
           )}
           {effect && <>
             <h4 className="mini-h">{t("common.effect")}</h4>
             <table className="je"><thead><tr><th>{t("common.account")}</th><th>{t("common.before")}</th><th>{t("common.after")}</th></tr></thead>
-              <tbody>{effect.map((e) => <tr key={e.code}><td><span className="mono">{e.code}</span> {serverText(e.name)}</td><td className="num">{money(e.before)}</td><td className="num"><b>{money(e.after)}</b></td></tr>)}</tbody></table>
+              <tbody>{effect.map((e) => <tr key={e.code}><td>{acct(e)}</td><td className="num">{money(e.before)}</td><td className="num"><b>{money(e.after)}</b></td></tr>)}</tbody></table>
           </>}
+          {basis && <CommissionBasis s={basis.statement} deals={basis.statement.deals.filter((d) => d.dealId === basis.dealId)} tl={!basis.dealId} />}
           <div className="row" style={{ marginTop: 28 }}><span className="spacer">{t("voucher.recipientSign")}</span><span>{t("voucher.accountantSign")}</span></div>
         </div>
       </div>
       <div className="row end no-print"><button className="btn ghost sm" onClick={() => printBlock(ref.current)}><Icon name="file" />{t("voucher.print")}</button>
-        <a className="btn ghost sm" href={`/api/v1/finance/moves/${move.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />{t("voucher.pdf")}</a></div>
+        <a className="btn ghost sm" href={move.kind === "commission" ? `/api/v1/finance/commissions/vouchers/${move.id}/pdf` : `/api/v1/finance/moves/${move.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />{t("voucher.pdf")}</a></div>
     </Modal>
   );
 }

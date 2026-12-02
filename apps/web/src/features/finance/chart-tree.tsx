@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import type { AccountNode } from "@places/contracts";
 import { Empty, Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
-import { moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { money, short } from "./money";
 import { serverText } from "@/lib/server-text";
@@ -12,6 +11,7 @@ import { SYSTEM_CODES, useChart, useRefreshFinance } from "./use-finance";
 import { AccountForm } from "./account-form";
 import { LedgerModal } from "./ledger-modal";
 import { OpeningForm } from "./opening-form";
+import { useSafeBalance } from "./safe-balance";
 
 /**
  * M-07 · شجرة الحسابات (demo finance.js «tree»): every account with its code, nature and live balance, a parent = the
@@ -19,6 +19,7 @@ import { OpeningForm } from "./opening-form";
  */
 export function ChartTree() {
   const t = useTranslations("finance");
+  const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
   const { can } = useMe();
   const chart = useChart();
   const [adding, setAdding] = useState<string | null | undefined>(undefined); // undefined = closed, null = no parent picked
@@ -43,7 +44,7 @@ export function ChartTree() {
     </details>
   ) : (
     <div key={n.id} className="kid click" onClick={() => setLedger(n.id)}>
-      <span className="mono">{n.code}</span><span className="spacer">{serverText(n.name)}{!n.fixed && <span className="hint"> · {t("tree.newTag")}</span>}</span>{n.usd !== undefined && <span className="hint num">{moneyIn(n.usd, "USD")}</span>}<b className="num">{money(n.balance)}</b>
+      <span className="mono">{n.code}</span><span className="spacer">{serverText(n.name)}{!n.fixed && <span className="hint"> · {t("tree.newTag")}</span>}</span>{safe.node(n)}
       {n.removable && canEdit && <button className="icon-btn sm" aria-label={t("tree.remove")} onClick={(e) => { e.stopPropagation(); void remove(n); }}><Icon name="x" /></button>}
     </div>
   );

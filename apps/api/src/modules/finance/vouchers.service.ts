@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView } from "@places/contracts";
 import {
-  ADVANCES_PARENT, BUDGET_PERIODS, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate,
+  ADVANCES_PARENT, accountWithParents, BUDGET_PERIODS, parentsByCode, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate,
   periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
@@ -316,11 +316,12 @@ export class VouchersService {
   }
 
   /** «اطبع السند» as a PDF (12.12: with the stamp and signature): the voucher's fields and its journal entry. */
-  async pdf(id: string, hidden: ReadonlySet<string> = new Set()): Promise<{ name: string; html: string }> {
+  async pdf(id: string, hidden: ReadonlySet<string> = new Set(), extra = ""): Promise<{ name: string; html: string }> {
     // M-09: a hidden field is blank here too, and its row left out
     const m = blankHidden(await this.get(id), hidden);
     const e = blankHidden(await this.ledger.entry(m.entry.id), hidden);
-    const acc = (a: { code: string; name: string } | null) => (a ? `${a.code} · ${a.name}` : "");
+    const parents = parentsByCode((await this.ledger.chart()).roots); // client 2/12: each account under its parents
+    const acc = (a: { code: string; name: string } | null) => (a ? accountWithParents(a, parents) : "");
     const amt = (s: string) => (s && fromDecimal(s) ? formatEGP(fromDecimal(s)) : "");
     const kv = ([["التاريخ", m.date], ["المبلغ", amt(m.amount)], ["قيد اليومية", `${m.entry.no} · ${m.label}`],
       ["رقم الفاتورة / المرجع", m.ref ?? ""], ["من", acc(m.from)], ["لـ", acc(m.to)], ["الطرف", m.party], ["الحساب", acc(m.account)],
@@ -328,7 +329,7 @@ export class VouchersService {
     return { name: `${m.label} ${m.no}.pdf`, html: layout(`${m.label} ${m.no}`, `<h1>Places · ${esc(m.label)} <span class="num">${esc(m.no)}</span></h1>
       <table><tbody>${kv.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>
       <h2>قيد اليومية ${esc(m.entry.no)}</h2>
-      <table><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${e.lines.map((l) => `<tr><td><span class="num">${esc(l.code)}</span> ${esc(l.name)}</td><td>${esc(amt(l.debit))}</td><td>${esc(amt(l.credit))}</td></tr>`).join("")}</tbody></table>`) };
+      <table><thead><tr><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead><tbody>${e.lines.map((l) => `<tr><td>${esc(acc(l))}</td><td>${esc(amt(l.debit))}</td><td>${esc(amt(l.credit))}</td></tr>`).join("")}</tbody></table>${extra}`) };
   }
 
   private async views(rows: MoveRow[]): Promise<MoveView[]> {

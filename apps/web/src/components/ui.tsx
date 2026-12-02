@@ -6,7 +6,7 @@
  */
 import { Children, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { nextSort, sortOrder, type Action, type ModuleKey, type SortDir } from "@places/domain";
+import { groupMoney, moneyCaret, nextSort, parseMoneyInput, sortOrder, type Action, type ModuleKey, type SortDir } from "@places/domain";
 import type { ImportDone, ImportPreview } from "@places/contracts";
 import { ICONS, type IconName } from "@places/ui";
 import { api } from "@/lib/api";
@@ -333,6 +333,36 @@ export function DateInput(p: Omit<ComponentProps<"input">, "type">) {
   const [own, setOwn] = useState(String(p.defaultValue ?? ""));
   const v = String(p.value ?? own);
   return <input {...p} type="date" data-day={/^\d{4}-\d{2}-\d{2}$/.test(v) ? fullDay(v) : t("pickDate")} onChange={(e) => { setOwn(e.target.value); p.onChange?.(e); }} />;
+}
+
+type MoneyInputProps = Omit<ComponentProps<"input">, "type" | "value" | "defaultValue" | "onChange" | "onBlur" | "pattern" | "inputMode"> & {
+  value?: string; defaultValue?: string | number | null; onChange?: (raw: string) => void; onBlur?: (raw: string) => void;
+};
+/**
+ * Client 2/12: every money field groups its digits while typing («1,100,000»), Arabic-Indic digits included; the form
+ * (`name`, through a hidden input) and `onChange` get the plain decimal string the API expects («1100000.50»).
+ */
+export function MoneyInput({ name, value, defaultValue, onChange, onBlur, disabled, ...p }: MoneyInputProps) {
+  const [own, setOwn] = useState(() => parseMoneyInput(String(defaultValue ?? "")));
+  const raw = value ?? own;
+  const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current == null || ref.current !== document.activeElement) return;
+    ref.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  });
+  return <>
+    <input {...p} ref={ref} disabled={disabled} dir="ltr" inputMode="decimal" autoComplete="off" value={groupMoney(raw)}
+      onChange={(e) => {
+        const typed = e.target.value, next = parseMoneyInput(typed);
+        caret.current = moneyCaret(groupMoney(next), parseMoneyInput(typed.slice(0, e.target.selectionStart ?? typed.length)).length);
+        if (value === undefined) setOwn(next);
+        onChange?.(next);
+      }}
+      onBlur={() => onBlur?.(raw)} />
+    {name && <input type="hidden" name={name} value={raw} disabled={disabled} />}
+  </>;
 }
 
 /** «⋯ أكتر»: the page's secondary actions under one button, so its main one stands alone. Closes after a choice. */

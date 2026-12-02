@@ -250,6 +250,10 @@ export class DealsRepository {
     return tx.commissionPayout.findMany({ where: { employeeId }, select: { id: true, dealId: true, amount: true, moveId: true, deal: { select: { code: true } }, tcr: { select: { code: true } } }, orderBy: { createdAt: "asc" } });
   }
 
+  payoutByMove(moveId: string) {
+    return this.db.commissionPayout.findFirst({ where: { moveId }, select: { employeeId: true, dealId: true, amount: true } });
+  }
+
   addPayout(tx: Prisma.TransactionClient, data: Prisma.CommissionPayoutUncheckedCreateInput) {
     return tx.commissionPayout.create({ data, select: { id: true } });
   }

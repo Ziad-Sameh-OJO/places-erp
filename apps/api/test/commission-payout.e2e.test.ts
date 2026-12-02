@@ -148,6 +148,28 @@ test("9.15 · 5.8: the TL's commission (4% × 50,000) is paid without a deal, on
   assert.equal((await pay({ employeeId: people.tl.id, amount: "1" })).status, 400);
 });
 
+test("client 2/12 «جاية منين»: the deal's collections behind the Buyer's commission, the TL's month and its team basis, on each voucher", async () => {
+  const buyer = await statement(people.buyer.id);
+  assert.deepEqual(buyer.deals[0].collections.map((c: { amount: string }) => c.amount).sort(), ["40000.00", "60000.00"]);
+  assert.ok(buyer.deals[0].collections.every((c: { date: string }) => c.date === today));
+  assert.equal(buyer.tl, null); // never posted to as a TL
+  const tl = await statement(people.tl.id);
+  assert.deepEqual([tl.tl.posted, tl.tl.paid, tl.tl.due, tl.tl.months.length], ["2000.00", "2000.00", "0.00", 1]);
+  const m = tl.tl.months[0];
+  assert.deepEqual([m.month, m.posted, m.basis.tierPercent, m.basis.base, m.basis.commission], [today.slice(0, 7), "2000.00", 4, "50000.00", "2000.00"]);
+  assert.deepEqual(m.basis.members.map((x: { name: string; share: string }) => [x.name, x.share]), [[`${C} buyer`, "50000.00"]]);
+  // the vouchers: the Buyer's on the deal, the TL's on no deal; a sales account can't read them
+  const dealVoucher = await call(`/finance/commissions/vouchers/${buyer.payouts[0].moveId}`, { cookie: ashraf });
+  assert.equal(dealVoucher.status, 200, JSON.stringify(dealVoucher.body));
+  assert.deepEqual([dealVoucher.body.dealId, dealVoucher.body.amount, dealVoucher.body.statement.employee.id], [dealId, "10000.00", people.buyer.id]);
+  const tlVoucher = await call(`/finance/commissions/vouchers/${tl.payouts[0].moveId}`, { cookie: ashraf });
+  assert.deepEqual([tlVoucher.body.dealId, tlVoucher.body.amount, tlVoucher.body.statement.tl.posted], [null, "2000.00", "2000.00"]);
+  assert.equal((await call(`/finance/commissions/vouchers/${tl.payouts[0].moveId}`, { cookie: mohsen })).status, 403);
+  assert.equal((await call(`/finance/commissions/${people.tl.id}`, { cookie: mohsen })).status, 403);
+  const pdf = await call(`/finance/commissions/vouchers/${buyer.payouts[0].moveId}/pdf`, { cookie: ashraf });
+  assert.equal(pdf.status, 200);
+});
+
 test("5.7: cancelling after the payout reverses revenue and commission (now owed back) and drops the deal from the Transactions", async () => {
   assert.ok((await transactions()).some((t) => t.dealId === dealId));
   const r = await call(`/deals/${dealId}/cancel`, { method: "POST", cookie: nancy, body: { reason: `${C} إلغاء` } });
