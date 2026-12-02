@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useState } from "react";
 import { inboxOrder, keepsCompaniesSheet, keepsInventory } from "@places/domain";
 import { useMe } from "@/lib/me";
-import { NAV, type NavKey } from "@/lib/nav";
 import { useTranslations } from "next-intl";
 import { Card, Chip, Icon } from "@/components/ui";
 import { dateLocale } from "@/lib/format";
@@ -31,9 +30,8 @@ import { ChecklistsCard } from "@/features/home/checklists";
  * Each module gives its own lines (its /home/<module>, in the person's scope); this page only puts them together.
  */
 export default function HomePage() {
-  const { me, can, opens } = useMe();
+  const { me, can } = useMe();
   useLanding(); // 14.1: management's first page of a session is their Dashboard
-  const tNav = useTranslations("nav");
   const t = useTranslations("pages");
   const leads = useLeadToday(!!me && can("leads"));
   const bulks = useBulkLines(!!me && can("leads", "approve"));
@@ -51,7 +49,6 @@ export default function HomePage() {
   if (!me) return <p className="hint">{t("loading")}</p>;
   const lines: InboxLine[] = inboxOrder([...(leads.data ?? []), ...bulks, ...companies, ...missingUnits, ...collect, ...kpis, ...others]); // each module's lines, the late first
   const urgent = lines.filter((x) => x.tone === "bad").length;
-  const pages = (Object.keys(NAV) as NavKey[]).filter((k) => k !== "home" && opens(k));
   // a hero tile takes you to the list it counts (client, 16 Nov)
   const goToday = (late: boolean) => { setLateOnly(late); document.getElementById("today")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   const shown = lateOnly ? lines.filter((x) => x.tone === "bad") : lines;
@@ -75,16 +72,12 @@ export default function HomePage() {
             {leads.isLoading ? <p className="hint">{t("loading")}</p> : <Inbox lines={shown} />}
           </Card>
         </div>
-        <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>
+        {/* client 2/12: the Checklist sits beside «مهامي النهارده», above the notifications (not at the page's end) */}
+        <div className="stack">
+          <ChecklistsCard />
+          <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>
+        </div>
       </div>
-      <ChecklistsCard />
-      {!can("leads") && pages.length > 0 && <div className="cols">
-        {pages.map((k) => (
-          <Link key={k} href={`/${k}`} className="card kpi-btn" style={{ textDecoration: "none", color: "inherit" }}>
-            <div className="card-head"><h3><span className="ico"><Icon name={NAV[k].icon} /></span><span>{tNav(`modules.${k}.label`)}<small>{tNav(`modules.${k}.sub`)}</small></span></h3></div>
-          </Link>
-        ))}
-      </div>}
     </>
   );
 }
