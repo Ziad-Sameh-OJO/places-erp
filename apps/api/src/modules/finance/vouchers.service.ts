@@ -66,6 +66,11 @@ export class VouchersService {
       today: { count: today.length, paid: sum(MONEY_OUT), received: sum(new Set(["receive"])) },
       expenses: leaves.filter((a) => a.code.startsWith("5")).map((a) => ({ id: a.id, code: a.code, name: a.name, left: left(a.id) })),
       revenues: leaves.filter((a) => a.code.startsWith(OTHER_REVENUE)).map((a) => ({ id: a.id, code: a.code, name: a.name })),
+      // client 2/12: a receipt may come from any account (a loan, a partner, a client, a revenue…), the dollar safe excepted
+      sources: leaves.filter((a) => a.code !== USD_SAFE_ACCOUNT).map((a) => {
+        const p = accounts.find((x) => x.id === a.parentId);
+        return { id: a.id, code: a.code, name: a.name, parent: p ? { id: p.id, code: p.code, name: p.name } : null };
+      }),
       // Q3 «رد فلوس للعميل»: the clients' own accounts with money in their favour (below zero on a debit account)
       refunds: leaves.filter((a) => isClient(a, accounts) && (balance.get(a.id) ?? 0) < 0).map((a) => ({ id: a.id, code: a.code, name: a.name, credit: toDecimal(-(balance.get(a.id) ?? 0)) })),
       people,
@@ -161,7 +166,7 @@ export class VouchersService {
     return accounts.filter((a) => a.code.startsWith(COMMISSION_REVENUE) && !parents.has(a.id)).map((a) => ({ id: a.id, code: a.code, name: a.name }));
   }
 
-  private async save(me: CurrentUser, input: NewMove, tx: Tx, revenue: string = OTHER_REVENUE): Promise<{ saved: Omit<MoveSaved, "budget">; crossed: { line: string; text: string; ownerId: string | null } | null }> {
+  private async save(me: CurrentUser, input: NewMove, tx: Tx, revenue: string | null = null): Promise<{ saved: Omit<MoveSaved, "budget">; crossed: { line: string; text: string; ownerId: string | null } | null }> {
     const kind = input.kind as VoucherKind;
     const date = input.date ?? localDate(new Date());
     if (date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
@@ -187,7 +192,13 @@ export class VouchersService {
     let party = input.party?.trim() ?? "", partyId: string | undefined;
     if (kind === "pay") { from = cash(input.fromId, "الخزنة / البنك"); account = leaf(input.accountId, "نوع المصروف", (a) => a.code.startsWith("5") || isClient(a, accounts)); }
     const refund = kind === "pay" && !!account && isClient(account, accounts);
-    if (kind === "receive") { to = cash(input.toId, "الخزنة / البنك"); account = leaf(input.accountId, "المصدر", (a) => a.code.startsWith(revenue)); }
+    // a person's receipt takes any account but the safe itself and the dollar safe (client 2/12); a claim or a deal's
+    // collection still passes its own family (41… / 113…)
+    if (kind === "receive") {
+      to = cash(input.toId, "الخزنة / البنك");
+      account = leaf(input.accountId, "المصدر", (a) => (revenue ? a.code.startsWith(revenue) : a.code !== USD_SAFE_ACCOUNT));
+      if (account.id === to.id) throw new BadRequestException("المصدر لازم يبقى حساب غير الخزنة نفسها");
+    }
     if (kind === "transfer") { from = cash(input.fromId, "الخزنة اللي هيتحوّل منها"); to = cash(input.toId, "الخزنة اللي هيتحوّل لها"); party = party || "تحويل داخلي"; }
     if (kind === "advance" || kind === "custody") {
       from = cash(input.fromId, "الخزنة / البنك");

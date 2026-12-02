@@ -85,7 +85,7 @@ export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { ki
           {only(fields, "party", <Field label={t("move.recipient")} req><input name="party" list="pp-list" required placeholder={t("move.recipientPlaceholder")} defaultValue={prefill?.party ?? ""} /><datalist id="pp-list">{cash.people.map((p) => <option key={p.userId} value={p.name} />)}</datalist></Field>)}
           {only(fields, "ref", <Field label={t("move.ref")}><input name="ref" placeholder={t("common.optional")} /></Field>)}</>}
         {kind === "receive" && <>{safes("toId", t("move.toSafe"))}
-          <Field label={t("move.source")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.revenues.map((r) => <option key={r.id} value={r.id}>{acct(r)}</option>)}</select></Field>
+          <SourcePicker sources={cash.sources} />
           {only(fields, "party", <Field label={t("move.fromWhom")} req><input name="party" required placeholder={t("move.fromWhomPlaceholder")} /></Field>)}</>}
         {kind === "transfer" && <>{safes("fromId", t("common.from"))}{safes("toId", t("common.to"))}</>}
         {kind === "advance" && <>{safes("fromId", t("common.fromSafe"))}{people(t("common.employee"))}</>}
@@ -100,5 +100,29 @@ export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { ki
         <div className="row end wide"><button type="button" className="btn ghost" onClick={onClose}>{t("common.cancel")}</button><button className="btn" disabled={busy}>{busy ? t("common.saving") : settle ? t("move.saveSettle") : t("common.record")}</button></div>
       </form>}
     </Modal>
+  );
+}
+
+/** «إذن توريد خزنة» (client 2/12): the source is any account of the chart — the main account first, then its sub-account. */
+function SourcePicker({ sources }: { sources: CashView["sources"] }) {
+  const t = useTranslations("finance");
+  const [main, setMain] = useState("");
+  const mains = [...new Map(sources.filter((s) => s.parent).map((s) => [s.parent!.id, s.parent!])).values()].sort((a, b) => a.code.localeCompare(b.code));
+  const subs = sources.filter((s) => s.parent?.id === main).sort((a, b) => a.code.localeCompare(b.code));
+  return (
+    <>
+      <Field label={t("move.sourceMain")} req>
+        <select required value={main} onChange={(e) => setMain(e.target.value)}>
+          <option value="" disabled>{t("common.choose")}</option>
+          {mains.map((m) => <option key={m.id} value={m.id}>{m.code} · {serverText(m.name)}</option>)}
+        </select>
+      </Field>
+      <Field label={t("move.sourceSub")} req>
+        <select name="accountId" required defaultValue="" key={main} disabled={!main}>
+          <option value="" disabled>{t("common.choose")}</option>
+          {subs.map((a) => <option key={a.id} value={a.id}>{a.code} · {serverText(a.name)}</option>)}
+        </select>
+      </Field>
+    </>
   );
 }

@@ -14,13 +14,22 @@ export const DEAL_ROW = {
   tcrs: { select: { code: true }, orderBy: { code: "asc" } },
 } satisfies Prisma.DealSelect;
 const TCR = {
-  id: true, code: true, payment: { select: { id: true, side: true, amount: true, receivedAt: true, moveId: true, editedFrom: true, editReason: true } },
+  id: true, code: true, employeeId: true, share: true, pct: true, commission: true,
+  payment: { select: { id: true, side: true, amount: true, net: true, receivedAt: true, moveId: true, editedFrom: true, editReason: true } },
   signatures: { select: { employeeId: true, signedAt: true } },
 } satisfies Prisma.TcrSelect;
+/** client 2/12: a collection with what was taken off it and Ahmed's answer to «فاضل فلوس من الصفقة؟». */
+export const PAYMENT = {
+  id: true, side: true, amount: true, receivedAt: true, accountId: true, moveId: true, revenueId: true, net: true, vat: true, incomeTax: true, invoicePurchase: true,
+  externalCommission: true, opsCommission: true, officeManagerPct: true, officeManager: true, tlPct: true, tl: true, charityPct: true, charity: true,
+  closes: true, rest: true, restDueOn: true,
+} satisfies Prisma.PaymentSelect;
+const ORDER = [{ receivedAt: "asc" }, { createdAt: "asc" }] satisfies Prisma.PaymentOrderByWithRelationInput[];
 const DEAL_DETAIL = {
   ...DEAL_ROW, leadId: true, source: true, externalCommission: true, reviewNote: true, reviewedById: true, reviewedAt: true, createdAt: true, createdById: true,
   lead: { select: { code: true, name: true } },
   tcrs: { select: TCR, orderBy: { code: "asc" } },
+  payments: { select: PAYMENT, orderBy: ORDER },
 } satisfies Prisma.DealSelect;
 export type DealRowRecord = Prisma.DealGetPayload<{ select: typeof DEAL_ROW }>;
 export type DealRecord = Prisma.DealGetPayload<{ select: typeof DEAL_DETAIL }>;
@@ -142,8 +151,37 @@ export class DealsRepository {
     return (await tx.deal.findUnique({ where: { id }, select: { lead: { select: { clientId: true } } } }))?.lead?.clientId ?? null;
   }
 
+  /** In the order they came in: the last one carries Ahmed's latest answer (client 2/12 «فاضل فلوس من الصفقة؟»). */
   payments(tx: Prisma.TransactionClient, dealId: string) {
-    return tx.payment.findMany({ where: { dealId }, select: { side: true, amount: true, receivedAt: true } });
+    return tx.payment.findMany({ where: { dealId }, select: { side: true, amount: true, receivedAt: true, net: true, closes: true, rest: true }, orderBy: ORDER });
+  }
+
+  /** client 2/12: «نسبة نانسي» goes to the Office Manager — the active one (the first by name if ever more than one). */
+  officeManager(tx: Prisma.TransactionClient) {
+    return tx.employee.findFirst({ where: { user: { status: "ACTIVE", roles: { some: { role: { key: "officemgr" } } } } }, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  }
+
+  /** client 2/12: each salesperson's Team Leader (the TL's % of the NET is his). */
+  async teamLeadersOf(ids: string[], tx: Prisma.TransactionClient) {
+    const rows = await tx.employee.findMany({ where: { id: { in: ids } }, select: { id: true, teamLeader: { select: { id: true, name: true } } } });
+    return new Map(rows.map((r) => [r.id, r.teamLeader]));
+  }
+
+  /** client 2/12: what a corrected collection is worked out again from. */
+  payment(tx: Prisma.TransactionClient, id: string) {
+    return tx.payment.findUniqueOrThrow({ where: { id }, select: PAYMENT });
+  }
+
+  updatePayment(tx: Prisma.TransactionClient, id: string, data: Prisma.PaymentUncheckedUpdateInput) {
+    return tx.payment.update({ where: { id }, data, select: { id: true } });
+  }
+
+  /** client 2/12 «تاريخ تحصيل الباقي»: the deals in scope still being collected, with their last collection's remainder. */
+  openRests(scope: Prisma.DealWhereInput) {
+    return this.db.deal.findMany({
+      where: { AND: [scope, { status: { in: ["APPROVED", "PARTIALLY_COLLECTED"] } }] },
+      select: { id: true, code: true, company: true, payments: { select: { rest: true, restDueOn: true }, orderBy: ORDER } },
+    });
   }
 
   /** Q1 (review): the scheme % his posted commission used, kept on the deal so a later change of his % doesn't move his due. */
@@ -170,7 +208,7 @@ export class DealsRepository {
       },
       select: {
         ...DEAL_ROW, source: true, externalCommission: true,
-        payments: { select: { side: true, amount: true } },
+        payments: { select: { side: true, amount: true, net: true, closes: true, rest: true, vat: true, incomeTax: true, opsCommission: true, externalCommission: true, invoicePurchase: true, officeManager: true, tl: true }, orderBy: ORDER },
         lead: { select: { area: true, campaign: { select: { id: true, name: true, spent: true } } } },
       },
       orderBy: { closedAt: "desc" },
@@ -207,19 +245,23 @@ export class DealsRepository {
     return tx.payment.update({ where: { id }, data, select: { id: true } });
   }
 
-  /** 5.15 · 5.12: a corrected TCR is signed again by everyone on it. */
-  resetSignatures(tx: Prisma.TransactionClient, tcrId: string) {
-    return tx.tcrSignature.updateMany({ where: { tcrId, signedAt: { not: null } }, data: { signedAt: null } });
+  /** 5.15 · 5.12: a corrected collection's TCRs are signed again by everyone who had signed them. */
+  resetSignatures(tx: Prisma.TransactionClient, paymentId: string) {
+    return tx.tcrSignature.updateMany({ where: { tcr: { paymentId }, signedAt: { not: null } }, data: { signedAt: null } });
+  }
+
+  /** client 2/12: a corrected collection's TCR takes the salesperson's new share and commission. */
+  setTcrMoney(tx: Prisma.TransactionClient, id: string, data: { share: string; pct: number; commission: string }) {
+    return tx.tcr.update({ where: { id }, data, select: { id: true } });
   }
 
   nextTcr(tx: Prisma.TransactionClient) {
     return tx.$queryRaw<Array<{ n: bigint }>>`SELECT nextval('sales.tcr_code_seq') AS n`; // created by the 5.12 migration
   }
 
-  /** 5.12: the collection's TCR, with an unsigned line for each salesperson on the deal. */
-  addTcr(tx: Prisma.TransactionClient, data: { code: number; dealId: string; paymentId: string; signers: string[] }) {
-    const { signers, ...tcr } = data;
-    return tx.tcr.create({ data: { ...tcr, signatures: { create: signers.map((employeeId) => ({ employeeId })) } }, select: { id: true } });
+  /** 5.12 · client 2/12: one salesperson's TCR on a collection — his share of the NET, % and commission — for him to sign. */
+  addTcr(tx: Prisma.TransactionClient, data: { code: number; dealId: string; paymentId: string; employeeId: string; share: string; pct: number; commission: string }) {
+    return tx.tcr.create({ data: { ...data, signatures: { create: [{ employeeId: data.employeeId }] } }, select: { id: true } });
   }
 
   /** A TCR of a deal in the caller's scope. */
@@ -241,7 +283,7 @@ export class DealsRepository {
   commissionDeals(employeeId: string, tx: Prisma.TransactionClient = this.db) {
     return tx.deal.findMany({
       where: { participants: { some: { employeeId } }, status: { in: ["APPROVED", "PARTIALLY_COLLECTED", "FULLY_COLLECTED"] } },
-      select: { ...DEAL_DETAIL, payments: { select: { side: true, amount: true, receivedAt: true } },
+      select: { ...DEAL_DETAIL, payments: { select: { side: true, amount: true, receivedAt: true, net: true, closes: true, rest: true }, orderBy: ORDER },
         participants: { select: { side: true, approved: true, commissionPct: true, employee: PERSON }, orderBy: { employee: { name: "asc" } } } }, orderBy: { closedAt: "desc" },
     });
   }

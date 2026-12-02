@@ -1,7 +1,7 @@
 /**
  * The deals review's fixes against the real API and database: the Office Manager's review and the collections run
- * under the deal's lock (an approve and a reject at once, or a double «سجّل تحصيل», can't both apply); each side is
- * collected up to its own commission, dated between the close day and today; a corrected TCR is signed again;
+ * under the deal's lock (an approve and a reject at once, or a double «سجّل تحصيل» closing the deal, can't both apply); a
+ * collection has no upper limit (client 2/12) and is dated between the close day and today; a corrected TCR is signed again;
  * Manar approves a Seller on a live deal only; «deal.approved» and the client's file follow the deals field rules
  * (M-09) and the deal scope; a cancelled deal's TCRs leave «مهامي النهارده»; the sheet returns one deal by id.
  * People of our own (no TL, so no shared balance moves): A closes the deal; «blind» is a Buyer whose role hides the
@@ -127,24 +127,23 @@ test("M-09: «deal.approved» tells the commission only to a Buyer who may see i
   assert.doesNotMatch(await text("blind"), /العمولة|100,000|100000/);
 });
 
-test("5.3: each side up to its own commission, dated between the close day and today", async () => {
-  assert.match((await collect({ side: "client", toId: bankId, amount: "40000.01", revenueId })).body.error, /عمولة الـ Client/);
+test("5.3: a collection is dated between the close day and today", async () => {
   const tomorrow = localDate(new Date(Date.now() + 86_400_000)), yesterday = localDate(new Date(Date.now() - 86_400_000));
   assert.equal((await collect({ side: "client", toId: bankId, amount: "1000", revenueId, date: tomorrow })).status, 400);
   assert.equal((await collect({ side: "client", toId: bankId, amount: "1000", revenueId, date: yesterday })).status, 400); // closed today
 });
 
-test("5.3: a double «سجّل تحصيل» — the two run one after the other, and the second is above what the client side has left", async () => {
-  const [one, two] = await Promise.all([collect({ side: "client", toId: bankId, amount: "30000", revenueId }), collect({ side: "client", toId: bankId, amount: "30000", revenueId })]);
+test("5.3: a double «سجّل تحصيل» — the two run one after the other, and the first closed the deal («فاضل فلوس؟ لأ»)", async () => {
+  const body = { side: "client", toId: bankId, amount: "30000", revenueId, more: false };
+  const [one, two] = await Promise.all([collect(body), collect(body)]);
   assert.deepEqual([one.status, two.status].sort(), [201, 400], JSON.stringify([one.body, two.body]));
   assert.equal(await prisma.payment.count({ where: { dealId } }), 1);
 });
 
-test("5.15 · 5.12: correcting a signed TCR clears its signatures (audited) and asks them again; never above the side", async () => {
+test("5.15 · 5.12: correcting a signed TCR clears its signatures (audited) and asks them again", async () => {
   const tcr = (await call(`/deals/${dealId}`, { cookie: people.a.cookie })).body.tcrs[0] as { id: string };
   assert.equal((await call(`/deals/${dealId}/tcrs/${tcr.id}/sign`, { method: "POST", cookie: people.a.cookie })).status, 200);
   const edit = (amount: string) => call(`/deals/${dealId}/tcrs/${tcr.id}`, { method: "PUT", cookie: ashraf, body: { amount, reason: `${C} تصحيح` } });
-  assert.equal((await edit("40000.01")).status, 400); // the client owes 40,000
   const r = await edit("35000");
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const sig = await prisma.tcrSignature.findFirstOrThrow({ where: { tcrId: tcr.id, employeeId: people.a.id } });

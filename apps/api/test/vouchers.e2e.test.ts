@@ -98,7 +98,8 @@ test("a receipt from other revenue (42): the safe up, the revenue up (9.11)", as
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(await bal(safe.id), s0 + 2_500_00);
   assert.equal(await bal(revenue.id), 2_500_00);
-  assert.equal((await move({ kind: "receive", toId: safe.id, accountId: buffet.id, amount: "1", party: "x" })).status, 400); // not a revenue
+  // client 2/12: a receipt may come from any account of the chart (not only revenues) — offered main → sub — but not the safe itself
+  assert.equal((await move({ kind: "receive", toId: safe.id, accountId: safe.id, amount: "1", party: "x" })).status, 400);
 });
 
 test("an advance opens the employee's own account under 131; a custody settles spent + returned, never more (9.3)", async () => {
@@ -125,6 +126,9 @@ test("the budget: «فاضل» on the line, 80% warns and notifies the accountan
   const patch = await call(`/finance/budget/${buffet.id}`, { method: "PATCH", cookie: ahmed, body: { budget: ((spent + 1_000_00) / 100).toFixed(2), period: "month", alert: 80 } });
   assert.equal(patch.status, 200, JSON.stringify(patch.body));
   const cash = (await call("/finance/cash", { cookie: ahmed })).body;
+  // client 2/12: the receipt's source offers every account (main → sub), the dollar safe aside
+  assert.ok(cash.sources.some((a: { id: string; parent: unknown }) => a.id === buffet.id && a.parent));
+  assert.ok(!cash.sources.some((a: { code: string }) => a.code === "11106"));
   assert.equal(cash.expenses.find((e: { id: string }) => e.id === buffet.id).left, "1000.00");
   const r = await move({ kind: "pay", fromId: safe.id, accountId: buffet.id, amount: "850", party: `${P} بوفيه` });
   assert.equal(r.status, 201);

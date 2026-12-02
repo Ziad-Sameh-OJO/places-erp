@@ -45,6 +45,8 @@ export function ChartTree() {
   ) : (
     <div key={n.id} className="kid click" onClick={() => setLedger(n.id)}>
       <span className="mono">{n.code}</span><span className="spacer">{serverText(n.name)}{!n.fixed && <span className="hint"> · {t("tree.newTag")}</span>}</span>{safe.node(n)}
+      {/* a leaf takes sub-accounts too (e.g. suppliers under «الموردين»): its movements go to «(عام)» */}
+      {canAdd && !SYSTEM_CODES.has(n.code) && <button className="icon-btn sm" aria-label={t("tree.addSub", { name: serverText(n.name) })} title={t("tree.addSub", { name: serverText(n.name) })} onClick={(e) => { e.stopPropagation(); setAdding(n.id); }}><Icon name="plus" /></button>}
       {n.removable && canEdit && <button className="icon-btn sm" aria-label={t("tree.remove")} onClick={(e) => { e.stopPropagation(); void remove(n); }}><Icon name="x" /></button>}
     </div>
   );

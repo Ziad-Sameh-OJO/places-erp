@@ -88,6 +88,9 @@ export const SETTINGS = {
   // 9.6 (needs-client, the demo's 5% · 0): a deal's operations / external commission as a % of Places' commission
   opsCommissionPct: Pct,
   externalCommissionPct: Pct,
+  // client 2/12: «نسبة نانسي» (the Office Manager's % of every collection's NET), and the «فلوس لله» % Ahmed picks from
+  officeManagerPct: Pct,
+  charityPcts: z.array(Pct.refine((n) => n > 0, "النسبة أكبر من صفر")).max(10),
   // Ahmed's dashboard «محتاج انتباهك»: a lead this many days in Near to Close without a stage change (proposed 14)
   dashboardStaleNearClose: z.number({ invalid_type_error: "الأيام رقم" }).int("الأيام رقم صحيح").min(1, "يوم واحد على الأقل").max(365),
 } as const;

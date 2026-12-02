@@ -35,8 +35,9 @@ export function useFinanceTodo(enabled: boolean): InboxLine[] {
     if (c.receiptAsked && c.status !== "paid") lines.push({ key: `receipt-${c.id}`, tone: "warn", icon: "wallet", title: t("todo.claimCollect", { no: c.no }), sub: t("todo.claimCollectSub", { company: c.company, amount: money(c.amount) }), href: tab("claims"), button: t("todo.record") });
   }
   for (const d of collect?.items ?? []) {
-    lines.push({ key: `collect-${d.id}`, tone: "warn", icon: "handshake", title: t("collect.title", { code: d.code }),
-      sub: d.remaining === d.commission ? t("collect.subNew", { company: d.company, commission: money(d.commission) }) : t("collect.subPart", { company: d.company, remaining: money(d.remaining), commission: money(d.commission) }),
+    // client 2/12: the remainder Ahmed expects, with its day (red once it came)
+    lines.push({ key: `collect-${d.id}`, tone: d.rest?.due ? "bad" : "warn", icon: "handshake", title: t("collect.title", { code: d.code }),
+      sub: d.rest ? t("collect.subRest", { company: d.company, amount: money(d.rest.amount), date: d.rest.dueOn }) : d.remaining === d.commission ? t("collect.subNew", { company: d.company, commission: money(d.commission) }) : t("collect.subPart", { company: d.company, remaining: money(d.remaining), commission: money(d.commission) }),
       href: `/deals?open=${d.id}`, button: t("collect.button") });
   }
   const due = (people ?? []).filter((p) => fromDecimal(p.balance || "0") > 0);

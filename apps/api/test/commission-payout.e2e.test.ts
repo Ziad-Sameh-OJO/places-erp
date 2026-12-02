@@ -1,7 +1,7 @@
 /**
  * 9.15 · 5.7 against the real API and database, on a team of our own (a TL and a Buyer at a 30% scheme): 100,000
  * collected → the Buyer's commission 15,000 is due on their 21103 account; the accountant pays it with «صرف عمولة سيلز»
- * against a TCR (Dr 21103 / Cr the bank), then the TL's 2,000 (4% × 50,000) without a deal. Cancelling the deal afterwards
+ * against a TCR (Dr 21103 / Cr the bank), then the TL's 4,000 (4% picked on each collection × its NET, client 2/12) without a deal. Cancelling the deal afterwards
  * reverses everything: the paid commission is owed back, and the deal drops out of «الـ Transactions».
  */
 import { after, before, test } from "node:test";
@@ -89,7 +89,7 @@ test("9.15: «finance: view» sees the statement, only «finance: create» pays 
 });
 
 test("9.15: partly collected → nothing due yet («مستنية باقي التحصيل»), a payout is refused", async () => {
-  assert.equal((await collect({ side: "client", toId: bankId, amount: "60000", revenueId })).status, 201);
+  assert.equal((await collect({ side: "client", toId: bankId, amount: "60000", revenueId, tlPct: 4, more: true, rest: "40000", restDueOn: today })).status, 201);
   const s = await statement(people.buyer.id);
   assert.equal(s.deals.length, 1);
   assert.match(s.deals[0].state, /^مستنية باقي التحصيل/);
@@ -98,7 +98,7 @@ test("9.15: partly collected → nothing due yet («مستنية باقي الت
 });
 
 test("9.15: fully collected → the accountant is told; the Buyer's 15,000 is due on the deal with both TCRs to sign", async () => {
-  const r = await collect({ side: "owner", toId: bankId, amount: "40000" });
+  const r = await collect({ side: "owner", toId: bankId, amount: "40000", revenueId, tlPct: 4 });
   assert.equal(r.body.status, "Fully Collected");
   const accountant = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
   assert.ok(await prisma.notification.findFirst({ where: { userId: accountant.id, text: { contains: `${code} اتحصّلت بالكامل` } } }));
@@ -139,10 +139,10 @@ test("9.15: paying 10,000 on the deal and its TCR → Dr his 21103 / Cr the bank
   assert.equal((await pay({ employeeId: people.buyer.id, dealId, amount: "1" })).status, 400); // nothing left
 });
 
-test("9.15 · 5.8: the TL's commission (4% × 50,000) is paid without a deal, once", async () => {
+test("9.15 · client 2/12: the TL's commission (4% × 100,000 of NET) is paid without a deal, once", async () => {
   const s = await statement(people.tl.id);
-  assert.deepEqual([s.balance, s.tlDue, s.deals.length], ["2000.00", "2000.00", 0]);
-  const r = await pay({ employeeId: people.tl.id, amount: "2000" });
+  assert.deepEqual([s.balance, s.tlDue, s.deals.length], ["4000.00", "4000.00", 0]);
+  const r = await pay({ employeeId: people.tl.id, amount: "4000" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(await dueOf(people.tl.id), 0);
   assert.equal((await pay({ employeeId: people.tl.id, amount: "1" })).status, 400);
@@ -176,7 +176,7 @@ test("5.7: cancelling after the payout reverses revenue and commission (now owed
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(await balance(ashraf, revenueId), 0);
   assert.equal(await dueOf(people.buyer.id), -cents("15000")); // paid already: the next payout takes it back
-  assert.equal(await dueOf(people.tl.id), -cents("2000"));
+  assert.equal(await dueOf(people.tl.id), -cents("4000"));
   assert.ok(!(await transactions()).some((t) => t.dealId === dealId));
   assert.equal((await statement(people.buyer.id)).deals.length, 0);
 });

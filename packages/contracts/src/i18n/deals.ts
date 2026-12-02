@@ -100,4 +100,11 @@ export default [
   ["اتصرفتلك عمولة {amount} {what} · {move} · امضي على {tcr}", "Commission paid to you: {amount} {what} · {move} · sign {tcr}"],
   ["اتصرفتلك عمولة {amount} {what} · {move}", "Commission paid to you: {amount} {what} · {move}"],
   ["(Team Leader)", "(Team Leader)"],
+  // client 2/12: collection taxes, deductions and a TCR per salesperson
+  ["اختار نوع الإيراد (عمولات تسويق عقاري …)", "Pick the revenue type (real-estate marketing commissions …)"],
+  ["الحساب {code} مش موجود في الشجرة", "Account {code} isn't in the chart"],
+  ["إيراد تحصيل عمولة وخصوماته", "Commission collection revenue and its deductions"],
+  ["تحصيل {code} · {company}", "Collection on {code} · {company}"],
+  ["تعديل تحصيل {code} · {tcr}", "Collection correction on {code} · {tcr}"],
+  ["الصافي اللي بتتحاسب عليه", "The net you're paid on"],
 ] satisfies Pair[];

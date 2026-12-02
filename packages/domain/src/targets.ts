@@ -3,13 +3,13 @@
  * in that period (M-02 splitDeal, targetAchieved); a Transaction counts in the month of the deal's first collection.
  * Example from the client: 1.5M achieved of a 3M target → 50%.
  */
-import { type DealMoney, type DealStatus, countsAsRevenue, splitDeal, transactionsOf, targetAchieved } from "./commission.ts";
+import { type DealMoney, type DealPayment, type DealStatus, countsAsRevenue, splitDeal, transactionsOf, targetAchieved } from "./commission.ts";
 import { type Piasters, fromDecimal } from "./money.ts";
 import type { TlTier } from "./team-leader.ts";
 import { type WorkCalendar, PLACES_CALENDAR, dayStart } from "./business-time.ts";
 
 export interface DealRow extends Omit<DealMoney, "payments"> {
-  readonly payments: ReadonlyArray<{ readonly side: "owner" | "client"; readonly amount: Piasters; readonly at: Date }>;
+  readonly payments: ReadonlyArray<DealPayment & { readonly at: Date }>;
 }
 
 const firstAt = (d: DealRow) => d.payments.reduce<Date | null>((min, p) => (!min || p.at < min ? p.at : min), null);
@@ -63,11 +63,14 @@ export function ranked<T extends { percent: number }>(rows: readonly T[]): Array
 const STATUS: Record<string, DealStatus> = {
   PENDING_REVIEW: "Pending Review", APPROVED: "Approved", PARTIALLY_COLLECTED: "Partially Collected", FULLY_COLLECTED: "Fully Collected", REJECTED: "Rejected", CANCELLED: "Cancelled",
 };
+/** A database Decimal (or its string): the NET and the remainder come straight from Prisma rows. */
+type Dec = string | { toFixed(n: number): string };
 /** A stored deal (sales.Deal, its participants and payments; decimals as strings) as the rules read it. */
 export function dealRowOf(d: {
   status: string; commissionOwner: string; commissionClient: string; targetBase: string | null; offTarget: boolean;
   participants: ReadonlyArray<{ employeeId: string; side: string; approved: boolean }>;
-  payments: ReadonlyArray<{ side: string; amount: string; receivedAt: Date }>;
+  /** `net` (client 2/12): what the salespeople are paid on; missing / null = recorded before, the whole amount */
+  payments: ReadonlyArray<{ side: string; amount: string; receivedAt: Date; net?: Dec | null; closes?: boolean; rest?: Dec | null }>;
 }): DealRow {
   const sellers = d.participants.filter((p) => p.side === "SELLER");
   return {
@@ -75,7 +78,10 @@ export function dealRowOf(d: {
     targetBase: d.targetBase == null ? null : fromDecimal(d.targetBase), offTarget: d.offTarget,
     buyers: d.participants.filter((p) => p.side === "BUYER").map((p) => p.employeeId), sellers: sellers.map((p) => p.employeeId),
     sellerApproved: sellers.every((p) => p.approved),
-    payments: d.payments.map((p) => ({ side: p.side === "client" ? "client" : "owner", amount: fromDecimal(p.amount), at: p.receivedAt })),
+    payments: d.payments.map((p) => ({
+      side: p.side === "client" ? "client" : "owner", amount: fromDecimal(p.amount), at: p.receivedAt,
+      net: p.net == null ? null : fromDecimal(typeof p.net === "string" ? p.net : p.net.toFixed(2)), closes: !!p.closes, rest: p.rest == null ? null : fromDecimal(typeof p.rest === "string" ? p.rest : p.rest.toFixed(2)),
+    })),
   };
 }
 

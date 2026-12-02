@@ -37,4 +37,5 @@ export default [
   ["الشيت فيه {count} خطأ · صلّحهم وارفعه تاني", "The sheet has {count} errors · fix them and upload it again"],
   ["الشيت مفيهوش صفوف", "The sheet has no rows"],
   ["الإجازة دي مش موجودة", "This holiday doesn't exist"],
+  ["الشركة دي موجودة في القايمة", "This company is already in the list"],
 ] satisfies Pair[];
