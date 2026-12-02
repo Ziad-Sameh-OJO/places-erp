@@ -12,10 +12,10 @@ interface Notif { id: string; text: string; link: string | null; readAt: string 
 export const useMyNotifications = () =>
   useQuery({ queryKey: ["notifications", ""], queryFn: () => api.get<{ items: Notif[]; unread: number }>("/notifications?pageSize=30"), refetchInterval: 5 * 60_000 });
 
-/** «آخر الإشعارات» on the home page (demo home.js): the latest seven, each opening what it's about. */
+/** «آخر الإشعارات» on the home page: the latest five (client 3/12), in a box that scrolls so long texts don't stretch the page. */
 export function LatestNotifications() {
   const t = useTranslations("notifications.latest");
-  const items = useMyNotifications().data?.items.slice(0, 7) ?? [];
+  const items = useMyNotifications().data?.items.slice(0, 5) ?? [];
   if (!items.length) return <Empty text={t("empty")} icon="bell" />;
-  return <div className="timeline">{items.map((n) => <div key={n.id}><NotifText n={n} /><small>{ago(n.createdAt)}</small></div>)}</div>;
+  return <div className="timeline" style={{ maxHeight: 360, overflowY: "auto" }}>{items.map((n) => <div key={n.id}><NotifText n={n} /><small>{ago(n.createdAt)}</small></div>)}</div>;
 }
