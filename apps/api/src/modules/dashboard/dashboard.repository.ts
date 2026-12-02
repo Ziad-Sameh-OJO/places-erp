@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { BIG_DEAL_SPACE } from "@places/domain";
+import { BIG_DEAL_SPACE, OPEN_TICKET_STATUSES } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** A lead as the list counts it (1.26 · 1.28): not archived, not in a Draft tab, the «الليدز» tab (not the brokers'). */
@@ -59,12 +59,27 @@ export class DashboardRepository {
   }
 
   /** Done Deals registered in [from, to): a rejected or cancelled one doesn't count. */
-  dealsClosed(from: Date, to: Date) {
-    return this.db.deal.count({ where: { AND: [live, { closedAt: { gte: from, lt: to } }] } });
+  /** Done Deals closed in [from, to) by type; no window = every one the company has (client 2/12). */
+  async dealsClosed(from?: Date, to?: Date) {
+    const rows = await this.db.deal.groupBy({ by: ["type"], where: { AND: [live, from && to ? { closedAt: { gte: from, lt: to } } : {}] }, _count: { _all: true } });
+    return rows.map((r) => ({ type: r.type as string, count: r._count._all }));
   }
 
-  unitsAdded(from: Date, to?: Date) {
-    return this.db.unit.count({ where: { createdAt: { gte: from, ...(to ? { lt: to } : {}) }, archivedAt: null } });
+  /** Units added in [from, to) by their own type (a unit on two sheets counts once, on its type) and area. */
+  async unitsAdded(from: Date, to: Date) {
+    const rows = await this.db.unit.groupBy({ by: ["type", "area"], where: { createdAt: { gte: from, lt: to }, archivedAt: null }, _count: { _all: true } });
+    return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));
+  }
+
+  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type. */
+  async leadsByType(scope: Prisma.LeadWhereInput) {
+    const rows = await this.db.lead.groupBy({ by: ["type"], where: listed(scope), _count: { _all: true } });
+    return rows.map((r) => ({ type: r.type, count: r._count._all }));
+  }
+
+  /** client 2/12 «عملاء Active»: the client files Active now (M-10 3.3: the worker turns them Inactive after a year without dealing). */
+  activeClients() {
+    return this.db.client.count({ where: { status: "active", archivedAt: null } });
   }
 
   /** client 29/11 · the sides rented / sold in [from, to): the closes Manar / Randa confirmed (M-03 2.10), by the deal's type. */
@@ -144,9 +159,31 @@ export class DashboardRepository {
     });
   }
 
+  /**
+   * client 2/12 · the teams' table, per salesperson: the units he brought in [from, to) (Unit.agentId), his Farming &
+   * Approach done then, his tickets still open (whatever the period), his calls logged then, and the late check-ins of
+   * the Cairo days fromDay … toDay (the caller keeps those without an Excuse).
+   */
+  teamActivity(employeeIds: string[], userIds: string[], w: { from: Date; to: Date; fromDay: string; toDay: string }) {
+    const at = { gte: w.from, lt: w.to };
+    return Promise.all([
+      this.db.unit.groupBy({ by: ["agentId"], where: { agentId: { in: employeeIds }, createdAt: at, archivedAt: null }, _count: { _all: true } }),
+      this.db.salesActivity.groupBy({ by: ["employeeId"], where: { employeeId: { in: employeeIds }, status: "done", at }, _count: { _all: true } }),
+      this.db.ticket.groupBy({ by: ["fromUserId"], where: { fromUserId: { in: userIds }, status: { in: [...OPEN_TICKET_STATUSES] } }, _count: { _all: true } }),
+      this.db.leadCall.groupBy({ by: ["byUserId"], where: { byUserId: { in: userIds }, at }, _count: { _all: true } }),
+      this.db.attendanceDay.findMany({ where: { employeeId: { in: employeeIds }, day: { gte: day(w.fromDay), lte: day(w.toDay) }, lateMinutes: { gt: 0 } }, select: { employeeId: true, kind: true, lateMinutes: true } }),
+    ]);
+  }
+
   /** The people holding one of these roles, by user id (the custody balances on the dashboard). */
-  usersWithRoles(keys: readonly string[]) {
-    return this.db.user.findMany({ where: { roles: { some: { role: { key: { in: [...keys] } } } }, employee: { isNot: null } }, select: { id: true, employee: { select: { name: true } } } });
+  async usersWithRoles(keys: readonly string[]) {
+    const users = await this.db.user.findMany({
+      where: { roles: { some: { role: { key: { in: [...keys] } } } }, employee: { isNot: null } },
+      select: { id: true, employee: { select: { name: true } }, roles: { select: { role: { select: { key: true } } } } },
+    });
+    // in the order of `keys` (client 2/12: Nancy, Mokhtar, then Ahmed Ashraf), by the first of them each one holds
+    const rank = (u: (typeof users)[number]) => Math.min(...u.roles.map((r) => keys.indexOf(r.role.key)).filter((i) => i >= 0));
+    return users.sort((a, b) => rank(a) - rank(b));
   }
 
   campaigns() {

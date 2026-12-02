@@ -45,9 +45,9 @@ function Hero({ sub }: { sub: string }) {
 }
 
 /** A number that opens its page; a tile without a link is just shown. */
-export function Tile({ label, value, sub, icon, href, tone, delta }: { label: string; value: ReactNode; sub?: string; icon: IconName; href?: string; tone?: "ok" | "warn" | "bad"; delta?: number | null }) {
+export function Tile({ label, value, sub, note, icon, href, tone, delta }: { label: string; value: ReactNode; sub?: string; note?: string; icon: IconName; href?: string; tone?: "ok" | "warn" | "bad"; delta?: number | null }) {
   const router = useRouter();
-  return <KpiTile label={label} value={value} {...(sub ? { sub } : {})} icon={icon} {...(tone ? { tone } : {})} delta={delta ?? null} {...(href ? { onClick: () => router.push(href) } : {})} />;
+  return <KpiTile label={label} value={value} {...(sub ? { sub } : {})} {...(note ? { note } : {})} icon={icon} {...(tone ? { tone } : {})} delta={delta ?? null} {...(href ? { onClick: () => router.push(href) } : {})} />;
 }
 
 /** 14.2 «الشركة حسب المرحلة»: a bar each; a click opens the leads filtered by that stage. */

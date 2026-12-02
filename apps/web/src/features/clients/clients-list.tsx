@@ -24,7 +24,12 @@ export function ClientsList() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   // «فتحتها مؤخراً» links here (0.14)
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get("open"); if (id) setOpen(id); }, []);
+  // …and the owners' dashboard «عملاء Active» opens ?status=active (client 2/12)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search), id = q.get("open"), status = q.get("status");
+    if (id) setOpen(id);
+    if (status === "active" || status === "inactive") setF({ status });
+  }, []);
   const rows = useClients(f, page, PAGE);
   const s = useClientSummary().data;
   const file = useClient(open);

@@ -3,7 +3,7 @@ import { Fragment, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { AhmedDashboard, AhmedTeam, AttentionLine, Compared, Funnel, PacedBar } from "@places/contracts";
+import type { AhmedDashboard, AhmedTeam, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts } from "@places/contracts";
 import { DASH_PERIODS, fromDecimal, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
 import { Card, Chip, DateInput, Empty, Icon, Modal, Table } from "@/components/ui";
 import { PeriodPicker, periodParams } from "@/components/period-picker";
@@ -99,22 +99,34 @@ const NEAR = encodeURIComponent("Near to Close");
 
 function Strip({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.strip");
-  const s = d.strip, days = `from=${d.from}&to=${d.to}`;
-  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string) =>
-    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} delta={delta(c)} icon={icon} href={href} />;
+  const s = d.strip, co = s.company, days = `from=${d.from}&to=${d.to}`;
+  const split = (x: { rent: number; sale: number }) => t("split", { rent: num(x.rent), sale: num(x.sale) });
+  const tile = (key: "visits" | "meetings" | "doneDeals" | "leads" | "units", c: Compared, icon: Parameters<typeof Tile>[0]["icon"], href: string, note?: string) =>
+    <Tile key={key} label={t(key)} value={num(c.now)} sub={t("before", { n: num(c.before) })} {...(note ? { note } : {})} delta={delta(c)} icon={icon} href={href} />;
+  const cash = (label: string, m: Compared<string>, icon: "bank" | "wallet") =>
+    <Tile label={label} value={money(m.now)} sub={t("before", { n: money(m.before) })} delta={moneyDelta(m)} icon={icon} href="/finance?tab=cash" />;
   return (
-    <div className="kpis sm">
-      {/* every number opens its own list, filtered to the same days (management, 22 Nov) */}
-      {tile("visits", s.visits, "pin", `/leads?visit=visit&visitFrom=${d.from}&visitTo=${d.to}`)}
-      {tile("meetings", s.meetings, "users", `/leads?visit=meeting&visitFrom=${d.from}&visitTo=${d.to}`)}
-      {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`)}
-      {s.collected && <Tile label={t("collected")} value={money(s.collected.now)} sub={t("before", { n: money(s.collected.before) })} delta={moneyDelta(s.collected)} icon="wallet" href="/finance?tab=cash" />}
-      {tile("leads", s.leads, "users", `/leads?${days}`)}
-      {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`)}
-      {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
-      <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
-      {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
-      {s.today && <Tile label={t("paid")} value={money(s.today.paid)} sub={t("today")} icon="wallet" tone="warn" href="/finance?tab=cash" />}
+    <div className="dash-strip">
+      {/* client 2/12: the company's totals now, whatever the period */}
+      <div className="kpis sm" role="group" aria-label={t("company")}>
+        <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
+        <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
+        {co.activeClients != null && <Tile label={t("activeClients")} value={num(co.activeClients)} sub={t("now")} icon="id" href="/clients?status=active" />}
+      </div>
+      {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
+      <div className="kpis sm" role="group" aria-label={t("period")}>
+        {tile("leads", s.leads, "users", `/leads?${days}`)}
+        {tile("visits", s.visits, "pin", `/leads?visit=visit&visitFrom=${d.from}&visitTo=${d.to}`)}
+        {tile("meetings", s.meetings, "users", `/leads?visit=meeting&visitFrom=${d.from}&visitTo=${d.to}`)}
+        {/* client 29/11: Near to Close now, and today's money in and out whatever the period */}
+        <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
+        {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals))}
+        {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units))}
+        {s.collected && cash(t("collected"), s.collected, "bank")}
+        {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
+        {s.expenses && cash(t("expenses"), s.expenses, "wallet")}
+        {s.today && <Tile label={t("paid")} value={money(s.today.paid)} sub={t("today")} icon="wallet" tone="warn" href="/finance?tab=cash" />}
+      </div>
     </div>
   );
 }
@@ -211,22 +223,28 @@ const pctText = (p: number | null) => (p == null ? "—" : `${p}%`);
 function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string) => void }) {
   const t = useTranslations("dashboard.ahmed.teams");
   const [open, setOpen] = useState<string | null>(null);
+  // client 2/12: these columns in this order, for a team and for each of its people
+  const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"];
+  const counts = (x: TeamCounts) => cols.map((k) => <td key={k} className="num">{x[k] == null ? "—" : num(x[k])}</td>);
   return (
     <Card title={t("title")} icon="users" className="b-8">
       {!teams.length ? <p className="hint">{t("none")}</p> : <div className="tbl-wrap"><table className="dash-teams">
-        <thead><tr><th>{t("team")}</th><th>{t("percent")}</th><th>Showings</th><th>Meetings</th><th>Deals</th></tr></thead>
+        <thead><tr>
+          <th>{t("team")}</th><th title={t("percent")}>{t("short.percent")}</th><th title={t("kpiHint")}>{t("kpi")}</th>
+          {cols.map((k) => <th key={k} title={t(`hint.${k}`)}>{t(`short.${k}`)}</th>)}
+        </tr></thead>
         <tbody>{teams.map((x) => (
           <Fragment key={x.tlId}>
             <tr className="click" onClick={() => setOpen(open === x.tlId ? null : x.tlId)} aria-expanded={open === x.tlId} tabIndex={0}
               onKeyDown={(e) => { if (e.key === "Enter") setOpen(open === x.tlId ? null : x.tlId); }}>
               <td><span aria-hidden className="hint">{open === x.tlId ? "▾" : "◂"}</span> {x.team ?? x.tl}<small className="hint"> · {x.tl}</small></td>
-              <td><Chip tone={teamTone(x.percent)}>{pctText(x.percent)}</Chip></td>
-              <td className="num">{num(x.visits)}</td><td className="num">{num(x.meetings)}</td><td className="num">{num(x.deals)}</td>
+              <td><Chip tone={teamTone(x.percent)}>{pctText(x.percent)}</Chip></td><td className="num">{pctText(x.kpi)}</td>
+              {counts(x)}
             </tr>
             {open === x.tlId && x.members.map((p) => (
               <tr key={p.employeeId} className="click sub" onClick={() => onPerson(p.employeeId)} tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") onPerson(p.employeeId); }}>
-                <td>{p.name}</td><td><Chip tone={teamTone(p.percent)}>{pctText(p.percent)}</Chip></td>
-                <td className="num">{num(p.visits)}</td><td className="num">{num(p.meetings)}</td><td className="num">{num(p.deals)}</td>
+                <td>{p.name}</td><td><Chip tone={teamTone(p.percent)}>{pctText(p.percent)}</Chip></td><td className="num">{pctText(p.kpi)}</td>
+                {counts(p)}
               </tr>
             ))}
           </Fragment>
@@ -295,18 +313,9 @@ function AttentionList({ line, title, onClose }: { line: AttentionLine; title: s
 function MoneyCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.money");
   const m = d.money, b = d.balances;
-  const due = m?.due ? fromDecimal(m.due) : 0, got = m?.collected ? fromDecimal(m.collected) : 0;
+  // client 2/12: the balances now first, then what clients owe and the next 7 days' installments (the period's collected money is on the strip)
   return (
     <Card title={t("title")} icon="wallet" className="b-4">
-      {m && <Link href="/contracts" className="paced">
-        <div className="row"><span>{t("collected")}</span><span className="spacer" /><b>{money(m.collected || null)}</b></div>
-        {due > 0 && <div className="bar"><i style={{ width: `${Math.min(100, (got / due) * 100)}%` }} /></div>}
-        <small className="hint">{t("expected", { amount: money(m.due || null) })}</small>
-        {m.usd && <small className="hint">{t("expectedUsd", { amount: moneyIn(m.usd.due || null, "USD") })}</small>}
-      </Link>}
-      {m?.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
-      {/* client 29/11: the dollar installments beside the pounds, never added to them */}
-      {m && <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && fromDecimal(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>}
       {b && <>
         <small className="hint">{t("now")}</small>
         <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("company")}</span><b>{money(b.company)}</b></Link>
@@ -314,6 +323,9 @@ function MoneyCard({ d }: { d: AhmedDashboard }) {
         <Link href="/finance?tab=cash" className="acct"><span className="spacer">{t("charity")}</span><b>{money(b.charity)}</b></Link>
         {b.custody.map((c) => <Link key={c.name} href="/finance?tab=custody" className="acct"><span className="spacer">{t("custody", { name: c.name.split(" ")[0] ?? c.name })}</span><b>{money(c.balance)}</b></Link>)}
       </>}
+      {m?.receivables != null && <Link href="/finance?tab=bs" className="acct"><span className="spacer">{t("receivables")}</span><b>{money(m.receivables)}</b></Link>}
+      {/* client 29/11: the dollar installments beside the pounds, never added to them */}
+      {m && <Link href="/contracts" className="acct"><span className="spacer">{t("nextWeek", { count: m.nextWeek.count })}</span><b>{money(m.nextWeek.amount)}{m.usd && fromDecimal(m.usd.nextWeek) > 0 ? ` + ${moneyIn(m.usd.nextWeek, "USD")}` : ""}</b></Link>}
     </Card>
   );
 }
@@ -322,11 +334,21 @@ function MoneyCard({ d }: { d: AhmedDashboard }) {
 function InventoryCard({ d }: { d: AhmedDashboard }) {
   const t = useTranslations("dashboard.ahmed.inventory");
   const inv = d.inventory!;
+  // client 2/12: Rent's and Sale's new units by area group, the total, then what closed; the list takes one type, so Sale opens every type
+  const table = (side: "rent" | "sale") => {
+    const tab = side === "rent" ? "type=Rent&" : "", added = `/inventory?${tab}addedFrom=${d.from}&addedTo=${d.to}`, x = inv.byArea[side];
+    return (
+      <div className="inv-t" role="group" aria-label={t(side)}>
+        <small className="hint">{t(side)}</small>
+        {x.rows.map((r) => <Link key={r.group} href={added} className="acct"><span className="spacer">{t(`groups.${r.group}`)}</span><b className="num">{num(r.count)}</b></Link>)}
+        <Link href={added} className="acct total"><span className="spacer">{t("added")}</span><b className="num">{num(x.total)}</b></Link>
+        <Link href={`/inventory${side === "rent" ? "?type=Rent" : ""}`} className="acct"><span className="spacer">{t(side === "rent" ? "rented" : "sold")}</span><b className="num">{num(side === "rent" ? inv.rented : inv.sold)}</b></Link>
+      </div>
+    );
+  };
   return (
     <Card title={t("title")} icon="building" className="b-3">
-      <Link href={`/inventory?addedFrom=${d.from}&addedTo=${d.to}`} className="acct"><span className="spacer">{t("added")}</span><b>{num(inv.added)}</b></Link>
-      <Link href="/inventory" className="acct"><span className="spacer">{t("rented")}</span><b>{num(inv.rented)}</b></Link>
-      <Link href="/inventory" className="acct"><span className="spacer">{t("sold")}</span><b>{num(inv.sold)}</b></Link>
+      <div className="inv-ts">{table("rent")}{table("sale")}</div>
     </Card>
   );
 }

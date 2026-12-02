@@ -41,6 +41,11 @@ export class VouchersService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** client 2/12 «مصروفات» by the period: what «مصروفات النهارده» counts (`cash().today.paid`), on the Cairo days from…to (both included). */
+  async paidBetween(from: string, to: string): Promise<string> {
+    return toDecimal(dec((await this.repo.outBetween(day(from), day(to), [...MONEY_OUT]))._sum.amount));
+  }
+
   /** «الخزن والحركات» + «العهد والسلف» and the lists the voucher form needs. */
   async cash(): Promise<CashView> {
     const [{ accounts, balance }, custody, advances, people, budgets, today] = await Promise.all([
