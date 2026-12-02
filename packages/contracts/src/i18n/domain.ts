@@ -129,7 +129,6 @@ export default [
   ["كل الأنواع", "All types"],
   ["خلال كام دقيقة", "Within how many minutes"],
   ["خلال كام ساعة", "Within how many hours"],
-  ["Channels مش محسوبة (افصل بينها بفاصلة)", "Channels not counted (separate with commas)"],
   ["النشاط", "Activity"],
   // kpi.ts · metric groups, labels and how each is calculated (the weekly-average variants come first: first match wins)
   ["المبيعات", "Sales"],
@@ -167,8 +166,6 @@ export default [
   ["الليدز", "Leads"],
   ["توزيع الـ New Lead في ميعاده", "New Lead routed on time"],
   ["% من الـ New Leads اللي Telesales بعتتها ({per}) واتبعتت للسيلز خلال {min} دقيقة من وصولها · اللي لسه مستني وعدّى الـ {min2} دقيقة بيتحسب متأخر", "% of the New Leads Telesales sent ({per}) that went to sales within {min} minutes of arriving · one still waiting past {min2} minutes counts as late"],
-  ["مكالمات التحقق (Second Calls)", "Verification calls (Second Calls)"],
-  ["% من ليدز كل يوم ({per}) اللي اتعملها Second Call Done بنوت في نفس اليوم · من غير الليدز اللي السيلز نزّلها بنفسه ولا Channel {excl}", "% of each day's leads ({per}) with a Second Call Done with a note the same day · excluding leads the sales added themselves and Channel {excl}"],
   ["قرارات الـ Taken back والـ Draft Admin في ميعادها", "Taken back and Draft Admin decisions on time"],
   ["% من الليدز اللي دخلت الـ Taken back أو الـ Draft Admin ({per}) واتاخد عليها قرار (تفضل أو تتبعت لحد) خلال {hours} ساعة · اللي لسه مستني وعدّى الوقت بيتحسب متأخر", "% of the leads that entered the Taken back or Draft Admin ({per}) with a decision (keep or send to someone) within {hours} hours · one still waiting past the time counts as late"],
   ["أول أكشن خلال 30 دقيقة (كل الليدز)", "First action within 30 minutes (all leads)"],

@@ -30,7 +30,6 @@
     "bell": { "t": "Notifications", "x": "Every important event arrives in the system, as a push and by email, following the rules set in «Notifications & email»." },
 
     "leadNew": { "t": "Registering a lead", "x": "A lead is saved with name, mobiles, area, type, size, budget, channel and campaign. The system blocks duplicates by mobile, routes it to the area's sales in turn, and records when it arrived." },
-    "leadVerify": { "t": "Verification calls (Second Calls)", "x": "Every week the system picks 10% of new leads and the call centre calls the client: did the sales call? Did they send what was needed? If not, the Team Leader is alerted." },
     "leadFilters": { "t": "Filters and saved views", "x": "Filter by stage, sales, area, channel, campaign, date… save any filter as a «view» and come back in one click. Excel export follows your permissions. Bulk import from an Excel sheet is here too." },
     "leadTable": { "t": "Smart table or Kanban", "x": "Sort by any column, select several leads and reassign them or change their stage at once. Or switch to Kanban and drag a lead between stages. The SLA timer is shown next to each lead." },
     "leadFile": { "t": "The lead file", "x": "Click any lead to open its file. Logging a call stops the SLA; the stage moves Fresh ← Interested ← Visit ← Meeting ← Near to Close ← Done Deal. It holds recommended units, visits and the whole activity." },

@@ -59,7 +59,6 @@ test("a row has what the list shows (stage name, salesperson name), not the whol
   assert.equal(r.body.total, 1);
   assert.equal(row.stage, "Interested");
   assert.equal(row.assignedTo.name, "Mohamed Mohsen");
-  assert.equal(row.verification, undefined);
   assert.equal(row.createdById, undefined);
 });
 
@@ -658,4 +657,10 @@ test("a duplicate is found however the mobile is written, in any of the lead's m
   await prisma.lead.update({ where: { id: twice.body.id }, data: { code: gapCode(6) } }); // so the cleanup finds it
   assert.deepEqual((await prisma.lead.findUniqueOrThrow({ where: { id: twice.body.id } })).phones, [gapPhone(6)]);
   assert.equal((await call("/leads", { method: "POST", cookie: mohsen, body: { name: `E2E-G ${stamp} غلط`, phones: ["0100123"], area: "x", type: "Rent", channel: "Facebook" } })).status, 400);
+});
+
+test("«مكالمات التحقق (Second Calls)» is gone (client 2/12): no list, no «Second Call Done», even for Operations", async () => {
+  assert.equal((await call("/leads/second-calls", { cookie: ops })).status, 404);
+  const lead = await prisma.lead.findFirstOrThrow({ select: { id: true } });
+  assert.equal((await call(`/leads/second-calls/${lead.id}`, { method: "POST", cookie: ops, body: { called: true, sent: true, note: "x" } })).status, 404);
 });

@@ -2,13 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-// Abdallah Sleem (TL) follows Mohamed Mohsen's card; Heba (ops) types its «Second Call» number by role (meeting 4 Nov)
+// Abdallah Sleem (TL) follows Mohamed Mohsen's card; Heba (ops) types its «تقييم العمليات» number by role (meeting 4 Nov)
 const mohsen = {
   id: "c1", employeeId: "e-mohsen", followerId: "e-abdallah", approved: false,
   items: [
     { title: "Deals", method: "system" as const, enteredBy: [], report: null, required: null, delivered: 0 },
     { title: "التقييم", method: "manual" as const, enteredBy: ["follower"], report: null, required: null, delivered: 0 },
-    { title: "Second Call", method: "manual" as const, enteredBy: ["ops"], report: null, required: null, delivered: 0 },
+    { title: "تقييم العمليات", method: "manual" as const, enteredBy: ["ops"], report: null, required: null, delivered: 0 },
     { title: "Market report", method: "report" as const, enteredBy: [], report: null, required: 4, delivered: 1 },
     { title: "التقرير اليومي", method: "report" as const, enteredBy: [], report: "daily", required: 60, delivered: 3 },
   ],

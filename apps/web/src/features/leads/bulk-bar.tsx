@@ -32,7 +32,7 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
   // the toasts move up while the bar is on screen (app.css .has-bulk)
   useEffect(() => { document.body.classList.add("has-bulk"); return () => document.body.classList.remove("has-bulk"); }, []);
   const after = async (r: LeadBatchResult, what: "applied" | "archived") => {
-    await Promise.all([qc.invalidateQueries({ queryKey: ["leads"] }), qc.invalidateQueries({ queryKey: ["leads-summary"] }), qc.invalidateQueries({ queryKey: ["lead"] }), qc.invalidateQueries({ queryKey: ["lead-second-calls"] })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: ["leads"] }), qc.invalidateQueries({ queryKey: ["leads-summary"] }), qc.invalidateQueries({ queryKey: ["lead"] })]);
     onDone();
     toast(r.failed.length ? t("someFailed", { what: t(what, { count: r.done }), failed: r.failed.length, error: serverText(r.failed[0]!.error) }) : t(what, { count: r.done }), r.failed.length ? "bad" : undefined);
   };

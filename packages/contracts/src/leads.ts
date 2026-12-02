@@ -420,15 +420,6 @@ export interface BulkReview {
   total: number; duplicates: number; fresh: number; people: BulkPerson[];
 }
 
-// ───────── 11.15 · Second Calls: Operations checks each of today's leads ─────────
-export const SecondCallDone = z.object({ called: z.boolean(), sent: z.boolean(), note: z.string().trim().min(1, "اكتب النوت").max(1000) });
-export type SecondCallDone = z.infer<typeof SecondCallDone>;
-export interface SecondCallRow {
-  id: string; code: string; name: string; channel: string; sales: string | null; createdAt: string;
-  /** from a past day and still not done */
-  late: boolean;
-  done: { called: boolean; sent: boolean; note: string; at: string } | null;
-}
 /** 1.17 · a New Lead from Telesales waiting for Operations (demo «Telesales بعتت … كـ New Lead»), with its clock. */
 export interface NewLeadRequestRow {
   id: string; code: string; name: string; area: string; requestedAt: string; by: { id: string; name: string } | null;

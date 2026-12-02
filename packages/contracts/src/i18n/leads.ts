@@ -129,9 +129,7 @@ export default [
   ["Telesales بعتت {name} كـ New Lead", "Telesales sent {name} as a New Lead"],
   ["الأوبريشن بعتت الليد كـ New Lead لـ {name} · بعد {took} دقيقة من استلامه (اتأخر عن {limit} دقيقة)", "Operations sent the lead as a New Lead to {name} · {took} minutes after receiving it (over the {limit}-minute limit)"],
   ["الأوبريشن بعتت الليد كـ New Lead لـ {name} · بعد {took} دقيقة من استلامه", "Operations sent the lead as a New Lead to {name} · {took} minutes after receiving it"],
-  // Second Call
-  ["الليد ده مش في مكالمات التحقق", "This lead isn't in the verification calls"],
-  ["الـ Second Call اتعملت خلاص", "The Second Call is already done"],
+  // the «Second Call Done» lines already on leads' timelines (the feature was cancelled 2/12; the history stays)
   ["Second Call Done · {called} · {sent} · {note}", "Second Call Done · {called} · {sent} · {note}"],
   ["Second Call Done · {called} · {sent} · ", "Second Call Done · {called} · {sent}"],
   ["السيلز كلّمه", "The salesperson called them"],
