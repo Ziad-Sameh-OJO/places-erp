@@ -1,10 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { BIG_DEAL_SPACE, OPEN_TICKET_STATUSES } from "@places/domain";
+import { BIG_DEAL_SPACE, LEAD_LIST_STAGES, OPEN_TICKET_STATUSES } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** A lead as the list counts it (1.26 · 1.28): not archived, not in a Draft tab, the «الليدز» tab (not the brokers'). */
 const listed = (scope: Prisma.LeadWhereInput): Prisma.LeadWhereInput => ({ AND: [scope, { archivedAt: null, draft: null, kind: "CLIENT" }] });
+/** client 2/12 «الدان ديل معناه إنه بقى كلاينت»: a lead on the leads page now (domain isOpenLead); the counts of results keep `listed`. */
+const openLead = (scope: Prisma.LeadWhereInput): Prisma.LeadWhereInput => listed({ AND: [scope, { stage: { in: LEAD_LIST_STAGES.map((s) => s.toUpperCase().replace(/ /g, "_")) as never } }] });
 /** A Visit / Meeting that happened (or is still to be marked): one marked «ما اتعملتش» doesn't count. */
 const held: Prisma.LeadVisitWhereInput = { OR: [{ outcome: null }, { outcome: { not: "not_done" } }] };
 const live: Prisma.DealWhereInput = { status: { notIn: ["REJECTED", "CANCELLED"] } };
@@ -187,9 +189,9 @@ export class DashboardRepository {
     return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));
   }
 
-  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type; `listed` leaves out the Draft Admin (and the Taken back). */
+  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type; `openLead` leaves out the Draft Admin (and the Taken back). */
   async leadsByType(scope: Prisma.LeadWhereInput) {
-    const rows = await this.db.lead.groupBy({ by: ["type"], where: listed(scope), _count: { _all: true } });
+    const rows = await this.db.lead.groupBy({ by: ["type"], where: openLead(scope), _count: { _all: true } });
     return rows.map((r) => ({ type: r.type, count: r._count._all }));
   }
 
@@ -283,8 +285,8 @@ export class DashboardRepository {
       this.db.ticket.groupBy({ by: ["fromUserId"], where: { fromUserId: { in: userIds }, status: { in: [...OPEN_TICKET_STATUSES] } }, _count: { _all: true } }),
       this.db.leadCall.groupBy({ by: ["byUserId"], where: { byUserId: { in: userIds }, at }, _count: { _all: true } }),
       this.db.attendanceDay.findMany({ where: { employeeId: { in: employeeIds }, day: { gte: day(w.fromDay), lte: day(w.toDay) }, lateMinutes: { gt: 0 } }, select: { employeeId: true, kind: true, lateMinutes: true } }),
-      // client 2/12 «ليدز»: the leads he holds now (whatever the period), by «إجمالي الليدز في الشركة»'s rule (`listed`)
-      this.db.lead.groupBy({ by: ["assignedToId"], where: listed({ assignedToId: { in: employeeIds } }), _count: { _all: true } }),
+      // client 2/12 «ليدز»: the leads he holds now (whatever the period), by «إجمالي الليدز في الشركة»'s rule (`openLead`)
+      this.db.lead.groupBy({ by: ["assignedToId"], where: openLead({ assignedToId: { in: employeeIds } }), _count: { _all: true } }),
     ]);
   }
 
