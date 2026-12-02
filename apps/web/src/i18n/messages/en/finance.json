@@ -365,7 +365,12 @@
     "safesTitle": "Safes and banks balance",
     "periodOpen": "Moves are being recorded",
     "periodClosed": "Closed",
-    "owesNow": "Owes now"
+    "owesNow": "Owes now",
+    "accrued": "Accrued expenses",
+    "accruedSub": "As of {date}",
+    "accruedTitle": "Accrued expenses · breakdown",
+    "accruedAsOf": "Balances as of {date} · click any line to see its statement",
+    "accruedNone": "No accrued expenses"
   },
   "entry": {
     "edited": "Entry updated",

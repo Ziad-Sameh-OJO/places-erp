@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { AccountLedger, AccountNode, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
+import type { AccountLedger, AccountNode, AccruedView, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
 import {
-  PERIOD_STATUS_LABEL, RETAINED_EARNINGS, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
+  ACCRUED_PARENT, PERIOD_STATUS_LABEL, RETAINED_EARNINGS, breakdown, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
   toDecimal, nextQuarter, quarterDays, quarterLabel, usdBalance, USD_SAFE_ACCOUNT, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
@@ -263,6 +263,14 @@ export class LedgerService {
     const roots = (kids.get(null) ?? []).map(node);
     const root = (code: string) => balance.get(accounts.find((a) => a.code === code)?.id ?? "") ?? 0;
     return { roots, check: { assets: toDecimal(root("1")), liabilities: toDecimal(root("2")), equity: toDecimal(root("3")), balanced: root("1") === root("2") + root("3") } };
+  }
+
+  /** «المصروفات المستحقة» (client 2/12): what 211 owes today, by its sub-accounts and their people, from the chart's own balances. */
+  async accrued(): Promise<AccruedView> {
+    const { accounts, balance } = await this.balances();
+    const b = breakdown(accounts, balance, ACCRUED_PARENT);
+    const line = (l: { id: string; code: string; name: string; balance: Piasters }) => ({ id: l.id, code: l.code, name: l.name, balance: toDecimal(l.balance) });
+    return { asOf: localDate(new Date()), balance: toDecimal(b.balance), groups: b.groups.map((g) => ({ ...line(g), items: g.items.map(line) })) };
   }
 
   /** «حساب جديد في الشجرة» (M-07, 4 Nov): the code from the parent; a leaf's movements move to «(عام)»; an opening balance posts its entry. */
