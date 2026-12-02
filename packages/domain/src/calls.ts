@@ -3,6 +3,7 @@
  * 50 a week («Calls & Broadcast»), and a new lead gets its first call within 30 minutes of arriving.
  */
 import { PLACES_CALENDAR, type WorkCalendar, dayStart, localDate } from "./business-time.ts";
+import { normalizePhone } from "./clients.ts";
 
 export const CALL_TARGETS = { telesalesPerDay: 100, salesPerWeek: 50, firstCallMinutes: 30 } as const;
 
@@ -49,4 +50,72 @@ export function dayCalls(d: CallDay, target: number = CALL_TARGETS.telesalesPerD
 export function averageDailyCalls(days: readonly CallDay[], workingDays: number, target: number = CALL_TARGETS.telesalesPerDay): number {
   const sum = days.reduce((n, d) => n + dayCalls(d, target), 0);
   return Math.round((sum / Math.max(1, workingDays)) * 10) / 10;
+}
+
+/*
+ * Client 2/12 «الكولز»: what a salesperson is measured on. Rows land in his Calls page (a sheet the inventory team sent
+ * for his List request, a sheet he added himself once Operations approves it, the Draft leads sent to him); an action
+ * on a row is ONE call that day, whatever more he does on it the same day. The calls go into the same log as the calls
+ * on leads (LeadCall), so the KPI «calls», the Teams table and «مكالماتي» count them. Telesales keep their typed day
+ * total: her day is still the larger of it and the logged calls (dayCalls).
+ */
+export const CALL_OUTCOMES = ["answered", "no_answer", "not_interested", "interested"] as const;
+export type CallOutcome = (typeof CALL_OUTCOMES)[number];
+export const CALL_OUTCOME_LABEL: Record<CallOutcome, string> = { answered: "رد", no_answer: "مردش", not_interested: "مش مهتم", interested: "مهتم" };
+
+/** A sheet the person added himself waits for Operations; one from the inventory team is approved as it comes. */
+export const CALL_SHEET_STATUSES = ["pending", "approved", "rejected"] as const;
+export type CallSheetStatus = (typeof CALL_SHEET_STATUSES)[number];
+
+/**
+ * The key that makes an action count once: the row (or the Draft lead) and the Cairo day. A second action the same day
+ * has the same key (not counted again); the same row another day counts again.
+ */
+export function callOnceKey(target: { row: string } | { lead: string }, at: Date, cal: WorkCalendar = PLACES_CALENDAR): string {
+  return `${"row" in target ? `row:${target.row}` : `lead:${target.lead}`}:${localDate(at, cal)}`;
+}
+
+/** The calls a list of actions makes: one per row (or Draft lead) per Cairo day. */
+export const countedCalls = (actions: ReadonlyArray<{ target: { row: string } | { lead: string }; at: Date }>, cal: WorkCalendar = PLACES_CALENDAR): number =>
+  new Set(actions.map((a) => callOnceKey(a.target, a.at, cal))).size;
+
+export interface CallLine { phone: string; name: string | null; company: string | null }
+export interface CallLines { rows: CallLine[]; bad: number[] }
+
+/** Keeps the first row of each number (a sheet repeats numbers), and the lines (1-based) that aren't a number. */
+function collect(lines: ReadonlyArray<{ line: number; phone: string; name?: string; company?: string }>): CallLines {
+  const rows: CallLine[] = [], bad: number[] = [], seen = new Set<string>();
+  for (const l of lines) {
+    const phone = normalizePhone(l.phone);
+    if (!phone) { bad.push(l.line); continue; }
+    if (seen.has(phone)) continue;
+    seen.add(phone);
+    rows.push({ phone, name: l.name?.trim() || null, company: l.company?.trim() || null });
+  }
+  return { rows, bad };
+}
+
+/** «اكتب الأرقام»: a number per line, then optionally the name and the company (after a comma, a tab or « - »). */
+export function callLinesFromText(text: string): CallLines {
+  const lines = text.split(/\r?\n/).map((s, i) => ({ s: s.trim(), line: i + 1 })).filter((l) => l.s);
+  return collect(lines.map(({ s, line }) => {
+    const [phone = "", name, company] = s.split(/\s*[,،\t]\s*|\s+-\s+/);
+    return { line, phone, ...(name ? { name } : {}), ...(company ? { company } : {}) };
+  }));
+}
+
+const NUMBER_HEADER = /^(number|phone|mobile|tel|رقم|الرقم|الموبايل|موبايل|التليفون|تليفون|رقم الموبايل|رقم التليفون)$/i;
+const NAME_HEADER = /^(name|client|الاسم|اسم|العميل|اسم العميل)$/i;
+const COMPANY_HEADER = /^(company|الشركة|شركة|اسم الشركة)$/i;
+
+/**
+ * An Excel sheet of numbers: the number column by its header (else the first column whose cells are numbers), the
+ * name and company columns when the sheet names them. Line numbers are the sheet's (headers on line 1).
+ */
+export function callLinesFromTable(headers: readonly string[], rows: ReadonlyArray<Record<string, string>>): CallLines {
+  const find = (re: RegExp) => headers.find((h) => re.test(h.trim()));
+  const number = find(NUMBER_HEADER) ?? headers.find((h) => rows.some((r) => normalizePhone(r[h] ?? "")));
+  if (!number) return { rows: [], bad: rows.map((_, i) => i + 2) };
+  const name = find(NAME_HEADER), company = find(COMPANY_HEADER);
+  return collect(rows.map((r, i) => ({ line: i + 2, phone: r[number] ?? "", ...(name && r[name] ? { name: r[name] } : {}), ...(company && r[company] ? { company: r[company] } : {}) })));
 }

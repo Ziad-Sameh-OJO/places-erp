@@ -21,6 +21,11 @@
       "short": "الليدز",
       "sub": "Create lead · توزيع بالـ area · SLA · المراحل · Qualified · روتيشن No Answer"
     },
+    "calls": {
+      "label": "الكولز",
+      "short": "الكولز",
+      "sub": "الأرقام اللي بتكلّمها · من الانفنتوري وبنفسك والـ Draft leads · كل أكشن مكالمة"
+    },
     "settings": {
       "label": "قواعد الليدز والتوزيع",
       "short": "قواعد الليدز",

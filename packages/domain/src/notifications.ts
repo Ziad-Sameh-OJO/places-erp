@@ -100,6 +100,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "ticket.new", label: "تذكرة جديدة / اتحوّلت لقسمك", to: "القسم المسؤول", toRoles: [], channels: ["app", "push"], important: false }, // M-06 2.1
   { key: "ticket.late", label: "تذكرة اتأخرت · تصعيد", to: "مدير القسم · نانسي للنزاعات", toRoles: [], channels: ["app", "push", "email"], important: true }, // M-06 2.4
   { key: "list.sent", label: "الـ List جاهزة", to: "الـ Team Leader اللي طلبها", toRoles: [], channels: ["app", "push"], important: false }, // 2.32 · M-12 Marwa
+  // client 2/12 «الكولز»: a salesperson's own sheet of numbers waits for Operations; he hears the decision
+  { key: "calls.approval", label: "شيت أرقام مستني موافقة", to: "الأوبريشن", toRoles: ["ops"], channels: ["app", "push"], important: false },
+  { key: "calls.decided", label: "الموافقة على شيت الأرقام / رفضه", to: "السيلز اللي زوّده", toRoles: [], channels: ["app", "push"], important: false },
   { key: "kpi.changed", label: "تغيير في الـ KPIs", to: "مسؤول الـ KPIs", toRoles: [], channels: ["app"], important: false }, // 11.14: never about money
   { key: "report.sent", label: "تقرير متجدول اتبعت", to: "مستلمين التقرير", toRoles: [], channels: ["app"], important: false }, // 11.10
   { key: "report.remind", label: "تذكير بتسليم تقرير", to: "اللي بيسلّمه", toRoles: [], channels: ["app"], important: false }, // 11.10

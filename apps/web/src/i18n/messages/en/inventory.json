@@ -448,7 +448,9 @@
     "confirmUnconfirmed": "{codes} not confirmed (a month without an update). Send anyway? (It counts in the quality)",
     "sent": "Sent",
     "send": "Send to the Team Leader",
-    "noUnits": "No available units for this search"
+    "noUnits": "No available units for this search",
+    "numbers": "Send numbers",
+    "numbersNote": "The numbers go straight into {name}'s Calls."
   },
   "layout": {
     "folderTitle": "Layout folder",

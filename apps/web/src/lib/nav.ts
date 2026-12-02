@@ -13,6 +13,7 @@ export const NAV: Record<NavKey, { code: string; icon: IconName; section: NavSec
   home: { code: "Today", icon: "home", section: "" },
   dashboard: { code: "M-00", icon: "chart", section: "" }, // management's first page (14.1); everyone signed in has his role's
   leads: { code: "M-01", icon: "users", section: "sales" },
+  calls: { code: "Calls", icon: "phone", section: "sales" }, // «الكولز» (client 2/12): the salespeople's calls, their TLs' and Operations'
   settings: { code: "Routing", icon: "route", section: "sales" },
   deals: { code: "M-02", icon: "handshake", section: "sales" },
   clients: { code: "M-10", icon: "id", section: "sales" },

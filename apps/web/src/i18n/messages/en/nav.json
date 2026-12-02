@@ -21,6 +21,11 @@
       "short": "Leads",
       "sub": "Create lead · routing by area · SLA · stages · Qualified · No Answer rotation"
     },
+    "calls": {
+      "label": "Calls",
+      "short": "Calls",
+      "sub": "The numbers you call · from inventory, your own and Draft leads · every action is a call"
+    },
     "settings": {
       "label": "Lead rules & routing",
       "short": "Lead rules",
