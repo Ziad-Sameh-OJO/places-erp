@@ -228,11 +228,11 @@ export const NANCY_CARDS = [
 ] as const;
 /**
  * client 2/12 «داشبورد التيم ليدر»: the owners' look with his team only — today's attendance, the requests waiting for
- * him, the strip, «محتاج انتباهك», the quarter's target, his people and their ranking, the funnels, the collections, the
+ * him, the strip, his people's Showings / Meetings / Farming lists, «محتاج انتباهك», the quarter's target, his people and their ranking, the funnels, the collections, the
  * inventory and the penalties. No money, purchases or marketing cards.
  */
 export const TL_CARDS = [
-  "attendance", "approvals", "strip", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
+  "attendance", "approvals", "strip", "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
 ] as const;
 /** Every card any dashboard has (what a saved layout may name). */
 export const ALL_DASH_CARDS = [...new Set<string>([...DASH_CARDS, ...NANCY_CARDS, ...TL_CARDS])] as [DashCard, ...DashCard[]];

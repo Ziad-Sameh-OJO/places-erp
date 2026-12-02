@@ -231,11 +231,13 @@ export interface TlApproval {
 /**
  * client 2/12 «داشبورد التيم ليدر» (GET /dashboard/tl, the owners' period parameters): the owners' page with the Team
  * Leader's own team only (him and his people, data scope «team»), the year gauge left out, plus today's attendance of
- * his team and the requests waiting for him.
+ * his team, the requests waiting for him, and his people's Showings / Meetings / Farming lists.
  */
 export interface TlDashboard extends AhmedDashboard {
   attendance: OfficeDashboard["attendance"];
   approvals: TlApproval[];
+  /** client 2/12: the period's Showings / Meetings / Farming his people did, as on Nancy's page */
+  visits: FieldList; meetings: FieldList; farming: FieldList;
 }
 
 /** client 2/12: PUT /access/users/:id/dashboard — the dashboard picked for the person; null = his role's default (a TL gets «tl»). */

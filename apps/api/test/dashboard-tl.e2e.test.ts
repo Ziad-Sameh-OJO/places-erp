@@ -16,7 +16,7 @@ const TL_A = "mostafa.ezzat@places.com", TL_B = "mahmoud.ali@places.com", ADMIN 
 const STARTED = new Date();
 let tlA: string, tlB: string, admin: string, sales: string;
 let memberA: string, memberB: string, salesUserId: string, salesDashboard: string | null, tlDashboards: { id: string; dashboard: string | null }[] = [];
-const leadIds: string[] = [], dealIds: string[] = [], contractIds: string[] = [], unitIds: string[] = [];
+const farmingIds: string[] = [], leadIds: string[] = [], dealIds: string[] = [], contractIds: string[] = [], unitIds: string[] = [];
 let leaveId: string;
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
@@ -27,6 +27,10 @@ async function teamData(employeeId: string, createdById: string, tag: string) {
     code: `L-${T}${tag}`, name: `${T} ${tag} عميل`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "INTERESTED",
     assignedToId: employeeId, assignedAt: twoDays, createdAt: twoDays, createdById,
   } })).id);
+  // a Showing the member made just now, and a Farming he did
+  const byUserId = (await prisma.employee.findUniqueOrThrow({ where: { id: employeeId }, select: { userId: true } })).userId!;
+  await prisma.leadVisit.create({ data: { leadId: leadIds.at(-1)!, kind: "visit", at: new Date(), byUserId } });
+  farmingIds.push((await prisma.salesActivity.create({ data: { employeeId, kind: "Farming", status: "done", at: new Date(), place: `${T} ${tag} مكان` } })).id);
   const unit = (await prisma.unit.create({ data: { code: `U-${T}${tag}`, type: "Rent", project: `مشروع ${T}`, area: "التجمع الخامس", space: 100, condition: "Finished", agentId: employeeId } })).id;
   unitIds.push(unit);
   const deal = (await prisma.deal.create({ data: {
@@ -70,6 +74,8 @@ after(async () => {
   await prisma.contract.deleteMany({ where: { id: { in: contractIds } } });
   await prisma.deal.deleteMany({ where: { id: { in: dealIds } } });
   await prisma.unit.deleteMany({ where: { id: { in: unitIds } } });
+  await prisma.leadVisit.deleteMany({ where: { leadId: { in: leadIds } } });
+  await prisma.salesActivity.deleteMany({ where: { id: { in: farmingIds } } });
   await prisma.lead.deleteMany({ where: { id: { in: leadIds } } });
   await prisma.$disconnect();
 });
@@ -109,6 +115,12 @@ test("client 2/12 · his team's numbers only: another team's lead, deal and inst
   assert.ok(items(a, "idleDay").some((x) => x.href === `/leads?open=${leadIds[0]}`));
   assert.ok(!items(a, "idleDay").some((x) => x.href === `/leads?open=${leadIds[1]}`));
   assert.ok(items(b, "idleDay").some((x) => x.href === `/leads?open=${leadIds[1]}`));
+  // the Showings / Farming lists (as on Nancy's page): his people's only, a Showing opens its lead
+  assert.ok(a.visits.items.some((x) => x.href === `/leads?open=${leadIds[0]}`));
+  assert.ok(!a.visits.items.some((x) => x.href === `/leads?open=${leadIds[1]}`));
+  assert.ok(b.visits.items.some((x) => x.href === `/leads?open=${leadIds[1]}`));
+  assert.ok(!a.meetings.items.some((x) => x.href === `/leads?open=${leadIds[0]}`));
+  assert.ok(a.farming.items.some((x) => x.id === farmingIds[0]) && !a.farming.items.some((x) => x.id === farmingIds[1]));
   assert.ok(!a.attention.some((x) => x.key === "budget" || x.key === "bigDeals" || x.key === "installments"));
   // the Done Deal of the month counts on his strip (at least ours); his attendance is his team only
   assert.ok(a.strip.doneDeals.now >= 1);

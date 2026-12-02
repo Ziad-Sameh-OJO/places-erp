@@ -52,6 +52,11 @@ export class DashboardRepository {
     });
   }
 
+  /** The accounts of these employees (any status: a Showing made before one left still counts). */
+  usersOf(employeeIds: readonly string[]) {
+    return this.db.user.findMany({ where: { employee: { id: { in: [...employeeIds] } } }, select: { id: true } });
+  }
+
   /** «حضور النهارده»: the day's rows, the Excuses asked for that day (not refused) by employee. */
   attendanceOn(d: string) {
     return Promise.all([
@@ -85,8 +90,9 @@ export class DashboardRepository {
   }
 
   /** client 2/12 · the Showings or Meetings of [from, to) (as the strip counts them): when, who, the lead and its company. */
-  visitList(kind: "visit" | "meeting", from: Date, to: Date) {
-    const where: Prisma.LeadVisitWhereInput = { AND: [held, { kind, at: { gte: from, lt: to } }] };
+  /** …`byUserIds` (client 2/12, the TL's page): only the ones his people made. */
+  visitList(kind: "visit" | "meeting", from: Date, to: Date, byUserIds?: readonly string[]) {
+    const where: Prisma.LeadVisitWhereInput = { AND: [held, { kind, at: { gte: from, lt: to } }, byUserIds ? { byUserId: { in: [...byUserIds] } } : {}] };
     return Promise.all([
       this.db.leadVisit.count({ where }),
       this.db.leadVisit.findMany({ where, select: { id: true, at: true, byUserId: true, lead: { select: { id: true, name: true, company: { select: { name: true } } } } }, orderBy: { at: "desc" }, take: 200 }),
@@ -94,8 +100,8 @@ export class DashboardRepository {
   }
 
   /** client 2/12 · the Farming done in [from, to) (as the strip counts it): when, who, where. */
-  farmingList(from: Date, to: Date) {
-    const where: Prisma.SalesActivityWhereInput = { kind: "Farming", status: "done", at: { gte: from, lt: to } };
+  farmingList(from: Date, to: Date, employeeIds?: readonly string[]) {
+    const where: Prisma.SalesActivityWhereInput = { kind: "Farming", status: "done", at: { gte: from, lt: to }, ...(employeeIds ? { employeeId: { in: [...employeeIds] } } : {}) };
     return Promise.all([
       this.db.salesActivity.count({ where }),
       this.db.salesActivity.findMany({ where, select: { id: true, at: true, place: true, employee: { select: { name: true } } }, orderBy: { at: "desc" }, take: 200 }),

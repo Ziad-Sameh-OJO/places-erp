@@ -61,6 +61,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   const pickPeople = (people: string[]) => run(async () => {
     qc.setQueryData(["dashboard", "my-layout"], await api.put<MyDashLayout>("/dashboard/my-layout", { cards: lay.data?.cards ?? ships(), people }));
   });
+  const fields = o ?? (d?.visits && d.meetings && d.farming ? { visits: d.visits, meetings: d.meetings, farming: d.farming } : null);
   // the cards the person may see; a section the API sent null is no card at all (and nothing to arrange)
   const cards: Partial<Record<DashCard, ReactNode>> = !d ? {} : {
     strip: <Strip d={d} />,
@@ -80,9 +81,12 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
     ...(o ? {
       attendance: <AttendanceCard a={o.attendance} />,
       teamTasks: <TeamTasksCard team={o.team} picked={lay.data?.people ?? o.people} onPick={pickPeople} />,
-      visitsList: <FieldListCard kind="visits" list={o.visits} multiDay={d.from !== d.to} />,
-      meetingsList: <FieldListCard kind="meetings" list={o.meetings} multiDay={d.from !== d.to} />,
-      farmingList: <FieldListCard kind="farming" list={o.farming} multiDay={d.from !== d.to} />,
+    } : {}),
+    // Nancy's lists, and (client 2/12) the TL's: his people's only
+    ...(fields ? {
+      visitsList: <FieldListCard kind="visits" list={fields.visits} multiDay={d.from !== d.to} />,
+      meetingsList: <FieldListCard kind="meetings" list={fields.meetings} multiDay={d.from !== d.to} />,
+      farmingList: <FieldListCard kind="farming" list={fields.farming} multiDay={d.from !== d.to} />,
     } : {}),
     advances: d.advances && <Advances rows={d.advances} />,
     purchases: d.purchases && <Purchases d={d} />,

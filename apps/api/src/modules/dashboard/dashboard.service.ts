@@ -91,10 +91,9 @@ export class DashboardService {
     wholeCompany(me);
     const cal = await this.time.calendar(), today = localDate(now, cal), since = dayStart(today, cal);
     const { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
-    const [staff, [rows, excuses], onLeave, people, visits, meetings, farming, [lateCount, lateTasks], open, kpiBoard] = await Promise.all([
+    const [staff, [rows, excuses], onLeave, people, field, [lateCount, lateTasks], open, kpiBoard] = await Promise.all([
       this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today), this.repo.peopleOf(me.id),
-      this.repo.visitList("visit", cur.from, cur.to), this.repo.visitList("meeting", cur.from, cur.to), this.repo.farmingList(cur.from, cur.to),
-      this.repo.lateTasks(today), this.repo.openTickets(),
+      this.fieldLists(cur), this.repo.lateTasks(today), this.repo.openTickets(),
       me.grants.can("kpis", "view") ? this.kpis.board(me, "all", quarterOfDay(today)).catch(() => null) : null,
     ]);
     const roles = (u: (typeof staff)[number]) => u.roles.map((r) => r.role.key);
@@ -103,7 +102,7 @@ export class DashboardService {
     const office = staff.filter((u) => isBackOffice(roles(u))), ids = office.map((u) => u.id);
     const [tasks, tickets, logs, names] = await Promise.all([
       this.repo.tasksOf(ids, today, since), this.repo.ticketsOf(ids, since), this.repo.logsOf(ids, since, AUDIT_NOT_WORK),
-      this.repo.userNames([...new Set([...visits[1].map((v) => v.byUserId), ...lateTasks.map((t) => t.toUserId)])]),
+      this.repo.userNames([...new Set(lateTasks.map((t) => t.toUserId))]),
     ]);
     const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
     const team = office.map((u) => ({
@@ -119,18 +118,32 @@ export class DashboardService {
     })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 
     const who = (id: string) => names.get(id) ?? "—";
-    const visitList = ([count, items]: typeof visits): FieldList => ({
-      count, items: items.map((v) => ({ id: v.id, at: v.at.toISOString(), who: who(v.byUserId), what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}` })),
-    });
     const late = open.filter((t) => isTicketLate(t, now, cal));
     return {
-      attendance: { day: today, working: isWorkingDay(today, cal), people: attendance }, team, people,
-      visits: visitList(visits), meetings: visitList(meetings),
-      farming: { count: farming[0], items: farming[1].map((f) => ({ id: f.id, at: f.at.toISOString(), who: f.employee.name, what: f.place, href: null })) },
+      attendance: { day: today, working: isWorkingDay(today, cal), people: attendance }, team, people, ...field,
       attention: [
         { key: "tasks", count: lateCount, href: null, items: lateTasks.map((t) => ({ text: taskText(t), sub: `${who(t.toUserId)} · ${isoDay(t.dueOn)}`, href: `/tasks?id=${t.id}` })) },
         { key: "tickets", count: late.length, href: null, items: late.slice(0, 100).map((t) => ({ text: `TK-${t.number} · ${t.title}`, sub: `${t.department} · ${isoDay(t.createdAt)}`, href: `/tickets?id=${t.id}` })) },
       ],
+    };
+  }
+
+  /**
+   * client 2/12 · the period's Showings / Meetings / Farming as lists (time · salesperson · company or place; a Showing
+   * opens its lead). `team` (the TL's page): only the ones his people did.
+   */
+  private async fieldLists(cur: Window, team?: { userIds: string[]; employeeIds: string[] }): Promise<{ visits: FieldList; meetings: FieldList; farming: FieldList }> {
+    const [visits, meetings, farming] = await Promise.all([
+      this.repo.visitList("visit", cur.from, cur.to, team?.userIds), this.repo.visitList("meeting", cur.from, cur.to, team?.userIds),
+      this.repo.farmingList(cur.from, cur.to, team?.employeeIds),
+    ]);
+    const names = await this.repo.userNames([...new Set([...visits[1], ...meetings[1]].map((v) => v.byUserId))]);
+    const list = ([count, items]: typeof visits): FieldList => ({
+      count, items: items.map((v) => ({ id: v.id, at: v.at.toISOString(), who: names.get(v.byUserId) ?? "—", what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}` })),
+    });
+    return {
+      visits: list(visits), meetings: list(meetings),
+      farming: { count: farming[0], items: farming[1].map((f) => ({ id: f.id, at: f.at.toISOString(), who: f.employee.name, what: f.place, href: null })) },
     };
   }
 
@@ -153,13 +166,15 @@ export class DashboardService {
   async tl(me: CurrentUser, q: AhmedQuery, now = new Date()): Promise<TlDashboard> {
     const stored = await this.repo.layoutOf(me.id);
     if (dashboardLayout(stored, { reportsView: me.grants.can("reports", "view"), scope: me.grants.scope, roles: me.roles }) !== "tl") throw new ForbiddenException("داشبورد التيم ليدر مش ليك");
-    const cal = await this.time.calendar(), today = localDate(now, cal), team = new Set(me.teamIds);
-    const [page, staff, [rows, excuses], onLeave, leaves, excused] = await Promise.all([
+    const cal = await this.time.calendar(), today = localDate(now, cal), team = new Set(me.teamIds), { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
+    // his people's accounts: the Showings / Meetings are by user, the Farming by employee
+    const userIds = (await this.repo.usersOf(me.teamIds)).map((u) => u.id);
+    const [page, staff, [rows, excuses], onLeave, leaves, excused, field] = await Promise.all([
       this.page(asTeam(me), q, now, me.teamIds), this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today),
-      this.leaves.waitingFor(me), this.excuses.waitingFor(me),
+      this.leaves.waitingFor(me), this.excuses.waitingFor(me), this.fieldLists(cur, { userIds, employeeIds: me.teamIds }),
     ]);
     return {
-      ...page,
+      ...page, ...field,
       attendance: { day: today, working: isWorkingDay(today, cal), people: attendanceOf(staff.filter((u) => team.has(u.employee!.id)), rows, excuses, onLeave, isWorkingDay(today, cal)) },
       approvals: [
         ...leaves.map((l) => ({ kind: "leave" as const, id: l.id, name: l.name, type: l.type, from: l.from, to: l.to, days: l.days, reason: l.reason })),
