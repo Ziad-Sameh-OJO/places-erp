@@ -202,12 +202,11 @@ function LeadActions({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: st
   const refresh = useRefreshLead();
   const [editing, setEditing] = useState(false);
   const telesales = !!me?.roles.includes("telesales");
-  const qc = useQueryClient();
-  // gone from every list: the leads, the tiles and Operations' second calls
+  // gone from every list: the leads and the tiles
   const archive = () => void run(async () => {
     await api.post(`/leads/${l.id}/archive`);
     onArchived();
-    await Promise.all([refresh(l.id), qc.invalidateQueries({ queryKey: ["lead-second-calls"] })]);
+    await refresh(l.id);
   }, t("archived", { name: l.name }));
   return (
     <div className="row">

@@ -21,7 +21,6 @@ import { LeadDrawer } from "./lead-drawer";
 import { NewLead } from "./new-lead";
 import { OperationsQueue } from "./duplicates";
 import { BulkNew } from "./bulk";
-import { SecondCalls } from "./second-calls";
 import Link from "next/link";
 import { usePendingCompanies } from "./companies";
 import { SentView, useSentCounts } from "./sent";
@@ -134,7 +133,6 @@ export function LeadsList() {
       {tabRow}
       <DraftAdminAlarm onOpen={() => setDraftTab("admin")} />
       <OperationsQueue />
-      <SecondCalls onOpen={setOpen} />
       {newCompanies.length > 0 && <Note kind="warn">{t("newCompanies", { count: newCompanies.length })} <Link className="btn sm" href="/companies">{t("openCompanies")}</Link></Note>}
       {calls?.goal && calls.today && <DailyCalls calls={{ ...calls, today: calls.today }} />}
       {calls?.goal && !calls.today && (

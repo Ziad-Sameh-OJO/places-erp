@@ -2,7 +2,7 @@
  * 13.4 · the demo's «جولة سريعة للكلاينت» (demo/design-2/js/shell.js, TOUR) on the real web app: each step signs in as the
  * demo's person, opens the screen and the tab, and finds what the tour points at — on a desktop and on a 375px phone.
  * Only the screens built so far. Not here yet (screen or element not built): البداية/الرئيسية, الصفقات, التقارير, الـ KPIs,
- * المهام والتسويق, العملاء والعقود, Not Active Inventory, الديمو; and inside built screens: مكالمات التحقق، الإدخال الجماعي،
+ * المهام والتسويق, العملاء والعقود, Not Active Inventory, الديمو; and inside built screens: الإدخال الجماعي،
  * شيت الشركات، طلبات الـ Lists، تقرير منار اليومي، Cost Center، الموظف المثالي وصندوق الفريق، شرايح الـ HR.
  * Run: `pnpm --filter @places/web test:browser`, with the API and the web app running (WEB_URL, default :3000) on a seeded database.
  */

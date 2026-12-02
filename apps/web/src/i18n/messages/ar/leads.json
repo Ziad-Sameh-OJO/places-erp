@@ -501,20 +501,6 @@
     },
     "visited": "اتزارت"
   },
-  "secondCalls": {
-    "title": "مكالمات التحقق (Second Calls)",
-    "sub": "كل الليدز اللي دخلت النهارده (ماعدا اللي السيلز نزّلها بنفسه والـ Channels المستثناة) · لازم تخلص النهارده",
-    "doneToday": "{done} من {total} النهارده",
-    "fromPast": "{count} من أيام فاتت",
-    "late": "من {day} · اتأخرت",
-    "called": "السيلز كلّمه",
-    "sent": "بعتله اللي محتاجه",
-    "note": "النوت",
-    "notePlaceholder": "العميل قال إيه؟",
-    "cancel": "إلغاء",
-    "showAll": "اعرض الكل ({count})",
-    "showLess": "اعرض أقل"
-  },
   "visits": {
     "doneToast": "الـ {kind} خلصت · اتحسبت Showing",
     "notDoneToast": "اتسجّلت إنها محصلتش · ظاهرة للـ HR في الحضور",

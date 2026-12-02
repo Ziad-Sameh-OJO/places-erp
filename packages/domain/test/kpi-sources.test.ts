@@ -87,6 +87,7 @@ const OPEN = new Set([
   "التزام الـ SLA (تصميم 48 ساعة)", // no design task / ticket in the system
   "صفر تكرار في قاعدة البيانات", // no duplicate-unit check in the database
   "تنسيق أماكن التصوير في نفس اليوم",
+  "مكالمات التحقق (Second Calls)", // the client cancelled the feature (2/12): its 15% waits for their new item
 ]);
 
 test("every automatic item of the client's file has a metric (or is an open question)", () => {
