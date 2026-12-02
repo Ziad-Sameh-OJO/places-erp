@@ -24,6 +24,7 @@ import { useFinanceTodo } from "@/features/finance/today";
 import { useKpiLines } from "@/features/kpis/today";
 import { useLanding } from "@/features/dashboard/use-dashboard";
 import { useTodayLines } from "@/features/home/today";
+import { ChecklistsCard } from "@/features/home/checklists";
 
 /**
  * Home = «مهامي النهارده» (1.22, demo home.js): everything waiting for this person's action now, the late first.
@@ -75,6 +76,7 @@ export default function HomePage() {
         </div>
         <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>
       </div>
+      <ChecklistsCard />
       {!can("leads") && pages.length > 0 && <div className="cols">
         {pages.map((k) => (
           <Link key={k} href={`/${k}`} className="card kpi-btn" style={{ textDecoration: "none", color: "inherit" }}>

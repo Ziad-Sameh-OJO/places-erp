@@ -143,4 +143,8 @@ export default [
   ["العمودين الثابتين أول الشيت دايمًا", "The two fixed columns always come first"],  ["اكتب اسم الفولدر", "Enter the folder name"],
   ["اسم الفولدر طويل", "The folder name is too long"],
   ["ارفع ملف الأول", "Upload a file first"],
+  // checklists.ts (client 2/12 · «Checklist»)
+  ["اكتب اسم الليستة", "Write the list's name"],
+  ["اكتب البند", "Write the item"],
+  ["العدد لازم يبقى له هدف", "A count needs a target"],
 ] satisfies Pair[];
