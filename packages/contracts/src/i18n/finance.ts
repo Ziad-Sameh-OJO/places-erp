@@ -2,6 +2,7 @@ import type { Pair } from "./translate.ts";
 
 /** English for the Arabic text the server sends in this area (see translate.ts for the {placeholder} form). */
 export default [
+  ["المصدر لازم يبقى حساب غير الخزنة نفسها", "The source must be an account other than the safe itself"],
   // bills
   ["اختار بند مصروف من الشجرة", "Pick an expense item from the chart"],
   ["اختار الخزنة أو البنك", "Pick the cash box or bank"],
