@@ -88,6 +88,8 @@ export function DealsPage() {
               {fields.shows("expected") && <b className="num">{money(toDecimal(fromDecimal(d.commissionOwner) + fromDecimal(d.commissionClient)))}</b>}
               {fields.shows("expected") && fields.shows("collected") && <Bar p={pct(d.collected, toDecimal(fromDecimal(d.commissionOwner) + fromDecimal(d.commissionClient)))} tone={fromDecimal(d.remaining) > 0 ? "warn" : ""} />}
               <div className="row"><span className="hint spacer">Buyer: {names(d.buyers)}</span><span className="hint">{day(d.closedAt)}</span></div>
+              {/* client 2/12: the Seller on the card too, once Manar set him (a waiting one has no name for the others) */}
+              {d.sellers.some((s) => s.name) && <span className="hint">Seller: {names(d.sellers)}</span>}
             </>
           )} />
       )}

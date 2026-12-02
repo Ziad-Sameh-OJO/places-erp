@@ -351,7 +351,7 @@ export class DashboardService {
    */
   private async attention(me: CurrentUser, leads: never, staleDays: number, p: { cur: Window; from: string; to: string; today: string; now: Date }, team: string[] | null = null): Promise<AttentionLine[]> {
     const tl = !!team, can = (m: Parameters<typeof me.grants.can>[0]) => (tl ? TL_SEES.includes(m) : me.grants.can(m, "view")), ago = (days: number) => new Date(p.now.getTime() - days * DAY);
-    const [sla, stale, idle, installments, threshold, big, late, moves, units, missing, scores] = await Promise.all([
+    const [sla, stale, idle, installments, threshold, big, late, moves, units, missing, scores, rests] = await Promise.all([
       can("leads") ? Promise.all([this.repo.slaRunning(leads), this.leads.slaClock(p.now)]).then(([rows, clock]) => rows.filter((x) => clock(x as never)?.level === "pull").length) : null,
       !tl && can("leads") ? this.repo.staleNearClose(leads, ago(staleDays)) : null,
       can("leads") ? this.repo.idleLeads(leads, tl ? tlIdleSince(p.now) : ago(IDLE_LEAD_DAYS), IDLE_SKIPPED_STAGES.map(toDb)) : null,
@@ -363,6 +363,7 @@ export class DashboardService {
       !tl && can("inventory") ? this.inventory.summary(me) : null,
       team && this.inventory.missingBy(me, team),
       team && this.kpis.teamScores(team),
+      !tl && me.grants.can("finance", "view") && !me.fields.hidden("deals").has("remaining") ? this.repo.dealRests(new Date(`${p.today}T00:00:00Z`)) : null,
     ]);
     // the TL's: only what moved from or to one of his people
     const mine = (id: string | null) => !team || onTeam(team, id);
@@ -391,6 +392,7 @@ export class DashboardService {
       stale && list("nearClose", stale[1].map(lead), stale[0]),
       idle && list(tl ? "idleDay" : "idle", idle[1].map(lead), idle[0]),
       installments && list("installments", installments.map((i) => ({ text: i.client, sub: `${i.code} · ${i.dueOn} · ${i.amount} ${i.currency}`, href: `/contracts?open=${i.contractId}` }))),
+      rests && list("dealRest", rests.map((r) => ({ text: r.deal.company, sub: `${r.deal.code} · ${isoDay(r.restDueOn!)} · ${r.rest!.toFixed(2)}`, href: `/deals?open=${r.deal.id}` }))),
       threshold && list("threshold", threshold.map((x) => ({ text: x.name, sub: `${x.quarter} · ${Math.round(x.score)}%`, href: "/kpis" }))),
       big && list("bigDeals", big.map((d) => ({ text: d.company, sub: `${d.code} · ${d.space} m²`, href: `/deals?open=${d.id}` }))),
       late && list("late", late.map((x) => ({ text: x.employee.name, sub: isoDay(x.day), href: "/hr?tab=att", minutes: x.lateMinutes }))),

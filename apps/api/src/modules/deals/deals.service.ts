@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
-import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, directCostLines, directCosts, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type DealMoney, type DealStatus, type DealType, type EntryLine, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionProblem, collectionStatus, localDate, remaining, revenueOnCollection, splitDeal, closedTooSoon, dealCode, dealSides, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, type Piasters } from "@places/domain";
+import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, type Piasters } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -36,6 +36,24 @@ const label = (s: string) => s.split("_").map((w) => w[0] + w.slice(1).toLowerCa
 const link = (id: string) => `/deals?open=${id}`;
 /** A @db.Date column as its calendar day. */
 const day = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
+const dec = (v: { toFixed(n: number): string }): Piasters => fromDecimal(v.toFixed(2));
+const PICK_REVENUE = "اختار نوع الإيراد (عمولات تسويق عقاري …)";
+/**
+ * client 2/12: a salesperson sees only his own TCR; finance and whoever approves deals see every one. A TCR made before
+ * (one per collection for everyone on it) is seen by whoever is on it.
+ */
+const seesAllTcrs = (me: CurrentUser) => me.grants.can("finance", "view") || me.grants.can("deals", "approve");
+const mayOpenTcr = (me: CurrentUser, t: { employeeId: string | null; signatures: Array<{ employeeId: string }> }) =>
+  seesAllTcrs(me) || (t.employeeId ? t.employeeId === me.employeeId : t.signatures.some((s) => s.employeeId === me.employeeId));
+/** client 2/12: what Ahmed typed on the collection (none = 0). */
+const deductionsOf = (i: CollectDeal): Deductions => ({
+  vat: i.vat ? fromDecimal(i.vat) : 0, incomeTax: i.incomeTax ? fromDecimal(i.incomeTax) : 0, invoicePurchase: i.invoicePurchase ? fromDecimal(i.invoicePurchase) : 0,
+  external: i.externalCommission ? fromDecimal(i.externalCommission) : 0, charityPct: i.charityPct ?? 0, tlPct: i.tlPct ?? 0,
+});
+type PaymentRecord = DealRecord["payments"][number];
+const storedDeductions = (p: PaymentRecord): Deductions => ({
+  vat: dec(p.vat), incomeTax: dec(p.incomeTax), invoicePurchase: dec(p.invoicePurchase), external: dec(p.externalCommission), charityPct: Number(p.charityPct), tlPct: Number(p.tlPct),
+});
 /**
  * «note» (M-02 3.1): the Office Manager (her review right, «deals: approve») or Finance («finance: edit») — not whoever
  * else holds «deals: edit», like the Sales Director (4.1: «يتابع ويراجع»).
@@ -101,7 +119,12 @@ export class DealsService {
   async get(me: CurrentUser, id: string): Promise<DealDetail> {
     const d = await this.repo.detail(this.scope(me), id);
     if (!d) throw new NotFoundException(NO_DEAL);
-    return waitingSellers(hideDetail(toDetail(d, d.reviewedById ? await this.repo.userName(d.reviewedById) : null), me.fields.hidden("deals")), me);
+    const finance = me.grants.can("finance", "view");
+    const ids = d.participants.filter((p) => p.side === "BUYER" || p.approved).map((p) => p.employee.id);
+    // client 2/12: finance sees who has no commission % yet (the TCR would say 0%)
+    const noPct = finance ? (await this.repo.schemes(ids)).filter((e) => !Number(e.commissionPct ?? 0)).map((e) => ({ id: e.id, name: e.name })) : [];
+    const detail = toDetail(d, d.reviewedById ? await this.repo.userName(d.reviewedById) : null, { all: seesAllTcrs(me), me: me.employeeId, finance });
+    return waitingSellers(hideDetail({ ...detail, noPct }, me.fields.hidden("deals")), me);
   }
 
   /** M-11 2.1: the deal a contract is uploaded on — in the caller's scope and on the sheet (approved, collected or not). */
@@ -184,6 +207,7 @@ export class DealsService {
       await this.audit.record({ module: "deals", entity: "Deal", entityId: deal.id, action: "create", userId: me.id, after: { ...data, buyers, sellers } }, tx);
       const back = stay ? await this.leads.backFromDraft(tx, me, lead, code) : null;
       await this.leads.markDoneDeal(tx, me, lead, `اتسجّلت صفقة ${code} على ${unit.code}`);
+      await this.clientAccount(tx, me, { id: deal.id, company }); // client 2/12: the client's own account under 113 opens with the Done Deal
       return { id: deal.id, code, back };
     });
     if (created.back) await this.leads.notifyBackFromDraft(lead, created.back, created.code);
@@ -221,7 +245,6 @@ export class DealsService {
       const { buyers, ...fields } = edits?.after ?? {};
       if (!(await this.repo.review(tx, id, { status: "APPROVED", ...reviewed, ...fields }))) throw new ConflictException(REVIEWED);
       if (buyers) await this.repo.setBuyers(tx, id, buyers as string[]);
-      await this.clientAccount(tx, me, d); // 9.12: the client's own account under 113 opens with the approval
       // 5.5 · M-02 6.2 · Q16: the approved deal locks its unit's side; Manar (Rent) / Randa (Resale, Income) confirm the close
       lockNotify = (await this.unitLocks.lock(d.unit.id, id, { type: (input.type ?? d.type) as DealType, userId: me.id }, tx)).notify;
       await this.audit.record({ module: "deals", entity: "Deal", entityId: id, action: "approve", userId: me.id,
@@ -234,31 +257,21 @@ export class DealsService {
   }
 
   /**
-   * «note» (M-02 3.1 · 2.3): the Office Manager or Finance write a special case on a deal on the sheet; a different
-   * amount (targetBase) changes what enters the targets only, never the commission (commission.ts splitDeal).
+   * «note» (M-02 3.1 · 2.3): the Office Manager or Finance write a comment on a deal on the sheet. client 2/12: only the
+   * comment — «التارجت يتحسب بمبلغ» is gone (an amount stored before still reads as it did).
    */
   async setNote(me: CurrentUser, id: string, input: DealNote): Promise<DealDetail> {
     // M-02 3.1 names the Office Manager and Finance; the Sales Director holds «deals: edit» but only «يتابع ويراجع» (4.1)
     if (!writesNote(me)) throw new ForbiddenException("الـ note بيكتبها الـ Office Manager أو المالية بس");
+    mayChange(me.fields.fixed("deals"), "note");
     await this.db.$transaction(async (tx) => {
       const d = await this.repo.detail(this.scope(me), id, tx);
       if (!d) throw new NotFoundException(NO_DEAL);
       if (!takesNote(label(d.status))) throw new BadRequestException("الـ note بتتكتب على صفقة اتوافق عليها بس");
-      // M-09: the note / its amount the person may not change keep what's stored
-      const fixed = me.fields.fixed("deals");
-      const next = {
-        note: fixed.has("note") ? d.note : input.note || null,
-        targetBase: fixed.has("targetBase") ? d.targetBase?.toFixed(2) ?? null : input.targetBase && toDecimal(fromDecimal(input.targetBase)),
-      };
-      const diff = changes({ note: d.note, targetBase: d.targetBase?.toFixed(2) ?? null }, next);
+      const diff = changes({ note: d.note }, { note: input.note || null });
       if (!diff) return;
-      await this.repo.update(tx, id, next);
+      await this.repo.update(tx, id, { note: input.note || null });
       await this.audit.record({ module: "deals", entity: "Deal", entityId: id, action: "note", userId: me.id, ...diff }, tx);
-      // 5.8 (review L12): targetBase is what the team achieved, so the TL's commission of its collections' months moves too
-      if (next.targetBase !== (d.targetBase?.toFixed(2) ?? null)) {
-        const payments = await this.repo.payments(tx, id);
-        await this.tlDue(tx, me, d.participants.map((p) => p.employee.id), [...new Set(payments.map((p) => p.receivedAt.toISOString().slice(0, 7)))], localDate(new Date()));
-      }
     });
     return this.get(me, id);
   }
@@ -312,89 +325,183 @@ export class DealsService {
   }
 
   /**
-   * «سجّل تحصيل» (5.3, the accountant's meeting 4 Nov): a receive voucher (9.11) into the chosen safe / bank against
-   * the client's account (113…). The first collection books Places' whole commission as revenue (Q37–Q39), so the
-   * client's account = commission − collected. Fully collected: each salesperson's commission becomes due under 21103.
+   * «سجّل تحصيل» (5.3, the accountant's meeting 4 Nov · client 2/12): a receive voucher (9.11) into the chosen safe / bank
+   * against the client's account (113…), and one entry booking its revenue and every deduction (collectionLines). Any
+   * amount, less or more than expected; less → «فاضل فلوس من الصفقة؟» (لأ closes it, أيوه keeps the remainder and its day).
+   * Each salesperson sharing it gets his own TCR on his share of the NET. Fully collected: each salesperson's commission
+   * becomes due under 21103.
    */
   async collect(me: CurrentUser, id: string, input: CollectDeal): Promise<DealCollected> {
     mayChange(me.fields.fixed("deals"), "collected"); // a collection changes what's collected (M-09)
     const amount = fromDecimal(input.amount);
-    const lines = await this.vouchers.commissionLines();
+    const ded = deductionsOf(input);
+    const [lines, s] = await Promise.all([this.vouchers.commissionLines(), this.settings.all()]);
+    if (!lines.some((l) => l.id === input.revenueId)) throw new BadRequestException(PICK_REVENUE);
+    const dedProblem = deductionsProblem(amount, ded, s.charityPcts);
+    if (dedProblem) throw new BadRequestException(dedProblem);
     const { result, signers } = await this.db.$transaction(async (tx) => {
       await this.repo.lock(tx, id); // then read: the status must be the one after any collection running right now
       const d = await this.repo.detail(this.scope(me), id, tx);
       if (!d) throw new NotFoundException(NO_DEAL);
-      const money = toMoney(d, await this.repo.payments(tx, id));
+      const money = toMoney(d, d.payments);
       const date = input.date ?? localDate(new Date());
-      const problem = collectionProblem(money, amount, input.side) ?? collectionDateProblem(date, localDate(d.closedAt), localDate(new Date()));
+      const problem = collectionProblem(money, amount) ?? collectionDateProblem(date, localDate(d.closedAt), localDate(new Date()));
       if (problem) throw new BadRequestException(problem);
+      let split = collectionSplit(amount, ded, s.officeManagerPct);
+      const probe: DealMoney = { ...money, payments: [...money.payments, { side: input.side, amount, net: split.net }] };
+      const answer = input.more === undefined ? undefined : { more: input.more, rest: input.rest ? fromDecimal(input.rest) : undefined, dueOn: input.restDueOn };
+      const restIssue = restProblem(probe, answer, date);
+      if (restIssue) throw new BadRequestException(restIssue);
+      const asked = asksRest(probe);
+      const closes = asked && input.more === false, rest = asked && input.more ? fromDecimal(input.rest!) : null;
       const client = await this.clientAccount(tx, me, d);
-      const revenue = revenueOnCollection(money);
-      if (revenue) {
-        const line = lines.find((l) => l.id === input.revenueId);
-        if (!line) throw new BadRequestException("اختار نوع الإيراد (عمولات تسويق عقاري …) · أول تحصيل بيثبت العمولة كلها إيراد");
-        await this.ledger.post(me, { date, nature: "إثبات إيراد عمولة", source: "deal", sourceId: id, memo: `عمولة ${d.code} · ${d.company}`,
-          lines: [{ accountId: client.id, debit: revenue, credit: 0 }, { accountId: line.id, debit: 0, credit: revenue }] }, tx);
-        await this.directCostsDue(tx, me, d, revenue, date);
-      }
       const from = input.side === "owner" ? "من الـ Owner" : "من الـ Client";
       const saved = await this.vouchers.recordDealCollection(me, { toId: input.toId, clientAccountId: client.id, amount: input.amount, party: d.company, ref: d.code, memo: `تحصيل عمولة ${d.code} ${from}`, date }, tx);
-      const payment = await this.repo.addPayment(tx, { dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id });
-      // 5.12 (M-02 2.3 · 3.2): every collection makes a new TCR on the same deal code, for each salesperson on it to sign
-      const [{ n }] = (await this.repo.nextTcr(tx)) as [{ n: bigint }];
-      const signers = [...money.buyers, ...money.sellers];
-      await this.repo.addTcr(tx, { code: Number(n), dealId: id, paymentId: payment.id, signers });
-      const after: DealMoney = { ...money, payments: [...money.payments, { side: input.side, amount }] };
+      const shares = await this.sharesOf(tx, money, input.side, amount, split.net);
+      const parts = await this.partsOf(tx, split, shares);
+      split = parts.split;
+      const ops = percentOf(split.net, s.opsCommissionPct);
+      const payment = await this.repo.addPayment(tx, {
+        dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id,
+        revenueId: input.revenueId, ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
+      });
+      // a deal collected before 2/12 had Places' whole commission booked as revenue at its first collection
+      const booked = money.payments.some((p) => p.net == null);
+      const entry = await this.postCollection(tx, me, d, { paymentId: payment.id, split, ops, cashId: input.toId, revenueId: input.revenueId, clientId: client.id, booked, date, parts });
+      // 5.12 · client 2/12: a TCR per salesperson on this collection, with only his share of its NET and his commission
+      const tcrs = await this.addTcrs(tx, d.id, payment.id, shares);
+      const after: DealMoney = { ...money, payments: [...money.payments, { side: input.side, amount, net: split.net, closes, rest }] };
       const status = collectionStatus(after);
       await this.repo.update(tx, id, { status: toDb(status) as never });
       await this.audit.record({ module: "deals", entity: "Deal", entityId: id, action: "collect", userId: me.id,
         before: { status: d.status, collected: toDecimal(collected(money)) },
-        after: { status: toDb(status), collected: toDecimal(collected(after)), side: input.side, amount: input.amount, payment: payment.id, move: saved.move.no, tcr: tcrCode(n) } }, tx);
+        after: { status: toDb(status), collected: toDecimal(collected(after)), side: input.side, amount: input.amount, payment: payment.id, move: saved.move.no, entry: entry?.no ?? null,
+          ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : input.restDueOn, tcrs: tcrs.map((t) => t.code) } }, tx);
       if (status === "Fully Collected") await this.commissionsDue(tx, me, d, after, date);
-      await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [date.slice(0, 7)], date); // 5.8: from every collection
-      return { signers, result: { status, collected: toDecimal(collected(after)), remaining: toDecimal(remaining(after)), move: saved.move.no, entry: saved.move.entry.no, tcr: tcrCode(n), code: d.code } };
+      await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [date.slice(0, 7)], date); // 5.8: only a month the tiers already posted (before 2/12)
+      return { signers: tcrs, result: { status, collected: toDecimal(collected(after)), remaining: toDecimal(remaining(after)), net: toDecimal(split.net), move: saved.move.no, entry: saved.move.entry.no, tcrs: tcrs.map((t) => t.code), code: d.code } };
     });
     const { code, ...out } = result;
-    const userIds = (await this.repo.employeeNames(signers)).map((e) => e.userId);
-    await this.notifications.notify({ event: "deal.tcr", userIds, link: link(id), text: `${out.tcr}: TCR جديدة على ${code} · امضي عليها` });
+    const users = new Map((await this.repo.employeeNames(signers.map((t) => t.employeeId))).map((e) => [e.id, e.userId]));
+    for (const t of signers) await this.notifications.notify({ event: "deal.tcr", userIds: [users.get(t.employeeId)!].filter(Boolean), link: link(id), text: `${t.code}: TCR جديدة على ${code} · امضي عليها` });
     // 9.15: fully collected → the accountant pays each salesperson's commission («صرف عمولة سيلز»)
     if (out.status === "Fully Collected") await this.notifications.notify({ event: "finance.commission_due", link: "/finance", text: `${code} اتحصّلت بالكامل · عمولات السيلز عليها بقت مستحقة` });
     return me.fields.hidden("deals").has("remaining") ? { ...out, remaining: "" } : out;
   }
 
+  /** client 2/12: each salesperson's share of one collection's NET, at his scheme % (HR ← the employee ← «نسبة العمولة»). */
+  private async sharesOf(tx: Prisma.TransactionClient, money: DealMoney, side: "owner" | "client", amount: Piasters, net: Piasters) {
+    const people = new Map((await this.repo.schemes([...money.buyers, ...money.sellers], tx)).map((e) => [e.id, Number(e.commissionPct ?? 0)]));
+    return splitDeal({ ...money, targetBase: null, payments: [{ side, amount, net }] }, (sid) => people.get(sid) ?? 0);
+  }
+
   /**
-   * 5.15 «تعديل يدوي» (M-07 · demo deals.js payEdit): Finance corrects a recorded collection and its TCR. Its voucher's
-   * entry is reversed and posted again with the right amount, the deal's status and what's left follow, and the audit
-   * keeps the old and new amount with the reason. Reaching the whole commission makes the salespeople's commission due.
+   * client 2/12: who Nancy's % and the TL's % are owed to — the Office Manager, and the Team Leaders of the people sharing
+   * the NET (tlParts). Nobody to owe it to (no Office Manager, nobody with a TL) → that part is 0, so nothing is booked.
+   */
+  private async partsOf(tx: Prisma.TransactionClient, split: CollectionSplit, shares: SalesShare[]) {
+    const om = split.officeManager ? await this.repo.officeManager(tx) : null;
+    const tlOf = split.tl ? await this.repo.teamLeadersOf(shares.map((x) => x.salesId), tx) : new Map<string, { id: string; name: string } | null>();
+    const names = new Map([...tlOf.values()].flatMap((t) => (t ? [[t.id, t.name] as const] : [])));
+    const tls = [...tlParts(split.tl, shares, (sid) => tlOf.get(sid)?.id ?? null)].map(([id, amount]) => ({ id, name: names.get(id)!, amount }));
+    return { om, tls, split: { ...split, officeManager: om ? split.officeManager : 0, tl: tls.reduce((t, x) => t + x.amount, 0) } };
+  }
+
+  /** client 2/12: the collection's own entry (source «deal-collection»), its revenue and deductions; null when there's nothing to book. */
+  private async postCollection(tx: Prisma.TransactionClient, me: CurrentUser, d: { code: string; company: string }, p: {
+    paymentId: string; split: CollectionSplit; ops: Piasters; cashId: string; revenueId: string; clientId: string; booked: boolean; date: string;
+    parts: { om: { id: string; name: string } | null; tls: Array<{ id: string; name: string; amount: Piasters }> };
+  }) {
+    const { accounts } = await this.ledger.balances(tx);
+    const s = p.split;
+    const code = (c: string, amount: Piasters) => {
+      if (!amount) return "";
+      const a = accounts.find((x) => x.code === c);
+      if (!a) throw new BadRequestException(`الحساب ${c} مش موجود في الشجرة`);
+      return a.id;
+    };
+    const named = async (name: string, amount: Piasters) => (amount ? (await this.ledger.namedAccount(me, ACCRUED_PARENT, name, tx)).id : "");
+    const party = async (x: { id: string; name: string }) => (await this.ledger.partyAccount(me, SALES_COMMISSION_PARENT, { type: "sales", id: x.id, name: x.name }, tx)).id;
+    const tls = [];
+    for (const t of p.parts.tls) tls.push({ accountId: await party(t), amount: t.amount });
+    const lines = collectionLines({ ...s, ops: p.ops }, {
+      client: p.clientId, revenue: p.revenueId, taxGains: code(TAX_GAINS, s.taxes),
+      invoiceExpense: code(INVOICE_PURCHASE_EXPENSE, s.invoicePurchase), invoiceDue: await named(INVOICE_PURCHASE_DUE_NAME, s.invoicePurchase),
+      externalExpense: code(EXTERNAL_COMMISSION_EXPENSE, s.external), externalDue: await named(EXTERNAL_COMMISSION_DUE_NAME, s.external),
+      opsExpense: code(OPS_COMMISSION_EXPENSE, p.ops), opsDue: code(OPS_COMMISSION_DUE, p.ops),
+      officeManagerExpense: code(OFFICE_MANAGER_COMMISSION_EXPENSE, s.officeManager), officeManagerDue: p.parts.om && s.officeManager ? await party(p.parts.om) : null,
+      tlExpense: code(TL_COMMISSION_EXPENSE, s.tl), tls, charity: code(CHARITY_ACCOUNT, s.charity), cash: p.cashId,
+    }, p.booked);
+    if (!lines) return null;
+    return this.ledger.post(me, { date: p.date, nature: "إيراد تحصيل عمولة وخصوماته", source: "deal-collection", sourceId: p.paymentId, memo: `تحصيل ${d.code} · ${d.company}`, lines }, tx);
+  }
+
+  /** 5.12 · client 2/12: one TCR per salesperson sharing the collection (codes from the one company sequence). */
+  private async addTcrs(tx: Prisma.TransactionClient, dealId: string, paymentId: string, shares: SalesShare[]) {
+    const out: Array<{ code: string; employeeId: string }> = [];
+    for (const x of shares) {
+      const [{ n }] = (await this.repo.nextTcr(tx)) as [{ n: bigint }];
+      await this.repo.addTcr(tx, { code: Number(n), dealId, paymentId, employeeId: x.salesId, share: toDecimal(x.share), pct: x.schemePercent, commission: toDecimal(x.commission) });
+      out.push({ code: tcrCode(n), employeeId: x.salesId });
+    }
+    return out;
+  }
+
+  /**
+   * 5.15 «تعديل يدوي» (M-07 · demo deals.js payEdit): Finance corrects a recorded collection (opened from any of its
+   * TCRs). Its voucher's entry is reversed and posted again with the right amount; client 2/12: its own entry too — the
+   * amounts typed off it stay, the NET and the % parts follow — and each salesperson's TCR takes his new share. The
+   * deal's status follows; the audit keeps the old and new amount with the reason; every signature on it starts again.
    */
   async editCollection(me: CurrentUser, id: string, tcrId: string, input: EditCollection): Promise<DealDetail> {
     mayChange(me.fields.fixed("deals"), "collected"); // it changes what's collected (M-09)
     const amount = fromDecimal(input.amount);
+    const s = await this.settings.all();
     const out = await this.db.$transaction(async (tx) => {
       await this.repo.lock(tx, id);
       const d = await this.repo.detail(this.scope(me), id, tx);
       const t = d?.tcrs.find((x) => x.id === tcrId);
       if (!d || !t) throw new NotFoundException(NO_TCR);
-      const money = toMoney(d, await this.repo.payments(tx, id));
-      const old = fromDecimal(t.payment.amount.toFixed(2));
-      const problem = collectionEditProblem(money, old, amount, input.reason, t.payment.side as "owner" | "client");
+      const money = toMoney(d, d.payments);
+      const i = d.payments.findIndex((x) => x.id === t.payment.id);
+      const p = d.payments[i]!;
+      const old = dec(p.amount), legacy = p.net == null;
+      const ded = legacy ? NO_DEDUCTIONS : storedDeductions(p);
+      let split = collectionSplit(amount, ded, Number(p.officeManagerPct));
+      const after: DealMoney = { ...money, payments: money.payments.map((x, j) => (j === i ? { ...x, amount, net: legacy ? null : split.net } : x)) };
+      const problem = collectionEditProblem(money, after, old, amount, input.reason) ?? (legacy ? null : deductionsProblem(amount, ded, [ded.charityPct]));
       if (problem) throw new BadRequestException(problem);
-      if (!t.payment.moveId) throw new BadRequestException("التحصيل ده مالوش سند قبض متسجّل · عدّله من القيود");
+      if (!p.moveId) throw new BadRequestException("التحصيل ده مالوش سند قبض متسجّل · عدّله من القيود");
       const code = tcrCode(t.code);
-      const posted = await this.vouchers.correctDealCollection(me, t.payment.moveId, amount, `تعديل تحصيل ${d.code} · ${code}: ${input.reason}`, tx);
-      await this.repo.correctPayment(tx, t.payment.id, { amount: toDecimal(amount), editedFrom: toDecimal(old), editReason: input.reason });
-      // 5.12: a signature is for the amount signed; the corrected TCR goes back to everyone who had signed it
-      const resigners = t.signatures.filter((s) => s.signedAt).map((s) => s.employeeId);
-      if (resigners.length) await this.repo.resetSignatures(tx, tcrId);
-      const after: DealMoney = { ...money, payments: [...money.payments.filter((_, i) => i !== money.payments.findIndex((p) => p.side === t.payment.side && p.amount === old)), { side: t.payment.side as "owner" | "client", amount }] };
+      const posted = await this.vouchers.correctDealCollection(me, p.moveId, amount, `تعديل تحصيل ${d.code} · ${code}: ${input.reason}`, tx);
+      await this.repo.correctPayment(tx, p.id, { amount: toDecimal(amount), editedFrom: toDecimal(old), editReason: input.reason });
+      let entry: string | null = null;
+      if (!legacy) {
+        const reversed = await this.ledger.reverse(me, "deal-collection", p.id, `تعديل تحصيل ${d.code} · ${code}`, tx);
+        const shares = await this.sharesOf(tx, money, p.side as "owner" | "client", amount, split.net);
+        const parts = await this.partsOf(tx, split, shares);
+        split = parts.split;
+        const ops = percentOf(split.net, s.opsCommissionPct);
+        const booked = money.payments.some((x) => x.net == null);
+        const client = await this.clientAccount(tx, me, d);
+        entry = (await this.postCollection(tx, me, d, { paymentId: p.id, split, ops, cashId: p.accountId, revenueId: p.revenueId!, clientId: client.id, booked, date: localDate(new Date()), parts }))?.no ?? reversed.join(" · ");
+        await this.repo.updatePayment(tx, p.id, paymentMoney(split, ops));
+        for (const x of d.tcrs.filter((y) => y.payment.id === p.id && y.employeeId)) {
+          const sh = shares.find((y) => y.salesId === x.employeeId);
+          if (sh) await this.repo.setTcrMoney(tx, x.id, { share: toDecimal(sh.share), pct: sh.schemePercent, commission: toDecimal(sh.commission) });
+        }
+      }
+      // 5.12: a signature is for the amount signed; the corrected TCRs go back to everyone who had signed them
+      const resigners = [...new Set(d.tcrs.filter((x) => x.payment.id === p.id).flatMap((x) => x.signatures.filter((y) => y.signedAt).map((y) => y.employeeId)))];
+      if (resigners.length) await this.repo.resetSignatures(tx, p.id);
       const status = collectionStatus(after);
       if (status !== money.status) await this.repo.update(tx, id, { status: toDb(status) as never });
       await this.audit.record({ module: "deals", entity: "Tcr", entityId: tcrId, action: "edit-collection", userId: me.id,
         before: { amount: toDecimal(old), status: d.status, collected: toDecimal(collected(money)) },
-        after: { amount: toDecimal(amount), status: toDb(status), collected: toDecimal(collected(after)), reason: input.reason, tcr: code, ...posted, ...(resigners.length ? { signaturesReset: resigners } : {}) } }, tx);
+        after: { amount: toDecimal(amount), status: toDb(status), collected: toDecimal(collected(after)), reason: input.reason, tcr: code, ...posted, ...(entry ? { collectionEntry: entry } : {}), ...(legacy ? {} : { net: toDecimal(split.net) }), ...(resigners.length ? { signaturesReset: resigners } : {}) } }, tx);
       const date = localDate(new Date());
       if (status === "Fully Collected" && money.status !== "Fully Collected") await this.commissionsDue(tx, me, d, after, date);
-      await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [t.payment.receivedAt.toISOString().slice(0, 7)], date); // 5.8: the month's collections changed
+      await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [p.receivedAt.toISOString().slice(0, 7)], date); // 5.8: the month's collections changed
       return { full: status === "Fully Collected" && money.status !== "Fully Collected", code: d.code, tcr: code, resigners };
     });
     if (out.resigners.length) {
@@ -409,7 +516,7 @@ export class DealsService {
   async sign(me: CurrentUser, id: string, tcrId: string): Promise<DealDetail> {
     await this.db.$transaction(async (tx) => {
       const t = await this.repo.tcr(this.scope(me), id, tcrId, tx);
-      if (!t) throw new NotFoundException(NO_TCR);
+      if (!t || !mayOpenTcr(me, t)) throw new NotFoundException(NO_TCR);
       const problem = signProblem(t.signatures, me.employeeId, label(t.deal.status));
       if (problem) throw new BadRequestException(problem);
       const signedAt = new Date();
@@ -422,35 +529,39 @@ export class DealsService {
 
   /**
    * 5.13: the TCR as a PDF page like the demo's (the client's own sample «Tcr 182» hasn't arrived yet): Places' letterhead
-   * (12.12 entity), the collection, each salesperson's share, rate and commission on this amount, and who signed.
+   * (12.12 entity), the collection and who signed. client 2/12: a salesperson's TCR shows only his share of the NET, his %
+   * and his commission — no taxes, no other deductions, nobody else's figures; a TCR made before keeps everyone's split.
    * DocumentsService.pdf() adds the Super Admin's signature and stamp.
    */
   async tcrDocument(me: CurrentUser, id: string, tcrId: string): Promise<{ name: string; html: string }> {
     const d = await this.repo.detail(this.scope(me), id);
     const t = d && d.tcrs.find((x) => x.id === tcrId);
-    if (!d || !t) throw new NotFoundException(NO_TCR);
+    if (!d || !t || !mayOpenTcr(me, t)) throw new NotFoundException(NO_TCR);
     const side = (eid: string) => d.participants.find((p) => p.employee.id === eid)?.side;
     const signed = new Map(t.signatures.map((s) => [s.employeeId, s.signedAt]));
     const ids = t.signatures.map((s) => s.employeeId);
-    // the split on this collection alone, between the people the TCR was made for
-    const money = { ...toMoney(d, [t.payment]), targetBase: null, buyers: ids.filter((x) => side(x) === "BUYER"), sellers: ids.filter((x) => side(x) === "SELLER") };
     const people = new Map((await this.repo.schemes(ids, this.db)).map((e) => [e.id, e]));
-    const rows = splitDeal(money, (sid) => Number(people.get(sid)?.commissionPct ?? 0));
+    const rows = t.employeeId
+      ? [{ salesId: t.employeeId, side: side(t.employeeId) === "SELLER" ? "seller" : "buyer", share: dec(t.share!), schemePercent: Number(t.pct), commission: dec(t.commission!) }]
+      // the split on this collection alone, between the people the TCR was made for
+      : splitDeal({ ...toMoney(d, [t.payment]), targetBase: null, buyers: ids.filter((x) => side(x) === "BUYER"), sellers: ids.filter((x) => side(x) === "SELLER") }, (sid) => Number(people.get(sid)?.commissionPct ?? 0));
     const head = await this.letterhead.letterhead("places");
     const code = tcrCode(t.code), date = t.payment.receivedAt.toISOString().slice(0, 10);
     // M-09: a hidden location, amount or split isn't printed (the amount tells each share too)
     const hidden = me.fields.hidden("deals"), amount = !hidden.has("payments"), split = amount && !hidden.has("shares");
     const kv: [string, string][] = [["الصفقة", `${d.code} · ${d.company}`], ["الوحدة", hidden.has("location") ? d.unit.code : `${d.unit.code} · ${d.location}`], ["تاريخ التحصيل", date],
       ["التحصيل", t.payment.side === "owner" ? "تحصيل من الـ Owner" : "تحصيل من الـ Client"]];
+    // his TCR: the NET he's accounted on, not what came in (client 2/12); before: the amount collected
+    const figure = t.employeeId ? ["الصافي اللي بتتحاسب عليه", rows[0]!.share] as const : ["المبلغ", dec(t.payment.amount)] as const;
     const html = layout(`TCR ${code}`, `
       <div style="display:flex;align-items:center;gap:12pt;margin-bottom:12pt">${head.logo ? `<img src="${esc(head.logo)}" alt="${esc(head.name)}" style="max-height:60pt;max-width:140pt">` : `<b>${esc(head.name)}</b>`}
         <h1 style="margin:0">ورقة TCR <span class="num">${esc(code)}</span></h1></div>
       <table><tbody>${kv.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}
-        ${amount ? `<tr><th>المبلغ</th><td><b>${egp(fromDecimal(t.payment.amount.toFixed(2)))}</b></td></tr>` : ""}</tbody></table>
+        ${amount ? `<tr><th>${esc(figure[0])}</th><td><b>${egp(figure[1])}</b></td></tr>` : ""}</tbody></table>
       <table><thead><tr><th>السيلز</th><th>الجهة</th>${split ? "<th>نصيبه</th><th>نسبته</th><th>العمولة</th>" : ""}<th>الإمضاء</th></tr></thead><tbody>
         ${rows.map((r) => { const at = signed.get(r.salesId); return `<tr><td>${esc(people.get(r.salesId)?.name)}</td><td>${r.side === "buyer" ? "Buyer" : "Seller"}</td>${split ? `<td>${egp(r.share)}</td><td><span class="num">${r.schemePercent}%</span></td><td><b>${egp(r.commission)}</b></td>` : ""}<td>${at ? `مضى · <span class="num">${esc(localDate(at))}</span>` : "................."}</td></tr>`; }).join("")}
       </tbody></table>
-      <p style="color:#6b7489;font-size:10pt">الـ TCR بتتعمل أوتوماتيك بعد كل تحصيل بكود تسلسلي، ولو اتحصّل باقي المبلغ بعدين بتتعمل TCR تانية لنفس الديل.</p>`);
+      <p style="color:#6b7489;font-size:10pt">الـ TCR بتتعمل أوتوماتيك بعد كل تحصيل بكود تسلسلي، لكل سيلز ورقته، ولو اتحصّل باقي المبلغ بعدين بتتعمل TCR تانية لنفس الديل.</p>`);
     return { name: `TCR ${code}.pdf`, html };
   }
 
@@ -469,6 +580,7 @@ export class DealsService {
       await this.repo.update(tx, id, { status: "CANCELLED" });
       await this.unitLocks.release(d.unit.id, id, { userId: me.id }, tx); // 2.9: the unit's side is open again; no lock → no-op
       const reversed = await this.ledger.reverse(me, "deal", id, `إلغاء ${d.code} · ${d.company}`, tx);
+      for (const p of d.payments) reversed.push(...(await this.ledger.reverse(me, "deal-collection", p.id, `إلغاء ${d.code} · ${d.company}`, tx))); // client 2/12
       // 5.8: the TL's month is worked out again without this deal (it's off the books now); the difference books back
       const payments = await this.repo.payments(tx, id);
       await this.tlDue(tx, me, d.participants.map((p) => p.employee.id), [...new Set(payments.map((p) => p.receivedAt.toISOString().slice(0, 7)))], localDate(new Date()));
@@ -478,7 +590,7 @@ export class DealsService {
   }
 
   /** 9.12: the client file's own account (the deal itself if its lead has none). */
-  private async clientAccount(tx: Prisma.TransactionClient, me: CurrentUser, d: DealRecord) {
+  private async clientAccount(tx: Prisma.TransactionClient, me: CurrentUser, d: { id: string; company: string }) {
     return this.ledger.partyAccount(me, CLIENTS_PARENT, { type: "client", id: (await this.repo.clientOf(tx, d.id)) ?? d.id, name: d.company }, tx);
   }
 
@@ -527,26 +639,13 @@ export class DealsService {
       for (const tl of await this.targets.tlCommissions(tls, month, tx)) {
         const acc = await this.ledger.partyAccount(me, SALES_COMMISSION_PARENT, { type: "sales", id: tl.tlId, name: tl.name }, tx);
         const key = `${tl.tlId}:${month}`;
-        const lines = tlAdjustment(tl.commission, await this.ledger.creditedBy(acc.id, "tl-commission", key, tx), expense.id, acc.id);
+        const posted = await this.ledger.creditedBy(acc.id, "tl-commission", key, tx);
+        // client 2/12: the TL's % is picked on each collection now; the tiers only keep correcting a month they already booked
+        if (!posted) continue;
+        const lines = tlAdjustment(tl.commission, posted, expense.id, acc.id);
         if (lines) await this.ledger.post(me, { date, nature: "عمولة تيم ليدر مستحقة", source: "tl-commission", sourceId: key, memo: `عمولة ${tl.name} (Team Leader) · ${month} · شريحة تحقيق الفريق`, lines }, tx);
       }
     }
-  }
-
-  /**
-   * 9.6: with the revenue (first collection only, under the deal's lock, so once per deal) the operations and external
-   * commissions are booked on the deal itself (source «deal»), so cancelling it reverses them with the rest.
-   * TL commission (5305) isn't here: 5.8 posts it per TL per month (tlDue).
-   */
-  private async directCostsDue(tx: Prisma.TransactionClient, me: CurrentUser, d: DealRecord, revenue: Piasters, date: string) {
-    const s = await this.settings.all();
-    const costs = directCosts(revenue, { opsPct: s.opsCommissionPct, externalPct: s.externalCommissionPct }, d.externalCommission ? fromDecimal(d.externalCommission.toFixed(2)) : null);
-    if (!costs.ops && !costs.external) return;
-    const { accounts } = await this.ledger.balances(tx);
-    const code = (c: string) => accounts.find((a) => a.code === c)?.id ?? "";
-    const extDue = costs.external ? (await this.ledger.namedAccount(me, ACCRUED_PARENT, EXTERNAL_COMMISSION_DUE_NAME, tx)).id : "";
-    const lines = directCostLines(costs, { opsExpense: code(OPS_COMMISSION_EXPENSE), opsDue: code(OPS_COMMISSION_DUE), extExpense: code(EXTERNAL_COMMISSION_EXPENSE), extDue });
-    if (lines) await this.ledger.post(me, { date, nature: "تكاليف الصفقة المباشرة", source: "deal", sourceId: d.id, memo: `عمولة اوبريشن وعمولة خارجية على ${d.code} · ${d.company}`, lines }, tx);
   }
 
   /** Fully collected (4 Nov): each salesperson's commission (scheme % × share, splitDeal) is due on their own 21103 account. */
@@ -571,9 +670,8 @@ export class DealsService {
     if (input.buyers && (await this.repo.salespeople(input.buyers)).length !== new Set(input.buyers).size) throw new BadRequestException(NOT_SALES);
     const owner = input.commissionOwner && toDecimal(fromDecimal(input.commissionOwner));
     const client = input.commissionClient && toDecimal(fromDecimal(input.commissionClient));
-    const external = input.externalCommission && toDecimal(fromDecimal(input.externalCommission));
-    const now = { space: d.space, type: d.type, location: d.location, commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2), buyers: buyersOf(d).map((p) => p.id).sort(), externalCommission: d.externalCommission?.toFixed(2) ?? null };
-    const next = { space: input.space, type: input.type, location: input.location, commissionOwner: owner, commissionClient: client, buyers: input.buyers && [...new Set(input.buyers)].sort(), externalCommission: external };
+    const now = { space: d.space, type: d.type, location: d.location, commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2), buyers: buyersOf(d).map((p) => p.id).sort() };
+    const next = { space: input.space, type: input.type, location: input.location, commissionOwner: owner, commissionClient: client, buyers: input.buyers && [...new Set(input.buyers)].sort() };
     if (!expectsCommission(fromDecimal(next.commissionOwner ?? now.commissionOwner), fromDecimal(next.commissionClient ?? now.commissionClient))) {
       throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
     }
@@ -606,11 +704,12 @@ export class DealsService {
 }
 
 /** The deal as commission.ts reads it; the Seller counts once Manar approved them (5.4). */
-export function toMoney(d: Omit<DealRowRecord, "payments">, payments: Array<{ side: string; amount: { toFixed(n: number): string } }>): DealMoney {
+type Dec = { toFixed(n: number): string };
+export function toMoney(d: Omit<DealRowRecord, "payments">, payments: Array<{ side: string; amount: Dec; net?: Dec | null; closes?: boolean; rest?: Dec | null }>): DealMoney {
   const sellers = d.participants.filter((p) => p.side === "SELLER" && p.approved).map((p) => p.employee.id);
   return {
     status: label(d.status), commissionOwner: fromDecimal(d.commissionOwner.toFixed(2)), commissionClient: fromDecimal(d.commissionClient.toFixed(2)),
-    payments: payments.map((p) => ({ side: p.side as "owner" | "client", amount: fromDecimal(p.amount.toFixed(2)) })),
+    payments: payments.map((p): DealPayment => ({ side: p.side as "owner" | "client", amount: dec(p.amount), net: p.net == null ? null : dec(p.net), closes: !!p.closes, rest: p.rest == null ? null : dec(p.rest) })),
     buyers: buyersOf(d).map((p) => p.id), sellers, sellerApproved: true, targetBase: d.targetBase ? fromDecimal(d.targetBase.toFixed(2)) : null, offTarget: d.offTarget,
   };
 }
@@ -637,17 +736,37 @@ export function waitingSellers<T extends Pick<DealRow, "sellers">>(row: T, me: C
   return { ...row, sellers: row.sellers.map((s) => (s.approved ? s : { id: "", name: "", approved: false })) };
 }
 
-function toDetail(d: DealRecord, reviewedBy: string | null): DealDetail {
+/** client 2/12: what was taken off a collection, as stored (decimal strings). */
+function paymentMoney(s: CollectionSplit, ops: Piasters) {
+  return {
+    net: toDecimal(s.net), vat: toDecimal(s.vat), incomeTax: toDecimal(s.incomeTax), invoicePurchase: toDecimal(s.invoicePurchase), externalCommission: toDecimal(s.external),
+    opsCommission: toDecimal(ops), officeManagerPct: s.officeManagerPct, officeManager: toDecimal(s.officeManager), tlPct: s.tlPct, tl: toDecimal(s.tl), charityPct: s.charityPct, charity: toDecimal(s.charity),
+  };
+}
+
+function toDetail(d: DealRecord, reviewedBy: string | null, who: { all: boolean; me: string | null; finance: boolean }): DealDetail {
+  const tcrs = d.tcrs.filter((t) => who.all || (t.employeeId ? t.employeeId === who.me : t.signatures.some((s) => s.employeeId === who.me)));
+  const person = (id: string) => d.participants.find((x) => x.employee.id === id);
   return {
     ...toRow(d), leadId: d.leadId, leadCode: d.lead?.code ?? null, source: d.source, unitId: d.unit.id,
-    reviewNote: d.reviewNote, reviewedBy, reviewedAt: d.reviewedAt?.toISOString() ?? null, createdAt: d.createdAt.toISOString(),
-    tcrs: d.tcrs.map((t) => ({
-      id: t.id, code: tcrCode(t.code), date: t.payment.receivedAt.toISOString().slice(0, 10), side: t.payment.side as "owner" | "client", amount: t.payment.amount.toFixed(2),
+    reviewNote: d.reviewNote, reviewedBy, reviewedAt: d.reviewedAt?.toISOString() ?? null, createdAt: d.createdAt.toISOString(), noPct: [],
+    tcrs: tcrs.map((t): DealTcr => ({
+      id: t.id, code: tcrCode(t.code), paymentId: t.payment.id, date: t.payment.receivedAt.toISOString().slice(0, 10), side: t.payment.side as "owner" | "client", amount: t.payment.amount.toFixed(2),
+      employee: t.employeeId ? { id: t.employeeId, name: person(t.employeeId)?.employee.name ?? "" } : null,
+      share: t.share?.toFixed(2) ?? null, pct: t.pct == null ? null : Number(t.pct), commission: t.commission?.toFixed(2) ?? null,
       edited: t.payment.editedFrom ? { from: t.payment.editedFrom.toFixed(2), reason: t.payment.editReason ?? "" } : null,
       signatures: t.signatures.map((s) => {
-        const p = d.participants.find((x) => x.employee.id === s.employeeId);
+        const p = person(s.employeeId);
         return { id: s.employeeId, name: p?.employee.name ?? "", side: p?.side === "SELLER" ? "seller" as const : "buyer" as const, signedAt: s.signedAt?.toISOString() ?? null };
       }),
+    })),
+    collections: d.payments.map((p): DealCollection => ({
+      id: p.id, date: p.receivedAt.toISOString().slice(0, 10), side: p.side as "owner" | "client", amount: p.amount.toFixed(2), closes: p.closes, rest: p.rest?.toFixed(2) ?? null, restDueOn: day(p.restDueOn),
+      // client 2/12: the taxes and the other deductions are finance's; a salesperson sees only his TCR
+      money: who.finance && p.net ? {
+        net: p.net.toFixed(2), vat: p.vat.toFixed(2), incomeTax: p.incomeTax.toFixed(2), invoicePurchase: p.invoicePurchase.toFixed(2), externalCommission: p.externalCommission.toFixed(2),
+        ops: p.opsCommission.toFixed(2), officeManager: p.officeManager.toFixed(2), officeManagerPct: Number(p.officeManagerPct), tl: p.tl.toFixed(2), tlPct: Number(p.tlPct), charity: p.charity.toFixed(2), charityPct: Number(p.charityPct),
+      } : null,
     })),
   };
 }

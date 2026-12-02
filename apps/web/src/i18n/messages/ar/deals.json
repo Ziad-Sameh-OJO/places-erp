@@ -109,7 +109,6 @@
     "sellerWait": "<b>الـ Seller:</b> {names} (الـ Agent بتاع {unit}) مستني موافقة منار قبل ما يتسجّل.",
     "sellerAdded": "الـ Seller اتسجّل في الصفقة",
     "approveSeller": "وافقي على الـ Seller",
-    "targetBasedOn": " · التارجت بيتحسب بـ {base} بدل {collected}",
     "split": "تقسيم الكوميشن",
     "splitSub": "نص للـ Buyer ونص للـ Seller، وكل نص على عدد السيلز في الجهة دي",
     "shareLine": "نصيبه {share} · نسبته {pct}%",
@@ -118,16 +117,14 @@
     "rejectReason": "سبب الرفض: {reason}",
     "waitingReview": "مستنية مراجعة الـ Office Manager.",
     "noteForm": {
-      "saved": "اتحفظت · بتغيّر التارجت بس",
+      "saved": "اتحفظت الملاحظة",
       "title": "note (Office Manager / المالية)",
-      "sub": "بيغيّر اللي متحدد فيها بس",
+      "sub": "تعليق على الصفقة",
       "note": "الملاحظة",
-      "notePh": "مثلاً: التارجت يتحسب بمبلغ تاني",
-      "targetBase": "التارجت يتحسب بمبلغ (اختياري)",
+      "notePh": "اكتب ملاحظتك على الصفقة",
       "save": "احفظ"
     },
     "collection": "التحصيل والـ TCR",
-    "left": "باقي {amount}",
     "fullyCollected": "اتحصّلت بالكامل",
     "notSigned": "· لسه",
     "waitingSigs": "مستني إمضاء {count}",
@@ -141,27 +138,11 @@
     "cancelReason": "سبب الإلغاء",
     "edit": "تعديل",
     "editTitle": "تعديل يدوي",
-    "edited": "اتعدّل يدوي: {from} ← {to} · {reason}"
-  },
-  "exec": {
-    "chip": {
-      "onTime": "اتنفذت في ميعادها",
-      "late": "اتنفذت متأخر",
-      "overdue": "متأخرة عن ميعاد التنفيذ"
-    },
-    "whatsWrong": "الخطأ إيه؟",
-    "reviewed": "المراجعة اتسجّلت",
-    "title": "التنفيذ والأوراق",
-    "due": "ميعاد التنفيذ",
-    "dueSaved": "اتحفظ ميعاد التنفيذ",
-    "executedOn": "اتنفذت {date}",
-    "executedToast": "اتسجّل التنفيذ",
-    "executed": "اتنفذت",
-    "dueRead": "ميعاد التنفيذ: {date}",
-    "papers": "أوراق الصفقة (عقد · تفويض · تسجيل):",
-    "notReviewed": "لسه ماتراجعتش",
-    "ok": "سليمة",
-    "wrong": "فيها خطأ"
+    "edited": "اتعدّل يدوي: {from} ← {to} · {reason}",
+    "noPct": "نسبة عمولة {names} مش متحددة · الـ TCR هتطلع بـ 0% · حددها من الموارد البشرية ← الموظفين ← «نسبة العمولة»",
+    "restNote": "فاضل {amount} متوقع يتحصّل يوم {date}",
+    "closedHere": "التحصيل اتقفل هنا · مفيش فلوس تانية من الصفقة",
+    "tcrLine": "الصافي اللي بيتحاسب عليه {share} · نسبته {pct}% · عمولته {commission}"
   },
   "review": {
     "rejected": "الصفقة رجعت للسيلز بالسبب",
@@ -173,7 +154,6 @@
     "location": "المبنى / المشروع",
     "commOwner": "عمولة من الـ Owner",
     "commClient": "عمولة من الـ Client",
-    "external": "عمولة خارجية (لو فيه)",
     "buyersPick": "ضيفي سيلز Buyer",
     "buyersRemove": "شيلي {name}",
     "buyers": "سيلز الـ Buyer",
@@ -186,11 +166,27 @@
     "saved": "اتسجّل التحصيل · إذن التوريد والقيد اتعملوا",
     "from": "من",
     "to": "لخزنة / بنك",
-    "amountLeft": "المبلغ (الباقي {left})",
     "amount": "المبلغ",
     "date": "التاريخ",
-    "revenue": "نوع الإيراد (أول تحصيل بيثبت العمولة كلها)",
-    "submit": "سجّل تحصيل"
+    "revenue": "نوع الإيراد",
+    "submit": "سجّل تحصيل",
+    "amountPh": "أي مبلغ اتحصّل (أقل أو أكتر من المتوقع)",
+    "deductions": "الضرايب والخصومات (اختياري)",
+    "vat": "ضريبة القيمة المضافة",
+    "incomeTax": "ضريبة الدخل",
+    "invoice": "شراء فاتورة (تمن الفاتورة)",
+    "external": "عمولات خارجية (resellers / brokers)",
+    "charity": "فلوس لله",
+    "tl": "نسبة التيم ليدر",
+    "none": "مفيش",
+    "tooMuch": "الخصومات أكبر من المبلغ المتحصّل",
+    "netPreview": "الصافي اللي السيلز بيتحاسبوا عليه: {net} · نسبة نانسي {pct}%: {om}",
+    "more": "فاضل فلوس من الصفقة؟",
+    "moreYes": "أيوه",
+    "moreNo": "لأ",
+    "rest": "الباقي المتوقع كام",
+    "restDueOn": "تاريخ تحصيل الباقي",
+    "closesHint": "الصفقة هتبقى Fully Collected بالمبلغ ده"
   },
   "claims": {
     "title": "المطالبات وإيصالات الاستلام",
@@ -210,5 +206,16 @@
     "saved": "التعديل اتسجّل في الـ Audit Log"
   },
   "range": "اتقفلت من {from} لحد {to}",
-  "rangeClear": "شيل فلتر التاريخ"
+  "rangeClear": "شيل فلتر التاريخ",
+  "money": {
+    "net": "الصافي {amount}",
+    "vat": "قيمة مضافة {amount}",
+    "incomeTax": "ضريبة دخل {amount}",
+    "invoice": "شراء فاتورة {amount}",
+    "external": "عمولات خارجية {amount}",
+    "om": "نانسي {pct}% {amount}",
+    "tl": "التيم ليدر {pct}% {amount}",
+    "charity": "فلوس لله {pct}% {amount}",
+    "ops": "اوبريشن {amount}"
+  }
 }
