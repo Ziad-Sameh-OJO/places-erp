@@ -13,7 +13,8 @@ export type SheetCellType = SheetColumnType | "choice";
  */
 export const SEAT_STATUSES = ["Rented", "Available"] as const;
 export type SeatStatus = (typeof SEAT_STATUSES)[number];
-export const SHEET_FIXED_KEYS = ["space", "status"] as const;
+/** finance 2/12 «الربحية»: then the building's fit-out and its other expenses, one-time totals (seats-profit.ts). In this order on the grid. */
+export const SHEET_FIXED_KEYS = ["space", "status", "fitout", "expenses"] as const;
 export type SheetFixedKey = (typeof SHEET_FIXED_KEYS)[number];
 
 /**

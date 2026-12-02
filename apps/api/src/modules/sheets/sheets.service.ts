@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { SHEET_CELL, type FolderInput, type SeatDueView, type SheetCellInput, type SheetColumnDue, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
-import { SHEET_FILES, localDate, seatTotals, seatsDue, type SeatDueKind, type SeatRepeat, type SheetCellType, type SheetFileKey, type SheetFixedKey } from "@places/domain";
+import { SHEET_CELL, type FolderInput, type SeatDueView, type SeatProfitSums, type SeatProfitView, type SheetCellInput, type SheetColumnDue, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
+import { SEAT_PROFIT_ROLE_LABELS, SEAT_PROFIT_ROLE_TYPE, SHEET_FILES, localDate, periodMonths, quarterOfDay, seatRowLabel, seatTotals, seatsDue, seatsProfit, toDecimal, type SeatDueKind, type SeatProfitRole, type SeatRepeat, type SheetCellType, type SheetFileKey, type SheetFixedKey } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { FilesService } from "../../core/files/files.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -14,11 +14,13 @@ const FOLDER = "SheetFolder";
 const ACCOUNTS = "sheets_accounts";
 
 const FIXED = "العمود ده ثابت · مينفعش يتمسح أو يتغير اسمه";
-type ColumnRow = { id: string; name: string; type: string; fixed: string | null; dueKind: string | null; amountColumnId: string | null; repeat: string | null; alertDays: number | null };
+type ColumnRow = { id: string; name: string; type: string; fixed: string | null; dueKind: string | null; amountColumnId: string | null; repeat: string | null; alertDays: number | null; profitRole: string | null };
 const dueOf = (c: ColumnRow): SheetColumnDue | null =>
   c.dueKind ? { kind: c.dueKind as SeatDueKind, amountColumnId: c.amountColumnId, repeat: c.repeat as SeatRepeat | null, alertDays: c.alertDays } : null;
 const columnView = (c: ColumnRow): SheetColumnView =>
-  ({ id: c.id, name: c.name, type: c.type as SheetCellType, fixed: c.fixed as SheetFixedKey | null, due: dueOf(c) });
+  ({ id: c.id, name: c.name, type: c.type as SheetCellType, fixed: c.fixed as SheetFixedKey | null, due: dueOf(c), profitRole: c.profitRole as SeatProfitRole | null });
+const sums = (rows: readonly { gross: number; net: number }[]): SeatProfitSums =>
+  ({ gross: toDecimal(rows.reduce((s, r) => s + r.gross, 0)), net: toDecimal(rows.reduce((s, r) => s + r.net, 0)) });
 const rowView = (r: { id: string; cells: unknown }): SheetRowView => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> });
 
 /**
@@ -60,6 +62,39 @@ export class SheetsService {
       const data = { dueKind: due?.kind ?? null, amountColumnId: due?.amountColumnId ?? null, repeat: due?.repeat ?? null, alertDays: due?.alertDays ?? null };
       const col = await tx.sheetColumn.update({ where: { id }, data, select: COLUMN });
       await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { due: dueOf(before) }, after: { due: dueOf(col) } }, tx);
+      return columnView(col);
+    });
+  }
+
+  /**
+   * finance 2/12 «الربحية»: each building's gross and net profit over a month / quarter / year (default: this month),
+   * and all of them together this month, quarter and year (Cairo). Everything from the sheet's own cells.
+   */
+  async profit(period?: string, now = new Date()): Promise<SeatProfitView> {
+    const { columns, rows } = await this.grid();
+    const today = localDate(now);
+    const calc = (p: string) => seatsProfit(columns, rows, periodMonths(p));
+    const picked = period ?? today.slice(0, 7);
+    const lines = calc(picked);
+    return {
+      period: picked,
+      rows: lines.map((l, i) => ({ rowId: l.rowId, label: seatRowLabel(columns, rows[i]!.cells, i), missing: l.missing, payback: l.payback, gross: toDecimal(l.gross), net: toDecimal(l.net) })),
+      total: sums(lines),
+      now: { month: sums(calc(today.slice(0, 7))), quarter: sums(calc(quarterOfDay(today))), year: sums(calc(today.slice(0, 4))) },
+    };
+  }
+
+  /** «دوره في الربحية»: which input a column holds (or none); the column's type must fit, one column per role. Audited. */
+  setColumnRole(me: CurrentUser, id: string, role: SeatProfitRole | null): Promise<SheetColumnView> {
+    return this.repo.db.$transaction(async (tx) => {
+      const before = await this.repo.column(tx, id);
+      if (!before) throw new NotFoundException(NO_COLUMN);
+      if (before.fixed) throw new ConflictException(FIXED);
+      if (role && SEAT_PROFIT_ROLE_TYPE[role] !== before.type) throw new BadRequestException(SEAT_PROFIT_ROLE_TYPE[role] === "date" ? "الدور ده لعمود تاريخ" : "الدور ده لعمود أرقام");
+      const taken = role && (await tx.sheetColumn.findFirst({ where: { profitRole: role, id: { not: id } }, select: { name: true } }));
+      if (taken) throw new ConflictException(`«${SEAT_PROFIT_ROLE_LABELS[role]}» على عمود «${taken.name}» · شيله من هناك الأول`);
+      const col = await tx.sheetColumn.update({ where: { id }, data: { profitRole: role }, select: COLUMN });
+      await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { profitRole: before.profitRole }, after: { profitRole: role } }, tx);
       return columnView(col);
     });
   }

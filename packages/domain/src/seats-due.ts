@@ -59,7 +59,7 @@ function occurrences(anchor: string, step: number, from: string, to: string): st
 }
 
 /** The row's name on the card and in the notification. */
-function rowLabel(columns: readonly SeatDueColumn[], cells: Record<string, string>, index: number): string {
+export function seatRowLabel(columns: readonly Pick<SeatDueColumn, "id" | "type" | "fixed">[], cells: Record<string, string>, index: number): string {
   const text = columns.find((c) => c.type === "text" && cells[c.id]?.trim());
   if (text) return cells[text.id]!.trim();
   const space = columns.find((c) => c.fixed === "space");
@@ -83,7 +83,7 @@ export function seatsDue(columns: readonly SeatDueColumn[], rows: readonly { id:
       if (!anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return;
       const amount = (col.amountColumnId && row.cells[col.amountColumnId]) || null;
       for (const dueOn of occurrences(anchor, step, from, to)) {
-        out.push({ rowId: row.id, columnId: col.id, label: rowLabel(columns, row.cells, i), column: col.name, kind, dueOn, daysLeft: Math.round((ms(dueOn) - ms(today)) / DAY), amount });
+        out.push({ rowId: row.id, columnId: col.id, label: seatRowLabel(columns, row.cells, i), column: col.name, kind, dueOn, daysLeft: Math.round((ms(dueOn) - ms(today)) / DAY), amount });
       }
     });
   }
