@@ -325,8 +325,6 @@ export const LeadBatch = z.object({
     .refine((s) => !needsCancelReason(s), "الـ Cancellation محتاجة سبب لكل ليد · من درج الليد").optional(),
 }).refine((b) => b.to || b.stage, { message: "اختار سيلز أو مرحلة" });
 export type LeadBatch = z.infer<typeof LeadBatch>;
-export const LeadBatchIds = z.object({ ids: LeadBatch.innerType().shape.ids });
-export type LeadBatchIds = z.infer<typeof LeadBatchIds>;
 /** How a bulk action went: the leads it was applied to, and each one it wasn't with why (out of scope, already there…). */
 export interface LeadBatchResult { done: number; failed: Array<{ id: string; error: string }> }
 
@@ -444,6 +442,9 @@ export const ROTATION = "rotation";
 /** 1.26 · 1.27 · which Draft tab: «Draft» (idle leads) or «Draft Admin» (Not Interested / Cancellation). */
 export const DraftKind = z.enum(["draft", "admin"]);
 export type DraftKind = z.infer<typeof DraftKind>;
+/** The bulk bar's «أرشفة»: the picked leads go to one Draft tab, like the drawer's (client 2/12). */
+export const LeadBatchArchive = z.object({ ids: LeadBatch.innerType().shape.ids, to: DraftKind });
+export type LeadBatchArchive = z.infer<typeof LeadBatchArchive>;
 export const DraftQuery = z.object({ kind: DraftKind.default("draft") });
 /** The drawer's «أرشفة» (client 2/12): which tab the lead goes to — there's no default, the person picks. */
 export const ArchiveLead = z.object({ to: DraftKind });
@@ -465,6 +466,9 @@ export interface DraftRow {
 /** Operations' decision: "keep" (stays), "rotation", or a salesperson's employee id (the one it came from = «رجّعه»). */
 export const DraftDecision = z.object({ to: z.string({ required_error: "اختار", invalid_type_error: "اختار" }).min(1, "اختار").max(40) });
 export type DraftDecision = z.infer<typeof DraftDecision>;
+/** «امسح» on the picked rows of one archive tab (client 2/12): the Draft rows' ids, all from `kind`'s tab. */
+export const DraftDelete = z.object({ kind: DraftKind, ids: z.array(z.string().min(1).max(40)).min(1, "اختار ليد واحد على الأقل").max(500, "500 ليد بالكتير في المرة") });
+export type DraftDelete = z.infer<typeof DraftDelete>;
 export const KEEP = "keep";
 /** The Draft Admin's «Telesales» choice (1.27): the Telesales «قواعد الليدز» names. */
 export const TELESALES = "telesales";

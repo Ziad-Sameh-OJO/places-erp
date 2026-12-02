@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { AhmedDashboard, DashboardLayoutView, MyDashboard, MyDashLayout, OfficeDashboard, PersonPerformance } from "@places/contracts";
 import { api } from "@/lib/api";
+import { MONEY_SHOWN_KEY } from "./money-mask";
 
 /** 14.1: which dashboard is mine (the API decides: a company layout only for whoever sees the whole company). */
 export const useDashboardLayout = (enabled = true) =>
@@ -46,8 +47,10 @@ const firstTime = (): boolean => {
   } catch { return false; }
 };
 
-/** The sign-in page starts a new session: the next «/» lands on the dashboard again. */
-export const freshLanding = () => { try { sessionStorage.removeItem(LANDED); } catch { /* storage blocked: nothing to forget */ } };
+/** The sign-in page starts a new session: the next «/» lands on the dashboard again, its money hidden again (client 2/12). */
+export const freshLanding = () => {
+  try { sessionStorage.removeItem(LANDED); sessionStorage.removeItem(MONEY_SHOWN_KEY); } catch { /* storage blocked: nothing to forget */ }
+};
 
 /** On «مهامي النهارده»: the first time in a session, its people go on to their dashboard. */
 export function useLanding() {

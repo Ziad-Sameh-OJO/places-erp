@@ -1,7 +1,7 @@
 "use client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { HolidayView } from "@places/contracts";
-import { DateInput, Chip, Icon, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Icon, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useTranslations } from "next-intl";
 import { dateLocale, num } from "@/lib/format";
@@ -18,6 +18,7 @@ export function Holidays({ path, editable, upcoming = false }: { path: string; e
   const t = useTranslations("ui.holidays");
   const qc = useQueryClient();
   const run = useAction();
+  const ask = useConfirm();
   const q = useQuery({ queryKey: ["holidays"], queryFn: () => api.get<HolidayView[]>(path) });
   const today = cairoToday();
   const rows = (q.data ?? []).filter((h) => !upcoming || h.to >= today);
@@ -32,7 +33,7 @@ export function Holidays({ path, editable, upcoming = false }: { path: string; e
         <span key="l"><b>{h.label}</b>{h.from <= today && today <= h.to && <> <Chip tone="warn">{t("today")}</Chip></>}</span>,
         fmt(h.from), fmt(h.to),
         <span key="n" className="num">{num((Date.parse(h.to) - Date.parse(h.from)) / 86_400_000 + 1)}</span>,
-        editable ? <button key="x" className="btn ghost sm" aria-label={t("remove", { label: h.label })} onClick={() => void run(async () => { await api.del(`${path}/${h.id}`); await refresh(); }, t("removed"))}><Icon name="x" /></button> : "",
+        editable ? <button key="x" className="btn ghost sm" aria-label={t("remove", { label: h.label })} onClick={async () => (await ask({ verb: "delete", what: h.label })) && void run(async () => { await api.del(`${path}/${h.id}`); await refresh(); }, t("removed"))}><Icon name="x" /></button> : "",
       ])} />
       {editable && (
         <form className="row" onSubmit={(e) => { const form = e.currentTarget; onFormSubmit((d) => add(d, form))(e); }}>

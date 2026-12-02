@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query } from "@nestjs/common";
-import { DraftDecision, DraftQuery } from "@places/contracts";
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
+import { DraftDecision, DraftDelete, DraftQuery } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
@@ -23,5 +23,13 @@ export class DraftsController {
   @Requires("leads", "view")
   decide(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(DraftDecision)) body: DraftDecision) {
     return this.drafts.decide(me, id, body);
+  }
+
+  /** «امسح» on many rows of one archive tab (client 2/12): the tab's people who also hold «leads: delete». */
+  @Post("delete")
+  @HttpCode(200)
+  @Requires("leads", "delete")
+  remove(@Me() me: CurrentUser, @Body(new ZodPipe(DraftDelete)) body: DraftDelete) {
+    return this.drafts.remove(me, body);
   }
 }

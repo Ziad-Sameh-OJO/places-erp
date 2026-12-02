@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { EntrySaved, MoveEffect, PeriodView, YearCloseView } from "@places/contracts";
-import { DateInput, Chip, Empty, Icon, Modal, Note, Table, useAction } from "@/components/ui";
+import { DateInput, Chip, Empty, Icon, Modal, Note, Table, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { money } from "./money";
@@ -65,12 +65,13 @@ function Periods() {
   const t = useTranslations("finance");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshFinance();
   const q = useQuery({ queryKey: ["finance", "periods"], queryFn: () => api.get<PeriodView[]>("/finance/periods") });
   if (!q.data) return null;
   const cur = q.data.at(-1)!;
   // there is no reopening: one click must not lock the month for everyone
-  const close = (kind: "month" | "quarter") => window.confirm(t(kind === "month" ? "journal.closeMonthConfirm" : "journal.closeQuarterConfirm", { label: serverText(cur.label) })) && run(async () => { await api.post("/finance/periods/close", { kind }); await refresh(); }, kind === "month" ? t("journal.monthClosed", { label: serverText(cur.label) }) : t("journal.quarterClosed"));
+  const close = async (kind: "month" | "quarter") => (await ask({ verb: "close", text: t(kind === "month" ? "journal.closeMonthConfirm" : "journal.closeQuarterConfirm", { label: serverText(cur.label) }) })) && run(async () => { await api.post("/finance/periods/close", { kind }); await refresh(); }, kind === "month" ? t("journal.monthClosed", { label: serverText(cur.label) }) : t("journal.quarterClosed"));
   return (
     <div className="row">
       {q.data.map((p) => <Chip key={p.month} tone={p.status === "open" ? "warn" : "ok"}>{serverText(p.label)} · {serverText(p.statusLabel)}</Chip>)}
@@ -91,10 +92,11 @@ function Years() {
   const t = useTranslations("finance.years");
   const { can } = useMe();
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshFinance();
   const q = useQuery({ queryKey: ["finance", "years"], queryFn: () => api.get<YearCloseView[]>("/finance/years") });
   if (!q.data?.length) return null;
-  const close = (y: YearCloseView) => window.confirm(t("confirm", { year: y.year, net: money(y.net) })) && run(async () => { await api.post("/finance/years/close", { year: y.year }); await refresh(); }, t("done", { year: y.year }));
+  const close = async (y: YearCloseView) => (await ask({ verb: "close", text: t("confirm", { year: y.year, net: money(y.net) }) })) && run(async () => { await api.post("/finance/years/close", { year: y.year }); await refresh(); }, t("done", { year: y.year }));
   return (
     <div className="row">
       {q.data.map((y) => (

@@ -299,6 +299,7 @@ export default [
   ["اه أو لا", "Yes or no"],
   ["اختار ليد واحد على الأقل", "Choose at least one Lead"],
   ["100 ليد بالكتير في المرة", "100 Leads at most at a time"],
+  ["500 ليد بالكتير في المرة", "500 Leads at most at a time"],
   ["الـ Visit / Meeting محتاجة ميعاد ووحدات · من درج الليد", "A Visit / Meeting needs a date and units · from the Lead's drawer"],
   ["اختار سيلز أو مرحلة", "Choose a sales or a stage"],
   ["الـ Parking من 1", "Parking starts at 1"],

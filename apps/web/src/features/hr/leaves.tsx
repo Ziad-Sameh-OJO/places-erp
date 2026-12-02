@@ -3,7 +3,7 @@ import { useNewParam } from "@/lib/new-param";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LeaveBalancesView, LeaveCalendarView, LeaveView, MyLeaves } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, ExportButton, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, ExportButton, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
@@ -82,9 +82,10 @@ export function Leaves({ office = false }: { office?: boolean }) {
   const cal = useQuery({ queryKey: ["hr", "leaves", "cal", month], queryFn: () => api.get<LeaveCalendarView>(`/hr/leaves/calendar?month=${month}`), enabled: !office });
   const [reject, setReject] = useState<LeaveView | null>(null);
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefresh();
   if (!list.data) return office ? null : <Empty text={t("common.loading")} icon="clock" />;
-  const approve = (l: LeaveView) => run(async () => { await api.post(`/hr/leaves/${l.id}/approve`); await refresh(); }, l.canDecide === "tl" ? t("common.approvedToHr") : t("leaves.recordedOk"));
+  const approve = async (l: LeaveView) => (await ask({ verb: "approve" })) && run(async () => { await api.post(`/hr/leaves/${l.id}/approve`); await refresh(); }, l.canDecide === "tl" ? t("common.approvedToHr") : t("leaves.recordedOk"));
   const openDoc = (l: LeaveView) => run(async () => { window.open((await api.get<{ url: string }>(`/hr/leaves/${l.id}/document`)).url, "_blank", "noopener"); });
   const mine = list.data.filter((l) => l.canDecide), rest = list.data.filter((l) => !l.canDecide);
   const row = (l: LeaveView) => [<b key="n">{l.name}</b>, serverText(l.type), range(l), l.days, <span key="r">{l.reason ?? "—"}{l.hasDocument && !office && <button type="button" className="btn ghost sm" onClick={() => void openDoc(l)}><Icon name="download" />{t("leaves.doc")}</button>}</span>,
@@ -106,7 +107,7 @@ export function Leaves({ office = false }: { office?: boolean }) {
       </div>}
       {reject && (
         <Modal title={t("leaves.rejectTitle")} onClose={() => setReject(null)}>
-          <form className="grid" onSubmit={onFormSubmit(async (f) => run(async () => { await api.post(`/hr/leaves/${reject.id}/reject`, { reason: f.get("reason") }); await refresh(); setReject(null); }, t("leaves.rejectedOk")))}>
+          <form className="grid" onSubmit={onFormSubmit(async (f) => (await ask({ verb: "reject" })) && run(async () => { await api.post(`/hr/leaves/${reject.id}/reject`, { reason: f.get("reason") }); await refresh(); setReject(null); }, t("leaves.rejectedOk")))}>
             <Field label={t("leaves.rejectReason")} req wide><input name="reason" required minLength={2} /></Field>
             <div className="row end wide"><button className="btn danger">{t("leaves.rejectBtn")}</button></div>
           </form>

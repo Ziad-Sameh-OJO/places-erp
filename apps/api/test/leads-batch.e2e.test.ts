@@ -44,7 +44,7 @@ const lead = (id: string) => prisma.lead.findUniqueOrThrow({ where: { id } });
 
 test("who may: sales can't hand out or archive; a stage only on his own leads, the rest reported", async () => {
   assert.equal((await batch(ziad, { ids: [L[0]], to: amrId })).status, 403);
-  assert.equal((await call("/leads/batch/archive", { method: "POST", cookie: ziad, body: { ids: [L[0]] } })).status, 403);
+  assert.equal((await call("/leads/batch/archive", { method: "POST", cookie: ziad, body: { ids: [L[0]], to: "admin" } })).status, 403);
   assert.equal((await batch(ziad, { ids: [L[0]] })).status, 400); // neither a salesperson nor a stage
   assert.equal((await batch(ziad, { ids: [L[0]], stage: "Visit" })).status, 400); // Visit needs a time and units
   const r = await batch(ziad, { ids: [L[0], L[3]], stage: "Interested" });
@@ -71,11 +71,22 @@ test("Operations: «حوّل لسيلز» + «غيّر المرحلة» on each 
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: { in: L }, action: "reassign" } }), 2);
 });
 
-test("«أرشفة» on the picked leads: the admin; each one audited and gone from the list", async () => {
-  const r = await call("/leads/batch/archive", { method: "POST", cookie: admin, body: { ids: [L[1], L[2]] } });
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { done: 2, failed: [] });
-  assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: { in: [L[1]!, L[2]!] }, action: "archive" } }), 2);
+test("«أرشفة» on the picked leads (client 2/12): to the Draft Admin or the Taken back, like the drawer's; each audited, once", async () => {
+  const archive = (body: object) => call("/leads/batch/archive", { method: "POST", cookie: admin, body });
+  assert.equal((await archive({ ids: [L[1]] })).status, 400); // no tab chosen, nothing moves
+  assert.deepEqual((await archive({ ids: [L[1]], to: "admin" })).body, { done: 1, failed: [] });
+  assert.deepEqual((await archive({ ids: [L[2]], to: "draft" })).body, { done: 1, failed: [] });
+  const [a, d] = await Promise.all([L[1]!, L[2]!].map((id) => lead(id)));
+  assert.deepEqual([a.draft, a.assignedToId, a.archivedAt], ["admin", null, null]);
+  assert.deepEqual([d.draft, d.assignedToId, d.archivedAt], ["draft", null, null]);
+  const tab = async (kind: string) => ((await call(`/leads/drafts?kind=${kind}`, { cookie: admin })).body as Array<{ lead: { id: string } }>).map((r) => r.lead.id);
+  const [admins, drafts] = await Promise.all([tab("admin"), tab("draft")]);
+  assert.ok(admins.includes(L[1]!) && !admins.includes(L[2]!) && !admins.includes(L[0]!));
+  assert.ok(drafts.includes(L[2]!) && !drafts.includes(L[1]!) && !drafts.includes(L[0]!));
+  assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: { in: [L[1]!, L[2]!] }, action: "to-draft" } }), 2);
+  const again = await archive({ ids: [L[1]], to: "draft" }); // already in a Draft: reported, not moved
+  assert.equal((again.body as { done: number }).done, 0);
+  assert.equal((await lead(L[1]!)).draft, "admin");
   const list = await call(`/leads?q=${encodeURIComponent(C)}`, { cookie: admin });
   assert.deepEqual(list.body.items.map((x: { id: string }) => x.id).sort(), [L[0], L[3]].sort());
 });

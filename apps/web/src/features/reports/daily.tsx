@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { DailyForm, DayReport, MyHandIn } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dateLocale } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -141,10 +141,11 @@ export function DailyBoard() {
 function Shape({ d }: { d: DayReport }) {
   const t = useTranslations("reports.shape");
   const run = useAction(), qc = useQueryClient();
+  const ask = useConfirm();
   const refresh = () => qc.invalidateQueries({ queryKey: ["reports", "day"] });
   const add = (f: FormData) => void run(async () => { await api.post("/reports/daily/fields", { userId: d.person.userId, label: String(f.get("label")), type: String(f.get("type")) }); await refresh(); }, t("added"));
-  const del = (id: string) => void run(async () => { await api.del(`/reports/daily/fields/${id}`); await refresh(); }, t("removed"));
-  const copy = () => { if (confirm(t("confirmCopy"))) void run(async () => { const r = await api.post<{ copied: number }>(`/reports/daily/fields/copy/${d.person.userId}`); await refresh(); alert(t("copied", { count: r.copied, n: String(r.copied) })); }); };
+  const del = async (id: string) => (await ask({ verb: "delete" })) && void run(async () => { await api.del(`/reports/daily/fields/${id}`); await refresh(); }, t("removed"));
+  const copy = async () => { if (await ask({ verb: "apply", text: t("confirmCopy") })) void run(async () => { const r = await api.post<{ copied: number }>(`/reports/daily/fields/copy/${d.person.userId}`); await refresh(); alert(t("copied", { count: r.copied, n: String(r.copied) })); }); };
   return (
     <section className="card flat">
       <div className="card-head"><h3><span className="ico"><Icon name="file" /></span><span>{t("title", { name: d.person.name })}<small>{t("sub", { time: d.time, to: serverText(d.to), late: serverText(d.late) })}</small></span></h3></div>

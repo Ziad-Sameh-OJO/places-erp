@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AccountNode } from "@places/contracts";
-import { Empty, Icon, Note, useAction } from "@/components/ui";
+import { Empty, Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -25,13 +25,14 @@ export function ChartTree() {
   const [ledger, setLedger] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const run = useAction();
+  const ask = useConfirm();
   const refresh = useRefreshFinance();
   const canAdd = can("finance", "create"), canEdit = can("finance", "edit");
   if (chart.isPending) return <Empty text={t("common.loading")} icon="clock" />;
   if (!chart.data) return <Empty text={t("tree.loadFailed")} />;
   const { roots, check } = chart.data;
 
-  const remove = (n: AccountNode) => run(async () => { await api.del(`/finance/accounts/${n.id}`); await refresh(); }, t("tree.removed", { code: n.code }));
+  const remove = async (n: AccountNode) => (await ask({ verb: "delete", what: n.code })) && run(async () => { await api.del(`/finance/accounts/${n.id}`); await refresh(); }, t("tree.removed", { code: n.code }));
   const node = (n: AccountNode, depth: number) => n.children.length ? (
     <details key={n.id} open={depth < 2}>
       <summary><b className="mono">{n.code}</b> <b>{serverText(n.name)}</b><span className="spacer" /><span className="hint">{n.nature === "dr" ? t("common.debit") : t("common.credit")}</span><b className="num">{money(n.balance)}</b></summary>

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import type { AdCountRow } from "@places/contracts";
 import { localDate } from "@places/domain";
-import { Card, DateInput, Icon, Table, useAction } from "@/components/ui";
+import { Card, DateInput, Icon, Table, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
@@ -16,6 +16,7 @@ import { useChannels } from "./use-campaigns";
  */
 export function AdCounts() {
   const t = useTranslations("marketing.dashboard.ads");
+  const ask = useConfirm();
   const { can } = useMe();
   const run = useAction();
   const qc = useQueryClient();
@@ -52,7 +53,7 @@ export function AdCounts() {
         day(r.day), r.channel, <b key="n" className="num">{num(r.count)}</b>,
         <span key="a" className="row end">
           {can("marketing", "edit") && <button className="btn ghost sm" onClick={() => setEditing(r)}>{t("edit")}</button>}
-          {can("marketing", "delete") && <button className="btn ghost sm" aria-label={t("remove")} onClick={() => done(() => api.del(`/marketing/ad-counts/${r.id}`), t("removed"))}><Icon name="x" /></button>}
+          {can("marketing", "delete") && <button className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/ad-counts/${r.id}`), t("removed"))}><Icon name="x" /></button>}
         </span>,
       ])} />
       {writes && (
