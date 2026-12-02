@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DASHBOARD_LAYOUTS, DASH_PERIODS, type AreaGroup } from "@places/domain";
+import { DASHBOARD_LAYOUTS, DASH_CARDS, DASH_PERIODS, DASH_SIZES, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 import type { PenaltyView } from "./hr.ts";
@@ -49,6 +49,13 @@ export const AhmedQuery = PeriodQuery.extend({
   .refine((q) => (q.period === "year" ? !q.quarter : !q.year === !q.quarter), { message: "اختار السنة والربع مع بعض", path: ["quarter"] })
   .refine((q) => q.period !== "range" || (!!q.from && !!q.to && q.from <= q.to), { message: "اختار «من» و«إلى»، و«إلى» مش قبل «من»", path: ["to"] });
 export type AhmedQuery = z.infer<typeof AhmedQuery>;
+
+/** client 2/12 «رتّب الداشبورد»: PUT /dashboard/my-layout, every card once, in the order shown (GET returns the same, merged). */
+export const MyDashLayout = z.object({
+  cards: z.array(z.object({ id: z.enum(DASH_CARDS), size: z.enum(DASH_SIZES).nullable(), hidden: z.boolean() })).max(DASH_CARDS.length)
+    .refine((cs) => new Set(cs.map((c) => c.id)).size === cs.length, "كل كارت مرة واحدة"),
+});
+export type MyDashLayout = z.infer<typeof MyDashLayout>;
 
 /** A number of the period and the same number for the previous comparable one (the arrow). Money as a decimal string. */
 export interface Compared<T = number> { now: T; before: T }

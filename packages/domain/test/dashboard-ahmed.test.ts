@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
+  DASH_CARDS, DEFAULT_STALE_NEAR_CLOSE_DAYS, comparisonWindows, mergeDashLayout, conversionRate, dueSoonEnd, funnelOf, funnelSteps, isBigDeal, leadBlocks, overdueFirst, periodDays, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, teamTone, unitsByArea, areaGroupOf, workingDays,
 } from "../src/dashboard-ahmed.ts";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 
@@ -153,4 +153,13 @@ test("client 2/12 · the Inventory card: new units by area group, Rent and Sale 
   assert.deepEqual(t.rent, { total: 6, rows: [{ group: "newCairo", count: 5 }, { group: "maadi", count: 1 }, { group: "heliopolis", count: 0 }, { group: "nasrCity", count: 0 }, { group: "zayed", count: 0 }] });
   assert.deepEqual(t.sale.rows.map((r) => [r.group, r.count]), [["newCairo", 0], ["maadi", 0], ["heliopolis", 0], ["nasrCity", 0], ["zayed", 4], ["other", 3]]);
   assert.equal(t.sale.total, 7);
+});
+
+test("«رتّب الداشبورد»: the saved order first, unknown and repeated ids dropped, new cards at the end at their own size", () => {
+  assert.deepEqual(mergeDashLayout(null).map((c) => c.id), [...DASH_CARDS]); // nothing saved = today's page
+  assert.ok(mergeDashLayout(null).every((c) => c.size === null && !c.hidden));
+  const m = mergeDashLayout([{ id: "teams", size: "full" }, { id: "gone", size: "s" }, { id: "strip", hidden: true }, { id: "teams", size: "s" }]);
+  assert.deepEqual(m.slice(0, 2), [{ id: "teams", size: "full", hidden: false }, { id: "strip", size: null, hidden: true }]);
+  assert.equal(m.length, DASH_CARDS.length);
+  assert.deepEqual(m[2], { id: "targets", size: null, hidden: false }); // the rest in today's order
 });

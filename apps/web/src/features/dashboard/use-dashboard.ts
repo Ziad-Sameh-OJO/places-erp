@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import type { AhmedDashboard, DashboardLayoutView, MyDashboard, PersonPerformance } from "@places/contracts";
+import type { AhmedDashboard, DashboardLayoutView, MyDashboard, MyDashLayout, PersonPerformance } from "@places/contracts";
 import { api } from "@/lib/api";
 
 /** 14.1: which dashboard is mine (the API decides: a company layout only for whoever sees the whole company). */
@@ -18,6 +18,9 @@ export const useAhmedDashboard = (query: string, tq: string) =>
     queryFn: () => api.get<AhmedDashboard>(`/dashboard/ahmed?${query}${tq ? `&tq=${tq}` : ""}`),
     refetchInterval: 60_000, placeholderData: (prev) => prev,
   });
+/** client 2/12 «رتّب الداشبورد»: my own cards' order, size and hidden ones (today's page when never arranged). */
+export const useMyDashLayout = () =>
+  useQuery({ queryKey: ["dashboard", "my-layout"], queryFn: () => api.get<MyDashLayout>("/dashboard/my-layout"), staleTime: Infinity });
 export const useMyDashboard =(enabled: boolean) =>
   useQuery({ queryKey: ["dashboard", "mine"], queryFn: () => api.get<MyDashboard>("/dashboard/mine"), enabled });
 export const usePerson = (employeeId: string | null) =>

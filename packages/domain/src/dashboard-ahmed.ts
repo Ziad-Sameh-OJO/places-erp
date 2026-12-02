@@ -211,3 +211,30 @@ export function leadBlocks(moves: readonly BatchMove[]): LeadBlock[] {
   }
   return [...blocks.values()].filter((b) => b.leads >= BLOCK_MIN_LEADS).sort((a, b) => b.at.getTime() - a.at.getTime());
 }
+
+/**
+ * client 2/12 «رتّب الداشبورد»: each owner arranges his own page (like an iPhone's home screen): the cards' order, their
+ * size and which are hidden. The cards in today's order; a size is the card's width on a laptop (a phone shows every
+ * card full width).
+ */
+export const DASH_CARDS = ["strip", "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "money", "marketing", "advances", "purchases", "penalties"] as const;
+export type DashCard = (typeof DASH_CARDS)[number];
+export const DASH_SIZES = ["s", "m", "l", "full"] as const;
+export type DashSize = (typeof DASH_SIZES)[number];
+/** One card on someone's page; `size: null` = the card's own width (the page as it was before anyone arranged it). */
+export interface DashCardLayout { id: DashCard; size: DashSize | null; hidden: boolean }
+
+/**
+ * The page from a saved layout: the saved cards in their order (an id no longer known, or a repeat, is dropped), then
+ * every card added since at the end, at its own size. Nothing saved = today's page.
+ */
+export function mergeDashLayout(saved: readonly { id: string; size?: DashSize | null; hidden?: boolean }[] | null): DashCardLayout[] {
+  const known = new Set<string>(DASH_CARDS), seen = new Set<string>(), out: DashCardLayout[] = [];
+  for (const c of saved ?? []) {
+    if (!known.has(c.id) || seen.has(c.id)) continue;
+    seen.add(c.id);
+    out.push({ id: c.id as DashCard, size: c.size ?? null, hidden: !!c.hidden });
+  }
+  for (const id of DASH_CARDS) if (!seen.has(id)) out.push({ id, size: null, hidden: false });
+  return out;
+}

@@ -25,6 +25,14 @@ export class DashboardRepository {
     return (await this.db.user.findUnique({ where: { id: userId }, select: { dashboard: true } }))?.dashboard ?? null;
   }
 
+  async cardsOf(userId: string): Promise<unknown> {
+    return (await this.db.user.findUnique({ where: { id: userId }, select: { dashboardCards: true } }))?.dashboardCards ?? null;
+  }
+
+  async setCards(userId: string, cards: Prisma.InputJsonValue) {
+    await this.db.user.update({ where: { id: userId }, data: { dashboardCards: cards } });
+  }
+
   /** Leads that came in since `from`, and how many of them are Qualified (Interested at least once). */
   leadsSince(scope: Prisma.LeadWhereInput, from: Date, to?: Date) {
     const where = listed({ AND: [scope, { createdAt: { gte: from, ...(to ? { lt: to } : {}) } }] });

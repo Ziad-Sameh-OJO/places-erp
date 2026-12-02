@@ -1,10 +1,11 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { MyDashLayout } from "@places/contracts";
 import type {
   AhmedDashboard, AhmedPerson, AhmedQuery, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
 } from "@places/contracts";
 import {
   CHARITY_ACCOUNT, CLIENTS_PARENT, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
-  dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, localDate, monthBounds,
+  dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, mergeDashLayout, localDate, monthBounds,
   opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, targetProgress, unitsByArea,
   teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
 } from "@places/domain";
@@ -56,6 +57,17 @@ export class DashboardService {
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
     const layout = dashboardLayout(await this.repo.layoutOf(me.id), { reportsView: me.grants.can("reports", "view"), scope: me.grants.scope });
     return { layout, landing: opensOnDashboard(layout) ? "/dashboard" : "/" };
+  }
+
+  /** client 2/12 «رتّب الداشبورد»: his own arrangement, with the cards added since at the end (a personal preference: not audited). */
+  async myCards(me: CurrentUser): Promise<MyDashLayout> {
+    const saved = MyDashLayout.shape.cards.safeParse(await this.repo.cardsOf(me.id)); // a stored layout from an older release may not parse: start over
+    return { cards: mergeDashLayout(saved.success ? saved.data : null) };
+  }
+
+  async setMyCards(me: CurrentUser, b: MyDashLayout): Promise<MyDashLayout> {
+    await this.repo.setCards(me.id, b.cards);
+    return this.myCards(me);
   }
 
   /**
