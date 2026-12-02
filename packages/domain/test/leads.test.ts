@@ -154,10 +154,19 @@ test("14.5: the client's stages, no «Follow up …»; the tabs in order, Intere
   assert.deepEqual([...LEAD_STAGES], ["Fresh", "No Answer", "Interested", "Not Interested", "Visit", "Meeting", "Near to Close", "Done Deal", "Cancellation", "Hold"]);
   assert.ok(!LEAD_STAGES.some((s) => s.startsWith("Follow up")));
   assert.deepEqual([...LEAD_PIPELINE], ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
-  assert.deepEqual(STAGE_TABS.map((t) => t.stage), ["Fresh", "No Answer", "Interested", "Not Interested", "Near to Close", "Done Deal", "Cancellation"]);
+  assert.deepEqual(STAGE_TABS.map((t) => t.stage), ["Fresh", "No Answer", "Interested", "Not Interested", "Near to Close", "Cancellation"]);
   assert.deepEqual(STAGE_TABS.find((t) => t.stage === "Interested")?.sub, ["Visit", "Meeting"]);
   assert.ok(!STAGE_TABS.some((t) => (t.stage as string) === "Qualified"));
   assert.deepEqual([...PROPERTY_TYPES], ["Commercial", "Residential", "Admin office"]);
+});
+
+test("client 2/12 «الدان ديل معناه إنه بقى كلاينت»: a Done Deal lead leaves the leads page; every other stage stays on it", async () => {
+  const { LEAD_LIST_STAGES, isOpenLead, DRAFT_SKIP, IDLE_SKIPPED_STAGES } = await import("../src/index.ts");
+  assert.equal(isOpenLead("Done Deal"), false);
+  assert.ok(isOpenLead("Near to Close") && isOpenLead("Cancellation") && isOpenLead("Hold"));
+  assert.deepEqual([...LEAD_LIST_STAGES], ["Fresh", "No Answer", "Interested", "Not Interested", "Visit", "Meeting", "Near to Close", "Cancellation", "Hold"]);
+  // no longer worked as a lead: never pulled to the Draft, never on the idle alerts
+  assert.ok(DRAFT_SKIP.includes("Done Deal") && (IDLE_SKIPPED_STAGES as readonly string[]).includes("Done Deal"));
 });
 
 test("1.33: the Team Leader, Sales Director and admin write the note; the salesperson sees it until they open the lead", () => {
