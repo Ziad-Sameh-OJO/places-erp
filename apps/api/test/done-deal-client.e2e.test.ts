@@ -93,11 +93,20 @@ test("a Done Deal lead leaves the leads page, keeps its page, joins the clients;
   assert.equal(d.strip.doneDeals.rent, 1);
   assert.equal(doneDealRow(d), 1);
   assert.equal(d.funnels.rent.total, 1);
-  // «إجمالي الليدز في الشركة» leaves the Done Deal leads out: it's the open leads' count, not the one with them (the other
-  // files add and remove leads meanwhile, so it's compared with both rather than matched exactly)
-  const onList = { archivedAt: null, draft: null, kind: "CLIENT" } as const;
-  const [open, all] = await Promise.all([prisma.lead.count({ where: { ...onList, stage: { not: "DONE_DEAL" } } }), prisma.lead.count({ where: onList })]);
-  const total = d.strip.company!.leads.total;
-  assert.ok(all > open, "our Done Deal lead is on the books");
-  assert.ok(Math.abs(total - open) < Math.abs(total - all), `${total}: open ${open}, with Done Deals ${all}`);
+  // «إجمالي الليدز في الشركة» leaves the Done Deal leads out. Other test files write leads meanwhile, so measure our own
+  // lead's effect: back in Near to Close vs Done Deal, two reads back to back, retried until nothing else fell between
+  const company = async () => (await get<AhmedDashboard>(`/dashboard/ahmed?period=range&from=${OLD_DAY}&to=${OLD_DAY}`, ahmed)).strip.company!.leads.total;
+  let diff = 0;
+  try {
+    for (let i = 0; i < 5 && diff !== 1; i++) {
+      const closed = await company();
+      await prisma.lead.update({ where: { id: leadId }, data: { stage: "NEAR_TO_CLOSE" } });
+      const open = await company();
+      await prisma.lead.update({ where: { id: leadId }, data: { stage: "DONE_DEAL" } });
+      diff = open - closed;
+    }
+  } finally {
+    await prisma.lead.update({ where: { id: leadId }, data: { stage: "DONE_DEAL" } });
+  }
+  assert.equal(diff, 1, "counted while open, not once it's a Done Deal");
 });
