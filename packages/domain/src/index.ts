@@ -56,6 +56,7 @@ export * from "./career.ts";
 export * from "./employee-file.ts";
 export * from "./dashboard.ts";
 export * from "./dashboard-ahmed.ts";
+export * from "./dashboard-nancy.ts";
 export * from "./period.ts";
 export * from "./lead-transfer.ts";
 export * from "./unit-journey.ts";

@@ -1,0 +1,100 @@
+"use client";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import type { FieldList, OfficeDashboard } from "@places/contracts";
+import { ATTENDANCE_MARKS, type AttendanceMark } from "@places/domain";
+import { Card, Chip } from "@/components/ui";
+import { dateLocale, num } from "@/lib/format";
+import { serverText } from "@/lib/server-text";
+import { MultiPick } from "@/features/leads/multi-pick";
+
+/** client 2/12 «Nancy Dashboard»: the Office Manager's own cards on the owners' page. */
+const MARK_TONE: Record<AttendanceMark, "ok" | "warn" | "bad" | "info" | ""> = {
+  present: "ok", late: "bad", excuse: "warn", visit: "info", outside: "info", forgot: "warn", leave: "info", off: "", absent: "bad", notYet: "",
+};
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" });
+
+/** «حضور النهارده»: a count per mark on top, then every person: name, the time they came, their mark. */
+export function AttendanceCard({ a }: { a: OfficeDashboard["attendance"] }) {
+  const t = useTranslations("dashboard.office.attendance");
+  const marks = ATTENDANCE_MARKS.filter((m) => a.people.some((p) => p.mark === m));
+  return (
+    <Card title={t("title")} {...(a.working ? {} : { sub: t("holiday") })} icon="fingerprint" extra={<Link href="/hr?tab=att" className="total-a">{t("open")}</Link>}>
+      <div className="row" role="group" aria-label={t("totals")}>
+        {marks.map((m) => <Chip key={m} tone={MARK_TONE[m]}>{t(`marks.${m}`)} {num(a.people.filter((p) => p.mark === m).length)}</Chip>)}
+      </div>
+      {!a.people.length ? <p className="hint">{t("none")}</p> : (
+        <div className="att-grid">
+          {a.people.map((p) => (
+            <div key={p.employeeId} className={`att-p m-${p.mark}`} title={p.department}>
+              <b>{p.name}</b>
+              <span className="num">{p.checkIn ? hhmm(p.checkIn) : "—"}</span>
+              <Chip tone={MARK_TONE[p.mark]}>{p.mark === "late" && p.lateMinutes ? t("lateBy", { minutes: p.lateMinutes }) : t(`marks.${p.mark}`)}</Chip>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * «Team tasks»: a box per back-office person (the ones picked, everyone when none): name and KPI % this quarter, their
+ * tasks and tickets today (done or not), and «اللوجز» — what they did in the system today, newest first.
+ */
+export function TeamTasksCard({ team, picked, onPick }: { team: OfficeDashboard["team"]; picked: string[]; onPick: (ids: string[]) => void }) {
+  const t = useTranslations("dashboard.office.team");
+  const shown = picked.length ? team.filter((p) => picked.includes(p.userId)) : team;
+  return (
+    <Card title={t("title")} icon="check"
+      extra={<MultiPick label={t("filter")} all={t("everyone")} picked={picked.filter((id) => team.some((p) => p.userId === id)).join(",")}
+        options={team.map((p) => ({ id: p.userId, name: p.name }))} onChange={(v) => onPick(v ? v.split(",") : [])} />}>
+      {!shown.length ? <p className="hint">{t("none")}</p> : (
+        <div className="team-grid">
+          {shown.map((p) => (
+            <div key={p.userId} className="team-box">
+              <div className="row"><b className="spacer">{p.name}</b><Chip tone={p.kpi == null ? "" : p.kpi >= 80 ? "ok" : p.kpi >= 50 ? "warn" : "bad"}>{t("kpi", { pct: p.kpi == null ? "—" : `${Math.round(p.kpi)}%` })}</Chip></div>
+              <div className="team-half">
+                <small className="hint">{t("tasks", { n: num(p.tasks.filter((x) => !x.done).length) })}</small>
+                {p.tasks.length ? p.tasks.map((x) => (
+                  <Link key={x.id} href={x.href} className="acct">
+                    <span aria-hidden>{x.done ? "✓" : "○"}</span><span className="spacer">{x.text}</span>
+                    <Chip tone={x.done ? "ok" : x.late ? "bad" : "warn"}>{t(x.done ? "done" : x.late ? "late" : "open")}</Chip>
+                  </Link>
+                )) : <small className="hint">{t("noTasks")}</small>}
+              </div>
+              <div className="team-half">
+                <small className="hint">{t("logs")}</small>
+                {p.logs.length ? p.logs.map((l, i) => (
+                  <div key={`${l.at}-${i}`} className="acct">
+                    <span className="hint num">{hhmm(l.at)}</span>
+                    <span className="spacer">{serverText(l.verb)} {serverText(l.noun)}{l.ref && <small> · {l.ref}</small>}</span>
+                  </div>
+                )) : <small className="hint">{t("noLogs")}</small>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** «Showings 7»: the period's list instead of a number — time · salesperson · company (Farming: the place); a line opens its lead. */
+export function FieldListCard({ kind, list, multiDay }: { kind: "visits" | "meetings" | "farming"; list: FieldList; multiDay: boolean }) {
+  const t = useTranslations("dashboard.office.field");
+  const when = (iso: string) => (multiDay ? new Date(iso).toLocaleString(dateLocale(), { timeZone: "Africa/Cairo", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : hhmm(iso));
+  return (
+    <Card title={`${t(kind)} ${num(list.count)}`} icon={kind === "farming" ? "route" : kind === "visits" ? "pin" : "users"}>
+      {list.items.length ? (
+        <div className="attn-list dash-scroll">
+          {list.items.map((x) => {
+            const body = <><span className="hint num">{when(x.at)}</span><span className="spacer">{x.who}<small>{x.what}</small></span></>;
+            return x.href ? <Link key={x.id} href={x.href} className="acct">{body}</Link> : <div key={x.id} className="acct">{body}</div>;
+          })}
+          {list.count > list.items.length && <p className="hint">{t("more", { n: num(list.count - list.items.length) })}</p>}
+        </div>
+      ) : <p className="hint">{t("none")}</p>}
+    </Card>
+  );
+}

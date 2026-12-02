@@ -11,6 +11,10 @@ const live: Prisma.DealWhereInput = { status: { notIn: ["REJECTED", "CANCELLED"]
 /** A lead on an «محتاج انتباهك» list (the first 100 of them). */
 const LINE = { select: { id: true, code: true, name: true, assignedToId: true, company: { select: { name: true } } }, take: 100 } as const;
 const day = (d: string) => new Date(`${d}T00:00:00Z`);
+/** A ticket with what its SLA clock needs (domain TicketClock). */
+const TICKET = {
+  id: true, number: true, title: true, department: true, type: true, priority: true, status: true, createdAt: true, firstReplyAt: true, resolvedAt: true, slaStartAt: true, deptReplyAt: true,
+} as const;
 
 /**
  * 14.1–14.3 · data access only, and read only: counts over the tables the other modules own. The caller's data scope
@@ -23,6 +27,91 @@ export class DashboardRepository {
 
   async layoutOf(userId: string): Promise<string | null> {
     return (await this.db.user.findUnique({ where: { id: userId }, select: { dashboard: true } }))?.dashboard ?? null;
+  }
+
+  async cardsOf(userId: string): Promise<unknown> {
+    return (await this.db.user.findUnique({ where: { id: userId }, select: { dashboardCards: true } }))?.dashboardCards ?? null;
+  }
+
+  async setCards(userId: string, cards: Prisma.InputJsonValue, people?: string[]) {
+    await this.db.user.update({ where: { id: userId }, data: { dashboardCards: cards, ...(people ? { dashboardPeople: people } : {}) } });
+  }
+
+  /** client 2/12 «Team tasks»: the people Nancy picked (user ids; [] = everyone). */
+  async peopleOf(userId: string): Promise<string[]> {
+    return (await this.db.user.findUnique({ where: { id: userId }, select: { dashboardPeople: true } }))?.dashboardPeople ?? [];
+  }
+
+  /** Every working account with its employee and roles (the attendance and the back office on Nancy's page). */
+  staff() {
+    return this.db.user.findMany({
+      where: { status: "ACTIVE", employee: { isNot: null } },
+      select: { id: true, employee: { select: { id: true, name: true, department: true, partTime: true } }, roles: { select: { role: { select: { key: true } } } } },
+    });
+  }
+
+  /** «حضور النهارده»: the day's rows, the Excuses asked for that day (not refused) by employee. */
+  attendanceOn(d: string) {
+    return Promise.all([
+      this.db.attendanceDay.findMany({ where: { day: day(d) }, select: { employeeId: true, kind: true, lateMinutes: true, checkInAt: true } }),
+      this.db.excuseRequest.findMany({ where: { day: day(d), status: { notIn: ["rejected", "refused"] } }, select: { employeeId: true } }),
+    ]);
+  }
+
+  /** «Team tasks»: their tasks of the day (any status), the ones still open from before, and the ones done today. */
+  tasksOf(userIds: string[], today: string, since: Date) {
+    return this.db.task.findMany({
+      where: { toUserId: { in: userIds }, OR: [{ dueOn: day(today) }, { dueOn: { lt: day(today) }, status: { not: "done" } }, { doneAt: { gte: since } }] },
+      select: { id: true, kind: true, title: true, status: true, dueOn: true, toUserId: true, unit: { select: { code: true } } }, orderBy: { dueOn: "asc" }, take: 500,
+    });
+  }
+
+  /** …and the tickets assigned to them: still open, or settled today. */
+  ticketsOf(userIds: string[], since: Date) {
+    return this.db.ticket.findMany({
+      where: { assignees: { some: { userId: { in: userIds } } }, OR: [{ status: { in: [...OPEN_TICKET_STATUSES] } }, { resolvedAt: { gte: since } }] },
+      select: { ...TICKET, assignees: { select: { userId: true } } }, orderBy: { createdAt: "asc" }, take: 500,
+    });
+  }
+
+  /** «اللوجز»: what they did in the system since `since`, newest first. */
+  logsOf(userIds: string[], since: Date, skipped: readonly string[]) {
+    return this.db.auditLog.findMany({
+      where: { userId: { in: userIds }, at: { gte: since }, action: { notIn: [...skipped] } },
+      select: { userId: true, at: true, action: true, entity: true, before: true, after: true }, orderBy: { at: "desc" }, take: 1000,
+    });
+  }
+
+  /** client 2/12 · the Showings or Meetings of [from, to) (as the strip counts them): when, who, the lead and its company. */
+  visitList(kind: "visit" | "meeting", from: Date, to: Date) {
+    const where: Prisma.LeadVisitWhereInput = { AND: [held, { kind, at: { gte: from, lt: to } }] };
+    return Promise.all([
+      this.db.leadVisit.count({ where }),
+      this.db.leadVisit.findMany({ where, select: { id: true, at: true, byUserId: true, lead: { select: { id: true, name: true, company: { select: { name: true } } } } }, orderBy: { at: "desc" }, take: 200 }),
+    ]);
+  }
+
+  /** client 2/12 · the Farming done in [from, to) (as the strip counts it): when, who, where. */
+  farmingList(from: Date, to: Date) {
+    const where: Prisma.SalesActivityWhereInput = { kind: "Farming", status: "done", at: { gte: from, lt: to } };
+    return Promise.all([
+      this.db.salesActivity.count({ where }),
+      this.db.salesActivity.findMany({ where, select: { id: true, at: true, place: true, employee: { select: { name: true } } }, orderBy: { at: "desc" }, take: 200 }),
+    ]);
+  }
+
+  /** «محتاج انتباهك» on Nancy's page: anyone's tasks not done whose day has passed (domain isTaskLate), oldest first. */
+  lateTasks(today: string) {
+    const where: Prisma.TaskWhereInput = { status: { not: "done" }, dueOn: { lt: day(today) } };
+    return Promise.all([
+      this.db.task.count({ where }),
+      this.db.task.findMany({ where, select: { id: true, kind: true, title: true, dueOn: true, toUserId: true, unit: { select: { code: true } } }, orderBy: { dueOn: "asc" }, take: 100 }),
+    ]);
+  }
+
+  /** Every open ticket (the caller keeps those past their SLA, domain isTicketLate). */
+  openTickets() {
+    return this.db.ticket.findMany({ where: { status: { in: [...OPEN_TICKET_STATUSES] } }, select: TICKET, orderBy: { createdAt: "asc" } });
   }
 
   /** Leads that came in since `from`, and how many of them are Qualified (Interested at least once). */
@@ -66,20 +155,33 @@ export class DashboardRepository {
   }
 
   /** Units added in [from, to) by their own type (a unit on two sheets counts once, on its type) and area. */
+  /**
+   * client 2/12 «Approach» · «Farming» on the strip, [from, to): the activities marked done (11.13, by their time, as on
+   * the teams' table); the requests = leads opened then by the sales themselves (selfEntered) or by Telesales — an
+   * Approach has no link to the lead it brings, so these are the leads the field work opened; the units got = units added
+   * then with the salesperson who brought them (Unit.agentId).
+   */
+  async fieldWork(from: Date, to: Date) {
+    const at = { gte: from, lt: to };
+    const telesales = (await this.db.user.findMany({ where: { roles: { some: { role: { key: "telesales" } } } }, select: { id: true } })).map((u) => u.id);
+    const [acts, requests, units] = await Promise.all([
+      this.db.salesActivity.groupBy({ by: ["kind"], where: { status: "done", at }, _count: { _all: true } }),
+      this.db.lead.count({ where: { createdAt: at, archivedAt: null, OR: [{ selfEntered: true }, { createdById: { in: telesales } }] } }),
+      this.db.unit.count({ where: { createdAt: at, archivedAt: null, agentId: { not: null } } }),
+    ]);
+    const n = (kind: string) => acts.find((a) => a.kind === kind)?._count._all ?? 0;
+    return { approach: n("Approach"), farming: n("Farming"), requests, units };
+  }
+
   async unitsAdded(from: Date, to: Date) {
     const rows = await this.db.unit.groupBy({ by: ["type", "area"], where: { createdAt: { gte: from, lt: to }, archivedAt: null }, _count: { _all: true } });
     return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));
   }
 
-  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type. */
+  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type; `listed` leaves out the Draft Admin (and the Taken back). */
   async leadsByType(scope: Prisma.LeadWhereInput) {
     const rows = await this.db.lead.groupBy({ by: ["type"], where: listed(scope), _count: { _all: true } });
     return rows.map((r) => ({ type: r.type, count: r._count._all }));
-  }
-
-  /** client 2/12 «عملاء Active»: the client files Active now (M-10 3.3: the worker turns them Inactive after a year without dealing). */
-  activeClients() {
-    return this.db.client.count({ where: { status: "active", archivedAt: null } });
   }
 
   /** client 29/11 · the sides rented / sold in [from, to): the closes Manar / Randa confirmed (M-03 2.10), by the deal's type. */
@@ -162,7 +264,7 @@ export class DashboardRepository {
   /**
    * client 2/12 · the teams' table, per salesperson: the units he brought in [from, to) (Unit.agentId), his Farming &
    * Approach done then, his tickets still open (whatever the period), his calls logged then, and the late check-ins of
-   * the Cairo days fromDay … toDay (the caller keeps those without an Excuse).
+   * the Cairo days fromDay … toDay (the caller keeps those without an Excuse); the leads he holds now.
    */
   teamActivity(employeeIds: string[], userIds: string[], w: { from: Date; to: Date; fromDay: string; toDay: string }) {
     const at = { gte: w.from, lt: w.to };
@@ -172,10 +274,31 @@ export class DashboardRepository {
       this.db.ticket.groupBy({ by: ["fromUserId"], where: { fromUserId: { in: userIds }, status: { in: [...OPEN_TICKET_STATUSES] } }, _count: { _all: true } }),
       this.db.leadCall.groupBy({ by: ["byUserId"], where: { byUserId: { in: userIds }, at }, _count: { _all: true } }),
       this.db.attendanceDay.findMany({ where: { employeeId: { in: employeeIds }, day: { gte: day(w.fromDay), lte: day(w.toDay) }, lateMinutes: { gt: 0 } }, select: { employeeId: true, kind: true, lateMinutes: true } }),
+      // client 2/12 «ليدز»: the leads he holds now (whatever the period), by «إجمالي الليدز في الشركة»'s rule (`listed`)
+      this.db.lead.groupBy({ by: ["assignedToId"], where: listed({ assignedToId: { in: employeeIds } }), _count: { _all: true } }),
     ]);
   }
 
   /** The people holding one of these roles, by user id (the custody balances on the dashboard). */
+  /** client 2/12 «دخل السيلز»: each salesperson's / Team Leader's commission account (under 21103). */
+  salesAccounts() {
+    return this.db.account.findMany({ where: { partyType: "sales", partyId: { not: null } }, select: { id: true, partyId: true } });
+  }
+
+  /** «صرف عمولة سيلز» vouchers dated in the Cairo days [from, to], by employee. */
+  async commissionsPaid(from: string, to: string) {
+    const moves = await this.db.treasuryMove.findMany({ where: { kind: "commission", date: { gte: day(from), lte: day(to) } }, select: { id: true } });
+    return this.db.commissionPayout.groupBy({ by: ["employeeId"], where: { moveId: { in: moves.map((m) => m.id) } }, _sum: { amount: true } });
+  }
+
+  /** «صرف مرتبات» vouchers dated in the Cairo days [from, to]: each person's net, and his month's approved deduction lines (the KPI reward, 11.6). */
+  async payrollPaid(from: string, to: string) {
+    const moves = await this.db.treasuryMove.findMany({ where: { kind: "payroll", date: { gte: day(from), lte: day(to) } }, select: { id: true } });
+    const runs = await this.db.payrollRun.findMany({ where: { moveId: { in: moves.map((m) => m.id) } }, select: { month: true, lines: { select: { userId: true, net: true } } } });
+    const approvals = await this.db.deductionApproval.findMany({ where: { month: { in: runs.map((r) => r.month) } }, select: { month: true, lines: true } });
+    return { runs, approvals };
+  }
+
   async usersWithRoles(keys: readonly string[]) {
     const users = await this.db.user.findMany({
       where: { roles: { some: { role: { key: { in: [...keys] } } } }, employee: { isNot: null } },

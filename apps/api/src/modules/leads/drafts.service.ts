@@ -12,7 +12,7 @@ import { LeadRulesService } from "./lead-rules.service";
 import { KpisService } from "../kpis/kpis.service";
 
 const STAGE = new Map<string, string>(LEAD_STAGES.map((s) => [s.toUpperCase().replace(/ /g, "_"), s]));
-const TAB: Record<DraftKind, string> = { draft: "الـ Draft", admin: "الـ Draft Admin" };
+const TAB: Record<DraftKind, string> = { draft: "الـ Taken back", admin: "الـ Draft Admin" };
 
 /**
  * 1.26 «Draft» (and 1.27 «Draft Admin»): leads the system took from their salesperson wait here, seen only by the
@@ -59,7 +59,7 @@ export class DraftsService {
 
   async decide(me: CurrentUser, id: string, input: DraftDecision) {
     const draft = await this.db.leadDraft.findUnique({ where: { id }, select: { kind: true } });
-    if (!draft) throw new NotFoundException("الليد ده مش في الـ Draft");
+    if (!draft) throw new NotFoundException("الليد ده مش في الـ Taken back");
     const kind = kindOf(draft.kind);
     await this.mustSee(me, kind);
     if (input.to === KEEP) return this.keep(me, id, kind);
@@ -92,7 +92,7 @@ export class DraftsService {
       return { leadId: d.lead.id, name: d.lead.name, to };
     });
     const owner = await this.repo.ownerAccounts(sent.to);
-    if (owner) await this.notifications.notify({ event: "lead.assigned", text: kind === "admin" ? `ليد ${sent.name} اتبعتلك من الـ Draft Admin` : `ليد ${sent.name} اتحوّلك من الـ Draft`, link: `/leads?open=${sent.leadId}`, to: [owner.userId], channels: [...(await this.rules.get()).newLead.ch] });
+    if (owner) await this.notifications.notify({ event: "lead.assigned", text: kind === "admin" ? `ليد ${sent.name} اتبعتلك من الـ Draft Admin` : `ليد ${sent.name} اتحوّلك من الـ Taken back`, link: `/leads?open=${sent.leadId}`, to: [owner.userId], channels: [...(await this.rules.get()).newLead.ch] });
     return { id: sent.leadId, assignedTo: { id: sent.to } };
   }
 

@@ -181,7 +181,7 @@
   "drafts": {
     "confirm": "Confirm",
     "tab": {
-      "draft": "the Draft",
+      "draft": "the Taken back",
       "admin": "the Draft Admin"
     },
     "noCompany": "No company",
@@ -200,7 +200,7 @@
     "pulled": "Pulled",
     "lastAction": "Last action",
     "sendTo": "Send to",
-    "empty": "No leads in the Draft",
+    "empty": "No leads in the Taken back",
     "afterDays": "after {count, plural, one {# day} other {# days}}",
     "note": "Leads pulled automatically: {days} days with no action or comment, Hold after {holdDays} days · only you see them",
     "late": "{h}h late",
@@ -501,20 +501,6 @@
       "send": "Send to the client and log a comment"
     },
     "visited": "Visited"
-  },
-  "secondCalls": {
-    "title": "Verification calls (Second Calls)",
-    "sub": "Every lead that came in today (except those a salesperson entered themselves and the excluded Channels) · must be done today",
-    "doneToday": "{done} of {total} today",
-    "fromPast": "{count} from past days",
-    "late": "From {day} · late",
-    "called": "The salesperson called",
-    "sent": "Sent what they needed",
-    "note": "Note",
-    "notePlaceholder": "What did the client say?",
-    "cancel": "Cancel",
-    "showAll": "Show all ({count})",
-    "showLess": "Show less"
   },
   "visits": {
     "doneToast": "The {kind} is done · counted as a Showing",

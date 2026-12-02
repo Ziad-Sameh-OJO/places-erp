@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SHEET_COLUMN_TYPES, type SheetColumnType } from "@places/domain";
+import { SEAT_STATUSES, SHEET_COLUMN_TYPES, type SheetCellType, type SheetFixedKey } from "@places/domain";
 import { CalendarDay, Id } from "./common.ts";
 
 /** «Seats» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
@@ -19,13 +19,16 @@ export type SheetColumnMove = z.infer<typeof SheetColumnMove>;
 export const SheetCellInput = z.object({ columnId: Id, value: z.string().max(1000, "الخانة طويلة") });
 export type SheetCellInput = z.infer<typeof SheetCellInput>;
 /** What a filled cell may hold, by its column's type: a number is a decimal string, a date a calendar day. */
-export const SHEET_CELL: Record<SheetColumnType, z.ZodType<string>> = {
+export const SHEET_CELL: Record<SheetCellType, z.ZodType<string>> = {
   text: z.string().trim().max(500, "الخانة طويلة"),
   number: z.string().trim().regex(/^-?\d{1,15}(\.\d{1,6})?$/, "العمود ده أرقام بس"),
   date: CalendarDay,
+  // the fixed «الحالة» (client 2/12): one of the two, nothing else
+  choice: z.enum(SEAT_STATUSES, { errorMap: () => ({ message: "الحالة Rented أو Available بس" }) }),
 };
 
-export interface SheetColumnView { id: string; name: string; type: SheetColumnType }
+/** `fixed`: one of the two columns every row has (client 2/12), null = the accountant's own. */
+export interface SheetColumnView { id: string; name: string; type: SheetCellType; fixed: SheetFixedKey | null }
 export interface SheetRowView { id: string; cells: Record<string, string> }
 export interface SheetGrid { columns: SheetColumnView[]; rows: SheetRowView[] }
 

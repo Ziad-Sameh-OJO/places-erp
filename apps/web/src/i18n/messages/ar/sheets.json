@@ -13,7 +13,13 @@
     "types": {
       "text": "كلام",
       "number": "رقم",
-      "date": "تاريخ"
+      "date": "تاريخ",
+      "choice": "اختيار"
+    },
+    "fixed": {
+      "space": "المساحة (م²)",
+      "status": "الحالة",
+      "hint": "عمود ثابت"
     },
     "columnTitle": "العمود «{name}»",
     "columnTools": "إعدادات العمود {name}",

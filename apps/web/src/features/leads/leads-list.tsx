@@ -21,7 +21,6 @@ import { LeadDrawer } from "./lead-drawer";
 import { NewLead } from "./new-lead";
 import { OperationsQueue } from "./duplicates";
 import { BulkNew } from "./bulk";
-import { SecondCalls } from "./second-calls";
 import Link from "next/link";
 import { usePendingCompanies } from "./companies";
 import { SentView, useSentCounts } from "./sent";
@@ -107,7 +106,7 @@ export function LeadsList() {
   // «Draft» (1.26) and «Draft Admin» (1.27): only for the people «قواعد الليدز» names — the API sends counts, else null.
   // The Draft Admin's count is what still waits for a decision, or all of it once everything was reviewed (demo).
   const draftTabs: [DraftKind, string, number][] = [
-    ...(s?.drafts != null ? [["draft", "Draft", s.drafts] as [DraftKind, string, number]] : []),
+    ...(s?.drafts != null ? [["draft", "Taken back", s.drafts] as [DraftKind, string, number]] : []),
     ...(s?.draftAdmin ? [["admin", "Draft Admin", s.draftAdmin.waiting || s.draftAdmin.total] as [DraftKind, string, number]] : []),
   ];
   // 14.6 · «الأرشيف»: the Draft and the Draft Admin together under one tab, each its own tab inside it
@@ -136,7 +135,6 @@ export function LeadsList() {
       {tabRow}
       <DraftAdminAlarm onOpen={() => setDraftTab("admin")} />
       <OperationsQueue />
-      <SecondCalls onOpen={setOpen} />
       {newCompanies.length > 0 && <Note kind="warn">{t("newCompanies", { count: newCompanies.length })} <Link className="btn sm" href="/companies">{t("openCompanies")}</Link></Note>}
       {calls?.goal && calls.today && <DailyCalls calls={{ ...calls, today: calls.today }} />}
       {calls?.goal && !calls.today && (

@@ -650,11 +650,7 @@
           "module": "M-01",
           "direction": "at-least",
           "goal": 100,
-          "metric": "secondCalls",
-          "params": {
-            "per": "quarter",
-            "excl": "By Safwat"
-          }
+          "metric": null
         },
         {
           "title": "دقة الأرقام المنشورة",

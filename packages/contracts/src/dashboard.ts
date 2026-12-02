@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DASHBOARD_LAYOUTS, DASH_PERIODS, type AreaGroup } from "@places/domain";
+import { ALL_DASH_CARDS, ATTENDANCE_MARKS, DASHBOARD_LAYOUTS, DASH_PERIODS, DASH_SIZES, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 import type { PenaltyView } from "./hr.ts";
@@ -50,6 +50,18 @@ export const AhmedQuery = PeriodQuery.extend({
   .refine((q) => q.period !== "range" || (!!q.from && !!q.to && q.from <= q.to), { message: "اختار «من» و«إلى»، و«إلى» مش قبل «من»", path: ["to"] });
 export type AhmedQuery = z.infer<typeof AhmedQuery>;
 
+/**
+ * client 2/12 «رتّب الداشبورد»: PUT /dashboard/my-layout, every card of his page once, in the order shown (GET returns
+ * the same, merged with his page's cards). `people`: «Team tasks»' filter on Nancy's page (user ids; [] = everyone);
+ * left out = unchanged.
+ */
+export const MyDashLayout = z.object({
+  cards: z.array(z.object({ id: z.enum(ALL_DASH_CARDS), size: z.enum(DASH_SIZES).nullable(), hidden: z.boolean() })).max(ALL_DASH_CARDS.length)
+    .refine((cs) => new Set(cs.map((c) => c.id)).size === cs.length, "كل كارت مرة واحدة"),
+  people: z.array(z.string().min(1).max(40)).max(200).optional(),
+});
+export type MyDashLayout = z.infer<typeof MyDashLayout>;
+
 /** A number of the period and the same number for the previous comparable one (the arrow). Money as a decimal string. */
 export interface Compared<T = number> { now: T; before: T }
 export interface RentSale { rent: number; sale: number }
@@ -64,10 +76,11 @@ export interface PacedBar extends TargetBar {
 }
 /**
  * The teams' table (client 2/12), by the period: Deals, Showings, Meetings, the units brought into the inventory
- * (Unit.agentId), Farming & Approach done, tickets opened and still open (now, not by the period), calls logged, and
+ * (Unit.agentId), Farming & Approach done, the leads held now (by «إجمالي الليدز»'s rule), «Open requests» = tickets he
+ * opened and still open (now, not by the period), calls logged, and
  * late days without an Excuse (null = may not see HR).
  */
-export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; requests: number; calls: number; late: number | null }
+export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; leads: number; requests: number; calls: number; late: number | null }
 export type TeamCount = keyof TeamCounts;
 /** «% KPIs» (client 2/12): his KPI card score for the teams' quarter; a team's = its people's averaged (domain teamKpi). null = no card / no access */
 export interface AhmedPerson extends DashPerson, TeamCounts { kpi: number | null }
@@ -78,7 +91,7 @@ export interface AhmedTeam extends TeamCounts { tlId: string; tl: string; team: 
  * (client 29/11 «Block leads») how many leads and who handed them.
  */
 export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number; block?: { leads: number; by: string } }
-export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units"] as const;
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets"] as const;
 /**
  * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
  * on the dashboard, the first 100). A line the person may not see is left out.
@@ -87,6 +100,9 @@ export interface AttentionLine { key: (typeof ATTENTION_KEYS)[number]; count: nu
 /** An installment still expected: what's left on it, from which day, and its state (late = overdue). */
 export interface ExpectedInstallment { contractId: string; code: string; client: string; amount: string; currency: "EGP" | "USD"; dueOn: string; state: "due" | "partial" | "late" }
 export interface RankedSales { employeeId: string; userId: string; name: string; achieved: string; goal: string; percent: number | null }
+
+export interface SalesIncomeMoney { hold: string; total: string; commissions: string; salaries: string; rewards: string }
+export interface SalesIncomeRow extends SalesIncomeMoney { employeeId: string; name: string }
 
 export interface AhmedDashboard {
   period: (typeof DASH_PERIODS)[number];
@@ -102,9 +118,18 @@ export interface AhmedDashboard {
     expenses: Compared<string> | null;
     /**
      * client 2/12: the company's totals now, whatever the period: every lead on the list (one with no type yet is in
-     * the total only), every Done Deal ever (not rejected or cancelled), the client files Active now (null = may not see clients).
+     * the total only; none waiting in the Draft Admin or the Taken back), every Done Deal ever (not rejected or cancelled).
      */
-    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number }; activeClients: number | null };
+    company: {
+      leads: RentSale & { total: number }; deals: RentSale & { total: number };
+      /** client 2/12 «Seats»: the m² of every Seats row now, and by its status (none = in the total only); null = may not open the Seats grid */
+      seats: { total: number; available: number; rented: number } | null;
+    };
+    /**
+     * client 2/12, by the period: the Approach / Farming activities done (11.13); under them, now only: the leads opened
+     * by the sales themselves or by Telesales (`requests`), and the units added with the salesperson who brought them (`units`).
+     */
+    approach: Compared & { requests: number }; farming: Compared & { units: number };
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */
@@ -116,6 +141,12 @@ export interface AhmedDashboard {
   teams: AhmedTeam[];
   /** client 29/11: every salesperson by the money he brought in, always the current quarter (not the period) */
   ranking: { quarter: string; rows: RankedSales[] };
+  /**
+   * client 2/12 «دخل السيلز»: the ranking's people in its order, money as decimal strings: `hold` = commission owed to
+   * him now (his 21103 balance), the rest paid in the period (by the voucher's day): `total` = commissions + salaries +
+   * rewards. null = may not see finance's amounts.
+   */
+  income: { rows: SalesIncomeRow[]; total: SalesIncomeMoney } | null;
   /** client 29/11 «التحصيل»: the installments expected in the period, overdue first; null = may not see the installments */
   collections: ExpectedInstallment[] | null;
   attention: AttentionLine[];
@@ -156,6 +187,32 @@ export interface AhmedDashboard {
     ads: { channel: string; count: number }[];
     live: { id: string; name: string }[]; off: { id: string; name: string }[];
   } | null;
+}
+
+/** One line of a field list (client 2/12, Nancy): when · the salesperson · the company (Farming: the place); `href` null = nothing to open. */
+export interface FieldLine { id: string; at: string; who: string; what: string; href: string | null }
+export interface FieldList { count: number; items: FieldLine[] }
+/** «Team tasks»: a task or a ticket of the person's, today. */
+export interface TeamTaskLine { id: string; text: string; done: boolean; late: boolean; href: string }
+/** «اللوجز»: one thing done in the system today (domain auditLine: Arabic words with their pairs in the server catalog). */
+export interface TeamLogLine { at: string; verb: string; noun: string; ref: string | null }
+
+/**
+ * client 2/12 «Nancy Dashboard»: what her page adds to Ahmed's (GET /dashboard/office, the same period parameters).
+ * `attendance` and `team` are today's whatever the period; the field lists follow the period.
+ */
+export interface OfficeDashboard {
+  attendance: {
+    day: string; working: boolean;
+    people: { employeeId: string; name: string; department: string; mark: (typeof ATTENDANCE_MARKS)[number]; checkIn: string | null; lateMinutes: number }[];
+  };
+  /** the back office (domain isBackOffice), each with his KPI % this quarter (null = no card), today's tasks and tickets, today's actions newest first */
+  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; logs: TeamLogLine[] }[];
+  /** the people picked on «Team tasks» (user ids; [] = everyone) */
+  people: string[];
+  visits: FieldList; meetings: FieldList; farming: FieldList;
+  /** «محتاج انتباهك» on her page: anyone's open tasks past their day, the tickets past their SLA */
+  attention: AttentionLine[];
 }
 
 /** client 29/11 · «عدد الإعلانات»: the ads that ran on a channel on a day (a week's or a month's total goes on its first day). */

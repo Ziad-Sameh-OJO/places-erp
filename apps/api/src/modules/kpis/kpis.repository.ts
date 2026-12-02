@@ -158,6 +158,6 @@ export class KpisRepository {
   /** 11.15 · every Draft / Draft Admin stay since `from`; «يفضل» or sending it on, whichever came first, is the decision. */
   async draftTasks(from: Date) {
     const d = await this.db.leadDraft.findMany({ where: { at: { gte: from } }, select: { kind: true, at: true, keptAt: true, decidedAt: true, lead: { select: { name: true } } } });
-    return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Draft", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
+    return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Taken back", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
   }
 }

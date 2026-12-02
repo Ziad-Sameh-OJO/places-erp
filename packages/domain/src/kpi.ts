@@ -107,7 +107,7 @@ export function itemAchievement(it: { method: Method; direction: Direction; goal
  */
 export const MONTHLY_METRICS: ReadonlySet<string> = new Set([
   "calls", "callsDaily", "visitsDone", "activitiesDone", "dealsCount", "unitsBrought", "unitsEntered", "broadcasts",
-  "firstAction", "qualifiedRate", "teamSla", "secondCalls", "newLeadRoute", "draftAction", "big500", "att",
+  "firstAction", "qualifiedRate", "teamSla", "newLeadRoute", "draftAction", "big500", "att",
 ]);
 
 /** «count»: the month's goal is a third of the quarter's; «rate» (a %, a daily or weekly average): the same goal; null: no month figure. */
@@ -190,7 +190,7 @@ export function closeAlert(score: number, previous: number | null, b: Bands = DE
 
 // ───────── 11.11 · the catalog of system metrics (demo kpis.js `META`) ─────────
 
-export type MetricParam = "per" | "kind" | "avg" | "type" | "min" | "hours" | "excl" | "akind" | "of" | "tkind" | "ttype" | "dept" | "by";
+export type MetricParam = "per" | "kind" | "avg" | "type" | "min" | "hours" | "akind" | "of" | "tkind" | "ttype" | "dept" | "by";
 export type MetricParams = Readonly<Partial<Record<MetricParam, string | number>>>;
 export interface MetricDef {
   readonly group: string;
@@ -213,7 +213,6 @@ export const METRIC_PARAMS: Record<MetricParam, { label: string; options: readon
   type: { label: "نوع الوحدة", options: [["", "كل الأنواع"], ["Rent", "Rent"], ["Resale", "Resale"], ["Income", "Income"]] },
   min: { label: "خلال كام دقيقة", options: null },
   hours: { label: "خلال كام ساعة", options: null },
-  excl: { label: "Channels مش محسوبة (افصل بينها بفاصلة)", options: "text" },
   akind: { label: "النشاط", options: [["", "الاتنين"], ["Farming", "Farming"], ["Approach", "Approach"]] },
   // T-34: the Team Leader's card measures his team (M-12 «Showings الفريق · متوسط 30 لكل بياع في الربع»)
   of: { label: "ليدز مين", options: [["", "ليدزه هو"], ["team", "فريقه (متوسط لكل بياع)"]] },
@@ -243,8 +242,7 @@ export const METRICS: Readonly<Record<string, MetricDef>> = {
   teamTarget: { group: "المبيعات", label: "تارجت الفريق", unit: "%", describe: () => "تحقيق تارجت الفريق اللي بيقوده (للـ Team Leader)" },
   company: { group: "المبيعات", label: "تارجت الشركة", unit: "%", describe: () => "مجموع اللي حققه كل السيلز ÷ مجموع تارجتهم" },
   newLeadRoute: { group: "الليدز", label: "توزيع الـ New Lead في ميعاده", unit: "%", params: ["min", "per"], describe: (p) => `% من الـ New Leads اللي Telesales بعتتها (${perName(p)}) واتبعتت للسيلز خلال ${p.min || 30} دقيقة من وصولها · اللي لسه مستني وعدّى الـ ${p.min || 30} دقيقة بيتحسب متأخر` },
-  secondCalls: { group: "الليدز", label: "مكالمات التحقق (Second Calls)", unit: "%", params: ["per", "excl"], describe: (p) => `% من ليدز كل يوم (${perName(p)}) اللي اتعملها Second Call Done بنوت في نفس اليوم · من غير الليدز اللي السيلز نزّلها بنفسه ولا Channel ${p.excl ?? "By Safwat"}` },
-  draftAction: { group: "الليدز", label: "قرارات الـ Draft في ميعادها", unit: "%", params: ["hours", "per"], describe: (p) => `% من الليدز اللي دخلت الـ Draft أو الـ Draft Admin (${perName(p)}) واتاخد عليها قرار (تفضل أو تتبعت لحد) خلال ${p.hours || 24} ساعة · اللي لسه مستني وعدّى الوقت بيتحسب متأخر` },
+  draftAction: { group: "الليدز", label: "قرارات الـ Taken back والـ Draft Admin في ميعادها", unit: "%", params: ["hours", "per"], describe: (p) => `% من الليدز اللي دخلت الـ Taken back أو الـ Draft Admin (${perName(p)}) واتاخد عليها قرار (تفضل أو تتبعت لحد) خلال ${p.hours || 24} ساعة · اللي لسه مستني وعدّى الوقت بيتحسب متأخر` },
   call30: { group: "الليدز", label: "أول أكشن خلال 30 دقيقة (كل الليدز)", unit: "%", describe: () => "% من كل الليدز اللي اتعمل عليها أول أكشن خلال 30 دقيقة" },
   qualifiedN: { group: "الليدز", label: "عدد الـ Qualified (كل الليدز)", unit: "#", describe: () => "عدد كل الليدز اللي بقت Qualified" },
   outbound: { group: "الليدز", label: "شركات Outbound", unit: "#", describe: () => "عدد الشركات اللي اتكلمت Outbound آخر 7 أيام" },
@@ -346,9 +344,6 @@ export function pettyCapScore(safes: readonly { balance: Piasters; cap: Piasters
   return safes.every((s) => s.balance <= s.cap) ? 100 : 0;
 }
 
-/** 11.15 · the channels whose leads need no Second Call: the item's «excl» setting, «By Safwat» until it's set. */
-export const secondCallExcluded = (p: MetricParams): string[] => String(p.excl ?? "By Safwat").split(",").map((x) => x.trim()).filter(Boolean);
-
 /** 11.15 · a New Lead request (Telesales → Operations routes it) or a Draft / Draft Admin stay (→ the first decision). */
 export interface TimedTask { name: string; at: Date; doneAt: Date | null; tag?: string }
 /**
@@ -366,7 +361,7 @@ export function timedTasks(tasks: readonly TimedTask[], limitMs: number, now: Da
   };
 }
 
-/** 11.15 · a Second Call is due before the lead's Cairo day ends. */
+/** A same-day duty is due before its Cairo day ends. */
 export function endOfLocalDay(at: Date, cal: WorkCalendar = PLACES_CALENDAR): Date {
   const next = new Date(Date.parse(`${localDate(at, cal)}T00:00:00Z`) + 24 * 60 * 60_000).toISOString().slice(0, 10);
   return dayStart(next, cal);

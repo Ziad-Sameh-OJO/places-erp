@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { SHEET_CELL, type FolderInput, type SheetCellInput, type SheetColumnInput, type SheetColumnView, type SheetFileView, type SheetFolderView, type SheetGrid, type SheetProfileView, type SheetRowView } from "@places/contracts";
-import { SHEET_FILES, type SheetColumnType, type SheetFileKey } from "@places/domain";
+import { SHEET_FILES, seatTotals, type SheetCellType, type SheetFileKey, type SheetFixedKey } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { FilesService } from "../../core/files/files.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -13,7 +13,9 @@ const NO_FILE = "الملف مش موجود";
 const FOLDER = "SheetFolder";
 const ACCOUNTS = "sheets_accounts";
 
-const columnView = (c: { id: string; name: string; type: string }): SheetColumnView => ({ id: c.id, name: c.name, type: c.type as SheetColumnType });
+const FIXED = "العمود ده ثابت · مينفعش يتمسح أو يتغير اسمه";
+const columnView = (c: { id: string; name: string; type: string; fixed: string | null }): SheetColumnView =>
+  ({ id: c.id, name: c.name, type: c.type as SheetCellType, fixed: c.fixed as SheetFixedKey | null });
 const rowView = (r: { id: string; cells: unknown }): SheetRowView => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> });
 
 /**
@@ -30,6 +32,13 @@ export class SheetsService {
   async grid(): Promise<SheetGrid> {
     const [columns, rows] = await Promise.all([this.repo.columns(), this.repo.rows()]);
     return { columns: columns.map(columnView), rows: rows.map(rowView) };
+  }
+
+  /** client 2/12 «Seats» on the owners' dashboard: the fixed «المساحة» added up, and by the fixed «الحالة». */
+  async seats() {
+    const [columns, rows] = await Promise.all([this.repo.columns(), this.repo.rows()]);
+    const space = columns.find((c) => c.fixed === "space")?.id, status = columns.find((c) => c.fixed === "status")?.id;
+    return seatTotals(rows.map((r) => rowView(r).cells).map((c) => ({ space: space && c[space], status: status && c[status] })));
   }
 
   /** «تصدير Excel»: the grid as it stands, audited like every export. */
@@ -51,6 +60,7 @@ export class SheetsService {
     return this.repo.db.$transaction(async (tx) => {
       const before = await this.repo.column(tx, id);
       if (!before) throw new NotFoundException(NO_COLUMN);
+      if (before.fixed) throw new ConflictException(FIXED);
       const col = await tx.sheetColumn.update({ where: { id }, data: { name }, select: COLUMN });
       await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "update", userId: me.id, before: { name: before.name }, after: { name } }, tx);
       return columnView(col);
@@ -64,6 +74,7 @@ export class SheetsService {
       const i = cols.findIndex((c) => c.id === id);
       if (i < 0) throw new NotFoundException(NO_COLUMN);
       const j = i + by;
+      if (cols[i]!.fixed || cols[j]?.fixed) throw new ConflictException("العمودين الثابتين أول الشيت دايمًا");
       if (j < 0 || j >= cols.length) return;
       [cols[i], cols[j]] = [cols[j]!, cols[i]!];
       for (const [position, c] of cols.entries()) await tx.sheetColumn.update({ where: { id: c.id }, data: { position } });
@@ -77,6 +88,7 @@ export class SheetsService {
     await this.repo.db.$transaction(async (tx) => {
       const before = await this.repo.column(tx, id);
       if (!before) throw new NotFoundException(NO_COLUMN);
+      if (before.fixed) throw new ConflictException(FIXED);
       await tx.sheetColumn.delete({ where: { id } });
       await this.audit.record({ module: ACCOUNTS, entity: "SheetColumn", entityId: id, action: "delete", userId: me.id, before }, tx);
     });
@@ -99,7 +111,7 @@ export class SheetsService {
       const before = rowView(row).cells;
       const cells = Object.fromEntries(Object.entries(before).filter(([k]) => k !== col.id));
       if (input.value.trim()) {
-        const v = SHEET_CELL[col.type as SheetColumnType].safeParse(input.value.trim());
+        const v = SHEET_CELL[col.type as SheetCellType].safeParse(input.value.trim());
         if (!v.success) throw new BadRequestException(v.error.issues[0]!.message);
         cells[col.id] = v.data;
       }

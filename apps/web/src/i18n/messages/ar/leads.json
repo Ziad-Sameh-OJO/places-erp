@@ -181,7 +181,7 @@
   "drafts": {
     "confirm": "تأكيد",
     "tab": {
-      "draft": "الـ Draft",
+      "draft": "الـ Taken back",
       "admin": "الـ Draft Admin"
     },
     "noCompany": "من غير شركة",
@@ -200,7 +200,7 @@
     "pulled": "اتسحب",
     "lastAction": "آخر أكشن",
     "sendTo": "وزّعه على",
-    "empty": "مفيش ليدز في الـ Draft",
+    "empty": "مفيش ليدز في الـ Taken back",
     "afterDays": "بعد {count} يوم",
     "note": "ليدز اتسحبت أوتوماتيك: {days} يوم من غير أي أكشن أو كومنت، والـ Hold بعد {holdDays} يوم · ظاهرة ليكي بس",
     "late": "اتأخر {h} س",
@@ -501,20 +501,6 @@
       "send": "ابعت للعميل وسجّل كومنت"
     },
     "visited": "اتزارت"
-  },
-  "secondCalls": {
-    "title": "مكالمات التحقق (Second Calls)",
-    "sub": "كل الليدز اللي دخلت النهارده (ماعدا اللي السيلز نزّلها بنفسه والـ Channels المستثناة) · لازم تخلص النهارده",
-    "doneToday": "{done} من {total} النهارده",
-    "fromPast": "{count} من أيام فاتت",
-    "late": "من {day} · اتأخرت",
-    "called": "السيلز كلّمه",
-    "sent": "بعتله اللي محتاجه",
-    "note": "النوت",
-    "notePlaceholder": "العميل قال إيه؟",
-    "cancel": "إلغاء",
-    "showAll": "اعرض الكل ({count})",
-    "showLess": "اعرض أقل"
   },
   "visits": {
     "doneToast": "الـ {kind} خلصت · اتحسبت Showing",

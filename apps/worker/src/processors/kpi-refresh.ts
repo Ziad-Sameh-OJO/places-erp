@@ -8,7 +8,7 @@ import { prisma, type Prisma } from "@places/db";
 import {
   TELESALES_CHANNEL, averageDailyCalls, workingDaysSince, type CallDay,
   type MetricParams, type Method, type WorkCalendar, dealRowOf, groupTargetPercent, monthBounds,
-  type Nature, type BudgetPeriod, closedInSla, endOfLocalDay, fromDecimal, isTicketLate, pettyCapScore, rollUp, isWorkingDay, itemAchievement, localDate, onTimeShare, pct, perWeek, secondCallExcluded,
+  type Nature, type BudgetPeriod, closedInSla, endOfLocalDay, fromDecimal, isTicketLate, pettyCapScore, rollUp, isWorkingDay, itemAchievement, localDate, onTimeShare, pct, perWeek,
   kpiPeriodStart, monthKind, salesAttendance, staleBefore, tasksOnTime, timedTasks, timeliness,
   monthCloseDeadline, monthlyOnTime, payrollDeadline, periodStart, previousQuarter, quarterMonths, sheetsOnTime, twiceWeekly,
 } from "@places/domain";
@@ -28,10 +28,6 @@ type Measure = (c: Ctx, p: MetricParams, from: Date, who: Who) => Promise<number
 /** A @db.Date column holds the Cairo day: compare it with that day, not the UTC instant. */
 const dateOnly = (at: Date, c: Ctx) => new Date(`${localDate(at, c.cal)}T00:00:00Z`);
 const avg = (p: MetricParams, n: number, from: Date, now: Date) => (p.avg === "week" ? perWeek(n, from, now) : n);
-const verifiedAt = (v: Prisma.JsonValue): Date | null => {
-  const at = v && typeof v === "object" && !Array.isArray(v) ? (v as { at?: unknown }).at : null;
-  return typeof at === "string" ? new Date(at) : null;
-};
 
 /**
  * Σ achieved ÷ Σ targets for these people over the quarter, in percent: the same figure as the targets page's quarter
@@ -78,7 +74,7 @@ async function newLeadTasks(from: Date, to: Date, userId: string) {
 async function draftTasks(from: Date, to: Date) {
   const d = await prisma.leadDraft.findMany({ where: { at: { gte: from, lte: to } }, select: { kind: true, at: true, keptAt: true, decidedAt: true, lead: { select: { name: true } } } });
   // «يفضل» or sending it on, whichever came first, is the decision
-  return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Draft", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
+  return d.map((x) => ({ name: x.lead.name, tag: x.kind === "admin" ? "Draft Admin" : "Taken back", at: x.at, doneAt: x.keptAt ?? x.decidedAt }));
 }
 
 /** One function per catalog metric; `from` is the item's period start. Exported for the tests. */
@@ -167,13 +163,6 @@ export const MEASURES: Record<string, Measure> = {
   },
   // ── company-wide ──
   company: async (c) => targetShare(c, await prisma.employee.findMany({ where: { target: { gt: 0 } }, select: { id: true, target: true } })),
-  secondCalls: async (c, p, from) => {
-    const leads = await prisma.lead.findMany({
-      where: { createdAt: { gte: from, lte: c.now }, archivedAt: null, selfEntered: false, ownedByTelesales: false, channel: { notIn: secondCallExcluded(p) } },
-      select: { createdAt: true, verification: true },
-    });
-    return onTimeShare(leads.map((l) => timeliness(verifiedAt(l.verification), endOfLocalDay(l.createdAt, c.cal), c.now)));
-  },
   // 11.15: the requests this person routed, and the ones still waiting (demo newLeadReqs)
   newLeadRoute: async (c, p, from, who) => timedTasks(await newLeadTasks(from, c.now, who.userId), (Number(p.min) || 30) * MIN, c.now, "min").value,
   draftAction: async (c, p, from) => timedTasks(await draftTasks(from, c.now), (Number(p.hours) || 24) * HOUR, c.now, "hour").value,

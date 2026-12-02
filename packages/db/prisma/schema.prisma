@@ -46,7 +46,9 @@ model User {
   lastLoginAt   DateTime?
   passwordChangedAt DateTime? // 12.15 «آخر تغيير للباسورد»: activation, reset, change
   endDate       DateTime?     // last working day: the account stops by itself
-  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" (client 29/11: Safwat too); null = the role's (domain dashboardLayout)
+  dashboard     String?       // 14.1 · the stored dashboard layout: "ahmed" (client 29/11: Safwat too), "nancy" (client 2/12: the Office Manager's); null = the role's (domain dashboardLayout)
+  dashboardCards Json?        // client 2/12 «رتّب الداشبورد»: his own cards' order, size, hidden ([{ id, size, hidden }], domain mergeDashLayout); null = as it ships
+  dashboardPeople String[]    @default([]) // client 2/12 «Team tasks»: the people Nancy picked to show (user ids); empty = everyone
   employee      Employee?
   roles         UserRole[]
   overrides     PermissionOverride[]
@@ -437,7 +439,6 @@ model Lead {
   note           String?
   post           String?       // the campaign post it came from (M-04: channel → campaign → post)
   answers        Json?         // answers to the recommendation questions, they narrow the suggested units
-  verification   Json?         // Second Call (11.15): { called, sent, note, byUserId, at }
   tlNote         String?       // 1.33 · M-01: «حاجة محتاجينها» the Team Leader / Sales Director wrote on it
   tlNoteAt       DateTime?
   tlNoteById     String?       // user id
@@ -1930,7 +1931,9 @@ model OfficeBoyShift {
 model SheetColumn {
   id          String   @id @default(cuid())
   name        String
-  type        String   // text · number · date (SHEET_COLUMN_TYPES)
+  type        String   // text · number · date (SHEET_COLUMN_TYPES) · choice (the fixed «الحالة» only)
+  /// client 2/12: "space" · "status" for the two columns every row has (SHEET_FIXED_KEYS; can't be deleted, renamed or retyped); null = the accountant's own
+  fixed       String?  @unique
   position    Int
   createdById String
   createdAt   DateTime @default(now())

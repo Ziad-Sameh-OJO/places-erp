@@ -390,14 +390,6 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: .45; cu
 /* number cards hug their content: wide rows were leaving a tall empty middle */
 .kpi { min-height: 0; gap: 8px; padding: 16px 18px; }
 .kpi .k-val { margin-top: 4px; }
-/* a to-do list inside a card: dense rows, the action as a quiet button, «show all» under it */
-.sc-list { display: flex; flex-direction: column; }
-.sc-list .line-item { min-height: 48px; padding-block: 6px; border-bottom: 1px solid var(--line); gap: 12px; }
-.sc-list .line-item:last-child { border-bottom: 0; }
-.sc-list .line-item.done { opacity: .6; }
-.sc-more { all: unset; cursor: pointer; align-self: center; font-size: 12.5px; font-weight: 500; color: var(--ink-2); padding: 6px 14px; border-radius: 999px; background: var(--surface-2); }
-.sc-more:hover { background: var(--sunken); color: var(--ink); }
-.sc-more:focus-visible { box-shadow: var(--ring); }
 
 /* a link styled as a button never shows a link underline */
 a.btn, a.btn:hover { text-decoration: none; }
@@ -442,7 +434,7 @@ input[type="date"][data-day] { display: inline-flex; align-items: center; gap: 6
 .cols.top { align-items: start; }
 
 @media (max-width: 600px) {
-  /* a card's counters go under its title instead of squeezing it into three lines («مكالمات التحقق») */
+  /* a card's counters go under its title instead of squeezing it into three lines */
   .card-head { flex-wrap: wrap; row-gap: 8px; }
   .card-head > h3 { flex: 1 1 100%; }
   /* a drawer's head: the tools on their own line, so the name gets the full width and the chips sit side by side */

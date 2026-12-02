@@ -31,6 +31,8 @@ export const ICONS = {
   "send": "<path d=\"M21 3L10 14\"/><path d=\"M21 3l-7 18-4-7-7-4z\"/>",
   "swap": "<path d=\"M7 7h13l-4-4M17 17H4l4 4\"/>",
   "x": "<path d=\"M6 6l12 12M18 6L6 18\"/>",
+  "eye": "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "grip": "<circle cx=\"9\" cy=\"6\" r=\"1\"/><circle cx=\"15\" cy=\"6\" r=\"1\"/><circle cx=\"9\" cy=\"12\" r=\"1\"/><circle cx=\"15\" cy=\"12\" r=\"1\"/><circle cx=\"9\" cy=\"18\" r=\"1\"/><circle cx=\"15\" cy=\"18\" r=\"1\"/>",
   "undo": "<path d=\"M9 14L4 9l5-5\"/><path d=\"M4 9h11a5 5 0 0 1 0 10h-3\"/>",
   "filter": "<path d=\"M3 5h18l-7 8v6l-4 2v-8z\"/>",
   "bolt": "<path d=\"M13 2L4 14h7l-1 8 9-12h-7z\"/>",

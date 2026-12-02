@@ -1,12 +1,13 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { MyDashLayout } from "@places/contracts";
 import type {
-  AhmedDashboard, AhmedPerson, AhmedQuery, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
+  AhmedDashboard, AhmedPerson, AhmedQuery, FieldList, OfficeDashboard, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
 } from "@places/contracts";
 import {
-  CHARITY_ACCOUNT, CLIENTS_PARENT, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
-  dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, localDate, monthBounds,
+  CHARITY_ACCOUNT, CLIENTS_PARENT, USD_SAFE_ACCOUNT, incomeTotals, salesIncome, type SalesIncome, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
+  dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, mergeDashLayout, localDate, monthBounds,
   opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, targetProgress, unitsByArea,
-  teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
+  teamProgress, toDecimal, AUDIT_NOT_WORK, OPEN_TICKET_STATUSES, attendanceMark, auditLine, dashCardsOf, isBackOffice, isTaskLate, isTicketLate, isWorkingDay, taskKind, type DashPick, type Piasters, type Window, type WorkCalendar,
 } from "@places/domain";
 import { LeadsService } from "../leads/leads.service";
 import { AdCountsService } from "../marketing/ad-counts.service";
@@ -22,6 +23,8 @@ import { LedgerService } from "../finance/ledger.service";
 import { VouchersService } from "../finance/vouchers.service";
 import { PurchasesService } from "../procurement/purchases.service";
 import { PeopleCareService } from "../hr/people-care.service";
+import { LeavesService } from "../hr/leaves.service";
+import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
@@ -51,11 +54,88 @@ export class DashboardService {
     private readonly settings: SettingsService,
     private readonly purchases: PurchasesService,
     private readonly care: PeopleCareService,
+    private readonly sheets: SheetsService,
+    private readonly leaves: LeavesService,
   ) {}
 
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
     const layout = dashboardLayout(await this.repo.layoutOf(me.id), { reportsView: me.grants.can("reports", "view"), scope: me.grants.scope });
     return { layout, landing: opensOnDashboard(layout) ? "/dashboard" : "/" };
+  }
+
+  /** client 2/12 «رتّب الداشبورد»: his own arrangement, with the cards added since at the end (a personal preference: not audited). */
+  async myCards(me: CurrentUser): Promise<MyDashLayout> {
+    const [stored, cards, people] = await Promise.all([this.repo.layoutOf(me.id), this.repo.cardsOf(me.id), this.repo.peopleOf(me.id)]);
+    const saved = MyDashLayout.shape.cards.safeParse(cards); // a stored layout from an older release may not parse: start over
+    // client 2/12: Nancy's page has its own cards (attendance, team tasks…); a card of the other page is dropped
+    const layout = dashboardLayout(stored, { reportsView: me.grants.can("reports", "view"), scope: me.grants.scope });
+    return { cards: mergeDashLayout(saved.success ? saved.data : null, dashCardsOf(layout)), people };
+  }
+
+  async setMyCards(me: CurrentUser, b: MyDashLayout): Promise<MyDashLayout> {
+    await this.repo.setCards(me.id, b.cards, b.people);
+    return this.myCards(me);
+  }
+
+  /**
+   * client 2/12 «Nancy Dashboard»: what the Office Manager's page adds to Ahmed's — today's attendance, a box per
+   * back-office person (KPI % this quarter, today's tasks and tickets, today's actions), the period's Showings / Meetings
+   * / Farming as lists, and the late tasks and tickets for «محتاج انتباهك». The dashboard is the management page: it
+   * shows these whatever her own grants on HR or the tasks (read only, the names and the marks; no amounts).
+   */
+  async office(me: CurrentUser, q: AhmedQuery, now = new Date()): Promise<OfficeDashboard> {
+    wholeCompany(me);
+    const cal = await this.time.calendar(), today = localDate(now, cal), since = dayStart(today, cal);
+    const { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
+    const [staff, [rows, excuses], onLeave, people, visits, meetings, farming, [lateCount, lateTasks], open, kpiBoard] = await Promise.all([
+      this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today), this.repo.peopleOf(me.id),
+      this.repo.visitList("visit", cur.from, cur.to), this.repo.visitList("meeting", cur.from, cur.to), this.repo.farmingList(cur.from, cur.to),
+      this.repo.lateTasks(today), this.repo.openTickets(),
+      me.grants.can("kpis", "view") ? this.kpis.board(me, "all", quarterOfDay(today)).catch(() => null) : null,
+    ]);
+    const roles = (u: (typeof staff)[number]) => u.roles.map((r) => r.role.key);
+    const working = isWorkingDay(today, cal), byEmp = new Map(rows.map((r) => [r.employeeId, r])), excused = new Set(excuses.map((x) => x.employeeId));
+    // the owners aren't on the attendance; a part-timer doesn't fingerprint (only shown when he has a row)
+    const attendance = staff.filter((u) => !roles(u).includes("admin") && (!u.employee!.partTime || byEmp.has(u.employee!.id))).map((u) => {
+      const e = u.employee!, r = byEmp.get(e.id);
+      return {
+        employeeId: e.id, name: e.name, department: e.department, checkIn: r?.checkInAt?.toISOString() ?? null, lateMinutes: r?.lateMinutes ?? 0,
+        mark: attendanceMark({ kind: r?.kind ?? null, lateMinutes: r?.lateMinutes ?? 0, onLeave: onLeave.has(e.id), excuse: excused.has(e.id), working }),
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+
+    const office = staff.filter((u) => isBackOffice(roles(u))), ids = office.map((u) => u.id);
+    const [tasks, tickets, logs, names] = await Promise.all([
+      this.repo.tasksOf(ids, today, since), this.repo.ticketsOf(ids, since), this.repo.logsOf(ids, since, AUDIT_NOT_WORK),
+      this.repo.userNames([...new Set([...visits[1].map((v) => v.byUserId), ...lateTasks.map((t) => t.toUserId)])]),
+    ]);
+    const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
+    const team = office.map((u) => ({
+      userId: u.id, employeeId: u.employee!.id, name: u.employee!.name,
+      kpi: kpiBoard?.cards.find((c) => c.employeeId === u.employee!.id)?.score ?? null,
+      tasks: [
+        ...tasks.filter((t) => t.toUserId === u.id).map((t) => ({ id: t.id, text: taskText(t), done: t.status === "done", late: isTaskLate({ status: t.status, dueOn: isoDay(t.dueOn) }, now), href: `/tasks?id=${t.id}` })),
+        ...tickets.filter((t) => t.assignees.some((a) => a.userId === u.id)).map((t) => ({
+          id: t.id, text: `TK-${t.number} · ${t.title}`, done: !OPEN_TICKET_STATUSES.includes(t.status), late: isTicketLate(t, now, cal), href: `/tickets?id=${t.id}`,
+        })),
+      ],
+      logs: logs.filter((l) => l.userId === u.id).slice(0, 8).map((l) => ({ at: l.at.toISOString(), ...auditLine(l) })),
+    })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+
+    const who = (id: string) => names.get(id) ?? "—";
+    const visitList = ([count, items]: typeof visits): FieldList => ({
+      count, items: items.map((v) => ({ id: v.id, at: v.at.toISOString(), who: who(v.byUserId), what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}` })),
+    });
+    const late = open.filter((t) => isTicketLate(t, now, cal));
+    return {
+      attendance: { day: today, working, people: attendance }, team, people,
+      visits: visitList(visits), meetings: visitList(meetings),
+      farming: { count: farming[0], items: farming[1].map((f) => ({ id: f.id, at: f.at.toISOString(), who: f.employee.name, what: f.place, href: null })) },
+      attention: [
+        { key: "tasks", count: lateCount, href: null, items: lateTasks.map((t) => ({ text: taskText(t), sub: `${who(t.toUserId)} · ${isoDay(t.dueOn)}`, href: `/tasks?id=${t.id}` })) },
+        { key: "tickets", count: late.length, href: null, items: late.slice(0, 100).map((t) => ({ text: `TK-${t.number} · ${t.title}`, sub: `${t.department} · ${isoDay(t.createdAt)}`, href: `/tickets?id=${t.id}` })) },
+      ],
+    };
   }
 
   /**
@@ -67,11 +147,7 @@ export class DashboardService {
   async ahmed(me: CurrentUser, q: AhmedQuery, now = new Date()): Promise<AhmedDashboard> {
     wholeCompany(me);
     const cal = await this.time.calendar(), today = localDate(now, cal);
-    const pick: DashPick = {
-      ...(q.month ? { month: q.month } : {}), ...(q.year && q.quarter ? { quarter: periodId(q.year, q.quarter) } : {}),
-      ...(q.period === "year" && q.year ? { year: String(q.year) } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}),
-    };
-    const { current: cur, previous: prev } = comparisonWindows(q.period, now, cal, pick);
+    const { current: cur, previous: prev } = comparisonWindows(q.period, now, cal, pickOf(q));
     const from = localDate(cur.from, cal), to = lastDay(cur, cal);
     // the teams: the quarter the period ends in (today's for today / this week)
     const quarter = quarterOfDay(to), qb = quarterBounds(quarter, cal);
@@ -100,13 +176,16 @@ export class DashboardService {
       can("inventory") ? this.repo.unitsClosed(cur.from, cur.to) : null,
       // client 2/12: the company's totals now, whatever the period, and the period's expenses against the previous one's
       Promise.all([
-        this.repo.leadsByType(leads), this.repo.dealsClosed(), can("clients") ? this.repo.activeClients() : null,
+        this.repo.leadsByType(leads), this.repo.dealsClosed(),
         seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
+        // client 2/12: «Approach» · «Farming» by the period, and the Seats' m² now (only for who may open the Seats grid)
+        pair((w) => this.repo.fieldWork(w.from, w.to)),
+        can("sheets_accounts") ? this.sheets.seats() : null,
       ]),
     ]);
-    const [leadsEver, dealsEver, activeClients, expenses] = totals;
+    const [leadsEver, dealsEver, expenses, field, seats] = totals;
     const doneDeals = split(deals), units = split(unitRows);
-    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties] = await Promise.all([
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows, leadsBy], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
@@ -118,6 +197,8 @@ export class DashboardService {
       // client 2/12 «المشتريات» and «الجزاءات», by the period
       can("procurement") ? this.purchases.bought(me, cur.from, cur.to) : null,
       can("hr") ? this.care.between(me, from, to, true) : null,
+      // client 2/12 «دخل السيلز»: the commissions and salaries paid in the period
+      seesMoney ? Promise.all([this.repo.commissionsPaid(from, to), this.repo.payrollPaid(from, to)]) : null,
     ]);
 
     const hide = me.fields.hidden("reports");
@@ -134,6 +215,7 @@ export class DashboardService {
       // client 2/12: the units he brought, his Farming & Approach done, his tickets still open, his calls, his late days without an Excuse
       inventory: unitsBy.find((x) => x.agentId === f.employeeId)?._count._all ?? 0,
       farming: farmingBy.find((x) => x.employeeId === f.employeeId)?._count._all ?? 0,
+      leads: leadsBy.find((x) => x.assignedToId === f.employeeId)?._count._all ?? 0,
       requests: ticketsBy.find((x) => x.fromUserId === f.userId)?._count._all ?? 0,
       calls: callsBy.find((x) => x.byUserId === f.userId)?._count._all ?? 0,
       late: can("hr") ? lateRows.filter((x) => x.employeeId === f.employeeId && lateWithoutExcuse(x)).length : null,
@@ -145,7 +227,7 @@ export class DashboardService {
       return {
         tlId, tl: rows[0]!.tl ?? "", team: rows[0]!.team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0, kpi: teamKpi(members.map((m) => m.kpi)),
         visits: sum(members, "visits"), meetings: sum(members, "meetings"), deals: sum(members, "deals"), inventory: sum(members, "inventory"),
-        farming: sum(members, "farming"), requests: sum(members, "requests"), calls: sum(members, "calls"),
+        farming: sum(members, "farming"), leads: sum(members, "leads"), requests: sum(members, "requests"), calls: sum(members, "calls"),
         late: can("hr") ? members.reduce((n, x) => n + (x.late ?? 0), 0) : null, members,
       };
     }).sort(byPercent);
@@ -157,13 +239,16 @@ export class DashboardService {
       };
     };
     const ranked = rankByAchieved((nowFig ?? quarterFig).map((f) => ({ f, achieved: f.achieved, percent: targetProgress(f.achieved, f.goal) })));
+    const income = finance && paid && salesIncomeRows(ranked.map(({ f }) => f), finance.hold, ...paid);
     const closedOf = (rent: boolean) => (closed ?? []).filter((x) => (x.type === "Rent") === rent).reduce((n, x) => n + x._count._all, 0);
     return {
       period: q.period, from, to, quarter, targetQuarter: tq, year,
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
         doneDeals, leads: newLeads, units, collected, expenses, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
-        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), activeClients },
+        approach: { now: field.now.approach, before: field.before.approach, requests: field.now.requests },
+        farming: { now: field.now.farming, before: field.before.farming, units: field.now.units },
+        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), seats },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
       funnels: { rent: funnel("rent"), sale: funnel("sale") },
@@ -176,6 +261,7 @@ export class DashboardService {
           goal: hide.has("value") ? "" : toDecimal(f.goal), percent: hide.has("percent") ? null : percent,
         })),
       },
+      income,
       collections,
       attention: [...attention, ...(finance ? [{ key: "budget" as const, count: finance.broken, href: "/finance?tab=budget", items: null }] : [])],
       staleDays: settings.dashboardStaleNearClose,
@@ -310,18 +396,23 @@ export class DashboardService {
    * the broken budget lines.
    */
   private async finance() {
-    const [cash, budget, { accounts, balance }, holders, usd] = await Promise.all([this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES), this.vouchers.usdBox()]);
+    const [cash, budget, { accounts, balance }, holders, usd, sales] = await Promise.all([
+      this.vouchers.cash(), this.vouchers.budget(), this.ledger.balances(), this.repo.usersWithRoles(DASHBOARD_CUSTODY_ROLES), this.vouchers.usdBox(), this.repo.salesAccounts(),
+    ]);
     const of = (code: string) => { const a = accounts.find((x) => x.code === code); return a ? toDecimal(balance.get(a.id) ?? 0) : null; };
     return {
       today: cash.today,
       receivables: of(CLIENTS_PARENT) ?? "0.00",
       balances: {
-        company: toDecimal(cash.accounts.filter((a) => a.code !== CHARITY_ACCOUNT).reduce((s, a) => s + fromDecimal(a.balance), 0)),
+        // client 2/12: the dollar safe is shown apart (its dollars), never added to the pounds
+        company: toDecimal(cash.accounts.filter((a) => a.code !== CHARITY_ACCOUNT && a.code !== USD_SAFE_ACCOUNT).reduce((s, a) => s + fromDecimal(a.balance), 0)),
         usd: usd.balance, // «خزنة الدولار» the accountant keeps (client 29/11)
         charity: of(CHARITY_ACCOUNT),
         custody: holders.map((u) => ({ name: u.employee?.name ?? "", balance: cash.custody.find((h) => h.userId === u.id)?.balance ?? "0.00" })),
       },
       advances: cash.advances.filter((h) => fromDecimal(h.balance) > 0).map((h) => ({ name: h.name, balance: h.balance })),
+      /** client 2/12 «هولد»: each employee's 21103 balance now (commission booked, not paid yet) */
+      hold: new Map(sales.map((a) => [a.partyId!, balance.get(a.id) ?? 0])),
       broken: budget.rows.filter((b) => b.active && budgetBroken(fromDecimal(b.spent), b.budget ? fromDecimal(b.budget) : null)).length,
     };
   }
@@ -336,6 +427,12 @@ function wholeCompany(me: CurrentUser) {
   if (me.grants.scope !== "all") throw new ForbiddenException("الداشبورد ده للي بيشوف الشركة كلها");
 }
 
+/** The period picked on the dashboard's header (a month, a quarter, a year or «من / إلى»). */
+const pickOf = (q: AhmedQuery): DashPick => ({
+  ...(q.month ? { month: q.month } : {}), ...(q.year && q.quarter ? { quarter: periodId(q.year, q.quarter) } : {}),
+  ...(q.period === "year" && q.year ? { year: String(q.year) } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}),
+});
+
 /** Today, the office week, the month, the quarter and the year as [from, to) instants on the Cairo calendar. */
 function ranges(now: Date, cal: WorkCalendar) {
   const p = dashboardPeriods(localDate(now, cal)), from = dayStart(p.today, cal);
@@ -345,6 +442,26 @@ function ranges(now: Date, cal: WorkCalendar) {
     week: { from: dayStart(p.week.from, cal), to: new Date(dayStart(p.week.to, cal).getTime() + DAY) },
     month: months(p.month, p.month), quarter: months(p.quarterMonths[0], p.quarterMonths[2]),
   };
+}
+
+type Paid = Awaited<ReturnType<DashboardRepository["commissionsPaid"]>>;
+type Payroll = Awaited<ReturnType<DashboardRepository["payrollPaid"]>>;
+
+/** client 2/12 «دخل السيلز»: the ranking's people, each with what he's owed and what he was paid in the period, and the totals. */
+function salesIncomeRows(people: { employeeId: string; userId: string; name: string }[], hold: Map<string, Piasters>, commissions: Paid, payroll: Payroll): AhmedDashboard["income"] {
+  // 11.6: the KPI reward (+) each approved month carried, per user (a line approved before 11.6 has none)
+  const kpi = new Map<string, Piasters>();
+  for (const a of payroll.approvals) for (const l of Array.isArray(a.lines) ? a.lines : []) {
+    const line = l as { userId?: unknown; kpi?: unknown };
+    if (typeof line.userId === "string" && typeof line.kpi === "string") kpi.set(`${a.month}:${line.userId}`, fromDecimal(line.kpi));
+  }
+  const money = (x: SalesIncome) => ({ hold: toDecimal(x.hold), total: toDecimal(x.total), commissions: toDecimal(x.commissions), salaries: toDecimal(x.salaries), rewards: toDecimal(x.rewards) });
+  const figures = people.map((p) => salesIncome({
+    hold: hold.get(p.employeeId) ?? 0,
+    commissions: fromDecimal(commissions.find((c) => c.employeeId === p.employeeId)?._sum.amount?.toFixed(2) ?? "0"),
+    payroll: payroll.runs.flatMap((r) => r.lines.filter((l) => l.userId === p.userId).map((l) => ({ net: fromDecimal(l.net.toFixed(2)), kpi: kpi.get(`${r.month}:${p.userId}`) ?? 0 }))),
+  }));
+  return { rows: people.map((p, i) => ({ employeeId: p.employeeId, name: p.name, ...money(figures[i]!) })), total: money(incomeTotals(figures)) };
 }
 
 /** The last Cairo day of a [from, to) window (its first when it's empty). */
