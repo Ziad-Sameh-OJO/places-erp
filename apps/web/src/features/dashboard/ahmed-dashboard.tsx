@@ -199,7 +199,6 @@ function Strip({ d }: { d: AhmedDashboard }) {
       <div className="kpis sm" role="group" aria-label={t("company")}>
         <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
         <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
-        {co.activeClients != null && <Tile label={t("activeClients")} value={num(co.activeClients)} sub={t("now")} icon="id" href="/clients?status=active" />}
       </div>
       {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
       <div className="kpis sm" role="group" aria-label={t("period")}>

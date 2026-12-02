@@ -79,15 +79,10 @@ export class DashboardRepository {
     return rows.map((r) => ({ type: r.type as string, area: r.area, count: r._count._all }));
   }
 
-  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type. */
+  /** client 2/12 «إجمالي الليدز في الشركة»: every lead on the leads list now (in scope), by type; `listed` leaves out the Draft Admin (and the Taken back). */
   async leadsByType(scope: Prisma.LeadWhereInput) {
     const rows = await this.db.lead.groupBy({ by: ["type"], where: listed(scope), _count: { _all: true } });
     return rows.map((r) => ({ type: r.type, count: r._count._all }));
-  }
-
-  /** client 2/12 «عملاء Active»: the client files Active now (M-10 3.3: the worker turns them Inactive after a year without dealing). */
-  activeClients() {
-    return this.db.client.count({ where: { status: "active", archivedAt: null } });
   }
 
   /** client 29/11 · the sides rented / sold in [from, to): the closes Manar / Randa confirmed (M-03 2.10), by the deal's type. */

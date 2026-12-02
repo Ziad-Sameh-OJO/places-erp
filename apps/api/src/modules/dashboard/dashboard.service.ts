@@ -112,11 +112,11 @@ export class DashboardService {
       can("inventory") ? this.repo.unitsClosed(cur.from, cur.to) : null,
       // client 2/12: the company's totals now, whatever the period, and the period's expenses against the previous one's
       Promise.all([
-        this.repo.leadsByType(leads), this.repo.dealsClosed(), can("clients") ? this.repo.activeClients() : null,
+        this.repo.leadsByType(leads), this.repo.dealsClosed(),
         seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
       ]),
     ]);
-    const [leadsEver, dealsEver, activeClients, expenses] = totals;
+    const [leadsEver, dealsEver, expenses] = totals;
     const doneDeals = split(deals), units = split(unitRows);
     const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
@@ -178,7 +178,7 @@ export class DashboardService {
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
         doneDeals, leads: newLeads, units, collected, expenses, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
-        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), activeClients },
+        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver) },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
       funnels: { rent: funnel("rent"), sale: funnel("sale") },

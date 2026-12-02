@@ -112,9 +112,9 @@ export interface AhmedDashboard {
     expenses: Compared<string> | null;
     /**
      * client 2/12: the company's totals now, whatever the period: every lead on the list (one with no type yet is in
-     * the total only), every Done Deal ever (not rejected or cancelled), the client files Active now (null = may not see clients).
+     * the total only; none waiting in the Draft Admin or the Taken back), every Done Deal ever (not rejected or cancelled).
      */
-    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number }; activeClients: number | null };
+    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number } };
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */

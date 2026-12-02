@@ -70,7 +70,6 @@
       "split": "Rent {rent} · Sale {sale}",
       "allLeads": "All leads in the company",
       "allDeals": "All deals in the company",
-      "activeClients": "Active clients",
       "tillToday": "Up to today",
       "company": "Company totals up to today",
       "period": "This period's numbers"

@@ -168,7 +168,7 @@ test("client 2/12 · the strip: «Rent X · Sale Y» under Done Deals and New un
   assert.deepEqual(old.strip.company, s.company);
   assert.ok(s.company.deals.rent >= 1 && s.company.deals.total === s.company.deals.rent + s.company.deals.sale && s.company.deals.total >= s.doneDeals.now);
   assert.ok(s.company.leads.rent >= 1 && s.company.leads.total >= s.company.leads.rent + s.company.leads.sale);
-  assert.equal(s.company.activeClients, await prisma.client.count({ where: { status: "active", archivedAt: null } }));
+  assert.equal("activeClients" in s.company, false); // client 2/12: «عملاء Active» is off the strip
   // the Inventory card: this test's Rent unit in «التجمع الخامس» is New Cairo's; each table adds up to its side of «وحدات جديدة»
   const inv = d.inventory!.byArea;
   assert.deepEqual(inv.rent.rows.slice(0, 5).map((r) => r.group), ["newCairo", "maadi", "heliopolis", "nasrCity", "zayed"]);
@@ -365,5 +365,20 @@ test("client 2/12 · «دخل السيلز»: a commission paid in the period sh
     await prisma.commissionPayout.deleteMany({ where: { id: { in: payouts.map((p) => p.id) } } });
     await prisma.treasuryMove.deleteMany({ where: { id: { in: moves.map((m) => m.id) } } });
     if (!own) await prisma.account.delete({ where: { id: acc.id } });
+  }
+});
+
+test("client 2/12 · «إجمالي الليدز في الشركة»: a lead waiting in the Draft Admin isn't counted, nor in «Rent X · Sale Y»", async () => {
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const base = (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
+  const lead = (n: string, draft: string | null) => prisma.lead.create({ data: {
+    code: `L-${T}${n}`, name: `${T} ${n}`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "FRESH", draft, assignedToId: draft ? null : salesEmployeeId, assignedAt: new Date(), createdById: admin.id,
+  } });
+  const leads = [await lead("DA", "admin"), await lead("OK", null)];
+  try {
+    const now = (await get<AhmedDashboard>("/dashboard/ahmed", ahmed)).strip.company.leads;
+    assert.deepEqual([now.total, now.rent, now.sale], [base.total + 1, base.rent + 1, base.sale]); // the one with its salesperson only
+  } finally {
+    await prisma.lead.deleteMany({ where: { id: { in: leads.map((l) => l.id) } } });
   }
 });
