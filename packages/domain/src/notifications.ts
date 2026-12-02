@@ -85,6 +85,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "paper.request", label: "مستند مستني موافقتك", to: "اللي بيوافقوا على القالب", toRoles: [], channels: ["app", "push"], important: true },
   { key: "paper.decided", label: "مستندك اتوافق عليه / اترفض", to: "اللي طلب المستند", toRoles: [], channels: ["app", "push"], important: false },
   { key: "paper.issued", label: "حد طلّع مستند", to: "اللي بيتبلغوا من القالب", toRoles: [], channels: ["app"], important: false },
+  // client 2/12: a request goes as a task to whoever prepares its type, and comes back to the requester ready or refused
+  { key: "paper.prepare", label: "مستند مطلوب منك تجهّزه", to: "اللي بيجهّزوا نوع المستند", toRoles: [], channels: ["app", "push"], important: true },
+  { key: "paper.ready", label: "مستندك جاهز / اترفض", to: "اللي طلب المستند", toRoles: [], channels: ["app", "push"], important: false },
   { key: "finance.claim_ready", label: "مطالبتك اتعملت / اترفضت / إيصالها جاهز", to: "اللي طلب المطالبة", toRoles: [], channels: ["app", "push"], important: false }, // M-07 9.17
   { key: "contract.value", label: "تغيير قيمة عقد مستني موافقة", to: "الإدارة", toRoles: ["admin"], channels: ["app", "email"], important: false }, // M-11 2.2
   // client 29/11: the salesperson asks for the contract, Operations writes and uploads it and it goes back to them

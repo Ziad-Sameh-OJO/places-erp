@@ -382,31 +382,62 @@ export class ContractsService {
     if (me.fields.fixed("contracts").has("file")) throw new ForbiddenException(LOCKED);
     const file = await this.repo.file(input.fileId);
     if (file?.mime !== PDF) throw new BadRequestException("ملف العقد لازم يبقى PDF");
-    const c = await this.db.$transaction(async (tx) => {
-      const c = await this.load(me, id, tx);
-      if (c.status !== "REQUESTED" || !c.terms) throw new ConflictException("العقد ده اترفع بالفعل");
-      const { plan, startsOn, endsOn } = this.planOf(ContractTerms.parse(c.terms));
-      const value = toDecimal(planValue(plan));
-      if (!(await this.repo.activate(tx, id, { fileId: input.fileId, activatedAt: new Date(), startsOn: new Date(startsOn), endsOn: new Date(endsOn), value })).count) {
-        throw new ConflictException("العقد ده اترفع بالفعل");
-      }
-      await this.repo.addInstallments(tx, plan.map((x) => ({ contractId: id, dueOn: new Date(x.dueOn), amount: toDecimal(x.amount), kind: x.kind })));
-      await this.files.attach(me, [input.fileId], FILE_ENTITY, id, tx);
-      await this.audit.record({ module: "contracts", entity: "Contract", entityId: id, action: "upload", userId: me.id, before: { status: c.status },
-        after: { status: "ACTIVE", fileId: input.fileId, value, installments: plan.map((x) => ({ dueOn: x.dueOn, amount: toDecimal(x.amount), kind: x.kind })) } }, tx);
-      // M-11 3.3 «اتجدد: اتعمل عقد جديد»: the deal came from the renewal lead an old contract's alert opened (7.1), so
-      // that contract is renewed — out of «تجديدات قريبة», no more renewal alerts, and it doesn't «خلص» by itself
-      const old = c.deal.leadId ? await this.repo.renewedBy(tx, c.deal.leadId) : null;
-      if (old) {
-        await this.repo.update(tx, old.id, { status: "RENEWED" });
-        await this.audit.record({ module: "contracts", entity: "Contract", entityId: old.id, action: "renewed", userId: me.id,
-          before: { status: "ACTIVE" }, after: { status: "RENEWED", by: c.code } }, tx);
-      }
-      return c;
-    });
+    const c = await this.db.$transaction((tx) => this.activate(tx, me, id, input.fileId));
     await this.notifications.notify({ event: "contract.uploaded", link: `/contracts?open=${id}`, userIds: [c.createdById],
       text: `العقد بتاع ${c.deal.code} (${c.deal.company}) اترفع · ${c.code}` });
     return this.get(me, id);
+  }
+
+  /**
+   * «المستندات» (client 2/12: «عقد جديد» moved there): a contract type asked for with a Done Deal linked is made when
+   * its preparer uploads the written PDF — #640's request and upload in one transaction, so it's active at once with its
+   * table, its renewal and its collections. The requester was checked when he asked; the request's attachments move to
+   * the contract. Returns the contract's id.
+   */
+  async fromDocument(me: CurrentUser, input: RequestContract & { requestedById: string; fileId: string; from: { entity: string; entityId: string } }): Promise<string> {
+    if (me.fields.fixed("contracts").has("file")) throw new ForbiddenException(LOCKED);
+    const file = await this.repo.file(input.fileId);
+    if (file?.mime !== PDF) throw new BadRequestException("ملف العقد لازم يبقى PDF");
+    const deal = await this.deals.forContract(me, input.dealId);
+    if (!deal) throw new NotFoundException("الصفقة دي مش موجودة أو لسه ماتوافقش عليها");
+    if (await this.repo.existsForDeal(deal.id)) throw new ConflictException("الصفقة دي ليها عقد بالفعل");
+    const made = this.planOf(input.terms);
+    return this.db.$transaction(async (tx) => {
+      const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
+      const data = { code: `C-${n}`, dealId: deal.id, status: "REQUESTED" as const, ...requestData(input, made), createdById: input.requestedById };
+      const c = await this.repo.create(tx, data);
+      await this.files.move(input.from, { entity: ATTACHMENTS, entityId: c.id }, tx);
+      await this.audit.record({ module: "contracts", entity: "Contract", entityId: c.id, action: "request", userId: input.requestedById, after: { ...data, from: input.from.entityId } }, tx);
+      await this.activate(tx, me, c.id, input.fileId);
+      return c.id;
+    });
+  }
+
+  /**
+   * «ارفع العقد» (client 29/11): the contract Operations wrote; it becomes active with the table its request makes. A
+   * renewal lead's deal renews the old contract (M-11 3.3). Inside the caller's transaction.
+   */
+  private async activate(tx: Prisma.TransactionClient, me: CurrentUser, id: string, fileId: string) {
+    const c = await this.load(me, id, tx);
+    if (c.status !== "REQUESTED" || !c.terms) throw new ConflictException("العقد ده اترفع بالفعل");
+    const { plan, startsOn, endsOn } = this.planOf(ContractTerms.parse(c.terms));
+    const value = toDecimal(planValue(plan));
+    if (!(await this.repo.activate(tx, id, { fileId, activatedAt: new Date(), startsOn: new Date(startsOn), endsOn: new Date(endsOn), value })).count) {
+      throw new ConflictException("العقد ده اترفع بالفعل");
+    }
+    await this.repo.addInstallments(tx, plan.map((x) => ({ contractId: id, dueOn: new Date(x.dueOn), amount: toDecimal(x.amount), kind: x.kind })));
+    await this.files.attach(me, [fileId], FILE_ENTITY, id, tx);
+    await this.audit.record({ module: "contracts", entity: "Contract", entityId: id, action: "upload", userId: me.id, before: { status: c.status },
+      after: { status: "ACTIVE", fileId, value, installments: plan.map((x) => ({ dueOn: x.dueOn, amount: toDecimal(x.amount), kind: x.kind })) } }, tx);
+    // M-11 3.3 «اتجدد: اتعمل عقد جديد»: the deal came from the renewal lead an old contract's alert opened (7.1), so
+    // that contract is renewed — out of «تجديدات قريبة», no more renewal alerts, and it doesn't «خلص» by itself
+    const old = c.deal.leadId ? await this.repo.renewedBy(tx, c.deal.leadId) : null;
+    if (old) {
+      await this.repo.update(tx, old.id, { status: "RENEWED" });
+      await this.audit.record({ module: "contracts", entity: "Contract", entityId: old.id, action: "renewed", userId: me.id,
+        before: { status: "ACTIVE" }, after: { status: "RENEWED", by: c.code } }, tx);
+    }
+    return c;
   }
 }
 

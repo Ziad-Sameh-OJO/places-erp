@@ -13,6 +13,8 @@ export const MODULES = [
   "hr", "tickets", "finance", "procurement", "reports", "kpis", "access", "master", "integrations",
   // «Seats» (client 29/11): three parts, each opened on its own from the matrix
   "sheets_accounts", "sheets_folders", "sheets_profile",
+  // «المستندات» (client 2/12): view = «مستنداتي», create = request, edit = prepare what's assigned, approve, import = the types
+  "papers",
   "calls", // «الكولز» (client 2/12): the salespeople's Calls page
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
@@ -126,6 +128,7 @@ export const MODULE_LABEL: Record<ModuleKey, string> = {
   hr: "الموارد البشرية", tickets: "التذاكر", finance: "المالية", procurement: "المشتريات", reports: "التقارير والتارجت",
   kpis: "مؤشرات الأداء", access: "الأدوار والصلاحيات", master: "الإعدادات", integrations: "الإشعارات والإيميل",
   sheets_accounts: "Seats · الحسابات", sheets_folders: "Seats · الفولدرز", sheets_profile: "Seats · الكومباني بروفايل",
+  papers: "المستندات",
   calls: "الكولز",
 };
 export const ACTION_LABEL: Record<Action, string> = { view: "يشوف", create: "يضيف", edit: "يعدّل", approve: "يوافق", delete: "يأرشف / يمسح", import: "يستورد", export: "يصدّر" };

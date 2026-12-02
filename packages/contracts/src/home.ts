@@ -7,6 +7,7 @@ export const TODAY_KINDS = [
   "ticket", // tickets
   "dealReview", "dealSeller", "tcrSign", // deals
   "contractEnding", // contracts
+  "paperPrepare", "paperApprove", // «المستندات» (client 2/12)
   "purchaseApprove", "purchasePay", // procurement
   "leaveTl", "leaveHr", "excuseTl", "excuseHr", "forgot", "hrAction", "noPunch", "careerDue", "warningDue", "planRequested", "planSubmitted", "planDue", // hr
   "postToday", "broadcastApprove", // marketing

@@ -188,9 +188,6 @@ export function seesTemplate(t: { seeRoles: readonly string[]; seeUserIds: reado
   return t.seeUserIds.includes(me.id) || me.roles.some((r) => t.seeRoles.includes(r));
 }
 
-/** Who sets the templates up (client, 25 Nov: «أنا اللي أحط التمبلت»): the Super Admin and the Office Manager. */
-export const managesTemplates = (roles: readonly string[]): boolean => roles.includes("admin") || roles.includes("officemgr");
-
 /** «بلّغ بس» issues it at once and tells the people listed; «لازم موافقة» waits for one of the approvers. */
 export const TEMPLATE_MODES = ["notify", "approve"] as const;
 export type TemplateMode = (typeof TEMPLATE_MODES)[number];

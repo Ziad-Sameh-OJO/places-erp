@@ -2209,10 +2209,13 @@ model Entity {
 model WordTemplate {
   id          String         @id @default(cuid())
   name        String
-  fileId      String         // system.File: the .docx as uploaded
-  fields      Json           // [{ id, label, context, named, skip }] (domain templateFields + the manager's names)
-  seeRoles    String[]       @default([]) // who may issue it: these roles or these people; both empty = everyone
+  fileId      String?        // system.File: the .docx as uploaded; none = the preparer writes the document (client 2/12)
+  kind        String         @default("custom") // custom · rent · sale (domain DOC_KINDS: the two contracts are built in)
+  fields      Json           // [{ id, label, kind, required, options, context?, named?, skip? }] (domain DocField)
+  seeRoles    String[]       @default([]) // who may request it: these roles or these people; both empty = everyone
   seeUserIds  String[]       @default([])
+  prepareRoles   String[]    @default([]) // who it goes to as a task to prepare (client 2/12); both empty = no preparing
+  prepareUserIds String[]    @default([])
   mode        String         @default("notify") // notify · approve (domain TEMPLATE_MODES)
   approverIds String[]       @default([]) // access.User: one of them approves (mode approve)
   notifyIds   String[]       @default([]) // access.User: told of every document issued from it
@@ -2234,9 +2237,18 @@ model WordDocument {
   templateId   String
   template     WordTemplate @relation(fields: [templateId], references: [id])
   userId       String       // access.User who issued it
-  values       Json         // { [fieldId]: text }
-  status       String       // pending · approved · rejected · ready (no approval needed)
-  fileId       String?      // the filled .docx, once it may be downloaded
+  values       Json         // { [fieldId]: text } · a contract type's: its #640 request data (language, terms, parties…)
+  fields       Json?        // the type's boxes when it was requested (client 2/12: editing a type keeps old requests); null before
+  status       String       // pending · preparing · ready · approved · rejected (domain DOC_STATUSES)
+  fileId       String?      // the filled .docx (the preparer's draft when the type has preparers)
+  leadId       String?      // optional link (client 2/12): one of the requester's leads, clients, or (a contract) Done Deals
+  clientId     String?
+  dealId       String?
+  linkLabel    String?      // what the link read when requested
+  resultFileId String?      // the PDF the preparer uploaded
+  contractId   String?      // contracts.Contract made from it (a contract type linked to a deal)
+  preparedById String?
+  preparedAt   DateTime?
   decidedById  String?
   decidedAt    DateTime?
   decisionNote String?
@@ -2244,6 +2256,7 @@ model WordDocument {
 
   @@index([userId, createdAt])
   @@index([status])
+  @@index([dealId])
   @@schema("system")
 }
 

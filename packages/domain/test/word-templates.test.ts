@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addImagePart, fillWordTemplate, imageMarks, imageRun, imageSize, managesTemplates, seesTemplate, templateFields } from "../src/word-templates.ts";
+import { addImagePart, fillWordTemplate, imageMarks, imageRun, imageSize, seesTemplate, templateFields } from "../src/word-templates.ts";
 
 // a paragraph as Word writes it: the text cut into runs anywhere, a blank split over three of them
 const run = (t: string, bold = false) => `<w:r>${bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${t}</w:t></w:r>`;
@@ -75,14 +75,11 @@ test("imageSize reads a PNG's and a JPEG's size", () => {
   assert.equal(imageSize(new Uint8Array([1, 2, 3])), null);
 });
 
-test("who sees a template: the roles or people the manager picked; nobody picked = everyone. Who sets them up: Super Admin, Office Manager", () => {
+test("who sees a template: the roles or people the manager picked; nobody picked = everyone", () => {
   assert.equal(seesTemplate({ seeRoles: [], seeUserIds: [] }, { id: "u", roles: ["sales"] }), true);
   assert.equal(seesTemplate({ seeRoles: ["sales"], seeUserIds: [] }, { id: "u", roles: ["sales", "tl"] }), true);
   assert.equal(seesTemplate({ seeRoles: ["ops"], seeUserIds: ["x"] }, { id: "u", roles: ["sales"] }), false);
   assert.equal(seesTemplate({ seeRoles: ["ops"], seeUserIds: ["u"] }, { id: "u", roles: ["sales"] }), true);
-  assert.equal(managesTemplates(["officemgr"]), true);
-  assert.equal(managesTemplates(["admin"]), true);
-  assert.equal(managesTemplates(["sales", "tl"]), false);
 });
 
 test("the stamp's picture: one relationship and one content type per extension, and a run that points at it", () => {
