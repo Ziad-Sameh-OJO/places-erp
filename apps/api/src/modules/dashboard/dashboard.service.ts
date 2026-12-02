@@ -1,13 +1,13 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { MyDashLayout } from "@places/contracts";
 import type {
-  AhmedDashboard, AhmedPerson, AhmedQuery, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
+  AhmedDashboard, AhmedPerson, AhmedQuery, FieldList, OfficeDashboard, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar,
 } from "@places/contracts";
 import {
   CHARITY_ACCOUNT, CLIENTS_PARENT, USD_SAFE_ACCOUNT, incomeTotals, salesIncome, type SalesIncome, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
   dashboardLayout, dashboardPeriods, dayStart, dueSoonEnd, fromDecimal, funnelOf, funnelSteps, isCampaignLive, lateWithoutExcuse, leadBlocks, mergeDashLayout, localDate, monthBounds,
   opensOnDashboard, overdueFirst, periodId, quarterBounds, quarterDays, quarterMonths, quarterOfDay, quartersBetween, rankByAchieved, rentSale, targetPace, teamKpi, targetProgress, unitsByArea,
-  teamProgress, toDecimal, type DashPick, type Piasters, type Window, type WorkCalendar,
+  teamProgress, toDecimal, AUDIT_NOT_WORK, OPEN_TICKET_STATUSES, attendanceMark, auditLine, dashCardsOf, isBackOffice, isTaskLate, isTicketLate, isWorkingDay, taskKind, type DashPick, type Piasters, type Window, type WorkCalendar,
 } from "@places/domain";
 import { LeadsService } from "../leads/leads.service";
 import { AdCountsService } from "../marketing/ad-counts.service";
@@ -23,6 +23,7 @@ import { LedgerService } from "../finance/ledger.service";
 import { VouchersService } from "../finance/vouchers.service";
 import { PurchasesService } from "../procurement/purchases.service";
 import { PeopleCareService } from "../hr/people-care.service";
+import { LeavesService } from "../hr/leaves.service";
 import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
 
@@ -54,6 +55,7 @@ export class DashboardService {
     private readonly purchases: PurchasesService,
     private readonly care: PeopleCareService,
     private readonly sheets: SheetsService,
+    private readonly leaves: LeavesService,
   ) {}
 
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
@@ -63,13 +65,77 @@ export class DashboardService {
 
   /** client 2/12 «رتّب الداشبورد»: his own arrangement, with the cards added since at the end (a personal preference: not audited). */
   async myCards(me: CurrentUser): Promise<MyDashLayout> {
-    const saved = MyDashLayout.shape.cards.safeParse(await this.repo.cardsOf(me.id)); // a stored layout from an older release may not parse: start over
-    return { cards: mergeDashLayout(saved.success ? saved.data : null) };
+    const [stored, cards, people] = await Promise.all([this.repo.layoutOf(me.id), this.repo.cardsOf(me.id), this.repo.peopleOf(me.id)]);
+    const saved = MyDashLayout.shape.cards.safeParse(cards); // a stored layout from an older release may not parse: start over
+    // client 2/12: Nancy's page has its own cards (attendance, team tasks…); a card of the other page is dropped
+    const layout = dashboardLayout(stored, { reportsView: me.grants.can("reports", "view"), scope: me.grants.scope });
+    return { cards: mergeDashLayout(saved.success ? saved.data : null, dashCardsOf(layout)), people };
   }
 
   async setMyCards(me: CurrentUser, b: MyDashLayout): Promise<MyDashLayout> {
-    await this.repo.setCards(me.id, b.cards);
+    await this.repo.setCards(me.id, b.cards, b.people);
     return this.myCards(me);
+  }
+
+  /**
+   * client 2/12 «Nancy Dashboard»: what the Office Manager's page adds to Ahmed's — today's attendance, a box per
+   * back-office person (KPI % this quarter, today's tasks and tickets, today's actions), the period's Showings / Meetings
+   * / Farming as lists, and the late tasks and tickets for «محتاج انتباهك». The dashboard is the management page: it
+   * shows these whatever her own grants on HR or the tasks (read only, the names and the marks; no amounts).
+   */
+  async office(me: CurrentUser, q: AhmedQuery, now = new Date()): Promise<OfficeDashboard> {
+    wholeCompany(me);
+    const cal = await this.time.calendar(), today = localDate(now, cal), since = dayStart(today, cal);
+    const { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
+    const [staff, [rows, excuses], onLeave, people, visits, meetings, farming, [lateCount, lateTasks], open, kpiBoard] = await Promise.all([
+      this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today), this.repo.peopleOf(me.id),
+      this.repo.visitList("visit", cur.from, cur.to), this.repo.visitList("meeting", cur.from, cur.to), this.repo.farmingList(cur.from, cur.to),
+      this.repo.lateTasks(today), this.repo.openTickets(),
+      me.grants.can("kpis", "view") ? this.kpis.board(me, "all", quarterOfDay(today)).catch(() => null) : null,
+    ]);
+    const roles = (u: (typeof staff)[number]) => u.roles.map((r) => r.role.key);
+    const working = isWorkingDay(today, cal), byEmp = new Map(rows.map((r) => [r.employeeId, r])), excused = new Set(excuses.map((x) => x.employeeId));
+    // the owners aren't on the attendance; a part-timer doesn't fingerprint (only shown when he has a row)
+    const attendance = staff.filter((u) => !roles(u).includes("admin") && (!u.employee!.partTime || byEmp.has(u.employee!.id))).map((u) => {
+      const e = u.employee!, r = byEmp.get(e.id);
+      return {
+        employeeId: e.id, name: e.name, department: e.department, checkIn: r?.checkInAt?.toISOString() ?? null, lateMinutes: r?.lateMinutes ?? 0,
+        mark: attendanceMark({ kind: r?.kind ?? null, lateMinutes: r?.lateMinutes ?? 0, onLeave: onLeave.has(e.id), excuse: excused.has(e.id), working }),
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+
+    const office = staff.filter((u) => isBackOffice(roles(u))), ids = office.map((u) => u.id);
+    const [tasks, tickets, logs, names] = await Promise.all([
+      this.repo.tasksOf(ids, today, since), this.repo.ticketsOf(ids, since), this.repo.logsOf(ids, since, AUDIT_NOT_WORK),
+      this.repo.userNames([...new Set([...visits[1].map((v) => v.byUserId), ...lateTasks.map((t) => t.toUserId)])]),
+    ]);
+    const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
+    const team = office.map((u) => ({
+      userId: u.id, employeeId: u.employee!.id, name: u.employee!.name,
+      kpi: kpiBoard?.cards.find((c) => c.employeeId === u.employee!.id)?.score ?? null,
+      tasks: [
+        ...tasks.filter((t) => t.toUserId === u.id).map((t) => ({ id: t.id, text: taskText(t), done: t.status === "done", late: isTaskLate({ status: t.status, dueOn: isoDay(t.dueOn) }, now), href: `/tasks?id=${t.id}` })),
+        ...tickets.filter((t) => t.assignees.some((a) => a.userId === u.id)).map((t) => ({
+          id: t.id, text: `TK-${t.number} · ${t.title}`, done: !OPEN_TICKET_STATUSES.includes(t.status), late: isTicketLate(t, now, cal), href: `/tickets?id=${t.id}`,
+        })),
+      ],
+      logs: logs.filter((l) => l.userId === u.id).slice(0, 8).map((l) => ({ at: l.at.toISOString(), ...auditLine(l) })),
+    })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
+
+    const who = (id: string) => names.get(id) ?? "—";
+    const visitList = ([count, items]: typeof visits): FieldList => ({
+      count, items: items.map((v) => ({ id: v.id, at: v.at.toISOString(), who: who(v.byUserId), what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}` })),
+    });
+    const late = open.filter((t) => isTicketLate(t, now, cal));
+    return {
+      attendance: { day: today, working, people: attendance }, team, people,
+      visits: visitList(visits), meetings: visitList(meetings),
+      farming: { count: farming[0], items: farming[1].map((f) => ({ id: f.id, at: f.at.toISOString(), who: f.employee.name, what: f.place, href: null })) },
+      attention: [
+        { key: "tasks", count: lateCount, href: null, items: lateTasks.map((t) => ({ text: taskText(t), sub: `${who(t.toUserId)} · ${isoDay(t.dueOn)}`, href: `/tasks?id=${t.id}` })) },
+        { key: "tickets", count: late.length, href: null, items: late.slice(0, 100).map((t) => ({ text: `TK-${t.number} · ${t.title}`, sub: `${t.department} · ${isoDay(t.createdAt)}`, href: `/tickets?id=${t.id}` })) },
+      ],
+    };
   }
 
   /**
@@ -81,11 +147,7 @@ export class DashboardService {
   async ahmed(me: CurrentUser, q: AhmedQuery, now = new Date()): Promise<AhmedDashboard> {
     wholeCompany(me);
     const cal = await this.time.calendar(), today = localDate(now, cal);
-    const pick: DashPick = {
-      ...(q.month ? { month: q.month } : {}), ...(q.year && q.quarter ? { quarter: periodId(q.year, q.quarter) } : {}),
-      ...(q.period === "year" && q.year ? { year: String(q.year) } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}),
-    };
-    const { current: cur, previous: prev } = comparisonWindows(q.period, now, cal, pick);
+    const { current: cur, previous: prev } = comparisonWindows(q.period, now, cal, pickOf(q));
     const from = localDate(cur.from, cal), to = lastDay(cur, cal);
     // the teams: the quarter the period ends in (today's for today / this week)
     const quarter = quarterOfDay(to), qb = quarterBounds(quarter, cal);
@@ -364,6 +426,12 @@ export class DashboardService {
 function wholeCompany(me: CurrentUser) {
   if (me.grants.scope !== "all") throw new ForbiddenException("الداشبورد ده للي بيشوف الشركة كلها");
 }
+
+/** The period picked on the dashboard's header (a month, a quarter, a year or «من / إلى»). */
+const pickOf = (q: AhmedQuery): DashPick => ({
+  ...(q.month ? { month: q.month } : {}), ...(q.year && q.quarter ? { quarter: periodId(q.year, q.quarter) } : {}),
+  ...(q.period === "year" && q.year ? { year: String(q.year) } : {}), ...(q.from ? { from: q.from } : {}), ...(q.to ? { to: q.to } : {}),
+});
 
 /** Today, the office week, the month, the quarter and the year as [from, to) instants on the Cairo calendar. */
 function ranges(now: Date, cal: WorkCalendar) {

@@ -181,7 +181,9 @@
       "moved": "from {from} to {to}",
       "block": "{n} leads · handed by {by}",
       "lateBy": "{minutes} min",
-      "more": "and {n} more"
+      "more": "and {n} more",
+      "tasks": "Late tasks (their day passed, not done)",
+      "tickets": "Tickets past the SLA, still open"
     },
     "money": {
       "title": "Money",
@@ -279,8 +281,56 @@
         "marketing": "Marketing",
         "advances": "Advances",
         "purchases": "Purchases",
-        "penalties": "Penalties"
+        "penalties": "Penalties",
+        "attendance": "Today's attendance",
+        "teamTasks": "Team tasks",
+        "visitsList": "Showings",
+        "meetingsList": "Meetings",
+        "farmingList": "Farming"
       }
+    }
+  },
+  "office": {
+    "attendance": {
+      "title": "Today's attendance",
+      "holiday": "Today is a day off",
+      "open": "Attendance",
+      "totals": "Totals",
+      "none": "No employees",
+      "lateBy": "Late {minutes} min",
+      "marks": {
+        "present": "Present",
+        "late": "Late",
+        "excuse": "Excuse",
+        "visit": "Visit",
+        "outside": "Working outside",
+        "forgot": "Forgot to punch",
+        "leave": "On leave",
+        "off": "Off",
+        "absent": "Absent",
+        "notYet": "Not in yet"
+      }
+    },
+    "team": {
+      "title": "Team tasks",
+      "filter": "Who's shown",
+      "everyone": "Everyone",
+      "none": "Nobody",
+      "kpi": "KPI {pct}",
+      "tasks": "Today's tasks · {n} left",
+      "noTasks": "No tasks today",
+      "logs": "Logs",
+      "noLogs": "Nothing done in the system today",
+      "done": "Done",
+      "late": "Late",
+      "open": "Open"
+    },
+    "field": {
+      "visits": "Showings",
+      "meetings": "Meetings",
+      "farming": "Farming",
+      "none": "None in this period",
+      "more": "and {n} more"
     }
   }
 }

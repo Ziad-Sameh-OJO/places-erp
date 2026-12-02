@@ -181,7 +181,9 @@
       "moved": "من {from} لـ {to}",
       "block": "{n} ليد · حوّلهم {by}",
       "lateBy": "{minutes} دقيقة",
-      "more": "و{n} كمان"
+      "more": "و{n} كمان",
+      "tasks": "مهام متأخرة (عدّى يومها ومخلصتش)",
+      "tickets": "تذاكر عدّت الـ SLA ومتقفلتش"
     },
     "money": {
       "title": "الفلوس",
@@ -279,8 +281,56 @@
         "marketing": "Marketing",
         "advances": "السلف",
         "purchases": "المشتريات",
-        "penalties": "الجزاءات"
+        "penalties": "الجزاءات",
+        "attendance": "حضور النهارده",
+        "teamTasks": "Team tasks",
+        "visitsList": "Showings",
+        "meetingsList": "Meetings",
+        "farmingList": "Farming"
       }
+    }
+  },
+  "office": {
+    "attendance": {
+      "title": "حضور النهارده",
+      "holiday": "النهارده أجازة",
+      "open": "الحضور",
+      "totals": "الأعداد",
+      "none": "مفيش موظفين",
+      "lateBy": "متأخر {minutes} دقيقة",
+      "marks": {
+        "present": "حاضر",
+        "late": "متأخر",
+        "excuse": "Excuse",
+        "visit": "Visit",
+        "outside": "شغل من بره",
+        "forgot": "نسي البصمة",
+        "leave": "أجازة",
+        "off": "Off",
+        "absent": "غياب",
+        "notYet": "لسه مجاش"
+      }
+    },
+    "team": {
+      "title": "Team tasks",
+      "filter": "مين يظهر",
+      "everyone": "الكل",
+      "none": "مفيش حد",
+      "kpi": "KPI {pct}",
+      "tasks": "مهام النهارده · فاضل {n}",
+      "noTasks": "مفيش مهام النهارده",
+      "logs": "اللوجز",
+      "noLogs": "معملش حاجة على السيستم النهارده",
+      "done": "خلصت",
+      "late": "متأخرة",
+      "open": "لسه"
+    },
+    "field": {
+      "visits": "Showings",
+      "meetings": "Meetings",
+      "farming": "Farming",
+      "none": "مفيش في الفترة دي",
+      "more": "و{n} كمان"
     }
   }
 }

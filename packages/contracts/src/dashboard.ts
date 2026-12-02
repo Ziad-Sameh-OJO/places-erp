@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DASHBOARD_LAYOUTS, DASH_CARDS, DASH_PERIODS, DASH_SIZES, type AreaGroup } from "@places/domain";
+import { ALL_DASH_CARDS, ATTENDANCE_MARKS, DASHBOARD_LAYOUTS, DASH_PERIODS, DASH_SIZES, type AreaGroup } from "@places/domain";
 import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 import type { PenaltyView } from "./hr.ts";
@@ -50,10 +50,15 @@ export const AhmedQuery = PeriodQuery.extend({
   .refine((q) => q.period !== "range" || (!!q.from && !!q.to && q.from <= q.to), { message: "اختار «من» و«إلى»، و«إلى» مش قبل «من»", path: ["to"] });
 export type AhmedQuery = z.infer<typeof AhmedQuery>;
 
-/** client 2/12 «رتّب الداشبورد»: PUT /dashboard/my-layout, every card once, in the order shown (GET returns the same, merged). */
+/**
+ * client 2/12 «رتّب الداشبورد»: PUT /dashboard/my-layout, every card of his page once, in the order shown (GET returns
+ * the same, merged with his page's cards). `people`: «Team tasks»' filter on Nancy's page (user ids; [] = everyone);
+ * left out = unchanged.
+ */
 export const MyDashLayout = z.object({
-  cards: z.array(z.object({ id: z.enum(DASH_CARDS), size: z.enum(DASH_SIZES).nullable(), hidden: z.boolean() })).max(DASH_CARDS.length)
+  cards: z.array(z.object({ id: z.enum(ALL_DASH_CARDS), size: z.enum(DASH_SIZES).nullable(), hidden: z.boolean() })).max(ALL_DASH_CARDS.length)
     .refine((cs) => new Set(cs.map((c) => c.id)).size === cs.length, "كل كارت مرة واحدة"),
+  people: z.array(z.string().min(1).max(40)).max(200).optional(),
 });
 export type MyDashLayout = z.infer<typeof MyDashLayout>;
 
@@ -86,7 +91,7 @@ export interface AhmedTeam extends TeamCounts { tlId: string; tl: string; team: 
  * (client 29/11 «Block leads») how many leads and who handed them.
  */
 export interface AttentionItem { text: string; sub: string; href: string; move?: { from: string; to: string }; minutes?: number; block?: { leads: number; by: string } }
-export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units"] as const;
+export const ATTENTION_KEYS = ["sla", "nearClose", "idle", "installments", "threshold", "bigDeals", "late", "pulled", "blocks", "budget", "units", "tasks", "tickets"] as const;
 /**
  * «محتاج انتباهك» (client 29/11): each line a count and either the page behind it (`href`) or its list (`items`, opened
  * on the dashboard, the first 100). A line the person may not see is left out.
@@ -182,6 +187,32 @@ export interface AhmedDashboard {
     ads: { channel: string; count: number }[];
     live: { id: string; name: string }[]; off: { id: string; name: string }[];
   } | null;
+}
+
+/** One line of a field list (client 2/12, Nancy): when · the salesperson · the company (Farming: the place); `href` null = nothing to open. */
+export interface FieldLine { id: string; at: string; who: string; what: string; href: string | null }
+export interface FieldList { count: number; items: FieldLine[] }
+/** «Team tasks»: a task or a ticket of the person's, today. */
+export interface TeamTaskLine { id: string; text: string; done: boolean; late: boolean; href: string }
+/** «اللوجز»: one thing done in the system today (domain auditLine: Arabic words with their pairs in the server catalog). */
+export interface TeamLogLine { at: string; verb: string; noun: string; ref: string | null }
+
+/**
+ * client 2/12 «Nancy Dashboard»: what her page adds to Ahmed's (GET /dashboard/office, the same period parameters).
+ * `attendance` and `team` are today's whatever the period; the field lists follow the period.
+ */
+export interface OfficeDashboard {
+  attendance: {
+    day: string; working: boolean;
+    people: { employeeId: string; name: string; department: string; mark: (typeof ATTENDANCE_MARKS)[number]; checkIn: string | null; lateMinutes: number }[];
+  };
+  /** the back office (domain isBackOffice), each with his KPI % this quarter (null = no card), today's tasks and tickets, today's actions newest first */
+  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; logs: TeamLogLine[] }[];
+  /** the people picked on «Team tasks» (user ids; [] = everyone) */
+  people: string[];
+  visits: FieldList; meetings: FieldList; farming: FieldList;
+  /** «محتاج انتباهك» on her page: anyone's open tasks past their day, the tickets past their SLA */
+  attention: AttentionLine[];
 }
 
 /** client 29/11 · «عدد الإعلانات»: the ads that ran on a channel on a day (a week's or a month's total goes on its first day). */

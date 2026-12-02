@@ -218,7 +218,19 @@ export function leadBlocks(moves: readonly BatchMove[]): LeadBlock[] {
  * card full width).
  */
 export const DASH_CARDS = ["strip", "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "income", "money", "marketing", "advances", "purchases", "penalties"] as const;
-export type DashCard = (typeof DASH_CARDS)[number];
+/**
+ * client 2/12 «Nancy Dashboard»: the Office Manager's page — today's attendance first, her team's tasks second, the
+ * Showings / Meetings / Farming lists, then Ahmed's cards without «Marketing» (crossed out on her sketch).
+ */
+export const NANCY_CARDS = [
+  "attendance", "teamTasks", "strip", "attention", "visitsList", "meetingsList", "farmingList", "targets", "teams", "ranking", "money", "advances",
+  "inventory", "rentFunnel", "saleFunnel", "collections", "income", "purchases", "penalties",
+] as const;
+/** Every card any dashboard has (what a saved layout may name). */
+export const ALL_DASH_CARDS = [...DASH_CARDS, ...NANCY_CARDS.filter((c) => !(DASH_CARDS as readonly string[]).includes(c))] as [DashCard, ...DashCard[]];
+export type DashCard = (typeof DASH_CARDS)[number] | (typeof NANCY_CARDS)[number];
+/** The cards of a company layout, in the order its page ships. */
+export const dashCardsOf = (layout: string): readonly DashCard[] => (layout === "nancy" ? NANCY_CARDS : DASH_CARDS);
 export const DASH_SIZES = ["s", "m", "l", "full"] as const;
 export type DashSize = (typeof DASH_SIZES)[number];
 /** One card on someone's page; `size: null` = the card's own width (the page as it was before anyone arranged it). */
@@ -228,14 +240,14 @@ export interface DashCardLayout { id: DashCard; size: DashSize | null; hidden: b
  * The page from a saved layout: the saved cards in their order (an id no longer known, or a repeat, is dropped), then
  * every card added since at the end, at its own size. Nothing saved = today's page.
  */
-export function mergeDashLayout(saved: readonly { id: string; size?: DashSize | null; hidden?: boolean }[] | null): DashCardLayout[] {
-  const known = new Set<string>(DASH_CARDS), seen = new Set<string>(), out: DashCardLayout[] = [];
+export function mergeDashLayout(saved: readonly { id: string; size?: DashSize | null; hidden?: boolean }[] | null, cards: readonly DashCard[] = DASH_CARDS): DashCardLayout[] {
+  const known = new Set<string>(cards), seen = new Set<string>(), out: DashCardLayout[] = [];
   for (const c of saved ?? []) {
     if (!known.has(c.id) || seen.has(c.id)) continue;
     seen.add(c.id);
     out.push({ id: c.id as DashCard, size: c.size ?? null, hidden: !!c.hidden });
   }
-  for (const id of DASH_CARDS) if (!seen.has(id)) out.push({ id, size: null, hidden: false });
+  for (const id of cards) if (!seen.has(id)) out.push({ id, size: null, hidden: false });
   return out;
 }
 
