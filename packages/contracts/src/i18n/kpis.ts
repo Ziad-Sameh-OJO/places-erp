@@ -164,6 +164,7 @@ export default [
   ["اختار الرقم ده إيه", "Pick what this figure is"],
   ["الربع غلط", "Wrong quarter"],
   ["اختار السنة والربع مع بعض", "Pick the year and the quarter together"],
+  ["كل كارت مرة واحدة", "Each card once"],
   ["رقم موجب", "A positive number"],
   ["العدد لازم يبقى رقم صحيح", "The count must be a whole number"],
   ["أداء السيلز الأسبوعي", "Weekly sales performance"],
