@@ -322,7 +322,10 @@ async function closeAndStartNext() {
     assert.ok(await prisma.notification.findFirst({ where: { userId: ids.basantUser, link: "/kpis", text: { contains: "ربعين ورا بعض" } } }));
   }
   // 11.6 the amount reaches this month's payroll line (live until HR approves; the payroll test may have approved meanwhile)
-  const d = (await call("/hr/deductions", { cookie: await session("basant.elsawy@places.com") })).body;
+  // the amount lands in the payroll of the month the quarter closed; without ?month the page shows last month's
+  // payroll until the 15th (payrollMonth), so ask for the closing month itself (the test failed on Dec 1–15)
+  const closedMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit" }).format(new Date());
+  const d = (await call(`/hr/deductions?month=${closedMonth}`, { cookie: await session("basant.elsawy@places.com") })).body;
   if (!d.approved) {
     const line = d.rows.find((r: { employeeId: string }) => r.employeeId === ids.youssefEmp);
     assert.notEqual(Number(y.finalAmount), 0);
