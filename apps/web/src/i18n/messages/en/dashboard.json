@@ -31,7 +31,8 @@
     "stages": "Your leads by stage",
     "targets": "Your target",
     "month": "Month target",
-    "quarter": "Quarter target"
+    "quarter": "Quarter target",
+    "financeSub": "Today's finance numbers · your KPIs below"
   },
   "ahmed": {
     "loading": "Loading…",

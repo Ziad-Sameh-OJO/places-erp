@@ -11,6 +11,7 @@ import { KpiTile } from "@/components/blocks";
 import { dateLocale, money, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { MyKpisCard } from "@/features/kpis/today";
+import { Dashboard as FinanceDashboard } from "@/features/finance/dashboard";
 import { AhmedPage } from "./ahmed-dashboard";
 import { MoneyCell, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
 import { SeatsDueCard } from "./seats-due-card";
@@ -115,12 +116,16 @@ function RoleDashboard() {
   const t = useTranslations("dashboard.mine");
   const { data: d } = useMyDashboard(true);
   const { can } = useMe();
+  const router = useRouter();
   const [shown] = useMoneyShown();
+  const leads = can("leads");
   if (!d) return <Empty text={t("loading")} icon="clock" />;
   return (
     <>
-      <Hero sub={t("sub")} />
-      <div className="kpis">
+      <Hero sub={t(leads ? "sub" : "financeSub")} />
+      {/* client 3/12: finance has no leads — its dashboard is the money (safes, P&L, what waits), not empty lead tiles */}
+      {!leads && can("finance") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
+      {leads && <><div className="kpis">
         <Tile label={t("leads")} value={num(d.today.leads)} icon="users" href={leadsOn(d.day)} />
         <Tile label={t("visits")} value={num(d.today.visits)} icon="pin" />
         <Tile label={t("meetings")} value={num(d.today.meetings)} icon="users" />
@@ -133,7 +138,7 @@ function RoleDashboard() {
             <Goal label={t("quarter")} bar={d.targets.quarter} />
           </div>
         </Card>}
-      </div>
+      </div></>}
       <MyKpisCard />
       {/* finance, client 2/12: the Seats sheet's dates on the accountant's own page too, money behind the eye */}
       {can("sheets_accounts") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}
