@@ -14,5 +14,6 @@ import { ProcurementTodayController } from "./today.controller";
   imports: [FinanceModule, SettingsModule],
   controllers: [PurchasesController, OfficeAssetsController, ProcurementTodayController],
   providers: [PurchasesService, PurchasesRepository, OfficeAssetsService, OfficeAssetsRepository],
+  exports: [PurchasesService],
 })
 export class ProcurementModule {}

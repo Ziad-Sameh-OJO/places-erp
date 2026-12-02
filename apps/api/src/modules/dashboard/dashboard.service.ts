@@ -20,6 +20,8 @@ import { TargetsService } from "../kpis/targets.service";
 import { InventoryService } from "../inventory/inventory.service";
 import { LedgerService } from "../finance/ledger.service";
 import { VouchersService } from "../finance/vouchers.service";
+import { PurchasesService } from "../procurement/purchases.service";
+import { PeopleCareService } from "../hr/people-care.service";
 import { DashboardRepository } from "./dashboard.repository";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
@@ -47,6 +49,8 @@ export class DashboardService {
     private readonly ads: AdCountsService,
     private readonly contracts: ContractsService,
     private readonly settings: SettingsService,
+    private readonly purchases: PurchasesService,
+    private readonly care: PeopleCareService,
   ) {}
 
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
@@ -102,7 +106,7 @@ export class DashboardService {
     ]);
     const [leadsEver, dealsEver, activeClients, expenses] = totals;
     const doneDeals = split(deals), units = split(unitRows);
-    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard] = await Promise.all([
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
@@ -111,6 +115,9 @@ export class DashboardService {
       this.repo.teamActivity(quarterFig.map((f) => f.employeeId), quarterFig.map((f) => f.userId), { from: cur.from, to: cur.to, fromDay: from, toDay: to }),
       // client 2/12 «% KPIs»: the KPI cards of the teams' quarter (a quarter with no cards yet, or no KPI access: none)
       can("kpis") ? this.kpis.board(me, "all", quarter).catch(() => null) : null,
+      // client 2/12 «المشتريات» and «الجزاءات», by the period
+      can("procurement") ? this.purchases.bought(me, cur.from, cur.to) : null,
+      can("hr") ? this.care.between(me, from, to, true) : null,
     ]);
 
     const hide = me.fields.hidden("reports");
@@ -175,6 +182,10 @@ export class DashboardService {
       money: money && { ...money, receivables: finance?.receivables ?? null },
       balances: finance?.balances ?? null,
       advances: finance?.advances ?? null,
+      purchases,
+      penalties: penalties && {
+        total: me.fields.hidden("hr").has("deductionAmount") ? "" : toDecimal(penalties.reduce((s, p) => s + fromDecimal(p.deductionAmount), 0)), items: penalties.slice(0, 100),
+      },
       inventory: closed && { added: units.now, rented: closedOf(true), sold: closedOf(false), byArea: unitsByArea(unitRows.now) },
       marketing,
     };

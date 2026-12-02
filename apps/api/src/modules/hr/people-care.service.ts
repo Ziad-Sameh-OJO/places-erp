@@ -46,15 +46,25 @@ export class PeopleCareService {
 
   async penalties(me: CurrentUser, month = localDate(new Date()).slice(0, 7)): Promise<PenaltiesView> {
     const end = iso(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)));
-    const rows = await this.db.penalty.findMany({ where: { day: { gte: day(`${month}-01`), lte: day(end) }, employee: this.scope(me) }, ...PEN, orderBy: { day: "desc" } });
+    const items = await this.between(me, `${month}-01`, end);
+    const ok = items.filter((i) => penaltyCounts(i.status));
+    return { month, items, totals: { approved: ok.length, pending: items.filter((i) => i.status === "pending").length, deductions: toDecimal(ok.reduce((s, i) => s + fromDecimal(i.deductionAmount), 0)) } };
+  }
+
+  /**
+   * The penalties of the Cairo days from–to (both included) in my scope, newest first. `notRejected`: the owners'
+   * dashboard «الجزاءات» (client 2/12) lists what was given, pending HR's approval or approved (penaltyBlocksIdeal).
+   */
+  async between(me: CurrentUser, from: string, to: string, notRejected = false): Promise<PenaltyView[]> {
+    const rows = await this.db.penalty.findMany({
+      where: { day: { gte: day(from), lte: day(to) }, employee: this.scope(me), ...(notRejected ? { status: { not: "rejected" } } : {}) }, ...PEN, orderBy: [{ day: "desc" }, { createdAt: "desc" }],
+    });
     const by = await this.names(rows.map((r) => r.byUserId)), hidden = me.fields.hidden("hr");
-    const items: PenaltyView[] = rows.map((r) => ({
+    return rows.map((r): PenaltyView => ({
       id: r.id, employeeId: r.employeeId, name: r.employee.name, day: iso(r.day), type: r.type, text: r.text, deductionDays: Number(r.deductionDays),
       deductionAmount: toDecimal(deductionAmount(fromDecimal(r.employee.salary.toFixed(2)), Number(r.deductionDays))), status: r.status as PenaltyView["status"], by: by.get(r.byUserId) ?? "",
       canDecide: r.status === "pending" && this.isHr(me),
     })).map((x) => hidePenalty(x, hidden)); // M-09: a hidden amount (and so the total) never leaves the API
-    const ok = items.filter((i) => penaltyCounts(i.status));
-    return { month, items, totals: { approved: ok.length, pending: items.filter((i) => i.status === "pending").length, deductions: toDecimal(ok.reduce((s, i) => s + fromDecimal(i.deductionAmount), 0)) } };
   }
 
   async addPenalty(me: CurrentUser, p: NewPenalty, run: Run) {
