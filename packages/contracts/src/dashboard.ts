@@ -71,10 +71,11 @@ export interface PacedBar extends TargetBar {
 }
 /**
  * The teams' table (client 2/12), by the period: Deals, Showings, Meetings, the units brought into the inventory
- * (Unit.agentId), Farming & Approach done, tickets opened and still open (now, not by the period), calls logged, and
+ * (Unit.agentId), Farming & Approach done, the leads held now (by «إجمالي الليدز»'s rule), «Open requests» = tickets he
+ * opened and still open (now, not by the period), calls logged, and
  * late days without an Excuse (null = may not see HR).
  */
-export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; requests: number; calls: number; late: number | null }
+export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; leads: number; requests: number; calls: number; late: number | null }
 export type TeamCount = keyof TeamCounts;
 /** «% KPIs» (client 2/12): his KPI card score for the teams' quarter; a team's = its people's averaged (domain teamKpi). null = no card / no access */
 export interface AhmedPerson extends DashPerson, TeamCounts { kpi: number | null }
@@ -114,7 +115,16 @@ export interface AhmedDashboard {
      * client 2/12: the company's totals now, whatever the period: every lead on the list (one with no type yet is in
      * the total only; none waiting in the Draft Admin or the Taken back), every Done Deal ever (not rejected or cancelled).
      */
-    company: { leads: RentSale & { total: number }; deals: RentSale & { total: number } };
+    company: {
+      leads: RentSale & { total: number }; deals: RentSale & { total: number };
+      /** client 2/12 «Seats»: the m² of every Seats row now, and by its status (none = in the total only); null = may not open the Seats grid */
+      seats: { total: number; available: number; rented: number } | null;
+    };
+    /**
+     * client 2/12, by the period: the Approach / Farming activities done (11.13); under them, now only: the leads opened
+     * by the sales themselves or by Telesales (`requests`), and the units added with the salesperson who brought them (`units`).
+     */
+    approach: Compared & { requests: number }; farming: Compared & { units: number };
     /** client 29/11: the leads in Near to Close now (not by the period) */
     nearClose: number;
     /** client 29/11: today's money into and out of the safes, whatever the period; null = may not see finance */

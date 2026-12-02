@@ -71,6 +71,12 @@
       "allLeads": "All leads in the company",
       "allDeals": "All deals in the company",
       "tillToday": "Up to today",
+      "m2": "{n} m²",
+      "seatsSplit": "Available {available} · Rented {rented}",
+      "approach": "Approach",
+      "requests": "Open requests {n}",
+      "farming": "Farming",
+      "gotUnits": "Got units {n}",
       "company": "Company totals up to today",
       "period": "This period's numbers"
     },
@@ -107,7 +113,8 @@
         "meetings": "Meetings",
         "inventory": "Inventory",
         "farming": "Farming",
-        "requests": "Requests",
+        "leads": "Leads",
+        "requests": "Open requests",
         "calls": "Calls",
         "late": "Late"
       },
@@ -117,6 +124,7 @@
         "meetings": "Meetings in the period",
         "inventory": "Units brought into the inventory in the period",
         "farming": "Farming & Approach done in the period",
+        "leads": "Leads he holds now (not in Draft Admin or Taken back, not archived)",
         "requests": "Tickets opened and still open (now)",
         "calls": "Calls logged in the period",
         "late": "Late days without an Excuse in the period"

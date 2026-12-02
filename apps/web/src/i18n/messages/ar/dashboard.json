@@ -71,6 +71,12 @@
       "allLeads": "إجمالي الليدز في الشركة",
       "allDeals": "إجمالي الديلز في الشركة",
       "tillToday": "لحد النهارده",
+      "m2": "{n} م²",
+      "seatsSplit": "Available {available} · Rented {rented}",
+      "approach": "Approach",
+      "requests": "Open requests {n}",
+      "farming": "Farming",
+      "gotUnits": "Got units {n}",
       "company": "أرقام الشركة لحد النهارده",
       "period": "أرقام الفترة"
     },
@@ -107,7 +113,8 @@
         "meetings": "Meetings",
         "inventory": "Inventory",
         "farming": "Farming",
-        "requests": "ريكويستات",
+        "leads": "ليدز",
+        "requests": "Open requests",
         "calls": "مكالمات",
         "late": "تأخير"
       },
@@ -117,6 +124,7 @@
         "meetings": "Meetings في الفترة",
         "inventory": "الوحدات اللي جابها للانفنتوري في الفترة",
         "farming": "Farming & Approach اتعملت في الفترة",
+        "leads": "الليدز اللي معاه دلوقتي (مش في Draft Admin ولا Taken back، من غير الأرشيف)",
         "requests": "التذاكر اللي فتحها ولسه مفتوحة (دلوقتي)",
         "calls": "المكالمات اللي اتسجلت في الفترة",
         "late": "أيام تأخير من غير Excuse في الفترة"

@@ -186,20 +186,23 @@ a.chip { text-decoration: none; }
 .dash-a .card-head { padding-bottom: 4px; }
 .dash-a .card-head h3 { font-size: 14px; }
 .dash-a .card-head h3 .ico { width: 24px; height: 24px; }
-/* the top strip (client 2/12): the company's 3 totals, then the period's 10 in even rows of 5 (4 on a tablet, 2 on a
-   phone), sized by the strip's own width so the sidebar doesn't matter; every label on one line */
+/* the top strip (client 2/12): the company's 3 totals, then the period's 12, every row on the same columns so every
+   tile is the same size (6 on a 1920 screen, 4 on a laptop beside the sidebar, 3 on a tablet, 2 on a phone), sized by
+   the strip's own width so the sidebar doesn't matter; every label and amount on one line, uncut */
 .dash-strip { container-type: inline-size; display: grid; gap: 10px; }
-.dash-strip .kpis { gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.dash-strip .kpis:first-child { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@container (max-width: 899px) { .dash-strip .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.dash-strip .kpis { gap: 10px; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@container (max-width: 1299px) { .dash-strip .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 899px) { .dash-strip .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container (max-width: 559px) {
-  .dash-strip .kpis, .dash-strip .kpis:first-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-strip .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dash-strip .kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dash-strip .kpis.sm .kpi strong { font-size: 18px; }
 }
-.dash-strip .kpi { min-width: 0; min-height: 0; padding: 10px 12px; gap: 2px; }
+/* the same rows in every tile: label, number, then two sub-lines whether a tile has one or two, so they line up */
+.dash-strip .kpi { min-width: 0; min-height: 0; padding: 10px 12px; gap: 2px; display: grid; grid-template-rows: auto auto 1.45em 1.45em; align-content: start; text-align: start; }
 .dash-strip .kpi .k-top { min-width: 0; gap: 6px; }
 .dash-strip .kpi .k-top > span:first-child, .dash-strip .kpi small { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dash-strip .kpi .k-val { margin-top: auto; gap: 6px; flex-wrap: nowrap; }
+.dash-strip .kpi .k-val { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .dash-strip .kpi strong { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dash-strip .kpi .delta { flex: none; font-size: 11px; }
 .dash-strip .kpi small { display: block; font-size: 11.5px; line-height: 1.45; }
@@ -289,7 +292,7 @@ a.meter-a:hover { background: var(--surface-2); }
 .dash-teams tfoot td { position: sticky; bottom: 0; z-index: 1; background: var(--surface); font-weight: 700; border-top: 1px solid var(--line); }
 /* client 2/12: 10 columns, all in view on a laptop (a phone scrolls inside the card) */
 .dash-teams { width: 100%; }
-.dash-teams th, .dash-teams td { padding: 3px 4px; font-size: 12.5px; }
+.dash-teams th, .dash-teams td { padding: 3px 3px; font-size: 12.5px; } /* 12 columns (client 2/12) fit a 1440 laptop beside the sidebar */
 .dash-teams th { font-size: 11px; white-space: nowrap; }
 .dash-teams th:nth-child(n+2), .dash-teams td:nth-child(n+2) { text-align: center; }
 .dash-teams td:first-child { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }

@@ -13,7 +13,13 @@
     "types": {
       "text": "Text",
       "number": "Number",
-      "date": "Date"
+      "date": "Date",
+      "choice": "Choice"
+    },
+    "fixed": {
+      "space": "Space (m²)",
+      "status": "Status",
+      "hint": "Fixed column"
     },
     "columnTitle": "Column «{name}»",
     "columnTools": "Settings of column {name}",

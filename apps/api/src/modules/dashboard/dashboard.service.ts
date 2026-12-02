@@ -23,6 +23,7 @@ import { LedgerService } from "../finance/ledger.service";
 import { VouchersService } from "../finance/vouchers.service";
 import { PurchasesService } from "../procurement/purchases.service";
 import { PeopleCareService } from "../hr/people-care.service";
+import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
@@ -52,6 +53,7 @@ export class DashboardService {
     private readonly settings: SettingsService,
     private readonly purchases: PurchasesService,
     private readonly care: PeopleCareService,
+    private readonly sheets: SheetsService,
   ) {}
 
   async layout(me: CurrentUser): Promise<DashboardLayoutView> {
@@ -114,11 +116,14 @@ export class DashboardService {
       Promise.all([
         this.repo.leadsByType(leads), this.repo.dealsClosed(),
         seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
+        // client 2/12: «Approach» · «Farming» by the period, and the Seats' m² now (only for who may open the Seats grid)
+        pair((w) => this.repo.fieldWork(w.from, w.to)),
+        can("sheets_accounts") ? this.sheets.seats() : null,
       ]),
     ]);
-    const [leadsEver, dealsEver, expenses] = totals;
+    const [leadsEver, dealsEver, expenses, field, seats] = totals;
     const doneDeals = split(deals), units = split(unitRows);
-    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties, paid] = await Promise.all([
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows, leadsBy], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
@@ -148,6 +153,7 @@ export class DashboardService {
       // client 2/12: the units he brought, his Farming & Approach done, his tickets still open, his calls, his late days without an Excuse
       inventory: unitsBy.find((x) => x.agentId === f.employeeId)?._count._all ?? 0,
       farming: farmingBy.find((x) => x.employeeId === f.employeeId)?._count._all ?? 0,
+      leads: leadsBy.find((x) => x.assignedToId === f.employeeId)?._count._all ?? 0,
       requests: ticketsBy.find((x) => x.fromUserId === f.userId)?._count._all ?? 0,
       calls: callsBy.find((x) => x.byUserId === f.userId)?._count._all ?? 0,
       late: can("hr") ? lateRows.filter((x) => x.employeeId === f.employeeId && lateWithoutExcuse(x)).length : null,
@@ -159,7 +165,7 @@ export class DashboardService {
       return {
         tlId, tl: rows[0]!.tl ?? "", team: rows[0]!.team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0, kpi: teamKpi(members.map((m) => m.kpi)),
         visits: sum(members, "visits"), meetings: sum(members, "meetings"), deals: sum(members, "deals"), inventory: sum(members, "inventory"),
-        farming: sum(members, "farming"), requests: sum(members, "requests"), calls: sum(members, "calls"),
+        farming: sum(members, "farming"), leads: sum(members, "leads"), requests: sum(members, "requests"), calls: sum(members, "calls"),
         late: can("hr") ? members.reduce((n, x) => n + (x.late ?? 0), 0) : null, members,
       };
     }).sort(byPercent);
@@ -178,7 +184,9 @@ export class DashboardService {
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
         doneDeals, leads: newLeads, units, collected, expenses, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
-        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver) },
+        approach: { now: field.now.approach, before: field.before.approach, requests: field.now.requests },
+        farming: { now: field.now.farming, before: field.before.farming, units: field.now.units },
+        company: { leads: rentSale(leadsEver), deals: rentSale(dealsEver), seats },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
       funnels: { rent: funnel("rent"), sale: funnel("sale") },

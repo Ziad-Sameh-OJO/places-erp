@@ -1931,7 +1931,9 @@ model OfficeBoyShift {
 model SheetColumn {
   id          String   @id @default(cuid())
   name        String
-  type        String   // text · number · date (SHEET_COLUMN_TYPES)
+  type        String   // text · number · date (SHEET_COLUMN_TYPES) · choice (the fixed «الحالة» only)
+  /// client 2/12: "space" · "status" for the two columns every row has (SHEET_FIXED_KEYS; can't be deleted, renamed or retyped); null = the accountant's own
+  fixed       String?  @unique
   position    Int
   createdById String
   createdAt   DateTime @default(now())
