@@ -142,7 +142,54 @@
       }
     },
     "lateOnlySub": "Late only",
-    "showAll": "Show all"
+    "showAll": "Show all",
+    "checklist": {
+      "title": "Checklist",
+      "sub": "Your own lists · nobody else sees them",
+      "newList": "List",
+      "empty": "Make a list for the things you do every day or every week",
+      "name": "List name",
+      "namePlaceholder": "Morning · The week · Sales follow-up",
+      "repeat": "Repeats",
+      "repeats": {
+        "once": "Once",
+        "day": "Every day",
+        "week": "Every week",
+        "month": "Every month",
+        "quarter": "Every quarter"
+      },
+      "editList": "Edit the list",
+      "deleteList": "Delete the list",
+      "deleteListConfirm": "Delete the list «{name}»?",
+      "addItem": "Item",
+      "newItem": "New item",
+      "editItem": "Edit the item",
+      "text": "Item",
+      "textPlaceholder": "Calls · Farming · Broadcast",
+      "kind": "Type",
+      "kinds": {
+        "tick": "Tick (✓)",
+        "count": "Count with a target"
+      },
+      "target": "Target",
+      "time": "Time (optional)",
+      "up": "Up",
+      "down": "Down",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteItemConfirm": "Delete «{text}»?",
+      "save": "Save",
+      "less": "Less",
+      "more": "More",
+      "count": "How far you got",
+      "noItems": "No items yet · press «+ Item»",
+      "progress": "{done}/{total} · {percent}%",
+      "past": "Past periods",
+      "pastLine": "{done}/{total} done",
+      "week": "Week of {date}",
+      "saved": "Saved",
+      "deleted": "Deleted"
+    }
   },
   "profile": {
     "mobile": "Mobile",
