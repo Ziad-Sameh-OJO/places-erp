@@ -29,19 +29,19 @@ export function DashboardPage() {
   return layout === "role" ? <RoleDashboard /> : <AhmedPage kind={layout} />;
 }
 
-/** «Good morning, <الاسم>» (14.3) over the date. */
-function Hero({ sub }: { sub: string }) {
+/** «Good morning, <الاسم>» (14.3) over the date; `slim` = one line beside the date (finance: the money comes first). */
+function Hero({ sub, slim = false }: { sub: string; slim?: boolean }) {
   const t = useTranslations("dashboard");
   const { me } = useMe();
   const now = new Date();
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Africa/Cairo", hour: "numeric", hourCycle: "h23" }));
   const date = now.toLocaleDateString(dateLocale(), { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
   return (
-    <section className="hero">
+    <section className={slim ? "hero slim" : "hero"}>
       <div className="hero-txt">
         <span className="eyebrow">{date}</span>
         <h2><bdi dir="ltr">{t(hour < 12 ? "morning" : "evening", { name: me?.name.split(" ")[0] ?? "" })}</bdi></h2>
-        <p>{sub}</p>
+        {!slim && <p>{sub}</p>}
       </div>
     </section>
   );
@@ -122,7 +122,7 @@ function RoleDashboard() {
   if (!d) return <Empty text={t("loading")} icon="clock" />;
   return (
     <>
-      <Hero sub={t(leads ? "sub" : "financeSub")} />
+      <Hero sub={t(leads ? "sub" : "financeSub")} slim={!leads} />
       {/* client 3/12: finance has no leads — its dashboard is the money (safes, P&L, what waits), not empty lead tiles */}
       {!leads && can("finance") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
       {leads && <><div className="kpis">

@@ -601,3 +601,31 @@ button.kx-tr:focus-visible { box-shadow: var(--ring); border-radius: 10px; }
 .kx-who .avatar { display: inline-grid; place-items: center; line-height: 1; width: 38px; height: 38px; border-radius: 12px; background: var(--sunken) !important; color: var(--ink); font-size: 15px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); }
 button.kx-tr:hover .kx-who .avatar { background: var(--surface) !important; }
 [dir="ltr"] .kx-go { transform: scaleX(-1); }
+
+/* finance dashboard (client 3/12 «الترتيب مش حلو»): titled sections, money on one line, only the safes that hold money */
+.fin-dash { display: grid; gap: 18px; }
+.fin-sec { margin: 8px 0 -8px; font: 600 15px/1.3 var(--f-display); color: var(--ink); }
+.fin-sec:first-child { margin-top: 0; }
+.fin-sec small { font-weight: 400; font-size: 12.5px; color: var(--ink-3); margin-inline-start: 6px; }
+.fin-tiles .kpi { min-height: 0; }
+.fin-tiles .kpi strong { font-size: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-tiles .tile-money, .fin-tiles .m-full, .fin-tiles .m-short { font: inherit; color: inherit; }
+.fin-tiles .tile-money .cur { font-size: .5em; font-weight: 500; color: var(--ink-3); }
+.fin-accts .acct { width: 100%; background: none; border: 0; border-bottom: 1px dashed var(--line); font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fin-accts .acct:last-child { border-bottom: 0; }
+.fin-accts .acct:hover { background: var(--surface-2); }
+.fin-more { margin-top: 10px; }
+.fin-periods { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hero.slim { padding: 14px 20px; }
+.hero.slim .hero-txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.hero.slim h2 { font-size: 20px; margin: 0; order: -1; }
+.fin-tiles .kpi small { max-width: none; }
+.fin-tiles .m-short { display: none; }
+.fin-stack { gap: 10px; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  .fin-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fin-dash .fin-tiles .kpi strong { font-size: 20px; }
+  .fin-tiles .m-full { display: none; }
+  .fin-tiles .m-short { display: inline; }
+  .hero.slim h2 { font-size: 18px; }
+}

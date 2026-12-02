@@ -20,7 +20,7 @@ export const money = (s: string | null) => (s == null ? "—" : `${amount(s)} ${
 
 /** A contract's money in its currency (client 29/11: a dollar contract's amounts are in USD). */
 export const moneyIn = (s: string | null, currency: string) => (s == null ? "—" : currency === "USD" ? `${amount(s)} ${usd()}` : money(s));
-const usd = () => (en() ? "USD" : "دولار");
+export const usd = () => (en() ? "USD" : "دولار");
 
 /** Money with its piasters when it has some («3151.50» → «3,151.50 ج.م», «104500.00» → «104,500 ج.م»): a unit's total. */
 export const moneyExact = (s: string | null) => (s == null ? "—" : `${amount(s)} ${egp()}`);
