@@ -165,8 +165,8 @@ export class InventoryRepository {
   }
 
   /** Every unit the person can see that isn't archived, for the missing-data check (2.20), newest first. */
-  forMissingCheck(s: UnitScope) {
-    return this.db.unit.findMany({ where: visible(s), select: MISSING_CHECK, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  forMissingCheck(s: UnitScope, agentIds?: readonly string[]) {
+    return this.db.unit.findMany({ where: agentIds ? { AND: [visible(s), { agentId: { in: [...agentIds] } }] } : visible(s), select: MISSING_CHECK, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   }
 
   list(s: UnitScope, f: ListFilters, tabs: Tab[]) {

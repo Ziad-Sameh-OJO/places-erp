@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts } from "@places/contracts";
+import type { AhmedDashboard, AhmedTeam, MyDashLayout, AttentionLine, Compared, Funnel, PacedBar, TeamCount, TeamCounts, TlDashboard } from "@places/contracts";
 import { DASH_PERIODS, DASH_SIZES, dashCardsOf, fromDecimal, mergeDashLayout, type DashCard, type DashCardLayout, type DashSize, localDate, quarterOfDay, teamTone, type DashPeriod } from "@places/domain";
 import { Card, Chip, DateInput, Empty, Icon, Modal, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -15,6 +15,7 @@ import { Gauge } from "./charts";
 import { Person, Tile } from "./dashboard-page";
 import { useAhmedDashboard, useMyDashLayout, useOfficeDashboard } from "./use-dashboard";
 import { AttendanceCard, FieldListCard, TeamTasksCard } from "./office-cards";
+import { ApprovalsCard } from "./tl-cards";
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
 interface Pick { month: string; quarter: string; year: string; from: string; to: string }
@@ -31,8 +32,9 @@ function periodQuery(period: DashPeriod, p: Pick): string {
  * grid (design-lab «modern»): the numbers and the target above the fold on a laptop, cards stacked on a phone. Every
  * card follows the period picked unless it says otherwise; every number opens the page or the list behind it.
  */
-export function AhmedPage({ office = false }: { office?: boolean }) {
+export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   const t = useTranslations("dashboard.ahmed");
+  const office = kind === "nancy", tl = kind === "tl";
   const [period, setPeriod] = useState<DashPeriod>("today");
   const [pick, setPick] = useState<Pick>(() => {
     const today = localDate(new Date());
@@ -40,11 +42,15 @@ export function AhmedPage({ office = false }: { office?: boolean }) {
   });
   const [tq, setTq] = useState(""); // the target card's quarter; "" = the API's default: the period's quarter
   const [person, setPerson] = useState<string | null>(null);
-  const q = useAhmedDashboard(periodQuery(period, pick), tq);
+  const router = useRouter();
+  // a person's performance is the reports' (the owners'); on the TL's page a person opens his leads
+  const onPerson = tl ? (id: string) => router.push(`/leads?assignedToId=${id}`) : setPerson;
+  // client 2/12 «داشبورد التيم ليدر»: the same page with his team only, his attendance and the requests waiting for him
+  const q = useAhmedDashboard<AhmedDashboard & Partial<TlDashboard>>(periodQuery(period, pick), tq, tl ? "tl" : "ahmed");
   // client 2/12 «Nancy Dashboard»: the Office Manager's page adds today's attendance, her team's tasks and the field lists
   const o = useOfficeDashboard(periodQuery(period, pick), office).data;
   const lay = useMyDashLayout();
-  const d = q.data, ships = () => mergeDashLayout(null, dashCardsOf(office ? "nancy" : "ahmed"));
+  const d = q.data, ships = () => mergeDashLayout(null, dashCardsOf(kind));
   const [draft, setDraft] = useState<DashCardLayout[] | null>(null); // null = not arranging
   const qc = useQueryClient(), run = useAction();
   const save = () => run(async () => {
@@ -55,6 +61,7 @@ export function AhmedPage({ office = false }: { office?: boolean }) {
   const pickPeople = (people: string[]) => run(async () => {
     qc.setQueryData(["dashboard", "my-layout"], await api.put<MyDashLayout>("/dashboard/my-layout", { cards: lay.data?.cards ?? ships(), people }));
   });
+  const fields = o ?? (d?.visits && d.meetings && d.farming ? { visits: d.visits, meetings: d.meetings, farming: d.farming } : null);
   // the cards the person may see; a section the API sent null is no card at all (and nothing to arrange)
   const cards: Partial<Record<DashCard, ReactNode>> = !d ? {} : {
     strip: <Strip d={d} />,
@@ -64,17 +71,22 @@ export function AhmedPage({ office = false }: { office?: boolean }) {
     collections: d.collections && <Collections d={d} />,
     inventory: d.inventory && <InventoryCard d={d} />,
     attention: <Attention d={d} more={o?.attention ?? []} />,
-    teams: <Teams teams={d.teams} onPerson={setPerson} />,
-    ranking: <Ranking d={d} onPerson={setPerson} />,
-    income: d.income && <Income income={d.income} onPerson={setPerson} />,
+    teams: <Teams teams={d.teams} onPerson={onPerson} flat={tl} />,
+    ...(d.attendance ? { attendance: <AttendanceCard a={d.attendance} /> } : {}),
+    ...(d.approvals ? { approvals: <ApprovalsCard rows={d.approvals} /> } : {}),
+    ranking: <Ranking d={d} onPerson={onPerson} />,
+    income: d.income && <Income income={d.income} onPerson={onPerson} />,
     money: (d.money || d.balances) && <MoneyCard d={d} />,
     marketing: !office && d.marketing && <MarketingCard d={d} />,
     ...(o ? {
       attendance: <AttendanceCard a={o.attendance} />,
       teamTasks: <TeamTasksCard team={o.team} picked={lay.data?.people ?? o.people} onPick={pickPeople} />,
-      visitsList: <FieldListCard kind="visits" list={o.visits} multiDay={d.from !== d.to} />,
-      meetingsList: <FieldListCard kind="meetings" list={o.meetings} multiDay={d.from !== d.to} />,
-      farmingList: <FieldListCard kind="farming" list={o.farming} multiDay={d.from !== d.to} />,
+    } : {}),
+    // Nancy's lists, and (client 2/12) the TL's: his people's only
+    ...(fields ? {
+      visitsList: <FieldListCard kind="visits" list={fields.visits} multiDay={d.from !== d.to} />,
+      meetingsList: <FieldListCard kind="meetings" list={fields.meetings} multiDay={d.from !== d.to} />,
+      farmingList: <FieldListCard kind="farming" list={fields.farming} multiDay={d.from !== d.to} />,
     } : {}),
     advances: d.advances && <Advances rows={d.advances} />,
     purchases: d.purchases && <Purchases d={d} />,
@@ -97,7 +109,7 @@ export function AhmedPage({ office = false }: { office?: boolean }) {
 /** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
 const DEFAULT_SPAN: Record<DashCard, number> = {
   strip: 12, targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
-  attendance: 12, teamTasks: 12, visitsList: 4, meetingsList: 4, farmingList: 4,
+  attendance: 12, teamTasks: 12, visitsList: 4, meetingsList: 4, farmingList: 4, approvals: 12,
 };
 const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
 const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id]);
@@ -211,13 +223,13 @@ function Strip({ d }: { d: AhmedDashboard }) {
     <Tile label={label} value={money(m.now)} sub={t("before", { n: money(m.before) })} delta={moneyDelta(m)} icon={icon} href="/finance?tab=cash" />;
   return (
     <div className="dash-strip">
-      {/* client 2/12: the company's totals now, whatever the period */}
-      <div className="kpis sm" role="group" aria-label={t("company")}>
+      {/* client 2/12: the company's totals now, whatever the period (not on the TL's page) */}
+      {co && <div className="kpis sm" role="group" aria-label={t("company")}>
         <Tile label={t("allLeads")} value={num(co.leads.total)} sub={split(co.leads)} note={t("tillToday")} icon="layers" href="/leads" />
         <Tile label={t("allDeals")} value={num(co.deals.total)} sub={split(co.deals)} note={t("tillToday")} icon="handshake" href="/deals" />
         {/* client 2/12: the Seats' m² now, Available and Rented under it; only for who may open the Seats grid */}
         {co.seats && <Tile label="Seats" value={m2(co.seats.total)} sub={t("seatsSplit", { available: num(co.seats.available), rented: num(co.seats.rented) })} note={t("now")} icon="board" href="/sheets" />}
-      </div>
+      </div>}
       {/* client 2/12, in this order; every number opens its own list, filtered to the same days (management, 22 Nov) */}
       <div className="kpis sm" role="group" aria-label={t("period")}>
         {tile("leads", s.leads, "users", `/leads?${days}`)}
@@ -227,8 +239,8 @@ function Strip({ d }: { d: AhmedDashboard }) {
         <Tile label={t("nearClose")} value={num(s.nearClose)} sub={t("now")} icon="star" href={`/leads?stage=${NEAR}`} />
         {tile("doneDeals", s.doneDeals, "handshake", `/deals?${days}`, split(s.doneDeals))}
         {/* client 2/12: the field work done in the period and what it opened (Approach: no activities list to open) */}
-        {tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) }))}
-        {tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) }))}
+        {s.approach && tile("approach", s.approach, "phone", null, t("requests", { n: num(s.approach.requests) }))}
+        {s.farming && tile("farming", s.farming, "route", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, t("gotUnits", { n: num(s.farming.units) }))}
         {tile("units", s.units, "building", `/inventory?addedFrom=${d.from}&addedTo=${d.to}`, split(s.units))}
         {s.collected && cash(t("collected"), s.collected, "bank")}
         {s.today && <Tile label={t("received")} value={money(s.today.received)} sub={t("today")} icon="bank" tone="ok" href="/finance?tab=cash" />}
@@ -271,11 +283,12 @@ function Targets({ d, onQuarter }: { d: AhmedDashboard; onQuarter: (q: string) =
   return (
     <Card title={t("title")} icon="trend" className="target-a" extra={<PeriodPicker value={d.targetQuarter} onChange={(v) => v && onQuarter(v)} bare />}>
       <div className="gauges-a">
-        <Meter label={t("year", { year: d.year })} bar={d.targets.year} href={href} />
+        {/* client 2/12: the TL's page has his team's quarter only */}
+        {d.targets.year && <Meter label={t("year", { year: d.year })} bar={d.targets.year} href={href} />}
         <Meter label={t("quarter", { quarter: d.targetQuarter.replace(/^(\d{4})-(Q\d)$/, "$2 $1") })} bar={d.targets.quarter} href={href} />
       </div>
-      {/* one button for both: they open the same page */}
-      {(!hasGoal(d.targets.year) || !hasGoal(d.targets.quarter)) && <Link className="btn ghost sm" href={setHref}><Icon name="plus" />{t("set")}</Link>}
+      {/* one button for both: they open the same page (the owners' only: a TL doesn't set targets) */}
+      {d.targets.year && (!hasGoal(d.targets.year) || !hasGoal(d.targets.quarter)) && <Link className="btn ghost sm" href={setHref}><Icon name="plus" />{t("set")}</Link>}
     </Card>
   );
 }
@@ -331,9 +344,11 @@ function Collections({ d }: { d: AhmedDashboard }) {
 const pctText = (p: number | null) => (p == null ? "—" : `${p}%`);
 
 /** The teams by their percent of the quarter's money target; a row opens its people in place, a person opens his performance. */
-function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string) => void }) {
+function Teams({ teams, onPerson, flat = false }: { teams: AhmedTeam[]; onPerson: (id: string) => void; flat?: boolean }) {
   const t = useTranslations("dashboard.ahmed.teams");
-  const [open, setOpen] = useState<string | null>(null);
+  const [picked, setOpen] = useState<string | null>(null);
+  // client 2/12: the TL's page is his one team, a row per person, always open
+  const open = flat ? teams[0]?.tlId ?? null : picked;
   // client 2/12: these columns in this order, for a team and for each of its people
   const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "leads", "requests", "calls", "late"];
   const counts = (x: TeamCounts) => cols.map((k) => <td key={k} className="num">{x[k] == null ? "—" : num(x[k])}</td>);

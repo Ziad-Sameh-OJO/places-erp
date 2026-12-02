@@ -3,7 +3,7 @@ import { useNewParam } from "@/lib/new-param";
 import { type ReactNode, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Paged, UserStatusCounts } from "@places/contracts";
-import { type ModuleKey, canSendReset } from "@places/domain";
+import { DASHBOARD_LAYOUTS, type ModuleKey, canSendReset } from "@places/domain";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { DateInput, Avatar, Chip, ExportButton, Field, Icon, Modal, Note, onFormSubmit, Table, useAction } from "@/components/ui";
@@ -33,6 +33,7 @@ export function UsersTab() {
   useNewParam("1", () => setForm("new"), can("access", "create")); // «جديد ← مستخدم جديد» (0.16)
   const [perms, setPerms] = useState<UserRow | null>(null);
   const [handover, setHandover] = useState<UserRow | null>(null);
+  const [dash, setDash] = useState<UserRow | null>(null);
   const filters = { ...(q ? { q } : {}), ...(status ? { status } : {}), ...(dept ? { department: dept } : {}) };
   const qs = new URLSearchParams({ page: String(page), pageSize: "25", ...filters });
   const depts = useQuery({ queryKey: ["users", "departments"], queryFn: () => api.get<string[]>("/access/users/departments") });
@@ -78,6 +79,7 @@ export function UsersTab() {
             <span className="row" key="a">
               {edit && <button className="btn ghost sm" onClick={() => setForm(u)}>{t("edit")}</button>}
               <button className="btn ghost sm" onClick={() => setPerms(u)}>{t("permissions")}</button>
+              {edit && <button className="btn ghost sm" onClick={() => setDash(u)}>{t("dashboard")}</button>}
               {edit && u.status === "LOCKED" && <button className="btn ghost sm" onClick={() => act(u, "unlock", t("unlocked"))}>{t("unlock")}</button>}
               {edit && u.status === "INVITED" && <button className="btn ghost sm" onClick={() => act(u, "invite", t("invited", { email: u.email }))}>{t("resendInvite")}</button>}
               {edit && canSendReset(u.status) && <button className="btn ghost sm" onClick={() => act(u, "reset", t("resetSent", { email: u.email }))}>{t("resetPassword")}</button>}
@@ -91,6 +93,7 @@ export function UsersTab() {
       {pages > 1 && <div className="row end"><button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("prev")}</button><span className="hint">{page} / {pages}</span><button className="btn ghost sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("next")}</button></div>}
       {form && <UserForm user={form === "new" ? null : form} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await refresh(); }} />}
       {handover && <Handover user={handover} onClose={() => setHandover(null)} />}
+      {dash && <UserDashboard user={dash} onClose={() => setDash(null)} onSaved={async () => { setDash(null); await refresh(); }} />}
       {perms && <UserPermissions user={perms} onClose={() => { setPerms(null); refresh(); }} />}
       </section>
     </>
@@ -152,6 +155,33 @@ function UserForm({ user, onClose, onSaved }: { user: UserRow | null; onClose: (
           {!user && <span className="hint spacer">{t("newHint")}</span>}
           <button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button>
           <button className="btn">{user ? t("save") : t("create")}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * client 2/12 «الداشبوردس دي ممكن تبقى كبرميشن»: which dashboard the person opens on. «الافتراضي» = his role's (a Team
+ * Leader gets his team's); the owners' and the Office Manager's pages need the whole company's reports (the API decides).
+ */
+function UserDashboard({ user, onClose, onSaved }: { user: UserRow; onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("access.dashboard");
+  const run = useAction();
+  const submit = (f: FormData) => run(async () => { await api.put(`/access/users/${user.id}/dashboard`, { dashboard: f.get("dashboard") || null }); onSaved(); }, t("saved"));
+  return (
+    <Modal title={t("title", { name: user.employee?.name ?? user.email })} onClose={onClose}>
+      <form className="grid" onSubmit={onFormSubmit(submit)}>
+        <Field label={t("label")} wide>
+          <select name="dashboard" defaultValue={user.dashboard ?? ""}>
+            <option value="">{t("default")}</option>
+            {DASHBOARD_LAYOUTS.map((k) => <option key={k} value={k}>{t(`names.${k}`)}</option>)}
+          </select>
+        </Field>
+        <div className="row end wide">
+          <span className="hint spacer">{t("hint")}</span>
+          <button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button>
+          <button className="btn" disabled={run.busy}>{t("save")}</button>
         </div>
       </form>
     </Modal>

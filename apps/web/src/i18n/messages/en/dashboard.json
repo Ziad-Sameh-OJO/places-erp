@@ -183,7 +183,9 @@
       "lateBy": "{minutes} min",
       "more": "and {n} more",
       "tasks": "Late tasks (their day passed, not done)",
-      "tickets": "Tickets past the SLA, still open"
+      "tickets": "Tickets past the SLA, still open",
+      "thresholdWarn": "Close to a Threshold (KPIs under the Threshold mid-quarter)",
+      "idleDay": "Leads over 24 hours without an action"
     },
     "money": {
       "title": "Money",
@@ -286,7 +288,8 @@
         "teamTasks": "Team tasks",
         "visitsList": "Showings",
         "meetingsList": "Meetings",
-        "farmingList": "Farming"
+        "farmingList": "Farming",
+        "approvals": "Requests waiting for you"
       }
     }
   },
@@ -331,6 +334,21 @@
       "farming": "Farming",
       "none": "None in this period",
       "more": "and {n} more"
+    }
+  },
+  "tl": {
+    "approvals": {
+      "title": "Requests waiting for you",
+      "sub": "{n} requests",
+      "none": "Nothing waiting for you",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approved": "{name}'s request approved",
+      "rejected": "Request rejected",
+      "rejectTitle": "Reject {name}'s request",
+      "reason": "Why it's rejected",
+      "tomorrow": "Tomorrow",
+      "days": "{n} days"
     }
   }
 }
