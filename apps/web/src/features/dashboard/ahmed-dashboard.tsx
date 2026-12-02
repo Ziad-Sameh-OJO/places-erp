@@ -320,7 +320,7 @@ function Teams({ teams, onPerson }: { teams: AhmedTeam[]; onPerson: (id: string)
   const t = useTranslations("dashboard.ahmed.teams");
   const [open, setOpen] = useState<string | null>(null);
   // client 2/12: these columns in this order, for a team and for each of its people
-  const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"];
+  const cols: TeamCount[] = ["deals", "visits", "meetings", "inventory", "farming", "leads", "requests", "calls", "late"];
   const counts = (x: TeamCounts) => cols.map((k) => <td key={k} className="num">{x[k] == null ? "—" : num(x[k])}</td>);
   const wrap = useTenRows<HTMLDivElement>("tbody tr", [teams, open]);
   return (

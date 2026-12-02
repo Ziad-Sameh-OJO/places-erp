@@ -123,7 +123,7 @@ export class DashboardService {
     ]);
     const [leadsEver, dealsEver, expenses, field, seats] = totals;
     const doneDeals = split(deals), units = split(unitRows);
-    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows], kpiBoard, purchases, penalties, paid] = await Promise.all([
+    const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows, leadsBy], kpiBoard, purchases, penalties, paid] = await Promise.all([
       can("contracts") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
       can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
@@ -153,6 +153,7 @@ export class DashboardService {
       // client 2/12: the units he brought, his Farming & Approach done, his tickets still open, his calls, his late days without an Excuse
       inventory: unitsBy.find((x) => x.agentId === f.employeeId)?._count._all ?? 0,
       farming: farmingBy.find((x) => x.employeeId === f.employeeId)?._count._all ?? 0,
+      leads: leadsBy.find((x) => x.assignedToId === f.employeeId)?._count._all ?? 0,
       requests: ticketsBy.find((x) => x.fromUserId === f.userId)?._count._all ?? 0,
       calls: callsBy.find((x) => x.byUserId === f.userId)?._count._all ?? 0,
       late: can("hr") ? lateRows.filter((x) => x.employeeId === f.employeeId && lateWithoutExcuse(x)).length : null,
@@ -164,7 +165,7 @@ export class DashboardService {
       return {
         tlId, tl: rows[0]!.tl ?? "", team: rows[0]!.team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0, kpi: teamKpi(members.map((m) => m.kpi)),
         visits: sum(members, "visits"), meetings: sum(members, "meetings"), deals: sum(members, "deals"), inventory: sum(members, "inventory"),
-        farming: sum(members, "farming"), requests: sum(members, "requests"), calls: sum(members, "calls"),
+        farming: sum(members, "farming"), leads: sum(members, "leads"), requests: sum(members, "requests"), calls: sum(members, "calls"),
         late: can("hr") ? members.reduce((n, x) => n + (x.late ?? 0), 0) : null, members,
       };
     }).sort(byPercent);

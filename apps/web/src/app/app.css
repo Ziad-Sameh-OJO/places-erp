@@ -292,7 +292,7 @@ a.meter-a:hover { background: var(--surface-2); }
 .dash-teams tfoot td { position: sticky; bottom: 0; z-index: 1; background: var(--surface); font-weight: 700; border-top: 1px solid var(--line); }
 /* client 2/12: 10 columns, all in view on a laptop (a phone scrolls inside the card) */
 .dash-teams { width: 100%; }
-.dash-teams th, .dash-teams td { padding: 3px 4px; font-size: 12.5px; }
+.dash-teams th, .dash-teams td { padding: 3px 3px; font-size: 12.5px; } /* 12 columns (client 2/12) fit a 1440 laptop beside the sidebar */
 .dash-teams th { font-size: 11px; white-space: nowrap; }
 .dash-teams th:nth-child(n+2), .dash-teams td:nth-child(n+2) { text-align: center; }
 .dash-teams td:first-child { white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }

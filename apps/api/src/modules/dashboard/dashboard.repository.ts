@@ -183,7 +183,7 @@ export class DashboardRepository {
   /**
    * client 2/12 · the teams' table, per salesperson: the units he brought in [from, to) (Unit.agentId), his Farming &
    * Approach done then, his tickets still open (whatever the period), his calls logged then, and the late check-ins of
-   * the Cairo days fromDay … toDay (the caller keeps those without an Excuse).
+   * the Cairo days fromDay … toDay (the caller keeps those without an Excuse); the leads he holds now.
    */
   teamActivity(employeeIds: string[], userIds: string[], w: { from: Date; to: Date; fromDay: string; toDay: string }) {
     const at = { gte: w.from, lt: w.to };
@@ -193,6 +193,8 @@ export class DashboardRepository {
       this.db.ticket.groupBy({ by: ["fromUserId"], where: { fromUserId: { in: userIds }, status: { in: [...OPEN_TICKET_STATUSES] } }, _count: { _all: true } }),
       this.db.leadCall.groupBy({ by: ["byUserId"], where: { byUserId: { in: userIds }, at }, _count: { _all: true } }),
       this.db.attendanceDay.findMany({ where: { employeeId: { in: employeeIds }, day: { gte: day(w.fromDay), lte: day(w.toDay) }, lateMinutes: { gt: 0 } }, select: { employeeId: true, kind: true, lateMinutes: true } }),
+      // client 2/12 «ليدز»: the leads he holds now (whatever the period), by «إجمالي الليدز في الشركة»'s rule (`listed`)
+      this.db.lead.groupBy({ by: ["assignedToId"], where: listed({ assignedToId: { in: employeeIds } }), _count: { _all: true } }),
     ]);
   }
 

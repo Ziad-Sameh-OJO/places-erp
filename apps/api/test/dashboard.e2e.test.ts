@@ -212,20 +212,24 @@ test("client 2/12 · the teams' table: a salesperson's unit, Farming, open ticke
   const act = await prisma.salesActivity.create({ data: { employeeId: salesEmployeeId, kind: "Farming", place: T, at: new Date(), status: "done", doneAt: new Date() } });
   const tk = await prisma.ticket.create({ data: { type: "request", department: "Operation", title: T, fromUserId: user.id } });
   const call = await prisma.leadCall.create({ data: { leadId, byUserId: user.id } });
+  // «ليدز» (client 2/12): held now by «إجمالي الليدز»'s rule: the one with him counts, one in the Draft Admin or archived doesn't
+  const held = (n: string, more: object) => prisma.lead.create({ data: { code: `L${n}-${T}`, name: `${T} ${n}`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", assignedToId: salesEmployeeId, assignedAt: new Date(), createdById: user.id, ...more }, select: { id: true } });
+  const mine = await Promise.all([held("H1", {}), held("H2", { draft: "admin" }), held("H3", { archivedAt: new Date() })]);
   try {
     const after = await row();
-    for (const k of ["inventory", "farming", "requests", "calls"] as const) {
+    for (const k of ["inventory", "farming", "leads", "requests", "calls"] as const) {
       assert.equal(after.me[k], before.me[k] + 1, k);
       assert.equal(after.team[k], before.team[k] + 1, k);
     }
     // a team's numbers are its people's added up; «% KPIs» its people's scores averaged; late days need HR (Ahmed has it)
     for (const t of after.teams) {
-      for (const k of ["deals", "visits", "meetings", "inventory", "farming", "requests", "calls", "late"] as const) assert.equal(t[k], t.members.reduce((n, m) => n + (m[k] ?? 0), 0), k);
+      for (const k of ["deals", "visits", "meetings", "inventory", "farming", "leads", "requests", "calls", "late"] as const) assert.equal(t[k], t.members.reduce((n, m) => n + (m[k] ?? 0), 0), k);
       const scores = t.members.flatMap((m) => (m.kpi == null ? [] : [m.kpi]));
       assert.equal(t.kpi, scores.length ? Math.round((scores.reduce((n, x) => n + x, 0) / scores.length) * 10) / 10 : null);
     }
   } finally {
     await prisma.leadCall.delete({ where: { id: call.id } });
+    await prisma.lead.deleteMany({ where: { id: { in: mine.map((x) => x.id) } } });
     await prisma.ticket.delete({ where: { id: tk.id } });
     await prisma.salesActivity.delete({ where: { id: act.id } });
     await prisma.unit.delete({ where: { id: unit.id } });

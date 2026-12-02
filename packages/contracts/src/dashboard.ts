@@ -71,10 +71,11 @@ export interface PacedBar extends TargetBar {
 }
 /**
  * The teams' table (client 2/12), by the period: Deals, Showings, Meetings, the units brought into the inventory
- * (Unit.agentId), Farming & Approach done, tickets opened and still open (now, not by the period), calls logged, and
+ * (Unit.agentId), Farming & Approach done, the leads held now (by «إجمالي الليدز»'s rule), «Open requests» = tickets he
+ * opened and still open (now, not by the period), calls logged, and
  * late days without an Excuse (null = may not see HR).
  */
-export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; requests: number; calls: number; late: number | null }
+export interface TeamCounts { deals: number; visits: number; meetings: number; inventory: number; farming: number; leads: number; requests: number; calls: number; late: number | null }
 export type TeamCount = keyof TeamCounts;
 /** «% KPIs» (client 2/12): his KPI card score for the teams' quarter; a team's = its people's averaged (domain teamKpi). null = no card / no access */
 export interface AhmedPerson extends DashPerson, TeamCounts { kpi: number | null }
