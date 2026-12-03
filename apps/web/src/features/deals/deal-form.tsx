@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { DealDetail, DealForm as DealFormData } from "@places/contracts";
 import { DEAL_TYPES } from "@places/domain";
-import { Field, Icon, Modal, onFormSubmit, useAction } from "@/components/ui";
+import { Field, Icon, Modal, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { useDealForm, useDealUnits, useRefreshDeals } from "./use-deals";
@@ -71,8 +71,8 @@ export function DealForm({ onClose, onSaved, leadId }: { onClose: () => void; on
           <select key={unit?.id} name="type" defaultValue={unit?.type}>{DEAL_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select>
         </Field>)}
         {/* the expected commission has no other source: «read only» locks it after registering, not here (the API agrees) */}
-        {fields.shows("commissionOwner") && <Field label={t("commOwner")}><input name="commissionOwner" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue="0" /></Field>}
-        {fields.shows("commissionClient") && <Field label={t("commClient")}><input name="commissionClient" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue="0" /></Field>}
+        {fields.shows("commissionOwner") && <Field label={t("commOwner")}><MoneyInput name="commissionOwner" defaultValue="0" /></Field>}
+        {fields.shows("commissionClient") && <Field label={t("commClient")}><MoneyInput name="commissionClient" defaultValue="0" /></Field>}
         <Field label={t("withMe")} wide>
           <div className="tag-picker">
             <select value="" onChange={(e) => e.target.value && setWithMe([...withMe, e.target.value])} aria-label={t("withMe")}>

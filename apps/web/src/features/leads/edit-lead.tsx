@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslations } from "next-intl";
 import { activeValues, type LeadDetail } from "@places/contracts";
 import { PROPERTY_TYPES } from "@places/domain";
-import { Field, Modal, onFormSubmit, useAction } from "@/components/ui";
+import { Field, Modal, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSettings } from "./use-leads";
 import { useRefreshLead } from "./use-lead";
@@ -66,7 +66,7 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
             <option value="">—</option>{withCurrent(activeValues(settings?.finishings ?? []), l.condition).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>)}
-        {only("budget", <Field label="Budget"><input name="budget" inputMode="decimal" pattern="\d+(\.\d{1,2})?" dir="ltr" defaultValue={l.budget ?? ""} /></Field>)}
+        {only("budget", <Field label="Budget"><MoneyInput name="budget" defaultValue={l.budget ?? ""} /></Field>)}
         {only("note", <Field label="Note" wide><textarea name="note" maxLength={2000} defaultValue={l.note ?? ""} /></Field>)}
         <div className="row end wide"><button className="btn">{t("save")}</button></div>
       </form>

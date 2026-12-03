@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, leadNeedsPhone, sameName } from "@places/domain";
 import { activeValues, type AreaRoute, type CreatedLead, type DuplicateCheckResult } from "@places/contracts";
-import { Field, Modal, Note, onFormSubmit, useToast } from "@/components/ui";
+import { Field, Modal, Note, onFormSubmit, useToast, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -145,7 +145,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
         {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>)}
         {only("space", <Field label={t("spaceM")}><input name="space" type="number" min="1" step="1" /></Field>)}
         {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c}>{c}</option>)}</select></Field>)}
-        {only("budget", <Field label="Budget"><input name="budget" type="number" min="0" step="1" dir="ltr" /></Field>)}
+        {only("budget", <Field label="Budget"><MoneyInput name="budget" /></Field>)}
         {only("channel", <Field label="Channel" req>
           <select name="channel" required value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">{t("pick")}</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c}>{c}</option>)}

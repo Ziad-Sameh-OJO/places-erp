@@ -16,12 +16,14 @@ import { DueBillsCard } from "./bills";
 import { SettledPurchasesCard } from "../procurement/settled-card";
 import { UsdBox } from "./usd-box";
 import { fromDecimal, toDecimal } from "@places/domain";
+import { useSafeBalance } from "./safe-balance";
 
 const ACCOUNT_KINDS = ["treasury", "bank", "wallet"] as const;
 
 /** M-07 · «الخزن والحركات» (9.2 · 9.11): balances, today's moves, the vouchers, and every move with its voucher. */
 export function Cash() {
   const t = useTranslations("finance");
+  const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
   const { can } = useMe();
   const cash = useCash();
   const fields = useFields("finance");
@@ -53,7 +55,7 @@ export function Cash() {
       {canPost && <div className="row">{btn("pay", "send", false)}{btn("receive", "wallet")}{btn("transfer", "swap")}{btn("advance", "users")}{btn("custody", "wallet")}</div>}
       <Note>{t("cash.note")}</Note>
       <div className="kpis sm">
-        {c.accounts.map((a) => <KpiTile key={a.id} label={`${a.code} · ${serverText(a.name)}`} value={money(a.balance)} sub={kindLabel(a.kind)} icon={a.kind === "treasury" ? "wallet" : "bank"} onClick={() => setStatement(a.id)} />)}
+        {c.accounts.map((a) => <KpiTile key={a.id} label={`${a.code} · ${serverText(a.name)}`} value={safe.text(a)} sub={kindLabel(a.kind)} icon={a.kind === "treasury" ? "wallet" : "bank"} onClick={() => setStatement(a.id)} />)}
       </div>
       <div className="row">
         <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }} aria-label={t("cash.filter")}>

@@ -4,6 +4,7 @@ import type { Pair } from "./translate.ts";
 export default [
   // commissions (the specific memos first: a template matches the first pair that fits)
   ["الموظف مش موجود", "The employee doesn't exist"],
+  ["السند ده مش صرف عمولة", "This voucher isn't a commission payout"],
   ["اختار السيلز", "Pick the salesperson"],
   ["الصفقة دي مش من صفقاته", "This deal isn't one of theirs"],
   ["الـ TCR دي مش عليه في الصفقة دي", "This TCR isn't on them in this deal"],

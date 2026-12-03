@@ -8,7 +8,7 @@ import { DOC_FIELD_KINDS, type DocFieldKind, toDecimal } from "@places/domain";
 import { api } from "@/lib/api";
 import { day, moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
-import { Card, Chip, DateInput, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useConfirm, useToast } from "@/components/ui";
+import { Card, Chip, DateInput, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useConfirm, useToast, MoneyInput } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { MultiPick } from "@/features/leads/multi-pick";
 import { ContractForm, Preview } from "@/features/contracts/contract-form";
@@ -111,7 +111,7 @@ function Input({ f, value, onChange }: { f: TemplateCard["fields"][number]; valu
   const on = (e: { target: { value: string } }) => onChange(e.target.value);
   switch (f.kind) {
     case "number": return <input type="number" step="any" inputMode="decimal" value={value} onChange={on} required={f.required} />;
-    case "money": return <input inputMode="decimal" value={value} onChange={on} required={f.required} pattern="[0-9,]+(\.[0-9]{1,2})?" />;
+    case "money": return <MoneyInput value={value} onChange={onChange} required={f.required} />;
     case "date": return <DateInput value={value} onChange={on} required={f.required} />;
     case "choice": return (
       <select value={value} onChange={on} required={f.required}>

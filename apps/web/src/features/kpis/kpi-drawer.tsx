@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useFields } from "@/lib/me";
 import type { KpiCardView, KpiItemInput, KpiItemView } from "@places/contracts";
 import { METRICS, METRIC_PARAMS, type MetricParam } from "@places/domain";
-import { Chip, Field, Icon, Note, useAction, useConfirm } from "@/components/ui";
+import { Chip, Field, Icon, Note, useAction, useConfirm, MoneyInput } from "@/components/ui";
 import { Drawer } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { money } from "@/lib/format";
@@ -78,8 +78,8 @@ function PayBox({ c }: { c: KpiCardView }) {
         <select value={p.period} disabled={!c.can.pay} aria-label={t("pay.periodAria")} onChange={(e) => save({ period: e.target.value as "month" | "quarter" })}>
           <option value="quarter">{t("pay.quarter")}</option><option value="month">{t("pay.month")}</option></select>
         {p.base === "bonus"
-          ? <label className="row hint">{t("pay.bonusLabel")} <input type="number" min="0" defaultValue={p.amount ?? ""} placeholder={t("pay.bonusPh", { salary: money(p.salary) })} disabled={!c.can.pay} aria-label={t("pay.bonusLabel")}
-            onBlur={(e) => { const v = e.target.value.trim(); if ((v || null) !== (p.amount ? String(Number(p.amount)) : null)) save({ amount: v ? Number(v).toFixed(2) : null }); }} /></label>
+          ? <label className="row hint">{t("pay.bonusLabel")} <MoneyInput defaultValue={p.amount ?? ""} placeholder={t("pay.bonusPh", { salary: money(p.salary) })} disabled={!c.can.pay} aria-label={t("pay.bonusLabel")}
+            onBlur={(v) => { if ((v || null) !== (p.amount ? String(Number(p.amount)) : null)) save({ amount: v ? Number(v).toFixed(2) : null }); }} /></label>
           : <span className="hint">{t("pay.salaryIs", { salary: money(p.salary) })}</span>}
       </div>
       {p.delta != null && <p>{d > 0 ? t.rich("pay.reward", { amount: money(p.delta), base, b: (x) => <b className="num">{x}</b> }) : d < 0 ? t.rich("pay.cut", { amount: money(p.delta.replace("-", "")), base, b: (x) => <b className="num">{x}</b> }) : t("pay.fullBase", { base })} · {t(`pay.${p.period}`)}</p>}
