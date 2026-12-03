@@ -1,7 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp } from "../src/money.ts";
-import { autoEntryReason, autoEntryWhy, balanceOf, entryProblem, isAutoEntry, entryTotals, natureOf, nextChildCode, openingLines, reversalLines, rollUp } from "../src/ledger.ts";
+import { balanceOf, breakdown, entryProblem, entryTotals, natureOf, nextChildCode, openingLines, reversalLines, rollUp, autoEntryReason, autoEntryWhy, isAutoEntry } from "../src/ledger.ts";
+
+test("«المصروفات المستحقة» (client 2/12): 211 by parent, each expandable to its people; empty accounts drop out", () => {
+  const cr = "cr" as const;
+  const accounts = [
+    { id: "2", parentId: null, code: "2", name: "الالتزامات", nature: cr },
+    { id: "211", parentId: "2", code: "211", name: "مصروفات مستحقة", nature: cr },
+    { id: "21101", parentId: "211", code: "21101", name: "مرتبات مستحقة", nature: cr },
+    { id: "21102", parentId: "211", code: "21102", name: "ايجار مستحق", nature: cr },
+    { id: "21103", parentId: "211", code: "21103", name: "عمولة مبيعات مستحقة", nature: cr },
+    { id: "s1", parentId: "21103", code: "2110302", name: "سيلز ٢", nature: cr },
+    { id: "s2", parentId: "21103", code: "2110301", name: "سيلز ١", nature: cr },
+    { id: "s3", parentId: "21103", code: "2110303", name: "سيلز ٣", nature: cr },
+  ];
+  // the client's example: «عمولة مبيعات مستحقة 21103 · 365,000»; one salesperson already took 25,000 of his
+  const own = new Map([["21101", { debit: 0, credit: egp(120_000) }], ["s1", { debit: 0, credit: egp(240_000) }], ["s2", { debit: egp(25_000), credit: egp(150_000) }]]);
+  const r = breakdown(accounts, rollUp(accounts, own), "211");
+  assert.equal(r.balance, egp(485_000));
+  assert.deepEqual(r.groups.map((g) => [g.code, g.balance]), [["21101", egp(120_000)], ["21103", egp(365_000)]]);
+  assert.deepEqual(r.groups[1]!.items.map((i) => [i.code, i.balance]), [["2110301", egp(125_000)], ["2110302", egp(240_000)]]);
+  assert.equal(r.groups.reduce((s, g) => s + g.balance, 0), r.balance);
+  assert.deepEqual(breakdown(accounts, new Map(), "999"), { balance: 0, groups: [] });
+});
 
 // The numbers are the accountant's meeting example (M-07, 4 Nov): a 1,000 EGP buffet voucher from the main treasury,
 // and the accountant's chart of accounts (docs/requirements/sources/chart-of-accounts.md).
