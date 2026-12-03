@@ -11,6 +11,7 @@ import { KpiTile } from "@/components/blocks";
 import { dateLocale, money, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { MyKpisCard } from "@/features/kpis/today";
+import { Dashboard as FinanceDashboard } from "@/features/finance/dashboard";
 import { AhmedPage } from "./ahmed-dashboard";
 import { MoneyCell, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
 import { SeatsDueCard } from "./seats-due-card";
@@ -28,19 +29,19 @@ export function DashboardPage() {
   return layout === "role" ? <RoleDashboard /> : <AhmedPage kind={layout} />;
 }
 
-/** «Good morning, <الاسم>» (14.3) over the date. */
-function Hero({ sub }: { sub: string }) {
+/** «Good morning, <الاسم>» (14.3) over the date; `slim` = one line beside the date (finance: the money comes first). */
+function Hero({ sub, slim = false }: { sub: string; slim?: boolean }) {
   const t = useTranslations("dashboard");
   const { me } = useMe();
   const now = new Date();
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Africa/Cairo", hour: "numeric", hourCycle: "h23" }));
   const date = now.toLocaleDateString(dateLocale(), { timeZone: "Africa/Cairo", weekday: "long", day: "numeric", month: "long" });
   return (
-    <section className="hero">
+    <section className={slim ? "hero slim" : "hero"}>
       <div className="hero-txt">
         <span className="eyebrow">{date}</span>
         <h2><bdi dir="ltr">{t(hour < 12 ? "morning" : "evening", { name: me?.name.split(" ")[0] ?? "" })}</bdi></h2>
-        <p>{sub}</p>
+        {!slim && <p>{sub}</p>}
       </div>
     </section>
   );
@@ -115,12 +116,16 @@ function RoleDashboard() {
   const t = useTranslations("dashboard.mine");
   const { data: d } = useMyDashboard(true);
   const { can } = useMe();
+  const router = useRouter();
   const [shown] = useMoneyShown();
+  const leads = can("leads");
   if (!d) return <Empty text={t("loading")} icon="clock" />;
   return (
     <>
-      <Hero sub={t("sub")} />
-      <div className="kpis">
+      <Hero sub={t(leads ? "sub" : "financeSub")} slim={!leads} />
+      {/* client 3/12: finance has no leads — its dashboard is the money (safes, P&L, what waits), not empty lead tiles */}
+      {!leads && can("finance") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
+      {leads && <><div className="kpis">
         <Tile label={t("leads")} value={num(d.today.leads)} icon="users" href={leadsOn(d.day)} />
         <Tile label={t("visits")} value={num(d.today.visits)} icon="pin" />
         <Tile label={t("meetings")} value={num(d.today.meetings)} icon="users" />
@@ -133,7 +138,7 @@ function RoleDashboard() {
             <Goal label={t("quarter")} bar={d.targets.quarter} />
           </div>
         </Card>}
-      </div>
+      </div></>}
       <MyKpisCard />
       {/* finance, client 2/12: the Seats sheet's dates on the accountant's own page too, money behind the eye */}
       {can("sheets_accounts") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}

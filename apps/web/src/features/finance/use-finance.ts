@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountWithParents, parentsByCode } from "@places/domain";
-import type { AccruedView, CommissionPerson, CommissionStatement, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView, CommissionVoucher } from "@places/contracts";
+import type { AccruedView, CommissionPerson, CommissionStatement, CommissionVoucher, AccountLedger, AccountNode, BillsView, BudgetView, CashView, IncomeView, PayrollView, ChartView, EntryView, JournalView, MoveView, MovesView } from "@places/contracts";
 import { api } from "@/lib/api";
 import { periodParams } from "@/components/period-picker";
 import { serverText } from "@/lib/server-text";

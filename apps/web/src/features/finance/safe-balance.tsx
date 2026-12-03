@@ -15,6 +15,8 @@ export function useSafeBalance() {
   const usd = useChart().data?.roots.flatMap(function find(n): string[] { return n.code === USD_SAFE_ACCOUNT ? [n.usd ?? "0"] : n.children.flatMap(find); })[0];
   const isUsd = (code: string, balance: string) => code === USD_SAFE_ACCOUNT && usd !== undefined && balance !== "";
   return {
+    /** The USD safe's balance in dollars, once the chart has loaded. */
+    usd,
     /** For an <option>'s text. */
     text: (a: { code: string; balance: string }) => (isUsd(a.code, a.balance) ? `${moneyIn(usd!, "USD")} (${t("usd.bookValue", { amount: money(a.balance) })})` : money(a.balance)),
     /** Dollars in bold, the book value small. */
