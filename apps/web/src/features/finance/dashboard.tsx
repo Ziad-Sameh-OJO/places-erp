@@ -18,7 +18,7 @@ import { useFinanceTodo } from "./today";
 import { fromDecimal, toDecimal, USD_SAFE_ACCOUNT } from "@places/domain";
 import { useSafeBalance } from "./safe-balance";
 
-export type FinanceTab = "dash" | "cash" | "custody" | "journal" | "bills" | "claims" | "pnl" | "bs" | "budget" | "cost" | "payroll" | "tree";
+export type FinanceTab = "dash" | "cash" | "custody" | "journal" | "bills" | "claims" | "pnl" | "bs" | "budget" | "cost" | "tcrs" | "payroll" | "tree";
 interface Todo { tone: "warn" | "bad"; icon: IconName; title: string; sub: string; tab?: FinanceTab; href?: string; btn: string }
 
 /** The to-do shows this many lines until «عرض الكل». */

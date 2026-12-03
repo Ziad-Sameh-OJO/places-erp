@@ -176,6 +176,19 @@ export function monthDeduction(i: { salary: number; attendanceDays: number; pena
   return { days, amount: Math.min(i.salary, Math.min(i.salary, deductionAmount(i.salary, days)) - (i.kpi ?? 0)) };
 }
 
+/**
+ * Client 2/12 (Ahmed Ashraf): the same line in its own columns on the payroll sheet: «الخصومات» (absences, a confirmed
+ * forgotten fingerprint and penalties), «التأخيرات» (the lateness / Excuse days, `lateDays` ⊂ `attendanceDays`) and the
+ * KPI (+ reward, − deduction, after the salary cap). The rounding lands on «التأخيرات», so deductions + late − kpi is
+ * exactly monthDeduction's amount.
+ */
+export function deductionParts(i: { salary: number; attendanceDays: number; lateDays: number; penaltyDays: number; kpi?: number }): { deductions: number; late: number; kpi: number; amount: number } {
+  const amount = monthDeduction(i).amount;
+  const days = Math.min(i.salary, deductionAmount(i.salary, i.attendanceDays + i.penaltyDays));
+  const deductions = Math.min(i.salary, deductionAmount(i.salary, i.attendanceDays - i.lateDays + i.penaltyDays));
+  return { deductions, late: days - deductions, kpi: days - amount, amount };
+}
+
 /* ---- penalties (7.7) and the 1-to-1 (7.8) ---- */
 /** A penalty's deduction in days: none, a quarter, a half, or whole days up to 3 (M-05 3.1). */
 export const penaltyDaysOk = (d: number): boolean => d >= 0 && d <= 3 && Number.isInteger(d * 4);

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PayrollRowView } from "@places/contracts";
+import type { PayrollField } from "@places/domain";
 import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
@@ -29,11 +30,27 @@ export function Payroll() {
   const [paying, setPaying] = useState(false);
   const [voucher, setVoucher] = useState<string | null>(null);
   const [ledger, setLedger] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ r: PayrollRowView; f: PayrollField } | null>(null);
   if (!q.data || !cash.data) return <Empty text={t("common.loading")} icon="clock" />;
   const p = q.data, canPost = can("finance", "create"), canEdit = can("finance", "edit");
   const label = serverText(p.label);
   const people = { count: p.totals.people, n: String(p.totals.people) };
   const plan = (r: PayrollRowView, v: string) => run(async () => { await api.put(`/finance/payroll/advances/${r.userId}`, { amount: v || "0" }); await refresh(); }, t("payroll.planned", { name: r.name, amount: money(v || "0") }));
+  // client 2/12: once HR approved and before paying, the accountant edits any figure (with a reason); edited ones are marked
+  const editable = canEdit && p.deductionsApproved && !p.run;
+  const fieldName: Record<PayrollField, string> = { deductions: t("payroll.deductions"), late: t("payroll.late"), kpi: t("payroll.kpi"), insurance: t("insurance.column"), manual: t("payroll.manual") };
+  const signed = (v: string) => (Number(v) > 0 ? `+${money(v)}` : `−${money(v.replace("-", ""))}`);
+  const cell = (r: PayrollRowView, f: PayrollField, v: string | null, off: boolean) => {
+    const e = r.edits[f];
+    const text = v === null || !Number(v) ? "—" : off ? `−${money(v)}` : signed(v);
+    const shown = e ? <span title={t("payroll.edited", { original: money(e.original), by: e.by, reason: e.reason })}><Chip tone="warn">{text}</Chip></span> : text;
+    return editable ? <a key={f} className="click" aria-label={t("payroll.editOf", { field: fieldName[f], name: r.name })} onClick={() => setEdit({ r, f })}>{shown}</a> : <span key={f}>{shown}</span>;
+  };
+  const adjust = onFormSubmit(async (d) => run(async () => {
+    await api.put(`/finance/payroll/adjust/${edit!.r.userId}/${edit!.f}`, { value: String(d.get("value") ?? "").trim(), reason: d.get("reason") });
+    await refresh(); setEdit(null);
+  }, t("payroll.adjusted")));
+  const current = (r: PayrollRowView, f: PayrollField) => (f === "late" ? r.late ?? "0.00" : r[f]);
   const pay = onFormSubmit(async (d) => run(async () => {
     const r = await api.post<{ move: { id: string } }>("/finance/payroll/run", { fromId: d.get("fromId"), date: d.get("date") });
     await refresh(); setPaying(false); setVoucher(r.move.id);
@@ -61,19 +78,21 @@ export function Payroll() {
         <KpiTile label={t("payroll.netTotal")} value={money(p.totals.net)} sub={t("payroll.netTotalSub")} icon="wallet" />
       </div>
       {!p.rows.length ? <Note kind="warn">{t("payroll.empty")}</Note> : (
-        <Table head={[t("common.employee"), t("payroll.salary"), t("payroll.attendance"), t("insurance.column"), t("payroll.owesAdvance"), t("payroll.advanceThisMonth"), t("payroll.net")]}
+        <Table head={[t("common.employee"), t("payroll.salary"), t("payroll.deductions"), t("payroll.late"), t("payroll.kpi"), t("insurance.column"), t("payroll.owesAdvance"), t("payroll.advanceThisMonth"), t("payroll.manual"), t("payroll.net"), t("payroll.payMethod")]}
           rows={p.rows.map((r) => [
             <span key="n"><b>{r.name}</b><span className="sub">{r.line === "sales" ? t("payroll.lineSales") : t("payroll.lineAdmin")}</span></span>, money(r.salary),
-            Number(r.attendance) ? `−${money(r.attendance)}` : "—",
-            Number(r.insurance) ? `−${money(r.insurance)}` : "—",
+            cell(r, "deductions", r.deductions, true), cell(r, "late", r.late, true), cell(r, "kpi", r.kpi, false), cell(r, "insurance", r.insurance, true),
             Number(r.advanceLeft) ? <a key="l" className="click" onClick={() => setLedger(r.advanceAccountId)}>{money(r.advanceLeft)}</a> : "—",
             Number(r.advanceLeft) && canPost && !p.run
               ? <MoneyInput key={`a${r.advance}`} style={{ width: 100 }} defaultValue={r.advance} aria-label={t("payroll.advanceOf", { name: r.name })}
                   onBlur={(v) => { if (v !== r.advance && /^\d+(\.\d{1,2})?$/.test(v)) void plan(r, v); }} />
               : Number(r.advance) ? `−${money(r.advance)}` : "—",
+            cell(r, "manual", r.manual, false),
             <b key="net">{money(r.net)}</b>,
+            r.payMethod ? serverText(r.payMethod) : "—",
           ])} />
       )}
+      {p.byMethod.length > 0 && <Note><b>{t("payroll.byMethod")}:</b> {p.byMethod.map((m, i) => <span key={m.method}>{i > 0 && " · "}<bdi>{m.method ? serverText(m.method) : t("payroll.noMethod")}</bdi>: <bdi>{money(m.net)}</bdi></span>)}</Note>}
       <Note kind={p.deductionsApproved ? "ok" : "warn"}>{p.deductionsApproved ? t("payroll.deductionsApproved") : t("payroll.deductionsPending")}</Note>
       <FinanceInsurance />
       <Note>{t("payroll.commissionsNote")}</Note>
@@ -87,6 +106,16 @@ export function Payroll() {
             <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((a) => <option key={a.id} value={a.id}>{serverText(a.name)} · {money(a.balance)}</option>)}</select></Field>
             <Field label={t("common.payDate")} req><DateInput name="date" defaultValue={today()} max={today()} required /></Field>
             <div className="row end wide"><button type="button" className="btn ghost" onClick={() => setPaying(false)}>{t("common.cancel")}</button><button className="btn"><Icon name="check" />{t("commissions.payAmount", { amount: money(p.totals.net) })}</button></div>
+          </form>
+        </Modal>
+      )}
+      {edit && (
+        <Modal title={t("payroll.editTitle", { field: fieldName[edit.f], name: edit.r.name })} onClose={() => setEdit(null)}>
+          <form className="grid" onSubmit={adjust}>
+            <Note>{t("payroll.editNote", { original: money(edit.r.edits[edit.f]?.original ?? current(edit.r, edit.f)) })}{edit.f === "manual" || edit.f === "kpi" ? ` ${t("payroll.manualNote")}` : ""}</Note>
+            <Field label={t("payroll.value")} req><input name="value" inputMode="decimal" pattern={edit.f === "manual" || edit.f === "kpi" ? "-?\\d+(\\.\\d{1,2})?" : "\\d+(\\.\\d{1,2})?"} defaultValue={current(edit.r, edit.f)} required autoFocus /></Field>
+            <Field label={t("payroll.reason")} req wide><textarea name="reason" required minLength={2} maxLength={300} defaultValue={edit.r.edits[edit.f]?.reason ?? ""} /></Field>
+            <div className="row end wide"><button type="button" className="btn ghost" onClick={() => setEdit(null)}>{t("common.cancel")}</button><button className="btn"><Icon name="check" />{t("common.save")}</button></div>
           </form>
         </Modal>
       )}

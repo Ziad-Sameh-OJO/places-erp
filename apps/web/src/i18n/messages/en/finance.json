@@ -50,7 +50,8 @@
     "budget": "Budget",
     "cost": "Cost Center",
     "payroll": "Payroll",
-    "tree": "Chart of accounts"
+    "tree": "Chart of accounts",
+    "tcrs": "TCRs"
   },
   "kind": {
     "payroll": "Payroll payment",
@@ -502,7 +503,22 @@
     "payNote": "All salaries at once. The system creates one «Payroll payment» voucher with its entry, and every employee gets a notification with their net salary.",
     "advance": "Advance deduction",
     "netShort": "Net",
-    "employees": "{count, plural, one {# employee} other {# employees}}"
+    "employees": "{count, plural, one {# employee} other {# employees}}",
+    "deductions": "Deductions",
+    "late": "Lateness",
+    "kpi": "KPI",
+    "manual": "Manual adjustment",
+    "payMethod": "Pay method",
+    "noMethod": "No pay method",
+    "byMethod": "Prepare the cash like this",
+    "editTitle": "Edit «{field}» · {name}",
+    "editNote": "HR's figure: {original}. The edit is recorded under your name with the reason, and the net is recalculated. Set it back to HR's figure and the edit is removed.",
+    "manualNote": "Positive = added to the salary, negative = a deduction.",
+    "value": "Amount",
+    "reason": "Reason",
+    "adjusted": "Edit saved",
+    "edited": "Edited · was {original} · {by}: {reason}",
+    "editOf": "Edit {field} for {name}"
   },
   "pnl": {
     "thisMonth": "This month",
@@ -592,5 +608,34 @@
     "added": "Movement recorded",
     "empty": "No dollar movements yet",
     "bookValue": "≈ {amount}"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "Deal",
+    "sales": "Salesperson",
+    "amount": "Collection",
+    "share": "Their share of the net",
+    "commission": "Commission",
+    "signed": "Signatures",
+    "paid": "Paid",
+    "remaining": "Remaining",
+    "search": "Search by deal code or company",
+    "allSales": "All salespeople",
+    "anySigned": "Signatures: all",
+    "signedAll": "Everyone signed",
+    "signedWaiting": "Waiting for signature",
+    "anyPaid": "Commission payout: all",
+    "state": {
+      "paid": "Paid",
+      "none": "Not yet",
+      "partial": "Part"
+    },
+    "file": "TCRs.xlsx",
+    "count": "TCRs",
+    "collections": "Collections",
+    "empty": "No TCRs with these filters",
+    "signedBy": "{name} signed {date}",
+    "waitingFor": "Waiting for {name}",
+    "perSales": "{count, plural, one {1 TCR} other {# TCRs}}"
   }
 }

@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@places/db";
 import type { EmployeeFile, EmployeeFilters, EmployeePatch, EmployeeRow, EmployeesView } from "@places/contracts";
-import { fromDecimal, localDate, openHrAction, tiersProblem, toDecimal } from "@places/domain";
+import { allowedValue, asListValues, fromDecimal, localDate, openHrAction, tiersProblem, toDecimal } from "@places/domain";
+import { LIST_DEFAULTS } from "@places/contracts";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { HrRepository, type EmployeeRowDb, type Tx } from "./hr.repository";
@@ -67,6 +68,12 @@ export class HrService {
     const saved = await run(async (tx) => {
       const before = await this.repo.employee(id, this.scope(me), tx);
       if (!before) throw new NotFoundException("الموظف مش موجود");
+      // client 2/12: «طريقة الدفع» is one of the payMethods list (an old, switched-off value stays allowed on whoever has it)
+      if (p.payMethod) {
+        const list = await tx.setting.findUnique({ where: { key: "payMethods" } });
+        const items = list ? asListValues(list.value) : LIST_DEFAULTS.payMethods.map((value) => ({ value, active: true }));
+        if (!allowedValue(items, p.payMethod, before.payMethod)) throw new BadRequestException("اختار طريقة الدفع من القايمة");
+      }
       const data: Prisma.EmployeeUncheckedUpdateInput = {
         salary: p.salary,
         ...(p.target !== undefined ? { target: p.target } : {}),
@@ -77,10 +84,11 @@ export class HrService {
         ...(p.joinedAt !== undefined ? { joinedAt: p.joinedAt ? new Date(`${p.joinedAt}T00:00:00Z`) : null } : {}),
         ...(p.deductionTiers !== undefined ? { deductionTiers: p.deductionTiers ?? Prisma.DbNull } : {}),
         ...(p.fixedSchedule !== undefined ? { fixedSchedule: p.fixedSchedule || null } : {}),
+        ...(p.payMethod !== undefined ? { payMethod: p.payMethod || null } : {}),
       };
       const after = await this.repo.update(id, data, tx);
       const b = this.view(before), a = this.view(after);
-      const keys = ["salary", "target", "commissionPct", "partTime", "partTimeDeductions", "leaveBalance", "joinedAt", "deductionTiers", "fixedSchedule"] as const;
+      const keys = ["salary", "target", "commissionPct", "partTime", "partTimeDeductions", "leaveBalance", "joinedAt", "deductionTiers", "fixedSchedule", "payMethod"] as const;
       const changed = keys.filter((k) => JSON.stringify(b[k]) !== JSON.stringify(a[k]));
       if (changed.length) await this.audit.record({ module: "hr", entity: "Employee", entityId: id, action: "update", userId: me.id,
         before: Object.fromEntries(changed.map((k) => [k, b[k]])), after: Object.fromEntries(changed.map((k) => [k, a[k]])) }, tx);
@@ -101,7 +109,7 @@ export class HrService {
 
   private row(e: EmployeeRowDb): EmployeeRow {
     return { id: e.id, userId: e.userId, name: e.name, jobTitle: e.jobTitle, department: e.department, partTime: e.partTime,
-      salary: money(e.salary), target: money(e.target), commissionPct: e.commissionPct.toFixed(2), leaveBalance: e.leaveBalance, customTiers: e.deductionTiers != null };
+      salary: money(e.salary), target: money(e.target), commissionPct: e.commissionPct.toFixed(2), leaveBalance: e.leaveBalance, customTiers: e.deductionTiers != null, payMethod: e.payMethod };
   }
 
   private view(e: EmployeeRowDb): Omit<EmployeeFile, "month"> {

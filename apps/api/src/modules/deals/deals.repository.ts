@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { CostCenterFilters, DealFilters, Page } from "@places/contracts";
+import type { CostCenterFilters, DealFilters, Page, TcrFilters } from "@places/contracts";
 import { dayStart } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
@@ -212,6 +212,31 @@ export class DealsRepository {
         lead: { select: { area: true, campaign: { select: { id: true, name: true, spent: true } } } },
       },
       orderBy: { closedAt: "desc" },
+    });
+  }
+
+  /**
+   * client 2/12 «الـ TCRs»: the TCRs made in the period (Cairo days), of a salesperson (his own, or an old one he's on),
+   * on deals matching the search, by signature state; newest first. Commission state is worked out by the service.
+   */
+  tcrReport(f: Omit<TcrFilters, "page" | "paid">, take: number) {
+    const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    return this.db.tcr.findMany({
+      where: {
+        AND: [
+          f.from || f.to ? { createdAt: { ...(f.from ? { gte: dayStart(f.from) } : {}), ...(f.to ? { lt: dayStart(nextDay(f.to)) } : {}) } } : {},
+          f.salesId ? { OR: [{ employeeId: f.salesId }, { employeeId: null, signatures: { some: { employeeId: f.salesId } } }] } : {},
+          f.q ? { deal: search(f.q, false) } : {},
+          f.signed === "all" ? { signatures: { none: { signedAt: null } } } : f.signed === "waiting" ? { signatures: { some: { signedAt: null } } } : {},
+        ],
+      },
+      select: {
+        ...TCR, createdAt: true, paymentId: true,
+        deal: { select: { ...DEAL_ROW, participants: { select: { side: true, approved: true, employee: PERSON }, orderBy: { employee: { name: "asc" } } } } },
+        payouts: { select: { employeeId: true, amount: true } },
+      },
+      orderBy: { code: "desc" },
+      take,
     });
   }
 

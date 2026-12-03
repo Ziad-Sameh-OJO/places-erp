@@ -50,7 +50,8 @@
     "budget": "البادجت",
     "cost": "Cost Center",
     "payroll": "المرتبات",
-    "tree": "شجرة الحسابات"
+    "tree": "شجرة الحسابات",
+    "tcrs": "الـ TCRs"
   },
   "kind": {
     "payroll": "صرف مرتبات",
@@ -502,7 +503,22 @@
     "payNote": "كل المرتبات مرة واحدة. السيستم بيعمل إذن «صرف مرتبات» واحد بقيده، وكل موظف بيجيله إشعار بصافي مرتبه.",
     "advance": "خصم السلفة",
     "netShort": "الصافي",
-    "employees": "{n} موظف"
+    "employees": "{n} موظف",
+    "deductions": "الخصومات",
+    "late": "التأخيرات",
+    "kpi": "KPI",
+    "manual": "تعديل يدوي",
+    "payMethod": "طريقة الدفع",
+    "noMethod": "من غير طريقة دفع",
+    "byMethod": "تجهّز الفلوس كده",
+    "editTitle": "تعديل «{field}» · {name}",
+    "editNote": "رقم الـ HR: {original}. التعديل بيتسجّل باسمك وبالسبب، والصافي بيتحسب تاني. لو رجّعته لرقم الـ HR التعديل بيتشال.",
+    "manualNote": "بالموجب = زيادة على المرتب، بالسالب = خصم.",
+    "value": "المبلغ",
+    "reason": "السبب",
+    "adjusted": "اتحفظ التعديل",
+    "edited": "اتعدّل · كان {original} · {by}: {reason}",
+    "editOf": "عدّل {field} لـ {name}"
   },
   "pnl": {
     "thisMonth": "الشهر ده",
@@ -592,5 +608,34 @@
     "added": "الحركة اتسجّلت",
     "empty": "مفيش حركات دولار لسه",
     "bookValue": "≈ {amount}"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "الصفقة",
+    "sales": "السيلز",
+    "amount": "التحصيل",
+    "share": "نصيبه من الصافي",
+    "commission": "العمولة",
+    "signed": "الإمضا",
+    "paid": "اتصرف",
+    "remaining": "الباقي",
+    "search": "دوّر بكود الصفقة أو الشركة",
+    "allSales": "كل السيلز",
+    "anySigned": "الإمضا: الكل",
+    "signedAll": "كلهم مضوا",
+    "signedWaiting": "مستني توقيع",
+    "anyPaid": "صرف العمولة: الكل",
+    "state": {
+      "paid": "اتصرفت",
+      "none": "لسه",
+      "partial": "جزء"
+    },
+    "file": "الـ TCRs.xlsx",
+    "count": "عدد الـ TCRs",
+    "collections": "التحصيلات",
+    "empty": "مفيش TCRs بالفلاتر دي",
+    "signedBy": "{name} مضى {date}",
+    "waitingFor": "مستني {name}",
+    "perSales": "{count, plural, one {TCR واحدة} other {# TCR}}"
   }
 }

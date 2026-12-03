@@ -220,6 +220,7 @@ model Employee {
   deductionTiers  Json?           // per-person tiers (Q33); null = company default
   fixedSchedule   String?         // e.g. CFO: Mon & Thu 17:00–19:00
   leaveBalance    Int             @default(21)
+  payMethod       String?         // «طريقة الدفع» (client 2/12): a value of the payMethods list (كاش · InstaPay · DoPay · CIB)
   attendance      AttendanceDay[]
   leaves          LeaveRequest[]
   penalties       Penalty[]
@@ -2027,6 +2028,8 @@ model SheetColumn {
   repeat         String?
   /// «نبّه قبلها بـ» days; null = the kind's default
   alertDays      Int?
+  /// finance 2/12 «الربحية»: the input this column holds (SEAT_PROFIT_ROLES); one column per role
+  profitRole     String?  @unique
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -2211,6 +2214,24 @@ model AdvanceDeduction {
   at       DateTime @default(now())
 
   @@unique([userId, month])
+  @@schema("finance")
+}
+
+/// Client 2/12: the accountant's edit of one figure of a person's payroll line before paying, apart from HR's approved
+/// snapshot; `original` is what the sheet showed before the first edit. Locked once the month is paid.
+model PayrollAdjustment {
+  id       String   @id @default(cuid())
+  userId   String
+  month    String
+  field    String   // deductions · late · kpi · insurance · manual
+  original Decimal  @db.Decimal(14, 2)
+  value    Decimal  @db.Decimal(14, 2)
+  reason   String   @default("")
+  byId     String
+  at       DateTime @default(now())
+
+  @@unique([userId, month, field])
+  @@index([month])
   @@schema("finance")
 }
 

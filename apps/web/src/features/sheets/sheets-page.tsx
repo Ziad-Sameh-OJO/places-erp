@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
-import { SEAT_DUE_KINDS, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, defaultAlertDays, defaultRepeat, nextSort, sortOrder, type SortDir } from "@places/domain";
+import { SEAT_DUE_KINDS, SEAT_PROFIT_ROLES, SEAT_PROFIT_ROLE_TYPE, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, defaultAlertDays, defaultRepeat, nextSort, sortOrder, type SortDir } from "@places/domain";
 import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { amount, day, fullDay } from "@/lib/format";
 import { useMe } from "@/lib/me";
+import { ProfitCard } from "./profit-card";
 
 const GRID = ["sheets", "accounts"], FOLDERS = ["sheets", "folders"];
 const download = async (path: string) => { const { url } = await api.get<{ url: string }>(path); window.location.href = url; };
@@ -23,6 +24,7 @@ export function SheetsPage() {
   return (
     <>
       {can("sheets_accounts") && <AccountsCard />}
+      {can("sheets_accounts") && <ProfitCard />}
       {can("sheets_folders") && <FoldersCard />}
       {can("sheets_profile") && <ProfileCard path="profile" />}
       {can("sheets_profile") && <ProfileCard path="availability" />}
@@ -177,8 +179,32 @@ function ColumnTools({ column, numbers, first, last, onClose, onSaved }: { colum
         </form>
       )}
       {column.type === "date" && can("sheets_accounts", "edit") && <DueSettings column={column} numbers={numbers} onSaved={async () => { await onSaved(); onClose(); }} />}
+      {can("sheets_accounts", "edit") && <RoleSetting column={column} onSaved={async () => { await onSaved(); onClose(); }} />}
       {can("sheets_accounts", "delete") && <div className="row end"><button className="btn ghost" onClick={remove}><Icon name="x" />{t("deleteColumn")}</button></div>}
     </Modal>
+  );
+}
+
+/** finance 2/12 «دوره في الربحية»: which input of the profitability this column holds (only the roles of its type). */
+function RoleSetting({ column, onSaved }: { column: SheetColumnView; onSaved: () => Promise<unknown> }) {
+  const t = useTranslations("sheets.profit");
+  const run = useAction();
+  const roles = SEAT_PROFIT_ROLES.filter((r) => SEAT_PROFIT_ROLE_TYPE[r] === column.type);
+  if (!roles.length) return null;
+  const save = (d: FormData) => void run(async () => {
+    await api.put(`/sheets/accounts/columns/${column.id}/role`, { role: String(d.get("role") ?? "") || null });
+    await onSaved();
+  }, t("saved"));
+  return (
+    <form className="row" onSubmit={onFormSubmit(save)}>
+      <Field label={t("role")}>
+        <select name="role" defaultValue={column.profitRole ?? ""}>
+          <option value="">{t("noRole")}</option>
+          {roles.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
+        </select>
+      </Field>
+      <button className="btn ghost">{t("save")}</button>
+    </form>
   );
 }
 
