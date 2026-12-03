@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { type ContractDetail, type ContractParty, ContractTerms, type PaperLink, type PaperRow, type StoredFile, requestPlan } from "@places/contracts";
 import { type ContractCurrency, type ContractKind, type PlanLine, gracePeriod, planValue, toDecimal } from "@places/domain";
-import { DateInput, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { day, moneyIn } from "@/lib/format";
@@ -141,7 +141,7 @@ function RentFields({ v, set, ranges, setRanges }: { v: typeof RENT; set: (v: ty
       <Field label={t("startsOn")} req><DateInput required value={v.startsOn} onChange={on("startsOn")} /></Field>
       <Field label={t("years")} req><input type="number" min={0} max={50} required value={v.years} onChange={on("years")} /></Field>
       <Field label={t("months")}><input type="number" min={0} max={11} value={v.months} onChange={on("months")} /></Field>
-      <Field label={t("monthlyRent")} req><input required inputMode="decimal" type="number" min={1} step="0.01" value={v.monthlyRent} onChange={on("monthlyRent")} /></Field>
+      <Field label={t("monthlyRent")} req><MoneyInput required value={v.monthlyRent} onChange={(x) => on("monthlyRent")({ target: { value: x } })} /></Field>
       <Field label={t("everyMonths")} req><input type="number" min={1} max={24} required value={v.everyMonths} onChange={on("everyMonths")} /></Field>
       <Field label={t("advanceMonths")}><input type="number" min={0} value={v.advanceMonths} onChange={on("advanceMonths")} /></Field>
       <Field label={t("depositMonths")}><input type="number" min={0} max={24} value={v.depositMonths} onChange={on("depositMonths")} /></Field>
@@ -170,10 +170,10 @@ function SaleFields({ v, set }: { v: typeof SALE; set: (v: typeof SALE) => void 
     <>
       <Field label={t("signedOn")} req><DateInput required value={v.signedOn} onChange={on("signedOn")} /></Field>
       <Field label={t("deliveryOn")}><DateInput value={v.deliveryOn} onChange={on("deliveryOn")} /></Field>
-      <Field label={t("price")} req><input required inputMode="decimal" type="number" min={1} step="0.01" value={v.price} onChange={on("price")} /></Field>
+      <Field label={t("price")} req><MoneyInput required value={v.price} onChange={(x) => on("price")({ target: { value: x } })} /></Field>
       <Choice label={t("payment")} value={v.cash ? "cash" : "installments"} onChange={(k) => set({ ...v, cash: k === "cash" })} items={[["cash", t("cashShort")], ["installments", t("installments")]]} />
       {!v.cash && <>
-        <Field label={t("downPayment")}><input inputMode="decimal" type="number" min={0} step="0.01" value={v.downPayment} onChange={on("downPayment")} /></Field>
+        <Field label={t("downPayment")}><MoneyInput value={v.downPayment} onChange={(x) => on("downPayment")({ target: { value: x } })} /></Field>
         <Field label={t("count")} req><input type="number" min={1} max={120} required value={v.count} onChange={on("count")} /></Field>
         <Field label={t("everyMonths")} req><input type="number" min={1} max={24} required value={v.everyMonths} onChange={on("everyMonths")} /></Field>
       </>}

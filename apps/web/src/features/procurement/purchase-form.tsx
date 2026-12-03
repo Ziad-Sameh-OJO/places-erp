@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { BudgetLineRow, StoredFile } from "@places/contracts";
 import { attachmentProblem, fromDecimal } from "@places/domain";
-import { Field, Icon, Modal, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { Field, Icon, Modal, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { short } from "../finance/money";
@@ -51,7 +51,7 @@ export function PurchaseForm({ lines, onClose }: { lines: BudgetLineRow[]; onClo
     <Modal title={t("form.title")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(send)}>
         <Field label={t("form.item")} req><input name="item" required minLength={2} maxLength={160} /></Field>
-        <Field label={t("common.amount")} req><input name="amount" required inputMode="decimal" type="number" min={1} step="0.01" /></Field>
+        <Field label={t("common.amount")} req><MoneyInput name="amount" required /></Field>
         <Field label={t("form.line")} req>
           <select name="accountId" required defaultValue="">
             <option value="" disabled>{t("form.chooseLine")}</option>

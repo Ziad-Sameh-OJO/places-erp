@@ -285,7 +285,21 @@
     "signed": "مضى ✓",
     "unsigned": "لسه مامضاش",
     "noTcr": "من غير TCR",
-    "nothingDue": "مفيش عمولة مستحقة دلوقتي"
+    "nothingDue": "مفيش عمولة مستحقة دلوقتي",
+    "basisTitle": "جاية منين",
+    "collections": "التحصيلات",
+    "remaining": "الباقي",
+    "owedTotal": "كل المستحق له النهاردة: {amount}",
+    "paidNote": "«اتصرف» = كل اللي اتصرف على الصفقة لحد النهاردة",
+    "tlBasisTitle": "عمولة الـ Team Leader · على تحقيق الفريق مش على صفقة",
+    "month": "الشهر",
+    "teamGoal": "تارجت الفريق",
+    "achieved": "المحقق",
+    "achievedPct": "نسبة التحقيق",
+    "tier": "الشريحة",
+    "teamCollections": "نصيب الفريق من التحصيلات",
+    "tlTotals": "اترحّل {posted} · اتصرف {paid} · الباقي {due}",
+    "member": "{name}: حقق {achieved} من {goal} · نصيبه {share}"
   },
   "cost": {
     "allChannels": "كل المنصات",
@@ -436,7 +450,8 @@
     "returnedTo": "رجع لخزنة",
     "settleMemoPlaceholder": "مثلاً: 6 فواتير صيانة",
     "memoPlaceholder": "مثلاً: فاتورة كهرباء أكتوبر",
-    "saveSettle": "سجّل التسوية"
+    "saveSettle": "سجّل التسوية",
+    "onAccounts": "هيتسجّل على:"
   },
   "payroll": {
     "planned": "{name}: هيتخصم {amount} الشهر ده",
@@ -562,6 +577,7 @@
     "out": "صادر",
     "add": "سجّل الحركة",
     "added": "الحركة اتسجّلت",
-    "empty": "مفيش حركات دولار لسه"
+    "empty": "مفيش حركات دولار لسه",
+    "bookValue": "≈ {amount}"
   }
 }

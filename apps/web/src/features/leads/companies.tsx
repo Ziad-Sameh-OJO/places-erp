@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { serverText } from "@/lib/server-text";
 import { useMe } from "@/lib/me";
-import { DateInput, Card, ExportButton, Field, Icon, Modal, Table, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { DateInput, Card, ExportButton, Field, Icon, Modal, Table, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
 import { OldDataImport } from "../imports/old-data-import";
 
 const KEY = ["companies"];
@@ -164,7 +164,7 @@ function EditCompany({ company: c, categories, onClose }: { company: CompanyRow;
         <Field label="current space"><input name="currentSpace" type="number" min={1} step={1} defaultValue={v(c.currentSpace)} /></Field>
         <Field label="start contract date"><DateInput name="contractStart" defaultValue={v(c.contractStart)} /></Field>
         <Field label="end contract date"><DateInput name="contractEnd" defaultValue={v(c.contractEnd)} /></Field>
-        <Field label="average current price rent"><input name="averageRent" inputMode="decimal" defaultValue={c.averageRent ? String(Number(c.averageRent)) : ""} /></Field>
+        <Field label="average current price rent"><MoneyInput name="averageRent" defaultValue={c.averageRent ? String(Number(c.averageRent)) : ""} /></Field>
         <Field label={t("date")}><DateInput name="contactedOn" defaultValue={c.date} /></Field>
         <Field label="annual escalation (%)"><input name="annualEscalation" type="number" min={0} max={100} step="0.01" defaultValue={c.annualEscalation ? String(Number(c.annualEscalation)) : ""} /></Field>
         <Field label={t("category")} req>

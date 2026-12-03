@@ -1,8 +1,10 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { CommissionPaid, CommissionPerson, CommissionStatement, PayCommission } from "@places/contracts";
-import { formatEGP, fromDecimal, payoutDue, payoutProblem, payoutState, splitDeal, tcrCode, toDecimal, type Piasters } from "@places/domain";
+import type { CommissionPaid, CommissionPerson, CommissionStatement, CommissionVoucher, PayCommission } from "@places/contracts";
+import { formatEGP, fromDecimal, localDate, payoutDue, payoutProblem, payoutState, splitDeal, tcrCode, toDecimal, type Piasters } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
+import { esc } from "../../core/documents/documents.service";
+import { TargetsService } from "../kpis/targets.service";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -26,6 +28,7 @@ export class CommissionsService {
     private readonly notifications: NotificationsService,
     private readonly ledger: LedgerService,
     private readonly vouchers: VouchersService,
+    private readonly targets: TargetsService,
   ) {}
 
   /** «صرف عمولة سيلز»'s picker: everyone with a 21103 account and what's owed to them. */
@@ -37,13 +40,26 @@ export class CommissionsService {
   async statement(employeeId: string): Promise<CommissionStatement> {
     const [emp] = await this.repo.employeeNames([employeeId]);
     if (!emp) throw new NotFoundException("الموظف مش موجود");
-    const [{ rows, balance, tlDue }, payouts] = await Promise.all([this.dues(employeeId, this.db), this.repo.payouts(employeeId)]);
-    const moves = await Promise.all(payouts.map((p) => this.vouchers.get(p.moveId)));
+    const [{ rows, balance, tlDue, account }, payouts] = await Promise.all([this.dues(employeeId, this.db), this.repo.payouts(employeeId)]);
+    const [moves, tl] = await Promise.all([Promise.all(payouts.map((p) => this.vouchers.get(p.moveId))), this.tlBasis(employeeId, account?.id ?? null, payouts, tlDue)]);
     return {
-      employee: { id: emp.id, name: emp.name }, balance: toDecimal(balance), tlDue: toDecimal(Math.max(0, tlDue)),
+      employee: { id: emp.id, name: emp.name }, balance: toDecimal(balance), tlDue: toDecimal(Math.max(0, tlDue)), tl,
       deals: rows.map(({ due, ...r }) => ({ ...r, due: toDecimal(due) })),
       payouts: payouts.map((p, i) => ({ id: p.id, moveId: p.moveId, move: moves[i]!.no, date: moves[i]!.date, deal: p.deal?.code ?? null, tcr: p.tcr ? tcrCode(p.tcr.code) : null, amount: p.amount.toFixed(2) })),
     };
+  }
+
+  /** A «صرف عمولة» voucher with what it was paid on (client 2/12): the deal or the TL's months, from his statement. */
+  async voucher(moveId: string): Promise<CommissionVoucher> {
+    const p = await this.repo.payoutByMove(moveId);
+    if (!p) throw new NotFoundException("السند ده مش صرف عمولة");
+    return { moveId, dealId: p.dealId, amount: p.amount.toFixed(2), statement: await this.statement(p.employeeId) };
+  }
+
+  /** The voucher's PDF (12.12) with «جاية منين» under its entry; left out when the amounts are hidden (M-09). */
+  async voucherPdf(moveId: string, hidden: ReadonlySet<string>) {
+    const v = await this.voucher(moveId);
+    return this.vouchers.pdf(moveId, hidden, hidden.has("amount") ? "" : basisHtml(v));
   }
 
   async pay(me: CurrentUser, input: PayCommission): Promise<CommissionPaid> {
@@ -101,8 +117,49 @@ export class CommissionsService {
           const mine = t.signatures.find((s) => s.employeeId === employeeId);
           return mine ? [{ id: t.id, code: tcrCode(t.code), amount: t.payment.amount.toFixed(2), side: t.payment.side as "owner" | "client", signed: !!mine.signedAt }] : [];
         }),
+        collections: d.payments.map((p) => ({ date: localDate(p.receivedAt), amount: p.amount.toFixed(2) })).sort((a, b) => a.date.localeCompare(b.date)),
       }];
     });
     return { rows, balance, account, tlDue: balance - rows.reduce((s, r) => s + r.due, 0) };
   }
+
+  /** 5.8 · client 2/12: each month's TL commission posted to his account, with the team figures it came from (TargetsService). */
+  private async tlBasis(employeeId: string, accountId: string | null, payouts: Array<{ dealId: string | null; amount: { toFixed(n: number): string } }>, tlDue: Piasters): Promise<CommissionStatement["tl"]> {
+    if (!accountId) return null;
+    // #671: the TL's % is booked on each collection («deal-collection»); the monthly tiers («tl-commission») only correct it
+    const byMonth = new Map<string, Piasters>();
+    for (const [k, v] of await this.ledger.creditedBySource(accountId, "tl-commission")) if (k.startsWith(`${employeeId}:`)) byMonth.set(k.slice(employeeId.length + 1), (byMonth.get(k.slice(employeeId.length + 1)) ?? 0) + v);
+    for (const [m, v] of await this.ledger.creditedByMonth(accountId, "deal-collection")) byMonth.set(m, (byMonth.get(m) ?? 0) + v);
+    const posted = [...byMonth].filter(([, v]) => v !== 0).sort(([a], [b]) => b.localeCompare(a));
+    if (!posted.length) return null;
+    const months = await Promise.all(posted.map(async ([month, v]) => {
+      const b = (await this.targets.tlCommissions([employeeId], month, this.db))[0]?.basis;
+      return { month, posted: toDecimal(v), basis: b ? {
+        goal: toDecimal(b.goal), achieved: toDecimal(b.achieved), achievedPercent: Math.round(b.achievedPercent * 10) / 10, tierPercent: b.tier.percent,
+        base: toDecimal(b.members.reduce((s, m) => s + m.shareOfCollections, 0)), commission: toDecimal(b.commission),
+        members: b.members.map((m) => ({ name: m.name, goal: toDecimal(m.goal), achieved: toDecimal(m.achieved), share: toDecimal(m.shareOfCollections) })),
+      } : null };
+    }));
+    return {
+      posted: toDecimal(posted.reduce((s, [, v]) => s + v, 0)), due: toDecimal(Math.max(0, tlDue)),
+      paid: toDecimal(payouts.filter((p) => !p.dealId).reduce((s, p) => s + dec(p.amount), 0)), months,
+    };
+  }
+}
+
+/** «جاية منين» on the printed voucher (client 2/12): the deal it paid, or the TL's months and their basis. */
+function basisHtml(v: CommissionVoucher): string {
+  const s = v.statement, amt = (x: string) => esc(formatEGP(fromDecimal(x)));
+  const table = (head: string[], rows: string[][]) => `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const deal = s.deals.find((d) => d.dealId === v.dealId);
+  const body = deal
+    ? table(["الصفقة", "العميل", "الوحدة", "التحصيلات", "نصيبه", "عمولته", "اتصرف منها", "الباقي"], [[ // ar-only: the printed voucher is Arabic
+      esc(deal.code), esc(deal.company), esc(deal.unitCode), deal.collections.map((c) => `${esc(c.date)} · ${amt(c.amount)}`).join("<br>"),
+      deal.shares.map((x) => `${x.side === "seller" ? "Seller" : "Buyer"} ${x.schemePercent}% × ${amt(x.share)}`).join("<br>"), amt(deal.commission), amt(deal.paid), amt(deal.due)]])
+    : s.tl ? table(["الشهر", "تارجت الفريق", "المحقق", "نسبة التحقيق", "الشريحة", "تحصيلات الفريق", "العمولة"], s.tl.months.map((m) => [ // ar-only: the printed voucher is Arabic
+      esc(m.month), m.basis ? amt(m.basis.goal) : "—", m.basis ? amt(m.basis.achieved) : "—", m.basis ? `${m.basis.achievedPercent}%` : "—",
+      m.basis ? `${m.basis.tierPercent}%` : "—", m.basis ? amt(m.basis.base) : "—", amt(m.posted)]))
+      + `<p>عمولة الـ Team Leader المترحّلة ${amt(s.tl.posted)} · اتصرف ${amt(s.tl.paid)} · الباقي ${amt(s.tl.due)}</p>` // ar-only: the printed voucher is Arabic
+    : "";
+  return `<h2>جاية منين · ${esc(s.employee.name)}</h2>${body}<p>كل المستحق له النهاردة ${amt(s.balance)}</p>`; // ar-only: the printed voucher is Arabic
 }

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { EntrySaved, EntryView } from "@places/contracts";
-import { DateInput, Field, Icon, Modal, useAction } from "@/components/ui";
+import { DateInput, Field, Icon, Modal, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { money } from "./money";
 import { serverText } from "@/lib/server-text";
@@ -61,8 +61,8 @@ export function EntryForm({ entry, onClose, onSaved }: { entry?: EntryView; onCl
                     <option value="">{t("entry.chooseAccount")}</option>
                     {leaves.map(({ node, path }) => <option key={node.id} value={node.id}>{node.code} · {path.map(serverText).join(t("common.pathSep"))}</option>)}
                   </select></td>
-                  <td><input aria-label={t("common.debit")} inputMode="decimal" pattern="\d+(\.\d{1,2})?" style={{ width: "6em" }} value={l.debit} onChange={(e) => set(i, "debit", e.target.value)} /></td>
-                  <td><input aria-label={t("common.credit")} inputMode="decimal" pattern="\d+(\.\d{1,2})?" style={{ width: "6em" }} value={l.credit} onChange={(e) => set(i, "credit", e.target.value)} /></td>
+                  <td><MoneyInput aria-label={t("common.debit")} style={{ width: "6em" }} value={l.debit} onChange={(x) => set(i, "debit", x)} /></td>
+                  <td><MoneyInput aria-label={t("common.credit")} style={{ width: "6em" }} value={l.credit} onChange={(x) => set(i, "credit", x)} /></td>
                   <td>{lines.length > 2 && <button type="button" className="icon-btn sm" aria-label={t("entry.removeLine")} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}><Icon name="x" /></button>}</td>
                 </tr>
               ))}

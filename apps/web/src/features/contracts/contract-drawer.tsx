@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ContractDetail, ContractParty, InstallmentRow, StoredFile } from "@places/contracts";
 import { atRate, fromDecimal, toDecimal } from "@places/domain";
-import { DateInput, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { Drawer } from "@/components/blocks";
 import { FileUpload } from "@/components/file-upload";
 import { useFields, useMe } from "@/lib/me";
@@ -144,7 +144,7 @@ function PayForm({ i, currency, onClose }: { i: InstallmentRow; currency: string
   return (
     <Modal title={t("title", { date: day(i.dueOn) })} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(send)}>
-        <Field label={t("amountLeft", { left: moneyIn(left, currency) })} req><input name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required /></Field>
+        <Field label={t("amountLeft", { left: moneyIn(left, currency) })} req><MoneyInput name="amount" value={amount} onChange={setAmount} required /></Field>
         <Field label={t("paidOn")} req><DateInput name="paidOn" defaultValue={today} max={today} required /></Field>
         {usd && <Field label={t("rate")} req><input inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} required pattern="\d{1,6}(\.\d{1,4})?" /></Field>}
         {usd && <p className="hint wide">{t("inPounds", { amount: egp ? money(egp) : "—" })}</p>}

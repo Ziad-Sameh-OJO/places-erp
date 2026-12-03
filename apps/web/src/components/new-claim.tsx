@@ -1,7 +1,7 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ClaimsView } from "@places/contracts";
-import { Field, Icon, Modal, Note, onFormSubmit, useAction } from "./ui";
+import { Field, Icon, Modal, MoneyInput, Note, onFormSubmit, useAction } from "./ui";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 
@@ -26,7 +26,7 @@ export function NewClaim({ entities, initial, onClose }: { entities: ClaimsView[
         <Field label={t("side")} req><select name="side" defaultValue="client"><option value="client">{t("client")}</option><option value="owner">{t("owner")}</option></select></Field>
         <Field label={t("unitInfo")} req wide><input name="unitInfo" required defaultValue={initial?.unitInfo} placeholder={t("unitInfoPlaceholder")} /></Field>
         <Field label={t("entity")} req><select name="entityId" defaultValue="places">{entities.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></Field>
-        <Field label={t("amount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required /></Field>
+        <Field label={t("amount")} req><MoneyInput name="amount" required /></Field>
         <Field label={t("kind")} req><input name="kind" required placeholder={t("kindPlaceholder")} /></Field>
         <Field label={t("financeNote")} wide><input name="note" placeholder={t("optional")} /></Field>
         <div className="row end wide"><button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button><button className="btn"><Icon name="send" />{t("send")}</button></div>

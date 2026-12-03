@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SEAT_DUE_KINDS, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, type SeatDueItem, type SheetCellType, type SheetFixedKey } from "@places/domain";
+import { SEAT_DUE_KINDS, SEAT_PROFIT_ROLES, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, type SeatDueItem, type SeatProfitRole, type SheetCellType, type SheetFixedKey } from "@places/domain";
 import { CalendarDay, Id } from "./common.ts";
 
 /** «Seats» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
@@ -32,6 +32,8 @@ export interface SheetColumnView {
   id: string; name: string; type: SheetCellType; fixed: SheetFixedKey | null;
   /** a date column's meaning for the Places dashboard (finance, client 2/12); null = not set (alerts as «تاني») */
   due: SheetColumnDue | null;
+  /** finance 2/12 «الربحية»: the input this column holds; null = none */
+  profitRole: SeatProfitRole | null;
 }
 
 /** finance, client 2/12: what a date column means — its kind, the number column with its amount, how often, how early. */
@@ -47,6 +49,29 @@ export const SheetColumnDueInput = z.object({ due: SheetColumnDue.nullable() });
 export type SheetColumnDueInput = z.infer<typeof SheetColumnDueInput>;
 /** One line of «مواعيد Seats». */
 export type SeatDueView = SeatDueItem;
+
+/** finance 2/12 «دوره في الربحية»: the input a column holds, or null to clear it. */
+export const SheetColumnRoleInput = z.object({ role: z.enum(SEAT_PROFIT_ROLES, { errorMap: () => ({ message: "اختار دور العمود في الربحية" }) }).nullable() });
+export type SheetColumnRoleInput = z.infer<typeof SheetColumnRoleInput>;
+/** «الربحية»'s period: a month (2026-12), a quarter (2026-Q4) or a year (2026); none = this month. */
+export const SeatProfitQuery = z.object({ period: z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])|-Q[1-4])?$/, "اختار شهر أو ربع أو سنة").optional() });
+export type SeatProfitQuery = z.infer<typeof SeatProfitQuery>;
+/** Money as decimal strings. */
+export interface SeatProfitSums { gross: string; net: string }
+export interface SeatProfitLine extends SeatProfitSums {
+  rowId: string; label: string;
+  /** what's missing (labels), instead of the numbers */
+  missing: string[];
+  /** months until the fit-out is back; null = no fit-out or not within the contract */
+  payback: number | null;
+}
+export interface SeatProfitView {
+  period: string;
+  rows: SeatProfitLine[];
+  total: SeatProfitSums;
+  /** the buildings together this month, this quarter, this year (Cairo) */
+  now: { month: SeatProfitSums; quarter: SeatProfitSums; year: SeatProfitSums };
+}
 export interface SheetRowView { id: string; cells: Record<string, string> }
 export interface SheetGrid { columns: SheetColumnView[]; rows: SheetRowView[] }
 

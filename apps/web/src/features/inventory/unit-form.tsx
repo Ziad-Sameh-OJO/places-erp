@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
 import { activeValues, type AreaTabView, type CreatedUnit, type UnitDetail, type UnitOptions } from "@places/contracts";
 import { FIELDS, areaTabLabel, fromDecimal, incomeFigures, toDecimal, unitAreaTab, unitFiguresFit, unitTotal } from "@places/domain";
-import { DateInput, Field, Icon, Modal, Note, useAction, useToast } from "@/components/ui";
+import { DateInput, Field, Icon, Modal, Note, useAction, useToast, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { moneyExact } from "@/lib/format";
 import { AgreementLink, type ColWord, type UnitTypeName, w } from "./unit-bits";
@@ -187,7 +187,7 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
       {k === "paymentMethod"
         ? <select name={k} required={req} value={f[k]} onChange={set(k)}><option value="">—</option>{choices(options?.paymentMethods, f[k]).map((p) => <option key={p}>{p}</option>)}</select>
         : kind === "money"
-        ? <input name={k} inputMode="decimal" pattern="\d+(\.\d{1,2})?" title={t("form.moneyTitle")} required={req} value={f[k]} onChange={set(k)} />
+        ? <MoneyInput name={k} required={req} value={f[k]} onChange={(x) => setF({ ...f, [k]: x })} />
         : k === "note" || k === "comment"
           ? <textarea name={k} value={f[k]} onChange={set(k)} maxLength={2000} />
           : <input name={k} type={kind} required={req} value={f[k]} onChange={set(k)} {...(kind === "number" ? { min: 0, max: 100, step: "any" } : {})} {...(kind === "tel" ? { dir: "ltr", inputMode: "tel" as const } : {})} />}
