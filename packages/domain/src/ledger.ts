@@ -97,6 +97,25 @@ export function rollUp(
 /** A child of the other nature under a parent (a contra account) counts against it. */
 const signedFor = (parent: Nature, child: Nature, amount: Piasters): Piasters => (parent === child ? amount : -amount);
 
+export interface BreakdownLine { id: string; code: string; name: string; balance: Piasters }
+export interface BreakdownGroup extends BreakdownLine { items: BreakdownLine[] }
+/**
+ * «التحليلي» of one account (client 2/12 «المصروفات المستحقة» = 211): its children as groups, each with its own
+ * sub-accounts (a salesperson under 21103). Balances come rolled up (`rollUp`); accounts with nothing on them drop out.
+ */
+export function breakdown(
+  accounts: readonly { id: string; parentId: string | null; code: string; name: string }[],
+  balance: ReadonlyMap<string, Piasters>,
+  rootCode: string,
+): { balance: Piasters; groups: BreakdownGroup[] } {
+  const root = accounts.find((a) => a.code === rootCode);
+  if (!root) return { balance: 0, groups: [] };
+  const line = (a: { id: string; code: string; name: string }): BreakdownLine => ({ id: a.id, code: a.code, name: a.name, balance: balance.get(a.id) ?? 0 });
+  const under = (id: string) => accounts.filter((a) => a.parentId === id).sort((x, y) => x.code.localeCompare(y.code)).map(line);
+  const groups = under(root.id).map((g) => ({ ...g, items: under(g.id).filter((l) => l.balance !== 0) })).filter((g) => g.balance !== 0 || g.items.length);
+  return { balance: balance.get(root.id) ?? 0, groups };
+}
+
 /**
  * The opening balances (9.5): one entry from a start date, each account in its own direction, and the difference
  * closes against retained earnings so the entry balances.

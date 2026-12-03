@@ -33,6 +33,9 @@ export const NewAccount = z.object({
 export type NewAccount = z.infer<typeof NewAccount>;
 
 export interface LedgerLineView { entryId: string; no: string; date: string; nature: string; memo: string; debit: string; credit: string; balance: string }
+/** «المصروفات المستحقة» (client 2/12): 211's balance on `asOf`, by its sub-accounts, each with its people. */
+export interface AccruedLine { id: string; code: string; name: string; balance: string }
+export interface AccruedView { asOf: string; balance: string; groups: (AccruedLine & { items: AccruedLine[] })[] }
 export interface AccountLedger { account: { id: string; code: string; name: string; path: string[]; nature: "dr" | "cr" }; balance: string; lines: LedgerLineView[] }
 /** 9.7 drill-down: an income statement line opens its account for the statement's period only (days inclusive). */
 export const LedgerQuery = z.object({ from: CalendarDay.optional(), to: CalendarDay.optional() });

@@ -83,6 +83,12 @@ export class FinanceController {
     return show(me, await this.vouchers.cash());
   }
 
+  @Get("accrued")
+  @Requires("finance", "view")
+  async accrued(@Me() me: CurrentUser) {
+    return show(me, await this.ledger.accrued());
+  }
+
   @Get("moves")
   @Requires("finance", "view")
   async moves(@Me() me: CurrentUser, @Query(new ZodPipe(MoveFilters)) f: MoveFilters) {
