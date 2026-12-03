@@ -125,9 +125,26 @@ export interface CommissionStatement {
     dealId: string; code: string; company: string; unitCode: string; placesCommission: string; status: DealStatus; state: string;
     shares: Array<{ side: "buyer" | "seller"; schemePercent: number; share: string }>; commission: string; paid: string; due: string;
     tcrs: Array<{ id: string; code: string; amount: string; side: "owner" | "client"; signed: boolean }>;
+    /** client 2/12 «جاية منين»: each collection on the deal (date YYYY-MM-DD, amount) */
+    collections: Array<{ date: string; amount: string }>;
   }>;
+  /**
+   * client 2/12: a Team Leader's commission stands on the team's month (5.8), not a deal — each month posted to his 21103
+   * account with its basis (team goal vs achieved, the tier, each member's collections); `paid` = his payouts without a deal.
+   * null when nothing was ever posted to him as a TL.
+   */
+  tl: {
+    posted: string; paid: string; due: string;
+    months: Array<{
+      month: string; posted: string;
+      basis: { goal: string; achieved: string; achievedPercent: number; tierPercent: number; base: string; commission: string;
+        members: Array<{ name: string; goal: string; achieved: string; share: string }> } | null;
+    }>;
+  } | null;
   payouts: Array<{ id: string; moveId: string; move: string; date: string; deal: string | null; tcr: string | null; amount: string }>;
 }
+/** A «صرف عمولة» voucher's basis (client 2/12): who it paid, on which deal (null = TL), and his statement as of today. */
+export interface CommissionVoucher { moveId: string; dealId: string | null; amount: string; statement: CommissionStatement }
 /** One line of «صرف عمولة سيلز»'s picker: a salesperson / TL with their 21103 account and its balance. */
 export interface CommissionPerson { employeeId: string; name: string; code: string; balance: string }
 export interface CommissionPaid { moveId: string; move: string; entry: string; due: string; signed: boolean | null }

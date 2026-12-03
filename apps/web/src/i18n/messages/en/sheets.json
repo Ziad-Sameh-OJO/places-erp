@@ -19,7 +19,9 @@
     "fixed": {
       "space": "Space (m²)",
       "status": "Status",
-      "hint": "Fixed column"
+      "hint": "Fixed column",
+      "fitout": "Fit-out",
+      "expenses": "Other expenses"
     },
     "columnTitle": "Column «{name}»",
     "columnTools": "Settings of column {name}",
@@ -103,5 +105,45 @@
       "title": "Availability",
       "sub": "The available units file · everyone sees and downloads it"
     }
+  },
+  "profit": {
+    "title": "Profitability",
+    "sub": "Per building, from the sheet's cells only · client rent − landlord rent − the month's share of fit-out and expenses",
+    "now": {
+      "month": "Net this month",
+      "quarter": "Net this quarter",
+      "year": "Net this year"
+    },
+    "gross": "Gross {v}",
+    "period": "Period",
+    "kinds": {
+      "month": "Month",
+      "quarter": "Quarter",
+      "year": "Year"
+    },
+    "building": "Building",
+    "grossCol": "Gross profit",
+    "netCol": "Net profit",
+    "payback": "Fit-out",
+    "back": "Paid back after {n} months",
+    "missing": "Missing: {what}",
+    "total": "Total",
+    "loading": "Loading…",
+    "none": "No buildings",
+    "how": "Fit-out and other expenses are spread evenly over the client's contract months · annual increases count from each contract's start · set each role's column from «⋯» above it",
+    "role": "Role in the profitability",
+    "noRole": "No role",
+    "roles": {
+      "landlordRent": "Landlord's monthly rent",
+      "clientRent": "Client's monthly rent",
+      "landlordIncrease": "Landlord's annual increase %",
+      "clientIncrease": "Client's annual increase %",
+      "clientMonths": "Client's contract length in months",
+      "landlordStart": "Landlord's contract start",
+      "clientStart": "Client's contract start",
+      "clientEnd": "Client's contract end"
+    },
+    "save": "Save",
+    "saved": "Saved"
   }
 }

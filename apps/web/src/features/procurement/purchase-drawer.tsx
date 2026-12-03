@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { CustodyBox, PurchaseView, StoredFile } from "@places/contracts";
 import { fromDecimal, toDecimal } from "@places/domain";
-import { Chip, Empty, Field, Icon, Note, onFormSubmit, useAction, useToast } from "@/components/ui";
+import { Chip, Empty, Field, Icon, Note, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
 import { Drawer, Stepper } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { only } from "../finance/field-lock";
@@ -99,7 +99,7 @@ function Settle({ p, cash }: { p: PurchaseView; cash: CustodyBox[] }) {
         <select name="paidFromId" required defaultValue={mine}>{cash.map((c) => <option key={c.accountId} value={c.accountId}>{serverText(c.name)}</option>)}</select>
       </Field>
       {/* M-09: without the amount it's settled at the approved one; a read-only amount is shown locked */}
-      {only(fields, "amount", <Field label={t("settle.amount")}><input name="amount" required inputMode="decimal" type="number" min={1} step="0.01" defaultValue={Number(p.amount)} /></Field>)}
+      {only(fields, "amount", <Field label={t("settle.amount")}><MoneyInput name="amount" required defaultValue={Number(p.amount)} /></Field>)}
       <Field label={t("settle.moreFiles")} wide><Attachments files={files} onAdd={(f) => setFiles((x) => [...x, f])} /></Field>
       <div className="row end wide"><button className="btn">{t("settle.submit")}</button></div>
     </form>

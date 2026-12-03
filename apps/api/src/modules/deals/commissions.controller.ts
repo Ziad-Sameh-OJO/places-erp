@@ -1,6 +1,8 @@
-import { Body, Controller, Get, Param, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Res } from "@nestjs/common";
+import type { Response } from "express";
 import { PayCommission } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
+import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { CommissionsService } from "./commissions.service";
@@ -13,7 +15,7 @@ const money = (me: CurrentUser) => { const h = me.fields.hidden("finance"); retu
 /** HTTP only (9.15): the accountant's «كشف عمولة» and «صرف عمولة سيلز», under finance like the demo. */
 @Controller("finance/commissions")
 export class CommissionsController {
-  constructor(private readonly commissions: CommissionsService) {}
+  constructor(private readonly commissions: CommissionsService, private readonly docs: DocumentsService) {}
 
   @Post("payouts")
   @Requires("finance", "create")
@@ -26,6 +28,20 @@ export class CommissionsController {
   @Requires("finance", "view")
   async people(@Me() me: CurrentUser) {
     return blankHidden(await this.commissions.people(), money(me));
+  }
+
+  /** client 2/12: a «صرف عمولة» voucher with the deal / TL months it paid on, and its PDF with them. */
+  @Get("vouchers/:moveId")
+  @Requires("finance", "view")
+  async voucher(@Me() me: CurrentUser, @Param("moveId") moveId: string) {
+    return blankHidden(await this.commissions.voucher(moveId), money(me));
+  }
+
+  @Get("vouchers/:moveId/pdf")
+  @Requires("finance", "view")
+  async voucherPdf(@Me() me: CurrentUser, @Param("moveId") moveId: string, @Res() res: Response) {
+    const { name, html } = await this.commissions.voucherPdf(moveId, money(me));
+    sendPdf(res, name, await this.docs.pdf(html));
   }
 
   @Get(":employeeId")

@@ -1,7 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import type { ContractDetail } from "@places/contracts";
-import { Field, Icon, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
+import { Field, Icon, Note, onFormSubmit, useAction, useConfirm, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { ago, money } from "@/lib/format";
@@ -50,7 +50,7 @@ function ProposeValue({ c }: { c: ContractDetail }) {
   return (
     <form className="card flat grid" onSubmit={onFormSubmit(send)}>
       <div className="card-head wide"><h3><span className="ico"><Icon name="wallet" /></span><span>{t("changeTitle")}<small>{t("changeSub")}</small></span></h3></div>
-      <Field label={t("newValue")} req><input name="value" required inputMode="decimal" type="number" min={1} step="0.01" defaultValue={Number(c.value)} /></Field>
+      <Field label={t("newValue")} req><MoneyInput name="value" required defaultValue={Number(c.value)} /></Field>
       <Field label={t("reason")} req><input name="reason" required minLength={2} maxLength={500} /></Field>
       <div className="row end wide"><button className="btn ghost sm">{t("sendForApproval")}</button></div>
     </form>
@@ -73,8 +73,8 @@ function Terminate({ c }: { c: ContractDetail }) {
       <Field label={t("reason")} req><input name="reason" required minLength={2} maxLength={500} placeholder={t("terminateReason")} /></Field>
       {/* M-09: a hidden penalty has no input; a read-only one stays 0 (the API keeps it 0 either way) */}
       {fields.shows("penalty") && (fields.edits("penalty")
-        ? <Field label={t("penalty")}><input name="penalty" inputMode="decimal" type="number" min={0} step="0.01" defaultValue={0} /></Field>
-        : <fieldset className="field-lock" disabled><Field label={t("penalty")}><input name="penalty" inputMode="decimal" type="number" defaultValue={0} /></Field></fieldset>)}
+        ? <Field label={t("penalty")}><MoneyInput name="penalty" defaultValue={0} /></Field>
+        : <fieldset className="field-lock" disabled><Field label={t("penalty")}><MoneyInput name="penalty" defaultValue={0} /></Field></fieldset>)}
       <div className="row end wide"><button className="btn danger sm">{t("terminate")}</button></div>
     </form>
   );

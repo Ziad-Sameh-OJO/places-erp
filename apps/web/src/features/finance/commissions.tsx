@@ -1,19 +1,20 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import type { CommissionPaid, CommissionPerson, CommissionStatement } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import type { CommissionPaid, CommissionPerson } from "@places/contracts";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { money } from "./money";
 import { serverText } from "@/lib/server-text";
-import { useCash, useCommission, useCommissionPeople, useRefreshFinance } from "./use-finance";
+import { useAccountLabel, useCash, useCommission, useCommissionPeople, useRefreshFinance } from "./use-finance";
 import { VoucherById } from "./voucher";
+import { CommissionBasis, rate } from "./commission-basis";
+import { useSafeBalance } from "./safe-balance";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 // the tone follows the state the API sends (in Arabic), before it's translated for display
 const tone = (state: string) => (state.startsWith("مستحقة") ? "ok" : state.startsWith("مستنية") ? "warn" : "");
-const rate = (d: CommissionStatement["deals"][number]) => d.shares.map((s) => `${s.side === "seller" ? "Seller" : "Buyer"} · ${s.schemePercent}% × ${money(s.share)}`).join(" + ");
 type Pay = { emp: string; deal?: string };
 
 /**
@@ -75,9 +76,11 @@ function Statement({ id, canPost, onPay, onVoucher, onClose }: { id: string; can
 /** إذن «صرف عمولة سيلز» (demo mvNew commission): the person, the deal (or the TL's commission), its TCR, the safe and the amount. */
 function PayoutForm({ people, start, onClose, onSaved }: { people: CommissionPerson[]; start: Pay; onClose: () => void; onSaved: (moveId: string) => void }) {
   const t = useTranslations("finance");
+  const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
   const run = useAction();
   const refresh = useRefreshFinance();
   const cash = useCash().data;
+  const label = useAccountLabel(1);
   const [emp, setEmp] = useState(start.emp);
   const [dealId, setDealId] = useState(start.deal);
   const [busy, setBusy] = useState(false);
@@ -101,7 +104,7 @@ function PayoutForm({ people, start, onClose, onSaved }: { people: CommissionPer
     <Modal title={t("kind.commission")} onClose={onClose}>
       {!s || !cash ? <Empty text={t("common.loading")} icon="clock" /> : (
         <form className="grid" onSubmit={submit} key={`${emp}:${deal?.dealId ?? ""}`}>
-          <Field label={t("common.fromSafe")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {serverText(a.name)} · {money(a.balance)}</option>)}</select></Field>
+          <Field label={t("common.fromSafe")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.accounts.map((a) => <option key={a.id} value={a.id}>{label(a)} · {safe.text(a)}</option>)}</select></Field>
           <Field label={tl ? t("commissions.salesOrTl") : t("commissions.sales")} req>
             <select value={emp} onChange={(e) => { setEmp(e.target.value); setDealId(undefined); }}>{people.map((p) => <option key={p.employeeId} value={p.employeeId}>{p.name} · {t("commissions.owed", { amount: money(p.balance) })}</option>)}</select>
           </Field>
@@ -116,8 +119,9 @@ function PayoutForm({ people, start, onClose, onSaved }: { people: CommissionPer
             </Field>
           </> : tl ? <Note>{t("commissions.tlNote")} <b>{money(s.tlDue)}</b></Note>
             : <Note kind="warn">{t("commissions.nothingDue")}</Note>}
+          {due && <CommissionBasis s={s} deals={deals} tl={Number(s.tlDue) > 0} />}
           {due && <>
-            <Field label={t("common.amount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required defaultValue={due} /></Field>
+            <Field label={t("common.amount")} req><MoneyInput name="amount" required defaultValue={due} /></Field>
             <Field label={t("common.payDate")} req><DateInput name="date" defaultValue={today()} max={today()} required /></Field>
             <Field label={t("common.memo")} wide><input name="memo" placeholder={t("common.optional")} /></Field>
           </>}

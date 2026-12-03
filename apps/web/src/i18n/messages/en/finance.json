@@ -49,9 +49,9 @@
     "bs": "Balance sheet",
     "budget": "Budget",
     "cost": "Cost Center",
-    "tcrs": "TCRs",
     "payroll": "Payroll",
-    "tree": "Chart of accounts"
+    "tree": "Chart of accounts",
+    "tcrs": "TCRs"
   },
   "kind": {
     "payroll": "Payroll payment",
@@ -286,7 +286,21 @@
     "signed": "Signed ✓",
     "unsigned": "Not signed yet",
     "noTcr": "Without a TCR",
-    "nothingDue": "No commission due right now"
+    "nothingDue": "No commission due right now",
+    "basisTitle": "Where it comes from",
+    "collections": "Collections",
+    "remaining": "Remaining",
+    "owedTotal": "Everything owed to him today: {amount}",
+    "paidNote": "«Paid» = everything paid on the deal so far",
+    "tlBasisTitle": "Team Leader commission · on the team's achievement, not a deal",
+    "month": "Month",
+    "teamGoal": "Team target",
+    "achieved": "Achieved",
+    "achievedPct": "Achieved %",
+    "tier": "Tier",
+    "teamCollections": "Team's share of collections",
+    "tlTotals": "Posted {posted} · paid {paid} · remaining {due}",
+    "member": "{name}: achieved {achieved} of {goal} · share {share}"
   },
   "cost": {
     "allChannels": "All platforms",
@@ -422,7 +436,9 @@
     "recipientPlaceholder": "Name of the person receiving the money",
     "ref": "Invoice / reference number",
     "toSafe": "To safe / bank",
-    "source": "Source", "sourceMain": "Main account", "sourceSub": "Sub-account",
+    "source": "Source",
+    "sourceMain": "Main account",
+    "sourceSub": "Sub-account",
     "fromWhom": "From whom",
     "fromWhomPlaceholder": "Name of the party",
     "custodyWith": "Custody held by",
@@ -432,7 +448,8 @@
     "returnedTo": "Returned to safe",
     "settleMemoPlaceholder": "e.g. 6 maintenance invoices",
     "memoPlaceholder": "e.g. October electricity bill",
-    "saveSettle": "Record settlement"
+    "saveSettle": "Record settlement",
+    "onAccounts": "Will be booked on:"
   },
   "payroll": {
     "planned": "{name}: {amount} will be deducted this month",
@@ -558,7 +575,8 @@
     "out": "Out",
     "add": "Record the movement",
     "added": "Movement recorded",
-    "empty": "No dollar movements yet"
+    "empty": "No dollar movements yet",
+    "bookValue": "≈ {amount}"
   },
   "tcrs": {
     "code": "TCR",

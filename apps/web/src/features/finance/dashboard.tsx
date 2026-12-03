@@ -15,6 +15,7 @@ import { useCash, useIncome } from "./use-finance";
 import { LedgerModal } from "./ledger-modal";
 import { useFinanceTodo } from "./today";
 import { fromDecimal, toDecimal } from "@places/domain";
+import { useSafeBalance } from "./safe-balance";
 
 export type FinanceTab = "dash" | "cash" | "custody" | "journal" | "bills" | "claims" | "pnl" | "bs" | "budget" | "cost" | "tcrs" | "payroll" | "tree";
 interface Todo { tone: "warn" | "bad"; icon: IconName; title: string; sub: string; tab?: FinanceTab; href?: string; btn: string }
@@ -26,6 +27,7 @@ interface Todo { tone: "warn" | "bad"; icon: IconName; title: string; sub: strin
  */
 export function Dashboard({ go }: { go: (t: FinanceTab) => void }) {
   const t = useTranslations("finance");
+  const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
   const { can } = useMe();
   const lines = useFinanceTodo(can("finance", "create"));
   const year = useIncome("year"), cash = useCash();
@@ -72,7 +74,7 @@ export function Dashboard({ go }: { go: (t: FinanceTab) => void }) {
         </Card>}
         <Card title={t("dash.safesTitle")} icon="bank" extra={<Chip tone="acc">{money(showsMoney ? toDecimal(total) : "")}</Chip>}>
           {c.accounts.map((a) => (
-            <div key={a.id} className="acct click" onClick={() => setLedger(a.id)}><Icon name={a.kind === "treasury" ? "wallet" : "bank"} /><span className="spacer">{serverText(a.name)}<small>{a.code}</small></span><b className="num">{money(a.balance)}</b></div>
+            <div key={a.id} className="acct click" onClick={() => setLedger(a.id)}><Icon name={a.kind === "treasury" ? "wallet" : "bank"} /><span className="spacer">{serverText(a.name)}<small>{a.code}</small></span>{safe.node(a)}</div>
           ))}
           <button className="btn ghost" onClick={() => setAdvances(true)}><Icon name="users" />{t("common.employeeAdvances")} · {money(showsMoney ? toDecimal(adv) : "")}</button>
         </Card>
