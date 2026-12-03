@@ -154,16 +154,16 @@ test("client 2/12 «جاية منين»: the deal's collections behind the Buyer
   assert.ok(buyer.deals[0].collections.every((c: { date: string }) => c.date === today));
   assert.equal(buyer.tl, null); // never posted to as a TL
   const tl = await statement(people.tl.id);
-  assert.deepEqual([tl.tl.posted, tl.tl.paid, tl.tl.due, tl.tl.months.length], ["2000.00", "2000.00", "0.00", 1]);
+  assert.deepEqual([tl.tl.posted, tl.tl.paid, tl.tl.due, tl.tl.months.length], ["4000.00", "4000.00", "0.00", 1]); // #671: 4% picked on each collection
   const m = tl.tl.months[0];
-  assert.deepEqual([m.month, m.posted, m.basis.tierPercent, m.basis.base, m.basis.commission], [today.slice(0, 7), "2000.00", 4, "50000.00", "2000.00"]);
+  assert.deepEqual([m.month, m.posted, m.basis.tierPercent, m.basis.base, m.basis.commission], [today.slice(0, 7), "4000.00", 4, "50000.00", "2000.00"]); // posted from the collections; the basis is the team's tier
   assert.deepEqual(m.basis.members.map((x: { name: string; share: string }) => [x.name, x.share]), [[`${C} buyer`, "50000.00"]]);
   // the vouchers: the Buyer's on the deal, the TL's on no deal; a sales account can't read them
   const dealVoucher = await call(`/finance/commissions/vouchers/${buyer.payouts[0].moveId}`, { cookie: ashraf });
   assert.equal(dealVoucher.status, 200, JSON.stringify(dealVoucher.body));
   assert.deepEqual([dealVoucher.body.dealId, dealVoucher.body.amount, dealVoucher.body.statement.employee.id], [dealId, "10000.00", people.buyer.id]);
   const tlVoucher = await call(`/finance/commissions/vouchers/${tl.payouts[0].moveId}`, { cookie: ashraf });
-  assert.deepEqual([tlVoucher.body.dealId, tlVoucher.body.amount, tlVoucher.body.statement.tl.posted], [null, "2000.00", "2000.00"]);
+  assert.deepEqual([tlVoucher.body.dealId, tlVoucher.body.amount, tlVoucher.body.statement.tl.posted], [null, "4000.00", "4000.00"]);
   assert.equal((await call(`/finance/commissions/vouchers/${tl.payouts[0].moveId}`, { cookie: mohsen })).status, 403);
   assert.equal((await call(`/finance/commissions/${people.tl.id}`, { cookie: mohsen })).status, 403);
   const pdf = await call(`/finance/commissions/vouchers/${buyer.payouts[0].moveId}/pdf`, { cookie: ashraf });
