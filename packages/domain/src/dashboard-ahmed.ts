@@ -227,14 +227,14 @@ const OLD_STRIP = "strip";
  * size and which are hidden. The cards in today's order; a size is the card's width on a laptop (a phone shows every
  * card full width).
  */
-export const DASH_CARDS = [...STRIP_TILES, "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "income", "money", "marketing", "advances", "purchases", "penalties"] as const;
+export const DASH_CARDS = [...STRIP_TILES, "targets", "rentFunnel", "saleFunnel", "collections", "inventory", "attention", "teams", "ranking", "income", "money", "marketing", "advances", "purchases", "penalties", "seatsDue"] as const;
 /**
  * client 2/12 «Nancy Dashboard»: the Office Manager's page — today's attendance first, her team's tasks second, the
  * Showings / Meetings / Farming lists, then Ahmed's cards without «Marketing» (crossed out on her sketch).
  */
 export const NANCY_CARDS = [
   "attendance", "teamTasks", ...STRIP_TILES, "attention", "visitsList", "meetingsList", "farmingList", "targets", "teams", "ranking", "money", "advances",
-  "inventory", "rentFunnel", "saleFunnel", "collections", "income", "purchases", "penalties",
+  "inventory", "rentFunnel", "saleFunnel", "collections", "income", "purchases", "penalties", "seatsDue",
 ] as const;
 /**
  * client 2/12 «داشبورد التيم ليدر»: the owners' look with his team only — today's attendance, the requests waiting for
@@ -242,7 +242,7 @@ export const NANCY_CARDS = [
  * inventory and the penalties. No money, purchases or marketing cards.
  */
 export const TL_CARDS = [
-  "attendance", "approvals", ...STRIP_TILES, "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties",
+  "attendance", "approvals", ...STRIP_TILES, "visitsList", "meetingsList", "farmingList", "attention", "targets", "teams", "ranking", "rentFunnel", "saleFunnel", "collections", "inventory", "penalties", "seatsDue",
 ] as const;
 /**
  * Every card any dashboard has (what a saved layout may name), and the old «strip» (a tab opened before the tiles were

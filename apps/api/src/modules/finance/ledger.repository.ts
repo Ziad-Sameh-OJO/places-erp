@@ -1,9 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { YEAR_CLOSE } from "@places/domain";
+import { TYPED_SOURCES, YEAR_CLOSE } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 export type Tx = Prisma.TransactionClient;
+type JournalWhere = { from?: string | undefined; to?: string | undefined; accountId?: string | undefined; q?: string | undefined; auto?: boolean | undefined; unreviewed?: boolean | undefined };
 export interface AccountRow { id: string; code: string; name: string; parentId: string | null; nature: string; kind: string | null; fixed: boolean }
 export interface LineInput { accountId: string; debit: string; credit: string }
 
@@ -144,15 +145,18 @@ export class LedgerRepository {
     return { entries, reversed: new Set(reversed.map((r) => r.sourceId)) };
   }
 
-  private entryWhere(f: { from?: string | undefined; to?: string | undefined; accountId?: string | undefined; q?: string | undefined }): Prisma.JournalEntryWhereInput {
+  private entryWhere(f: JournalWhere): Prisma.JournalEntryWhereInput {
     return {
+      // «القيود الأوتوماتيك» (client 2/12): every source but what a person typed (isAutoEntry), and «لسه ماتراجعش»
+      ...(f.auto ? { source: { notIn: TYPED_SOURCES } } : {}),
+      ...(f.unreviewed ? { reviewedAt: null } : {}),
       ...(f.from || f.to ? { date: { ...(f.from ? { gte: new Date(`${f.from}T00:00:00Z`) } : {}), ...(f.to ? { lte: new Date(`${f.to}T00:00:00Z`) } : {}) } } : {}),
       ...(f.accountId ? { lines: { some: { accountId: f.accountId } } } : {}),
       ...(f.q ? { OR: [{ memo: { contains: f.q, mode: "insensitive" } }, { nature: { contains: f.q } }] } : {}),
     };
   }
 
-  entries(f: { from?: string | undefined; to?: string | undefined; accountId?: string | undefined; q?: string | undefined; page: number; pageSize: number }) {
+  entries(f: JournalWhere & { page: number; pageSize: number }) {
     const where = this.entryWhere(f);
     return this.db.$transaction([
       this.db.journalEntry.findMany({ where, orderBy: [{ date: "desc" }, { no: "desc" }], skip: (f.page - 1) * f.pageSize, take: f.pageSize, include: { lines: { orderBy: { debit: "desc" } } } }),
@@ -168,6 +172,25 @@ export class LedgerRepository {
   accountLines(accountId: string, range: { from?: string | undefined; to?: string | undefined } = {}) {
     const date = { ...(range.from ? { gte: new Date(`${range.from}T00:00:00Z`) } : {}), ...(range.to ? { lte: new Date(`${range.to}T00:00:00Z`) } : {}) };
     return this.db.journalLine.findMany({ where: { accountId, ...(range.from || range.to ? { entry: { date } } : {}) }, include: { entry: true }, orderBy: [{ entry: { date: "asc" } }, { entry: { no: "asc" } }] });
+  }
+
+  /** The entries a request posted automatically, as committed (a rolled-back one is simply not there). */
+  entriesByIds(ids: string[]) {
+    return this.db.journalEntry.findMany({ where: { id: { in: ids } }, orderBy: { no: "asc" }, include: { lines: true } });
+  }
+
+  /** Who holds finance «approve», by role or by a personal override (told of every automatic entry, client 2/12). */
+  financeApprovers() {
+    const approve = { module: "finance", actions: { has: "approve" } };
+    return this.db.user.findMany({ where: { status: "ACTIVE", OR: [
+      { overrides: { some: approve } },
+      // an override replaces the roles for its module
+      { roles: { some: { role: { permissions: { some: approve } } } }, overrides: { none: { module: "finance" } } },
+    ] }, select: { id: true } });
+  }
+
+  setReviewed(id: string, by: string | null, tx: Tx) {
+    return tx.journalEntry.update({ where: { id }, data: { reviewedById: by, reviewedAt: by ? new Date() : null } });
   }
 
   names(userIds: string[]) {

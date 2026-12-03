@@ -36,6 +36,7 @@ import { rentEndingTick } from "./processors/rent-ending.ts";
 import { contractExpiryTick } from "./processors/contract-expiry.ts";
 import { funDayRemindersTick } from "./processors/fun-day-reminders.ts";
 import { warningCheckTick } from "./processors/warning-check.ts";
+import { seatsDueTick } from "./processors/seats-due.ts";
 
 const connection = { url: env.REDIS_URL };
 // M-14 (51) · 12.10: the jobs' notifications reach the phone too, with the API's VAPID keys (none = push off)
@@ -71,6 +72,7 @@ const JOBS: Array<{ name: string; pattern: string; processor: Processor }> = [
   { name: "rent-ending", pattern: "20 11 * * *", processor: () => rentEndingTick() }, // daily at the start of work: a rented Rent unit falls free soon → Manar's alarm (M-03, client 29/11)
   { name: "fun-day-reminders", pattern: "0 * * * *", processor: () => funDayRemindersTick() }, // hourly: the day before and the morning of a fun day, from 09:00 (M-05, HR 15 Nov)
   { name: "warning-check", pattern: "25 11 * * *", processor: () => warningCheckTick() }, // daily at the start of work: who reached HR's warning rules this month (M-05 · HR 15 Nov)
+  { name: "seats-due", pattern: "30 11 * * *", processor: () => seatsDueTick() }, // daily at the start of work: a Seats date entering its window, and on its day (finance, client 2/12)
 ];
 
 const queues: Queue[] = [];
