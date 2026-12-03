@@ -50,7 +50,8 @@
     "budget": "Budget",
     "cost": "Cost Center",
     "payroll": "Payroll",
-    "tree": "Chart of accounts"
+    "tree": "Chart of accounts",
+    "tcrs": "TCRs"
   },
   "kind": {
     "payroll": "Payroll payment",
@@ -440,7 +441,9 @@
     "recipientPlaceholder": "Name of the person receiving the money",
     "ref": "Invoice / reference number",
     "toSafe": "To safe / bank",
-    "source": "Source", "sourceMain": "Main account", "sourceSub": "Sub-account",
+    "source": "Source",
+    "sourceMain": "Main account",
+    "sourceSub": "Sub-account",
     "fromWhom": "From whom",
     "fromWhomPlaceholder": "Name of the party",
     "custodyWith": "Custody held by",
@@ -594,5 +597,34 @@
     "added": "Movement recorded",
     "empty": "No dollar movements yet",
     "bookValue": "≈ {amount}"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "Deal",
+    "sales": "Salesperson",
+    "amount": "Collection",
+    "share": "Their share of the net",
+    "commission": "Commission",
+    "signed": "Signatures",
+    "paid": "Paid",
+    "remaining": "Remaining",
+    "search": "Search by deal code or company",
+    "allSales": "All salespeople",
+    "anySigned": "Signatures: all",
+    "signedAll": "Everyone signed",
+    "signedWaiting": "Waiting for signature",
+    "anyPaid": "Commission payout: all",
+    "state": {
+      "paid": "Paid",
+      "none": "Not yet",
+      "partial": "Part"
+    },
+    "file": "TCRs.xlsx",
+    "count": "TCRs",
+    "collections": "Collections",
+    "empty": "No TCRs with these filters",
+    "signedBy": "{name} signed {date}",
+    "waitingFor": "Waiting for {name}",
+    "perSales": "{count, plural, one {1 TCR} other {# TCRs}}"
   }
 }

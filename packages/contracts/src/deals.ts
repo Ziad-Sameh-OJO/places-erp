@@ -229,3 +229,33 @@ export interface CostCenterView {
   byChannel: Array<{ channel: string; revenue: string; marketing: string }>;
   options: { sales: DealPerson[]; campaigns: DealPerson[] };
 }
+
+/**
+ * client 2/12 «عايزين مكان ريبورتات للـ TCRs اللي طلعت» (finance ← «الـ TCRs»): every TCR issued, by the day it was made
+ * (Cairo days), its salesperson, the deal, whether everyone signed, and what was paid of its commission.
+ */
+export const TcrFilters = z.object({
+  from: CalendarDay.optional(),
+  to: CalendarDay.optional(),
+  salesId: Id.optional(),
+  q: z.string().trim().max(80).optional(),
+  signed: z.enum(["all", "waiting"]).optional(),
+  paid: z.enum(["paid", "none", "partial"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+});
+export type TcrFilters = z.infer<typeof TcrFilters>;
+export interface TcrReportRow {
+  id: string; code: string; date: string; dealId: string; deal: string; company: string; unit: string; side: "owner" | "client";
+  /** his TCR: him alone; one made before 2/12: everyone on that collection */
+  people: Array<DealPerson & { signedAt: string | null }>;
+  /** the collection the TCR was made on, his share of its NET (summed on an old TCR), his % (null on an old one) */
+  amount: string; share: string; pct: number | null; commission: string; paid: string; remaining: string;
+  state: "paid" | "none" | "partial";
+}
+export interface TcrReport {
+  items: TcrReportRow[]; total: number; page: number; pageSize: number;
+  /** the whole filtered set; `amount` counts each collection once (its TCRs per salesperson share it) */
+  totals: { count: number; amount: string; commission: string; paid: string; remaining: string };
+  bySales: Array<DealPerson & { count: number; commission: string; remaining: string }>;
+  options: { sales: DealPerson[] };
+}

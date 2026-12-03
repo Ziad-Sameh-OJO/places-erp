@@ -50,7 +50,8 @@
     "budget": "البادجت",
     "cost": "Cost Center",
     "payroll": "المرتبات",
-    "tree": "شجرة الحسابات"
+    "tree": "شجرة الحسابات",
+    "tcrs": "الـ TCRs"
   },
   "kind": {
     "payroll": "صرف مرتبات",
@@ -440,7 +441,9 @@
     "recipientPlaceholder": "اسم اللي هيستلم الفلوس",
     "ref": "رقم الفاتورة / المرجع",
     "toSafe": "لخزنة / بنك",
-    "source": "المصدر", "sourceMain": "الحساب الرئيسي", "sourceSub": "الحساب الفرعي",
+    "source": "المصدر",
+    "sourceMain": "الحساب الرئيسي",
+    "sourceSub": "الحساب الفرعي",
     "fromWhom": "من مين",
     "fromWhomPlaceholder": "اسم الجهة",
     "custodyWith": "العهدة مع",
@@ -594,5 +597,34 @@
     "added": "الحركة اتسجّلت",
     "empty": "مفيش حركات دولار لسه",
     "bookValue": "≈ {amount}"
+  },
+  "tcrs": {
+    "code": "TCR",
+    "deal": "الصفقة",
+    "sales": "السيلز",
+    "amount": "التحصيل",
+    "share": "نصيبه من الصافي",
+    "commission": "العمولة",
+    "signed": "الإمضا",
+    "paid": "اتصرف",
+    "remaining": "الباقي",
+    "search": "دوّر بكود الصفقة أو الشركة",
+    "allSales": "كل السيلز",
+    "anySigned": "الإمضا: الكل",
+    "signedAll": "كلهم مضوا",
+    "signedWaiting": "مستني توقيع",
+    "anyPaid": "صرف العمولة: الكل",
+    "state": {
+      "paid": "اتصرفت",
+      "none": "لسه",
+      "partial": "جزء"
+    },
+    "file": "الـ TCRs.xlsx",
+    "count": "عدد الـ TCRs",
+    "collections": "التحصيلات",
+    "empty": "مفيش TCRs بالفلاتر دي",
+    "signedBy": "{name} مضى {date}",
+    "waitingFor": "مستني {name}",
+    "perSales": "{count, plural, one {TCR واحدة} other {# TCR}}"
   }
 }

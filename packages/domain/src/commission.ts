@@ -183,6 +183,13 @@ export function payoutState(d: DealMoney, due: Piasters): string {
   return collected(d) > 0 ? `مستنية باقي التحصيل ${formatEGP(remaining(d))}` : "لسه مااتحصّلتش";
 }
 
+/** «الـ TCRs» report (client 2/12): what was paid against a TCR's commission — all of it, none yet, or part. */
+export type TcrPaid = "paid" | "none" | "partial";
+export function tcrPaid(commission: Piasters, paid: Piasters): TcrPaid {
+  if (paid <= 0) return "none";
+  return paid >= commission ? "paid" : "partial";
+}
+
 /**
  * Why a «صرف عمولة سيلز» can't go out, or null: never above what's due on the deal (or the TL's own figure), and never
  * above their 21103 balance — a cancelled deal already paid out leaves it lower, so the next payout takes it back (Q12).
