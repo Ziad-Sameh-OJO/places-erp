@@ -183,7 +183,8 @@
       "tasks": "Late tasks (their day passed, not done)",
       "tickets": "Tickets past the SLA, still open",
       "thresholdWarn": "Close to a Threshold (KPIs under the Threshold mid-quarter)",
-      "idleDay": "Leads over 24 hours without an action"
+      "idleDay": "Leads over 24 hours without an action",
+      "dealRest": "Deal remainders due to collect"
     },
     "money": {
       "title": "Money",
@@ -301,7 +302,8 @@
         "visitsList": "Showings",
         "meetingsList": "Meetings",
         "farmingList": "Farming",
-        "approvals": "Requests waiting for you"
+        "approvals": "Requests waiting for you",
+        "seatsDue": "Seats dates"
       }
     },
     "eye": {
@@ -368,5 +370,21 @@
       "tomorrow": "Tomorrow",
       "days": "{n} days"
     }
+  },
+  "seatsDue": {
+    "title": "Seats dates",
+    "sub": "What's coming up in the Seats sheet · not linked to Places' accounts",
+    "none": "No dates coming up",
+    "open": "Open the sheet",
+    "today": "Today",
+    "left": "{n} days left",
+    "late": "Overdue",
+    "collect": "We collect {amount}",
+    "pay": "We pay {amount}",
+    "increase": "Annual increase {amount}",
+    "collectNo": "Collection",
+    "payNo": "Payment",
+    "increaseNo": "Annual increase",
+    "contractEnd": "Contract ending"
   }
 }

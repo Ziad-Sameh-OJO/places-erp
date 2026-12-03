@@ -16,6 +16,7 @@ import { Person, Tile } from "./dashboard-page";
 import { useAhmedDashboard, useMyDashLayout, useOfficeDashboard } from "./use-dashboard";
 import { AttendanceCard, FieldListCard, TeamTasksCard } from "./office-cards";
 import { ApprovalsCard } from "./tl-cards";
+import { SeatsDueCard } from "./seats-due-card";
 import { MoneyCell, MoneyEye, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
@@ -44,6 +45,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   const [tq, setTq] = useState(""); // the target card's quarter; "" = the API's default: the period's quarter
   const [person, setPerson] = useState<string | null>(null);
   const router = useRouter();
+  const { can } = useMe();
   // a person's performance is the reports' (the owners'); on the TL's page a person opens his leads
   const onPerson = tl ? (id: string) => router.push(`/leads?assignedToId=${id}`) : setPerson;
   // client 2/12 «داشبورد التيم ليدر»: the same page with his team only, his attendance and the requests waiting for him
@@ -94,6 +96,8 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
     advances: d.advances && <Advances rows={d.advances} />,
     purchases: d.purchases && <Purchases d={d} />,
     penalties: d.penalties && <Penalties d={d} />,
+    // finance, client 2/12: the Seats sheet's dates, for whoever may open that sheet
+    seatsDue: can("sheets_accounts") && <SeatsDueCard />,
   };
   const layout = (draft ?? lay.data?.cards ?? ships()).filter((c) => cards[c.id]);
   return (
@@ -111,7 +115,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
 
 /** Today's widths on a laptop (12 columns): the page as it shipped, for a card never resized. */
 const DEFAULT_SPAN: Partial<Record<DashCard, number>> = {
-  targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4,
+  targets: 4, rentFunnel: 4, saleFunnel: 4, collections: 5, inventory: 3, attention: 4, teams: 8, ranking: 4, income: 8, money: 4, marketing: 4, advances: 4, purchases: 4, penalties: 4, seatsDue: 4,
   attendance: 12, teamTasks: 12, visitsList: 4, meetingsList: 4, farmingList: 4, approvals: 12,
 };
 const SPAN: Record<DashSize, number> = { s: 3, m: 4, l: 8, full: 12 };
@@ -120,7 +124,7 @@ const TILES = new Set<DashCard>(STRIP_TILES);
 const spanOf = (c: DashCardLayout) => (c.size ? SPAN[c.size] : DEFAULT_SPAN[c.id] ?? 3);
 const cellClass = (c: DashCardLayout) => (!c.size && TILES.has(c.id) ? "b-tile" : `b-${spanOf(c)}`);
 /** client 2/12: the cards with money get their own small eye (to show that card's money alone). */
-const MONEY_CARDS = new Set<DashCard>(["collected", "received", "expenses", "paid", "targets", "collections", "ranking", "income", "money", "advances", "purchases", "penalties"]);
+const MONEY_CARDS = new Set<DashCard>(["collected", "received", "expenses", "paid", "targets", "collections", "ranking", "income", "money", "advances", "purchases", "penalties", "seatsDue"]);
 const sizeOf = (c: DashCardLayout): DashSize => {
   const n = spanOf(c);
   return n <= 3 ? "s" : n < 8 ? "m" : n < 12 ? "l" : "full";

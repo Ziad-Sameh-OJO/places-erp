@@ -38,4 +38,5 @@ export default [
   ["الشيت مفيهوش صفوف", "The sheet has no rows"],
   ["الإجازة دي مش موجودة", "This holiday doesn't exist"],
   ["طرق دفع المرتبات", "Salary payment methods"],
+  ["الشركة دي موجودة في القايمة", "This company is already in the list"],
 ] satisfies Pair[];

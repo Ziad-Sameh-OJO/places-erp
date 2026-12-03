@@ -252,8 +252,8 @@ export const MEASURES: Record<string, Measure> = {
   },
   // «حساب العمولة في نفس يوم ظهور التحصيل في الحساب · تاريخ تسجيل التحصيل والـ TCR» (M-02)
   commissionSameDay: async (c) => {
-    const p = await prisma.payment.findMany({ where: { receivedAt: { gte: c.qStart, lte: c.now } }, select: { receivedAt: true, tcr: { select: { createdAt: true } } } });
-    return onTimeShare(p.map((x) => timeliness(x.tcr?.createdAt ?? null, endOfLocalDay(x.receivedAt, c.cal), c.now)), null);
+    const p = await prisma.payment.findMany({ where: { receivedAt: { gte: c.qStart, lte: c.now } }, select: { receivedAt: true, tcrs: { select: { createdAt: true }, orderBy: { createdAt: "asc" }, take: 1 } } });
+    return onTimeShare(p.map((x) => timeliness(x.tcrs[0]?.createdAt ?? null, endOfLocalDay(x.receivedAt, c.cal), c.now)), null);
   },
   // Nancy: the last quarter's employee sheets (11.7 · 11.18) sent on this quarter's first working day; none yet = not measured
   sheetsOnTime: async (c) => {

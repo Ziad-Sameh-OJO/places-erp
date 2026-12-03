@@ -246,6 +246,19 @@ export class DashboardRepository {
     return this.db.deal.findMany({ where: { AND: [live, { space: { gt: BIG_DEAL_SPACE }, closedAt: { gte: from, lt: to } }] }, select: { id: true, code: true, company: true, space: true }, orderBy: { space: "desc" } });
   }
 
+  /**
+   * client 2/12 «تاريخ تحصيل الباقي»: the deals still being collected whose last collection's remainder is due by `day`
+   * (a later collection replaces the answer, so only the last one counts).
+   */
+  async dealRests(day: Date) {
+    const rows = await this.db.payment.findMany({
+      where: { rest: { not: null }, restDueOn: { lte: day }, deal: { status: { in: ["APPROVED", "PARTIALLY_COLLECTED"] } } },
+      select: { id: true, rest: true, restDueOn: true, deal: { select: { id: true, code: true, company: true, payments: { select: { id: true }, orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }], take: 1 } } } },
+      orderBy: { restDueOn: "asc" },
+    });
+    return rows.filter((p) => p.deal.payments[0]?.id === p.id);
+  }
+
   /** client 29/11 · the leads that moved from one salesperson to another in [from, to): the SLA's pulls and the hand reassigns. */
   moves(from: Date, to: Date) {
     return this.db.auditLog.findMany({

@@ -33,7 +33,32 @@
     "cell": "{col} · row {n}",
     "added": "Added",
     "saved": "Saved",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "due": {
+      "hint": "Every date in this column shows on the Places dashboard and sends you a notification · say what it is",
+      "kind": "Kind",
+      "unset": "Other (not set)",
+      "kinds": {
+        "collect": "Collection",
+        "pay": "Payment",
+        "contractEnd": "Contract end",
+        "increase": "Annual increase",
+        "other": "Other"
+      },
+      "amount": "Amount from column",
+      "noAmount": "No amount",
+      "repeat": "Repeats",
+      "byDefault": "Default ({v})",
+      "repeats": {
+        "once": "Once",
+        "monthly": "Every month",
+        "quarterly": "Every 3 months",
+        "yearly": "Every year"
+      },
+      "alertDays": "Alert before (days)",
+      "save": "Save",
+      "saved": "Saved"
+    }
   },
   "folders": {
     "loading": "Loading…",

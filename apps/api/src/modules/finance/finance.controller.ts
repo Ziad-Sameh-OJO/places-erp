@@ -6,7 +6,7 @@ import { BillsService } from "./bills.service";
 import { PayrollService } from "./payroll.service";
 import type { PrismaClient } from "@places/db";
 import type { PayrollField } from "@places/domain";
-import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances } from "@places/contracts";
+import { AdvancePlan, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances, ReviewEntry } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -162,6 +162,13 @@ export class FinanceController {
     const f = fixed(me);
     const input = f.has("amount") || f.has("memo") ? keepFixedEntry(body, await this.ledger.entry(id), f) : body;
     return show(me, await this.ledger.editManual(me, id, input, this.run));
+  }
+
+  /** «اتراجع» on an automatic entry (client 2/12): the accountant's finance «edit». */
+  @Put("journal/:id/reviewed")
+  @Requires("finance", "edit")
+  async review(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(ReviewEntry)) body: ReviewEntry) {
+    return show(me, await this.ledger.review(me, id, body.reviewed, this.run));
   }
 
   @Get("periods")

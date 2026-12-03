@@ -28,6 +28,15 @@ export const OPS_COMMISSION_DUE = "21104";
 export const EXTERNAL_COMMISSION_EXPENSE = "5304";
 export const ACCRUED_PARENT = "211";
 export const EXTERNAL_COMMISSION_DUE_NAME = "عمولات خارجية مستحقة";
+/**
+ * client 2/12, a collection's deductions: VAT and income tax to «مكاسب ضرائب» (a revenue line), the invoice bought to
+ * «شراء فواتير» (an expense, owed on a sub-account the system opens under 211), Nancy's 0.5% to «عمولة Office Manager»
+ * (owed on her own account under 21103, paid like a commission).
+ */
+export const TAX_GAINS = "4203";
+export const INVOICE_PURCHASE_EXPENSE = "5215";
+export const INVOICE_PURCHASE_DUE_NAME = "شراء فواتير مستحقة";
+export const OFFICE_MANAGER_COMMISSION_EXPENSE = "5318";
 /** Where a receipt's other side may sit: «ايرادات اخري» (42) and its sub-accounts. */
 export const OTHER_REVENUE = "42";
 

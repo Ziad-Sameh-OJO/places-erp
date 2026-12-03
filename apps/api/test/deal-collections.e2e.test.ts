@@ -1,14 +1,17 @@
 /**
- * 5.3 · 9.12 (the accountant's meeting, 4 Nov) against the real API and database: the Office Manager approves a deal →
- * the client gets an account under 113; the accountant records collections as receive vouchers into a bank → the
- * deal moves Approved → Partially → Fully Collected, the client's account goes down and the bank up; fully collected →
- * each salesperson's commission is due on their own account under 21103.
+ * 5.3 · 9.12 (the accountant's meeting, 4 Nov · client 2/12) against the real API and database: the Done Deal opens the
+ * client's account under 113; the accountant records collections as receive vouchers into a bank, each booking its own
+ * revenue → the deal moves Approved → Partially (with «فاضل فلوس من الصفقة؟ أيوه») → Fully Collected, the bank goes up;
+ * fully collected → each salesperson's commission is due on their own account under 21103.
  * Mohsen (sales) closes it; Nancy (Office Manager) approves; Ahmed Ashraf (accountant) collects.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
+import { localDate } from "@places/domain";
 import { call, session } from "./helpers.ts";
+import { dealRestTick } from "../../worker/src/processors/deal-rest.ts";
+import { workingDay } from "../../worker/src/calendar.ts";
 import { balance, chart, cents, cleanFinance, find, fresh } from "./finance-helpers.ts";
 
 const stamp = String(Date.now());
@@ -70,14 +73,14 @@ const task = async (cookie: string) => {
   return (r.body.items as Array<{ id: string; code: string; company: string; commission: string; remaining: string }>).find((x) => x.id === dealId);
 };
 
-test("9.12: the Office Manager's approval opens the client's own account under 113 (113001…), once", async () => {
+test("client 2/12: the Done Deal opens the client's own account under 113 (113001…), once; collecting waits for the approval", async () => {
+  const acc = await prisma.account.findFirstOrThrow({ where: { name: `${C} عميل`, partyType: "client" } }); // at registration
+  assert.match(acc.code, /^113\d{3}$/);
+  clientAccountId = acc.id;
   assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "1000", revenueId })).status, 400); // not approved yet
   assert.equal(await task(ashraf), undefined); // «حصّل عمولة» comes with the approval, not before
   const r = await call(`/deals/${dealId}/review`, { method: "POST", cookie: nancy, body: { decision: "approve" } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const acc = await prisma.account.findFirstOrThrow({ where: { name: `${C} عميل`, partyType: "client" } });
-  assert.match(acc.code, /^113\d{3}$/);
-  clientAccountId = acc.id;
   const line = await task(ashraf);
   assert.equal(line?.commission, "100000.00");
   assert.equal(line?.remaining, "100000.00");
@@ -88,25 +91,30 @@ test("9.12: the Office Manager's approval opens the client's own account under 1
   assert.equal(await prisma.auditLog.count({ where: { module: "finance", entity: "Account", entityId: acc.id, action: "create" } }), 1);
 });
 
-test("5.3: only finance records a collection; the first one needs the revenue line and can't go above what's left", async () => {
+test("5.3: only finance records a collection; each one needs the revenue line; less than expected asks «فاضل فلوس من الصفقة؟»", async () => {
   assert.equal((await collect(mohsen, { side: "client", toId: bankId, amount: "30000", revenueId })).status, 403);
   assert.equal((await collect(nancy, { side: "client", toId: bankId, amount: "30000", revenueId })).status, 403);
   assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "30000" })).status, 400); // no revenue line
-  assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "100000.01", revenueId })).status, 400);
-  assert.equal((await collect(ashraf, { side: "client", toId: revenueId, amount: "30000", revenueId })).status, 400); // not a safe / bank
+  assert.equal((await collect(ashraf, { side: "client", toId: revenueId, amount: "30000", revenueId, more: false })).status, 400); // not a safe / bank
+  const unanswered = await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId });
+  assert.equal(unanswered.status, 400);
+  assert.equal(unanswered.body.error, "جاوب: فاضل فلوس من الصفقة؟");
+  assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId, more: true, rest: "70000" })).status, 400); // no date
 });
 
 test("5.3 · 9.12: collecting 30,000 → Partially Collected, the client's account −30,000, the bank +30,000, 113 = its sub-accounts", async () => {
-  const r = await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId });
+  const r = await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId, more: true, rest: "70000", restDueOn: localDate(new Date()) });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.status, "Partially Collected");
   assert.equal(r.body.collected, "30000.00");
-  assert.equal(r.body.remaining, "70000.00");
-  assert.equal((await task(ashraf))?.remaining, "70000.00"); // still waiting for the rest
+  assert.equal(r.body.remaining, "70000.00"); // what Ahmed said is left
+  const line = await task(ashraf);
+  assert.equal(line?.remaining, "70000.00"); // still waiting for the rest
+  assert.deepEqual(line?.rest, { amount: "70000.00", dueOn: localDate(new Date()), due: true });
   assert.match(r.body.move, /^MV-\d+$/);
   assert.equal(await balance(ashraf, bankId), cents("30000"));
-  assert.equal(await balance(ashraf, revenueId), cents("100000")); // Q37–Q39: the whole commission from the first collection
-  assert.equal(await balance(ashraf, clientAccountId), cents("70000")); // 100,000 owed − 30,000 collected
+  assert.equal(await balance(ashraf, revenueId), cents("30000")); // client 2/12: each collection books its own revenue
+  assert.equal(await balance(ashraf, clientAccountId), 0); // received against it, booked against it
   const move = await prisma.treasuryMove.findFirstOrThrow({ where: { no: Number(r.body.move.slice(3)) } });
   assert.equal(move.kind, "receive");
   assert.equal(move.accountId, clientAccountId);
@@ -116,22 +124,38 @@ test("5.3 · 9.12: collecting 30,000 → Partially Collected, the client's accou
   assert.ok(await prisma.auditLog.findFirst({ where: { module: "deals", entityId: dealId, action: "collect" } }));
 });
 
+test("client 2/12: on the remainder's day the accountant is told, once; it's on «محتاج انتباهك»", async () => {
+  const ahmed = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
+  const code = (await prisma.deal.findUniqueOrThrow({ where: { id: dealId } })).code;
+  const told = () => prisma.notification.count({ where: { userId: ahmed.id, event: "finance.deal_rest", text: { contains: `باقي تحصيل ${code} ` } } });
+  let t = new Date();
+  while (!(await workingDay(t))) t = new Date(t.getTime() + 86_400_000); // the job does nothing on a day off (the configured calendar)
+  await dealRestTick(t);
+  assert.equal(await told(), 1);
+  await dealRestTick(t);
+  assert.equal(await told(), 1); // once
+  assert.ok((await prisma.payment.findFirstOrThrow({ where: { dealId } })).restNotifiedAt);
+  const admin = await session("ahmed.islam@places.com"); // management's dashboard, which reads finance
+  const dash = (await call("/dashboard/ahmed", { cookie: admin })).body;
+  const line = dash.attention?.find((x: { key: string }) => x.key === "dealRest");
+  assert.ok(line?.items?.some((i: { href: string }) => i.href === `/deals?open=${dealId}`), JSON.stringify(dash.attention?.map((x: { key: string }) => x.key)));
+});
+
 test("5.15: finance corrects the 30,000 to 35,000 and back — the entry is reversed and posted again, the audit keeps both", async () => {
   const tcr = (await call(`/deals/${dealId}`, { cookie: ashraf })).body.tcrs[0] as { id: string; amount: string };
   const edit = (cookie: string, body: object) => call(`/deals/${dealId}/tcrs/${tcr.id}`, { method: "PUT", cookie, body });
   assert.equal((await edit(mohsen, { amount: "35000", reason: "المبلغ اتسجّل غلط" })).status, 403); // sales: no finance edit
   assert.equal((await edit(nancy, { amount: "35000", reason: "المبلغ اتسجّل غلط" })).status, 403);
   assert.equal((await edit(ashraf, { amount: "35000", reason: " " })).status, 400); // the reason is required
-  assert.equal((await edit(ashraf, { amount: "100000.01", reason: "x" })).status, 400); // never above the commission
   const r = await edit(ashraf, { amount: "35000", reason: "المبلغ اتسجّل غلط" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, "Partially Collected");
   assert.equal(r.body.tcrs[0].amount, "35000.00");
   assert.deepEqual(r.body.tcrs[0].edited, { from: "30000.00", reason: "المبلغ اتسجّل غلط" });
   assert.equal(await balance(ashraf, bankId), cents("35000"));
-  assert.equal(await balance(ashraf, clientAccountId), cents("65000"));
-  assert.equal(await balance(ashraf, revenueId), cents("100000")); // the revenue was booked on the whole commission
-  assert.equal((await task(ashraf))?.remaining, "65000.00");
+  assert.equal(await balance(ashraf, clientAccountId), 0);
+  assert.equal(await balance(ashraf, revenueId), cents("35000")); // its own entry was reversed and posted again
+  assert.equal((await task(ashraf))?.remaining, "70000.00"); // the remainder Ahmed gave stays
   const payment = await prisma.payment.findFirstOrThrow({ where: { dealId } });
   const move = await prisma.treasuryMove.findUniqueOrThrow({ where: { id: payment.moveId! } });
   assert.equal(move.amount.toFixed(2), "35000.00");
@@ -144,24 +168,23 @@ test("5.15: finance corrects the 30,000 to 35,000 and back — the entry is reve
   const back = await edit(ashraf, { amount: "30000", reason: "رجوع للمبلغ الصح" });
   assert.equal(back.status, 200, JSON.stringify(back.body));
   assert.equal(await balance(ashraf, bankId), cents("30000"));
-  assert.equal(await balance(ashraf, clientAccountId), cents("70000"));
+  assert.equal(await balance(ashraf, revenueId), cents("30000"));
 });
 
 test("5.3 · 9.12: the rest → Fully Collected; each salesperson's commission is due under 21103; nothing more to collect", async () => {
-  // each side up to its own commission: 70,000 from the owner is refused (the owner owes 50,000)
-  assert.equal((await collect(ashraf, { side: "owner", toId: bankId, amount: "70000" })).status, 400);
-  assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "20000" })).status, 201);
-  const r = await collect(ashraf, { side: "owner", toId: bankId, amount: "50000" });
+  // the client's side is covered, the owner's not yet: still asked
+  assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "20000", revenueId, more: true, rest: "50000", restDueOn: localDate(new Date()) })).status, 201);
+  const r = await collect(ashraf, { side: "owner", toId: bankId, amount: "50000", revenueId }); // both covered: no question
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal(r.body.status, "Fully Collected");
   assert.equal(await task(ashraf), undefined); // collected → off the accountant's list
   assert.equal(await balance(ashraf, clientAccountId), 0);
-  assert.equal(await balance(ashraf, revenueId), cents("100000")); // revenue booked once
+  assert.equal(await balance(ashraf, revenueId), cents("100000")); // 30,000 + 20,000 + 50,000
   const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
   assert.match(due.code, /^21103\d{2}$/);
   // the only Buyer takes the Buyer half (50,000) at a 30% scheme; the Seller waits for Manar (5.5)
   assert.equal(await balance(ashraf, due.id), cents("15000"));
-  assert.equal((await collect(ashraf, { side: "owner", toId: bankId, amount: "1" })).status, 400);
+  assert.equal((await collect(ashraf, { side: "owner", toId: bankId, amount: "1", revenueId })).status, 400);
 });
 
 test("12 · 9.6: cancelling the collected deal reverses its revenue and commission once; the cash stays owed to the client", async () => {
@@ -172,15 +195,16 @@ test("12 · 9.6: cancelling the collected deal reverses its revenue and commissi
   const r = await cancel(nancy);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, "Cancelled");
-  assert.equal(r.body.reversed.length, 3); // the revenue, the operations commission (9.6) and the sales commission entries
+  assert.equal(r.body.reversed.length, 4); // the sales commission entry and each of the 3 collections' own entry
   const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
   assert.equal(await balance(ashraf, revenueId), 0);
   assert.equal(await balance(ashraf, due.id), 0);
   assert.equal(await balance(ashraf, clientAccountId), -cents("100000")); // the collected cash is now owed back to the client
   assert.equal(await balance(ashraf, bankId), cents("100000"));
   assert.equal((await cancel(nancy)).status, 400); // once
-  const posted = (await prisma.journalEntry.findMany({ where: { sourceId: dealId }, select: { id: true } })).map((e) => e.id);
-  assert.equal(await prisma.journalEntry.count({ where: { source: "reversal", sourceId: { in: posted } } }), 3);
+  const payments = (await prisma.payment.findMany({ where: { dealId }, select: { id: true } })).map((p) => p.id);
+  const posted = (await prisma.journalEntry.findMany({ where: { sourceId: { in: [dealId, ...payments] } }, select: { id: true } })).map((e) => e.id);
+  assert.equal(await prisma.journalEntry.count({ where: { source: "reversal", sourceId: { in: posted } } }), 6); // + the 2 the corrections reversed (5.15)
   assert.ok(await prisma.auditLog.findFirst({ where: { module: "deals", entityId: dealId, action: "cancel" } }));
 });
 

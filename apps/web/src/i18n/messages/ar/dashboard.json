@@ -183,7 +183,8 @@
       "tasks": "مهام متأخرة (عدّى يومها ومخلصتش)",
       "tickets": "تذاكر عدّت الـ SLA ومتقفلتش",
       "thresholdWarn": "قرّبوا ياخدوا Threshold (KPIs تحت الـ Threshold في نص الربع)",
-      "idleDay": "ليدز بقالها أكتر من 24 ساعة من غير أكشن"
+      "idleDay": "ليدز بقالها أكتر من 24 ساعة من غير أكشن",
+      "dealRest": "باقي تحصيل صفقات جه ميعاده"
     },
     "money": {
       "title": "الفلوس",
@@ -301,7 +302,8 @@
         "visitsList": "Showings",
         "meetingsList": "Meetings",
         "farmingList": "Farming",
-        "approvals": "طلبات مستنية موافقتك"
+        "approvals": "طلبات مستنية موافقتك",
+        "seatsDue": "مواعيد Seats"
       }
     },
     "eye": {
@@ -368,5 +370,21 @@
       "tomorrow": "بكرة",
       "days": "{n} يوم"
     }
+  },
+  "seatsDue": {
+    "title": "مواعيد Seats",
+    "sub": "اللي قرّب في شيت Seats · مش مربوط بحسابات Places",
+    "none": "مفيش مواعيد قريبة",
+    "open": "افتح الشيت",
+    "today": "النهارده",
+    "left": "فاضل {n} يوم",
+    "late": "فات ميعاده",
+    "collect": "هنحصل {amount}",
+    "pay": "هندفع {amount}",
+    "increase": "زيادة سنوية {amount}",
+    "collectNo": "تحصيل",
+    "payNo": "دفع",
+    "increaseNo": "زيادة سنوية",
+    "contractEnd": "عقد هينتهي"
   }
 }

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { FolderInput, Id, SheetCellInput, SheetColumnInput, SheetColumnMove, SheetColumnRename, SheetFileId, SheetFileIds, type SheetRowView } from "@places/contracts";
+import { FolderInput, Id, SheetCellInput, SheetColumnDueInput, SheetColumnInput, SheetColumnMove, SheetColumnRename, SheetFileId, SheetFileIds, type SheetRowView } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
 import { Requires } from "../../core/authz/requires.decorator";
@@ -15,6 +15,13 @@ export class SheetsController {
   // «الحسابات»: the accountant's free grid
   @Get("accounts") @Requires("sheets_accounts", "view")
   grid() { return this.sheets.grid(); }
+
+  /** finance, client 2/12 «مواعيد Seats»: the dates coming up, for the Places dashboard's card */
+  @Get("accounts/due") @Requires("sheets_accounts", "view")
+  due() { return this.sheets.due(); }
+
+  @Put("accounts/columns/:id/due") @Requires("sheets_accounts", "edit")
+  setColumnDue(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetColumnDueInput)) body: SheetColumnDueInput) { return this.sheets.setColumnDue(me, id, body.due); }
 
   @Get("accounts/export") @Requires("sheets_accounts", "export")
   async export(@Me() me: CurrentUser, @Res() res: Response) {
