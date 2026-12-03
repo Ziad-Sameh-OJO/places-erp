@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { PRISMA } from "../../core/database/database.module";
 
-export const COLUMN = { id: true, name: true, type: true, fixed: true } as const;
+export const COLUMN = { id: true, name: true, type: true, fixed: true, dueKind: true, amountColumnId: true, repeat: true, alertDays: true } as const;
 export const ROW = { id: true, cells: true } as const;
 /** The Company Profile's and the Availability's versions are File rows on one record each, keyed by SHEET_FILES
  * (client 29/11: one file, newest wins). */
