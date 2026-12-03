@@ -2,6 +2,7 @@ import type { Pair } from "./translate.ts";
 
 /** English for the Arabic text the server sends in this area (see translate.ts for the {placeholder} form). */
 export default [
+  ["المصدر لازم يبقى حساب غير الخزنة نفسها", "The source must be an account other than the safe itself"],
   // bills
   ["اختار بند مصروف من الشجرة", "Pick an expense item from the chart"],
   ["اختار الخزنة أو البنك", "Pick the cash box or bank"],
@@ -139,4 +140,19 @@ export default [
   ["تصعيد: {what} · متأخر 7 أيام أو أكتر", "Escalation: {what} · 7 days or more overdue"],
   ["ميعاد فاتورة {name} · {amount} · {vendor} · مستنية موافقتك", "Bill due: {name} · {amount} · {vendor} · waiting for your approval"],
   ["ميعاد فاتورة {name} ({month}) · {amount} · {vendor} · مستنية موافقتك", "Bill due: {name} ({month}) · {amount} · {vendor} · waiting for your approval"],
+  // «القيود الأوتوماتيك» (client 2/12)
+  ["قيد اتعمل أوتوماتيك: {entry}", "An entry was posted automatically: {entry}"],
+  ["{n} قيود اتعملت أوتوماتيك: {list}", "{n} entries were posted automatically: {list}"],
+  ["{no} · {date} · {nature} · بناءً على {reason} · {amount}", "{no} · {date} · {nature} · because of {reason} · {amount}"],
+  ["المراجعة للقيود الأوتوماتيك بس", "Only automatic entries are marked reviewed"],
+  ["قيد اتعمل أوتوماتيك", "Entry posted automatically"],
+  ["المحاسب · اللي عنده اعتماد المالية", "The accountant · whoever approves in finance"],
+  ["أول تحصيل على الصفقة", "The deal's first collection"],
+  ["الصفقة اتحصّلت بالكامل", "The deal was fully collected"],
+  ["صفقة", "Deal"],
+  ["تغيّر تحقيق الفريق", "The team's achievement changed"],
+  ["عكس قيد", "Reversal of an entry"],
+  ["إقفال السنة", "Year close"],
+  ["حركة خزنة الدولار", "USD safe movement"],
+  ["دمج ملفين لنفس العميل", "Two files of the same client merged"],
 ] satisfies Pair[];

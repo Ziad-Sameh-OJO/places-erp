@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import type { AccountLedger, AccountNode, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
 import {
-  PERIOD_STATUS_LABEL, RETAINED_EARNINGS, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
+  PERIOD_STATUS_LABEL, RETAINED_EARNINGS, autoEntryReason, autoEntryWhy, formatEGP, isAutoEntry, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp,
   toDecimal, nextQuarter, quarterDays, quarterLabel, usdBalance, USD_SAFE_ACCOUNT, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
 } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
+import { afterResponse } from "../../core/audit/request-context";
+import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { LedgerRepository, type AccountRow, type Tx } from "./ledger.repository";
 
@@ -32,7 +34,7 @@ export interface PostInput {
  */
 @Injectable()
 export class LedgerService {
-  constructor(private readonly repo: LedgerRepository, private readonly audit: AuditService) {}
+  constructor(private readonly repo: LedgerRepository, private readonly audit: AuditService, private readonly notifications: NotificationsService) {}
 
   /** Posts one balanced entry inside the caller's transaction (M-07 9.5): refused unless debit = credit. */
   async post(me: CurrentUser, input: PostInput, tx: Tx): Promise<{ id: string; no: string }> {
@@ -58,7 +60,41 @@ export class LedgerService {
     );
     await this.audit.record({ module: "finance", entity: "JournalEntry", entityId: e.id, action: "post", userId: me.id,
       after: { no: e.no, date: input.date, nature: input.nature, memo: input.memo, lines: input.lines.map((l) => ({ accountId: l.accountId, debit: toDecimal(l.debit), credit: toDecimal(l.credit) })) } }, tx);
+    if (isAutoEntry(input.source)) this.tellLater(e.id);
     return { id: e.id, no: entryNo(e.no, input.source) };
+  }
+
+  /**
+   * Client 2/12 (Ahmed Ashraf): an entry the system posted by itself is told to the accountant and whoever holds finance
+   * «approve» — after the request, so a rolled-back one is never told and a burst (a collection's revenue, direct costs
+   * and commissions) is ONE notification listing them.
+   * shortcut: outside a request (seed, scripts) nothing is told; no job posts entries today, add a flush there if one does.
+   */
+  private tellLater(id: string) {
+    afterResponse("finance.auto_entry", id, (ids) => this.tellAutoEntries(ids));
+  }
+
+  private async tellAutoEntries(ids: string[]) {
+    const rows = await this.repo.entriesByIds([...new Set(ids)]);
+    if (!rows.length) return;
+    const line = (r: (typeof rows)[number]) =>
+      `${entryNo(r.no, r.source)} · ${dayOf(r.date)} · ${r.nature} · بناءً على ${autoEntryReason(r)} · ${formatEGP(r.lines.reduce((t, l) => t + dec(l.debit), 0))}`;
+    const text = rows.length === 1 ? `قيد اتعمل أوتوماتيك: ${line(rows[0]!)}` : `${rows.length} قيود اتعملت أوتوماتيك: ${rows.map(line).join(" ؛ ")}`;
+    const link = rows.length === 1 ? `/finance?tab=journal&auto=1&entry=${rows[0]!.id}` : "/finance?tab=journal&auto=1&unreviewed=1";
+    await this.notifications.notify({ event: "finance.auto_entry", text, link, userIds: (await this.repo.financeApprovers()).map((u) => u.id) });
+  }
+
+  /** «اتراجع» (client 2/12): the accountant ticks an automatic entry as reviewed, or takes the tick back; audited. */
+  async review(me: CurrentUser, id: string, reviewed: boolean, run: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>): Promise<EntryView> {
+    await run(async (tx) => {
+      const e = await this.repo.entry(id, tx);
+      if (!e) throw new NotFoundException("القيد مش موجود");
+      if (!isAutoEntry(e.source)) throw new BadRequestException("المراجعة للقيود الأوتوماتيك بس");
+      await this.repo.setReviewed(id, reviewed ? me.id : null, tx);
+      await this.audit.record({ module: "finance", entity: "JournalEntry", entityId: id, action: "review", userId: me.id,
+        before: { reviewed: !!e.reviewedAt }, after: { no: entryNo(e.no, e.source), reviewed } }, tx);
+    });
+    return this.entry(id);
   }
 
   /**
@@ -164,6 +200,7 @@ export class LedgerService {
       const id = y.entryId
         ? lines.length ? (await this.repo.replaceEntry(y.entryId, data, lines, tx)).id : (await this.repo.deleteEntry(y.entryId, tx)).id
         : (await this.repo.createEntry({ ...data, nature: "إقفال سنة", source: YEAR_CLOSE, sourceId: year, createdById: me.id }, lines, tx)).id;
+      if (lines.length) this.tellLater(id); // the close is the system's entry too (it doesn't go through post())
       await this.audit.record({ module: "finance", entity: "JournalEntry", entityId: id, action: y.entryId ? "update" : "post", userId: me.id,
         ...(y.entryId && { before: { year, closed: y.closed } }), after: { year, closed: y.net, lines } }, tx);
       return { ...y, closed: lines.length ? y.net : null, status: lines.length ? "closed" : "open", entryId: lines.length ? id : null };
@@ -463,7 +500,7 @@ export class LedgerService {
   async journal(f: JournalFilters): Promise<JournalView> {
     const [rows, total, sums] = await this.repo.entries(f);
     const accounts = await this.repo.accounts();
-    const names = new Map((await this.repo.names([...new Set(rows.map((r) => r.createdById))])).map((n) => [n.userId, n.name]));
+    const names = new Map((await this.repo.names([...new Set(rows.flatMap((r) => [r.createdById, r.reviewedById ?? ""]))])).map((n) => [n.userId, n.name]));
     const debit = dec(sums._sum.debit), credit = dec(sums._sum.credit);
     return { items: rows.map((r) => this.view(r, accounts, names)), total, page: f.page, pageSize: f.pageSize, totals: { debit: toDecimal(debit), credit: toDecimal(credit), balanced: debit === credit } };
   }
@@ -471,7 +508,7 @@ export class LedgerService {
   async entry(id: string): Promise<EntryView> {
     const r = await this.repo.entry(id);
     if (!r) throw new NotFoundException("القيد مش موجود");
-    const names = new Map((await this.repo.names([r.createdById])).map((n) => [n.userId, n.name]));
+    const names = new Map((await this.repo.names([r.createdById, r.reviewedById ?? ""])).map((n) => [n.userId, n.name]));
     return this.view(r, await this.repo.accounts(), names);
   }
 
@@ -480,7 +517,9 @@ export class LedgerService {
       const a = accounts.find((x) => x.id === l.accountId);
       return { accountId: l.accountId, code: a?.code ?? "", name: a?.name ?? "", path: a ? this.path(a, accounts) : [], debit: toDecimal(dec(l.debit)), credit: toDecimal(dec(l.credit)) };
     });
+    const auto = isAutoEntry(r.source);
     return { id: r.id, no: entryNo(r.no, r.source), date: dayOf(r.date), nature: r.nature, source: r.source, sourceId: r.sourceId, memo: r.memo, by: names.get(r.createdById) ?? "",
+      auto, reason: auto ? autoEntryWhy(r) : null, reviewedBy: r.reviewedById ? names.get(r.reviewedById) ?? "" : null, reviewedAt: r.reviewedAt?.toISOString() ?? null,
       lines, debit: toDecimal(r.lines.reduce((s, l) => s + dec(l.debit), 0)), credit: toDecimal(r.lines.reduce((s, l) => s + dec(l.credit), 0)) };
   }
 
