@@ -1,9 +1,9 @@
-import { BadRequestException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import type { PayrollRunInput, PayrollView } from "@places/contracts";
+import { LIST_DEFAULTS, type PayrollAdjust, type PayrollRunInput, type PayrollView } from "@places/contracts";
 import {
-  ADMIN_SALARIES, ADVANCES_PARENT, INSURANCE_DUE, SALES_SALARIES, VOUCHER_LABEL, formatEGP, fromDecimal, localDate, monthLabel, payRow, payrollDueDate, payrollMonth, payrollLines, salaryLine, toDecimal,
-  type Piasters,
+  ADMIN_SALARIES, ADVANCES_PARENT, INSURANCE_DUE, SALES_SALARIES, VOUCHER_LABEL, asListValues, formatEGP, sheetDeduction, totalsByMethod, fromDecimal, localDate, monthLabel, payRow, payrollDueDate, payrollMonth, payrollLines, salaryLine, toDecimal,
+  type PayrollField, type Piasters,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -40,13 +40,17 @@ export class PayrollService {
     return typeof s?.value === "number" ? s.value : 1;
   }
 
-  /** Each person's row this month: salary, attendance (0 until HR approves), the advance deduction chosen, net. */
+  /**
+   * Each person's row this month: salary, HR's approved deductions in their columns (0 until HR approves), insurance,
+   * the advance deduction chosen, net — with the accountant's edits (client 2/12) over HR's figures.
+   */
   private async rows(month: string, tx: Tx | PrismaClient = this.db) {
-    const [people, holders, plans, approved] = await Promise.all([
-      tx.employee.findMany({ where: { user: { status: "ACTIVE" }, salary: { gt: 0 } }, select: { userId: true, name: true, salary: true, user: { select: { roles: { select: { role: { select: { key: true } } } } } } }, orderBy: { name: "asc" } }),
+    const [people, holders, plans, approved, adjustments] = await Promise.all([
+      tx.employee.findMany({ where: { user: { status: "ACTIVE" }, salary: { gt: 0 } }, select: { userId: true, name: true, salary: true, payMethod: true, user: { select: { roles: { select: { role: { select: { key: true } } } } } } }, orderBy: { name: "asc" } }),
       tx.account.findMany({ where: { parent: { code: ADVANCES_PARENT }, holderId: { not: null }, archivedAt: null }, select: { id: true, holderId: true } }),
       tx.advanceDeduction.findMany({ where: { month: { lte: month } }, orderBy: { month: "desc" } }),
       this.attendance.approvedDeductions(month, tx),
+      tx.payrollAdjustment.findMany({ where: { month } }),
     ]);
     const insured = await this.insurance.monthly(month, tx);
     const sums = holders.length ? await tx.journalLine.groupBy({ by: ["accountId"], where: { accountId: { in: holders.map((h) => h.id) } }, _sum: { debit: true, credit: true } }) : [];
@@ -55,8 +59,15 @@ export class PayrollService {
       const left = s ? dec(s._sum.debit) - dec(s._sum.credit) : 0;
       // this month's choice, or the latest one before it («الشهر الجاي بيبدأ بنفس الاختيار»)
       const plan = plans.find((x) => x.userId === p.userId);
-      const r = payRow({ salary: dec(p.salary), attendance: approved?.get(p.userId) ?? 0, advanceLeft: Math.max(0, left), advancePlan: plan ? dec(plan.amount) : null, insurance: insured.get(p.userId) ?? 0 });
-      return { userId: p.userId, name: p.name, line: salaryLine(p.user.roles.map((x) => x.role.key)), advanceLeft: Math.max(0, left), advanceAccountId: acc?.id ?? null, ...r };
+      const hr = approved?.get(p.userId);
+      const base: Record<PayrollField, Piasters | null> = { deductions: hr?.deductions ?? 0, late: hr ? hr.late : 0, kpi: hr?.kpi ?? 0, insurance: insured.get(p.userId) ?? 0, manual: 0 };
+      const edits = adjustments.filter((a) => a.userId === p.userId);
+      const v = { ...base };
+      for (const a of edits) v[a.field as PayrollField] = dec(a.value);
+      const parts = { deductions: v.deductions ?? 0, late: v.late ?? 0, kpi: v.kpi ?? 0, manual: v.manual ?? 0 };
+      const r = payRow({ salary: dec(p.salary), attendance: sheetDeduction(parts), advanceLeft: Math.max(0, left), advancePlan: plan ? dec(plan.amount) : null, insurance: v.insurance ?? 0 });
+      return { userId: p.userId, name: p.name, line: salaryLine(p.user.roles.map((x) => x.role.key)), advanceLeft: Math.max(0, left), advanceAccountId: acc?.id ?? null, payMethod: p.payMethod,
+        ...parts, late: v.late, edits, ...r };
     });
   }
 
@@ -64,12 +75,22 @@ export class PayrollService {
     const today = localDate(new Date()), month = payrollMonth(today);
     const [day, rows, run, approved] = await Promise.all([this.payDay(), this.rows(month), this.db.payrollRun.findUnique({ where: { month } }), this.attendance.approvedDeductions(month)]);
     const move = run ? await this.db.treasuryMove.findUnique({ where: { id: run.moveId }, select: { id: true, no: true, from: { select: { name: true } } } }) : null;
-    const t = (k: "salary" | "attendance" | "insurance" | "advance" | "net") => toDecimal(rows.reduce((s, r) => s + r[k], 0));
+    const t = (k: "salary" | "attendance" | "deductions" | "kpi" | "manual" | "insurance" | "advance" | "net") => toDecimal(rows.reduce((s, r) => s + r[k], 0));
+    const [methods, editors] = await Promise.all([
+      this.db.setting.findUnique({ where: { key: "payMethods" } }),
+      this.db.employee.findMany({ where: { userId: { in: [...new Set(rows.flatMap((r) => r.edits.map((e) => e.byId)))] } }, select: { userId: true, name: true } }),
+    ]);
+    const order = methods ? asListValues(methods.value).map((i) => i.value) : LIST_DEFAULTS.payMethods;
+    const edits = (r: (typeof rows)[number]) => Object.fromEntries(r.edits.map((e) => [e.field, { original: e.original.toFixed(2), by: editors.find((x) => x.userId === e.byId)?.name ?? "", at: e.at.toISOString(), reason: e.reason }]));
     return {
       month, label: monthLabel(month), payDay: day, deductionsApproved: !!approved, due: !run && today >= payrollDueDate(month, day),
       run: run && move ? { id: run.id, at: run.at.toISOString(), net: toDecimal(dec(run.net)), gross: toDecimal(dec(run.gross)), from: move.from?.name ?? "", move: { id: move.id, no: `MV-${move.no}` } } : null,
-      rows: rows.map((r) => ({ userId: r.userId, name: r.name, line: r.line, salary: toDecimal(r.salary), attendance: toDecimal(r.attendance), advanceLeft: toDecimal(r.advanceLeft), advance: toDecimal(r.advance), insurance: toDecimal(r.insurance), net: toDecimal(r.net), advanceAccountId: r.advanceAccountId })),
-      totals: { salary: t("salary"), attendance: t("attendance"), insurance: t("insurance"), advance: t("advance"), net: t("net"), people: rows.length },
+      rows: rows.map((r) => ({ userId: r.userId, name: r.name, line: r.line, salary: toDecimal(r.salary), attendance: toDecimal(r.attendance),
+        deductions: toDecimal(r.deductions), late: r.late === null ? null : toDecimal(r.late), kpi: toDecimal(r.kpi), manual: toDecimal(r.manual),
+        advanceLeft: toDecimal(r.advanceLeft), advance: toDecimal(r.advance), insurance: toDecimal(r.insurance), net: toDecimal(r.net), advanceAccountId: r.advanceAccountId, payMethod: r.payMethod, edits: edits(r) })),
+      totals: { salary: t("salary"), attendance: t("attendance"), deductions: t("deductions"), late: toDecimal(rows.reduce((s, r) => s + (r.late ?? 0), 0)), kpi: t("kpi"), manual: t("manual"),
+        insurance: t("insurance"), advance: t("advance"), net: t("net"), people: rows.length },
+      byMethod: totalsByMethod(rows, order).map((m) => ({ method: m.method, net: toDecimal(m.net) })),
     };
   }
 
@@ -98,6 +119,34 @@ export class PayrollService {
       await this.audit.record({ module: "finance", entity: "AdvanceDeduction", entityId: `${userId}:${month}`, action: before ? "update" : "create", userId: me.id,
         before: before ? { amount: before.amount.toFixed(2) } : null, after: { amount: toDecimal(v), month } }, tx);
       return { userId, month, amount: toDecimal(v) };
+    });
+  }
+
+  /**
+   * Client 2/12 (Ahmed Ashraf): the accountant edits a figure of HR's approved sheet before paying, with a reason; kept
+   * apart from HR's snapshot (PayrollAdjustment, the first original kept), the net recomputed from it. Back to the
+   * original = the edit is dropped. Locked once the month is paid (409).
+   */
+  async adjust(me: CurrentUser, userId: string, field: PayrollField, input: PayrollAdjust, run: Run) {
+    return run(async (tx) => {
+      const month = payrollMonth(localDate(new Date()));
+      await this.ledger.lock(`payroll:${month}`, tx); // not while the month is being paid
+      if (await tx.payrollRun.findUnique({ where: { month } })) throw new ConflictException("مرتبات الشهر ده اتصرفت · مفيش تعديل");
+      if (!(await tx.deductionApproval.findUnique({ where: { month }, select: { id: true } }))) throw new BadRequestException(`الـ HR لسه ماعتمدش خصومات شهر ${monthLabel(month)}`);
+      const row = (await this.rows(month, tx)).find((r) => r.userId === userId);
+      if (!row) throw new BadRequestException("الموظف ده مالوش مرتب");
+      const v = fromDecimal(input.value);
+      // the KPI can be a deduction (−) and «تعديل يدوي» either way; the rest are amounts taken off
+      if (v < 0 && field !== "kpi" && field !== "manual") throw new BadRequestException("المبلغ مايبقاش بالسالب");
+      const key = { userId_month_field: { userId, month, field } };
+      const had = await tx.payrollAdjustment.findUnique({ where: key });
+      const current = row[field] ?? 0, original = had ? dec(had.original) : current;
+      if (v === original) { if (had) await tx.payrollAdjustment.delete({ where: key }); }
+      else await tx.payrollAdjustment.upsert({ where: key, create: { userId, month, field, original: toDecimal(original), value: toDecimal(v), reason: input.reason, byId: me.id },
+        update: { value: toDecimal(v), reason: input.reason, byId: me.id, at: new Date() } });
+      await this.audit.record({ module: "finance", entity: "PayrollAdjustment", entityId: `${userId}:${month}:${field}`, action: had ? "update" : "create", userId: me.id,
+        before: { [field]: toDecimal(current) }, after: { [field]: toDecimal(v), original: toDecimal(original), reason: input.reason, month } }, tx);
+      return { userId, month, field, value: toDecimal(v), original: toDecimal(original) };
     });
   }
 

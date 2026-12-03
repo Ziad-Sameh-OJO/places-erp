@@ -31,6 +31,8 @@ export function Deductions() {
     ["name", t("common.employee"), (r) => <b key="n">{r.name}</b>],
     ["salary", t("common.salary"), (r) => money(r.salary)],
     ["days", t("common.deductionDays"), (r) => <span key="d">{r.attendanceDays + r.penaltyDays}{r.penaltyDays > 0 && <span className="sub">{t("deductions.ofThemPenalty", { n: r.penaltyDays })}</span>}</span>],
+    ["amount", t("deductions.deductionsCol"), (r) => money(r.deductions)],
+    ["amount", t("deductions.lateCol"), (r) => (r.late === null ? "—" : money(r.late))],
     ["kpi", t("deductions.quarterKpi"), (r) => moneyChip(r.kpi) ?? "—"],
     ["amount", t("common.deductionAmount"), (r) => money(r.amount)],
     ["net", t("deductions.netSalary"), (r) => money(r.net)],

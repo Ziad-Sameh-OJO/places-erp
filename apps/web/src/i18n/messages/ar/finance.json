@@ -366,7 +366,12 @@
     "safesTitle": "رصيد الخزن والبنوك",
     "periodOpen": "الحركات بتتسجّل",
     "periodClosed": "اتقفل",
-    "owesNow": "عليه دلوقتي"
+    "owesNow": "عليه دلوقتي",
+    "accrued": "المصروفات المستحقة",
+    "accruedSub": "لحد {date}",
+    "accruedTitle": "المصروفات المستحقة · التحليلي",
+    "accruedAsOf": "الأرصدة لحد {date} · دوس على أي سطر تشوف كشف حسابه",
+    "accruedNone": "مفيش مصروفات مستحقة"
   },
   "entry": {
     "edited": "اتعدّل القيد",
@@ -452,6 +457,21 @@
     "onAccounts": "هيتسجّل على:"
   },
   "payroll": {
+    "deductions": "الخصومات",
+    "late": "التأخيرات",
+    "kpi": "KPI",
+    "manual": "تعديل يدوي",
+    "payMethod": "طريقة الدفع",
+    "noMethod": "من غير طريقة دفع",
+    "byMethod": "تجهّز الفلوس كده",
+    "editTitle": "تعديل «{field}» · {name}",
+    "editNote": "رقم الـ HR: {original}. التعديل بيتسجّل باسمك وبالسبب، والصافي بيتحسب تاني. لو رجّعته لرقم الـ HR التعديل بيتشال.",
+    "manualNote": "بالموجب = زيادة على المرتب، بالسالب = خصم.",
+    "value": "المبلغ",
+    "reason": "السبب",
+    "adjusted": "اتحفظ التعديل",
+    "edited": "اتعدّل · كان {original} · {by}: {reason}",
+    "editOf": "عدّل {field} لـ {name}",
     "planned": "{name}: هيتخصم {amount} الشهر ده",
     "paid": "اتصرفت المرتبات · كل موظف اتبلّغ بصافي مرتبه",
     "paidTitle": "مرتبات {label} اتصرفت",

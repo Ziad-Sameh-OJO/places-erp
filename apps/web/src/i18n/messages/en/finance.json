@@ -366,7 +366,12 @@
     "safesTitle": "Safes and banks balance",
     "periodOpen": "Moves are being recorded",
     "periodClosed": "Closed",
-    "owesNow": "Owes now"
+    "owesNow": "Owes now",
+    "accrued": "Accrued expenses",
+    "accruedSub": "As of {date}",
+    "accruedTitle": "Accrued expenses · breakdown",
+    "accruedAsOf": "Balances as of {date} · click any line to see its statement",
+    "accruedNone": "No accrued expenses"
   },
   "entry": {
     "edited": "Entry updated",
@@ -452,6 +457,21 @@
     "onAccounts": "Will be booked on:"
   },
   "payroll": {
+    "deductions": "Deductions",
+    "late": "Lateness",
+    "kpi": "KPI",
+    "manual": "Manual adjustment",
+    "payMethod": "Pay method",
+    "noMethod": "No pay method",
+    "byMethod": "Prepare the cash like this",
+    "editTitle": "Edit «{field}» · {name}",
+    "editNote": "HR's figure: {original}. The edit is recorded under your name with the reason, and the net is recalculated. Set it back to HR's figure and the edit is removed.",
+    "manualNote": "Positive = added to the salary, negative = a deduction.",
+    "value": "Amount",
+    "reason": "Reason",
+    "adjusted": "Edit saved",
+    "edited": "Edited · was {original} · {by}: {reason}",
+    "editOf": "Edit {field} for {name}",
     "planned": "{name}: {amount} will be deducted this month",
     "paid": "Payroll paid · every employee was notified of their net salary",
     "paidTitle": "{label} payroll paid",

@@ -110,3 +110,17 @@ test("a confirmed Excuse never re-prices a day a Visit or approved outside work 
   assert.equal(excuseApplies({ kind: "CHECKIN", hasVisit: true }), false); // «Visit · معملهاش»: the Visit rule priced it
   assert.equal(excuseApplies({ kind: "OUTSIDE_APPROVED", hasVisit: false }), false);
 });
+
+test("the payroll sheet's «الخصومات» and «التأخيرات» add up to the single amount (client 2/12)", async () => {
+  const { deductionParts, monthDeduction } = await import("../src/index.ts");
+  // 13,000 → a day is 500: 1 absence + 0.25 late + 0.5 penalty = 750 deductions + 125 lateness = 875
+  assert.deepEqual(deductionParts({ salary: 13_000_00, attendanceDays: 1.25, lateDays: 0.25, penaltyDays: 0.5 }), { deductions: 750_00, late: 125_00, kpi: 0, amount: 875_00 });
+  // 12,000 → a day is 461.538…: the rounding lands on the lateness, so the two make exactly the old total
+  const r = deductionParts({ salary: 12_000_00, attendanceDays: 0.75, lateDays: 0.5, penaltyDays: 0 });
+  assert.deepEqual(r, { deductions: 115_38, late: 230_77, kpi: 0, amount: 346_15 });
+  assert.equal(r.deductions + r.late, monthDeduction({ salary: 12_000_00, attendanceDays: 0.75, penaltyDays: 0 }).amount);
+  // never above the salary: 2,600 (a day = 100), 10 absences + 20 late days → 1,000 + 1,600
+  assert.deepEqual(deductionParts({ salary: 2_600_00, attendanceDays: 30, lateDays: 20, penaltyDays: 0 }), { deductions: 1_000_00, late: 1_600_00, kpi: 0, amount: 2_600_00 });
+  // a KPI reward of 500 is its own column: 750 + 125 − 500 = 375
+  assert.deepEqual(deductionParts({ salary: 13_000_00, attendanceDays: 1.25, lateDays: 0.25, penaltyDays: 0.5, kpi: 500_00 }), { deductions: 750_00, late: 125_00, kpi: 500_00, amount: 375_00 });
+});

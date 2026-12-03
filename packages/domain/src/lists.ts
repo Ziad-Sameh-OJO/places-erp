@@ -68,6 +68,7 @@ export const SETTING_OWNERS: Readonly<Record<string, SettingOwner>> = {
   leaveTypes: ["hr"],
   holidays: ["hr"],
   insuranceProviders: ["hr"], // M-05 (HR, 15 Nov)
+  payMethods: ["hr", "officemgr"], // client 2/12: the salaries' pay methods (Office Manager / HR)
   channels: ["marketing"],
   channelTypes: ["marketing"], // «نوع الـ Channel»: with the channels (client, 22 Nov)
   whatsappDailyLimit: ["marketing"],

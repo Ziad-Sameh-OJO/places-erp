@@ -20,7 +20,8 @@ const month = payrollMonth(TODAY);
 const penaltyDay = month === TODAY.slice(0, 7) ? TODAY : `${month}-28`;
 let ahmed: string, sales: string, admin: string, basant: string, tl: string;
 let bank: { id: string }, safe: { id: string };
-let mokhtar: { id: string; userId: string; salary: unknown }, mohsen: { id: string; userId: string; salary: unknown };
+let mokhtar: { id: string; userId: string; salary: unknown; payMethod: string | null }, mohsen: { id: string; userId: string; salary: unknown; payMethod: string | null };
+const cents = (s: string) => Math.round(Number(s) * 100);
 
 /** The month's run with its voucher and entry (one per month: a leftover would refuse «اصرف المرتبات كلها»). */
 async function dropRun() {
@@ -36,12 +37,13 @@ async function dropRun() {
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
   [ahmed, sales, admin, basant, tl] = await Promise.all(["ahmed.ashraf@places.com", "m.mohsen@places.com", adminEmail, "basant.elsawy@places.com", "abdallah.sleem@places.com"].map((e) => session(e)));
-  mokhtar = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mokhtar.gamal@places.com" } }, select: { id: true, userId: true, salary: true } });
-  mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, userId: true, salary: true } });
+  mokhtar = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mokhtar.gamal@places.com" } }, select: { id: true, userId: true, salary: true, payMethod: true } });
+  mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, userId: true, salary: true, payMethod: true } });
   // what an interrupted run (or a manual check) left: this month's run and approval, Mohsen's advance account
   await dropRun();
   await prisma.deductionApproval.deleteMany({ where: { month } });
   await prisma.advanceDeduction.deleteMany({ where: { userId: { in: [mokhtar.userId, mohsen.userId] }, month } });
+  await prisma.payrollAdjustment.deleteMany({ where: { month } });
   await cleanFinance("E2E payroll ", new Date(0), [mohsen.userId]);
   await prisma.employee.update({ where: { id: mokhtar.id }, data: { salary: "12000" } });
   await prisma.employee.update({ where: { id: mohsen.id }, data: { salary: "8000" } });
@@ -59,8 +61,10 @@ after(async () => {
   await prisma.advanceDeduction.deleteMany({ where: { userId: { in: [mokhtar.userId, mohsen.userId] }, month } });
   await prisma.auditLog.deleteMany({ where: { entity: "AdvanceDeduction", at: { gte: START } } });
   await prisma.notification.deleteMany({ where: { text: { startsWith: "اتصرف مرتب" }, createdAt: { gte: START } } });
-  await prisma.employee.update({ where: { id: mokhtar.id }, data: { salary: mokhtar.salary as never } });
-  await prisma.employee.update({ where: { id: mohsen.id }, data: { salary: mohsen.salary as never } });
+  await prisma.payrollAdjustment.deleteMany({ where: { month } });
+  await prisma.auditLog.deleteMany({ where: { OR: [{ entity: "PayrollAdjustment" }, { entity: "Employee", entityId: { in: [mokhtar.id, mohsen.id] } }], at: { gte: START } } });
+  await prisma.employee.update({ where: { id: mokhtar.id }, data: { salary: mokhtar.salary as never, payMethod: mokhtar.payMethod } });
+  await prisma.employee.update({ where: { id: mohsen.id }, data: { salary: mohsen.salary as never, payMethod: mohsen.payMethod } });
   await cleanFinance(P, START, [mohsen.userId]);
   await prisma.$disconnect();
 });
@@ -102,6 +106,8 @@ test("7.9: HR approves the month's deductions once; payroll reads exactly those;
   // (+ a closed KPI quarter's amount, 11.6: the KPI test may close one meanwhile)
   assert.equal(Math.round(Number(line.amount) * 100), Math.min(12_000_00, Math.min(12_000_00, Math.round((12_000_00 / 26) * (line.attendanceDays + line.penaltyDays))) - Math.round(Number(line.kpi) * 100)));
   assert.equal(live.approved, null);
+  // client 2/12: «الخصومات» + «التأخيرات» (− the KPI reward) are exactly the old single amount
+  assert.equal(cents(line.deductions) + cents(line.late) - cents(line.kpi), cents(line.amount));
 
   for (const cookie of [tl, admin, sales]) assert.equal((await call("/hr/deductions/approve", { method: "POST", cookie })).status, 403);
   const r = await call("/hr/deductions/approve", { method: "POST", cookie: basant });
@@ -121,9 +127,49 @@ test("7.9: HR approves the month's deductions once; payroll reads exactly those;
   assert.equal(pay.deductionsApproved, true);
   const row = pay.rows.find((x: { userId: string }) => x.userId === mokhtar.userId);
   assert.equal(row.attendance, approved.amount);
+  assert.equal(row.deductions, approved.deductions);
+  assert.equal(row.late, approved.late);
+  assert.equal(cents(row.deductions) + cents(row.late) - cents(row.kpi), cents(row.attendance));
   assert.equal(Math.round(Number(row.net) * 100), 12_000_00 - Math.round(Number(approved.amount) * 100) - Math.round(Number(row.advance) * 100));
   const ok = await prisma.deductionApproval.findUniqueOrThrow({ where: { month } });
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "DeductionApproval", entityId: ok.id, action: "approve" } }));
+});
+
+test("client 2/12: HR sets «طريقة الدفع» in the file (audited; sales can't); payroll shows it last and totals the net per method", async () => {
+  assert.equal((await call(`/hr/employees/${mohsen.id}`, { method: "PATCH", cookie: sales, body: { salary: "8000", payMethod: "InstaPay" } })).status, 403);
+  assert.equal((await call(`/hr/employees/${mohsen.id}`, { method: "PATCH", cookie: basant, body: { salary: "8000", payMethod: "Bitcoin" } })).status, 400);
+  const r = await call(`/hr/employees/${mohsen.id}`, { method: "PATCH", cookie: basant, body: { salary: "8000", payMethod: "InstaPay" } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.payMethod, "InstaPay");
+  const log = await prisma.auditLog.findFirst({ where: { entity: "Employee", entityId: mohsen.id, at: { gte: START } }, orderBy: { at: "desc" } });
+  assert.deepEqual(log?.after, { payMethod: "InstaPay" });
+  await call(`/hr/employees/${mokhtar.id}`, { method: "PATCH", cookie: basant, body: { salary: "12000", payMethod: "كاش" } });
+  const pay = (await call("/finance/payroll", { cookie: ahmed })).body;
+  assert.equal(pay.rows.find((x: { userId: string }) => x.userId === mohsen.userId).payMethod, "InstaPay");
+  const insta = pay.byMethod.find((m: { method: string }) => m.method === "InstaPay");
+  assert.equal(insta.net, (() => { const n = pay.rows.filter((x: { payMethod: string | null }) => x.payMethod === "InstaPay").reduce((s: number, x: { net: string }) => s + cents(x.net), 0); return (n / 100).toFixed(2); })());
+  assert.equal(pay.byMethod.reduce((s: number, m: { net: string }) => s + cents(m.net), 0), cents(pay.totals.net));
+  assert.equal(pay.byMethod[0].method, "كاش"); // the list's order
+});
+
+test("client 2/12: the accountant edits a figure before paying (reason, audited, marked); HR and sales can't", async () => {
+  const url = `/finance/payroll/adjust/${mokhtar.userId}/deductions`;
+  const before = (await call("/finance/payroll", { cookie: ahmed })).body.rows.find((x: { userId: string }) => x.userId === mokhtar.userId);
+  for (const cookie of [basant, sales]) assert.equal((await call(url, { method: "PUT", cookie, body: { value: "100", reason: "مراجعة" } })).status, 403);
+  assert.equal((await call(url, { method: "PUT", cookie: ahmed, body: { value: "100" } })).status, 400); // a reason always
+  assert.equal((await call(url, { method: "PUT", cookie: ahmed, body: { value: "-5", reason: "مراجعة" } })).status, 400);
+  const r = await call(url, { method: "PUT", cookie: ahmed, body: { value: "100", reason: "الجزا اتلغى بعد المراجعة" } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await call(`/finance/payroll/adjust/${mokhtar.userId}/manual`, { method: "PUT", cookie: ahmed, body: { value: "250", reason: "بدل مواصلات" } })).status, 200);
+  const row = (await call("/finance/payroll", { cookie: ahmed })).body.rows.find((x: { userId: string }) => x.userId === mokhtar.userId);
+  assert.equal(row.deductions, "100.00");
+  assert.equal(row.manual, "250.00");
+  assert.equal(row.edits.deductions.original, before.deductions);
+  assert.equal(row.edits.deductions.reason, "الجزا اتلغى بعد المراجعة");
+  assert.ok(row.edits.deductions.by);
+  // net = salary − deductions − late + kpi + manual − insurance − advance
+  assert.equal(cents(row.net), 12_000_00 - 100_00 - cents(row.late ?? "0") + cents(row.kpi) + 250_00 - cents(row.insurance) - cents(row.advance));
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "PayrollAdjustment", entityId: `${mokhtar.userId}:${month}:deductions`, at: { gte: START } } }));
 });
 
 test("«اصرف المرتبات كلها»: one voucher, one balanced entry; once a month; everyone notified (9.14)", async () => {
@@ -147,6 +193,11 @@ test("«اصرف المرتبات كلها»: one voucher, one balanced entry; o
   assert.ok(Number(entry.lines.find((l: { code: string }) => l.code === "5202").debit) >= earned(mokhtar.userId));
   const advAccount = view.rows.find((x: { userId: string }) => x.userId === mohsen.userId).advanceAccountId;
   assert.equal(entry.lines.find((l: { accountId: string }) => l.accountId === advAccount).credit, "1000.00");
+  // the accountant's edits are what was paid
+  const paid = await prisma.payrollLine.findFirstOrThrow({ where: { runId: run.id, userId: mokhtar.userId } });
+  assert.equal(paid.net.toFixed(2), view.rows.find((x: { userId: string }) => x.userId === mokhtar.userId).net);
+  // locked once paid
+  assert.equal((await call(`/finance/payroll/adjust/${mokhtar.userId}/deductions`, { method: "PUT", cookie: ahmed, body: { value: "0", reason: "بعد الصرف" } })).status, 409);
   assert.equal(await balance(ahmed, advAccount), 2_000_00);
   const again = await call("/finance/payroll/run", { method: "POST", cookie: ahmed, body: { fromId: bank.id } });
   assert.equal(again.status, 400);

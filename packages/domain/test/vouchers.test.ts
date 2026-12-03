@@ -98,3 +98,17 @@ test("Q3 «رد فلوس للعميل»: only a credit balance on the client's a
   assert.equal(refundProblem(0, 100_00), "مفيش رصيد للعميل ده يترد");
   assert.equal(refundProblem(30_000_00, 100_00), "مفيش رصيد للعميل ده يترد"); // he still owes Places
 });
+
+test("the payroll sheet's net from its columns, edited or not (client 2/12)", async () => {
+  const { payRow, sheetDeduction, totalsByMethod } = await import("../src/index.ts");
+  // 10,000 − 300 deductions − 200 lateness − 500 insurance − 1,000 advance + 400 KPI + 100 manual = 8,500
+  const attendance = sheetDeduction({ deductions: 300_00, late: 200_00, kpi: 400_00, manual: 100_00 });
+  assert.equal(attendance, 0);
+  const r = payRow({ salary: 10_000_00, attendance, insurance: 500_00, advanceLeft: 5_000_00, advancePlan: 1_000_00 });
+  assert.equal(r.net, 8_500_00);
+  // a reward bigger than the deductions pays on top of the salary
+  assert.equal(payRow({ salary: 10_000_00, attendance: sheetDeduction({ deductions: 0, late: 0, kpi: 0, manual: 250_00 }), advanceLeft: 0, advancePlan: null }).net, 10_250_00);
+  // the totals per pay method, in the list's order, the ones without a method last
+  assert.deepEqual(totalsByMethod([{ payMethod: "InstaPay", net: 80_000_00 }, { payMethod: null, net: 5_00 }, { payMethod: "كاش", net: 70_000_00 }, { payMethod: "كاش", net: 50_000_00 }], ["كاش", "InstaPay", "DoPay", "CIB"]),
+    [{ method: "كاش", net: 120_000_00 }, { method: "InstaPay", net: 80_000_00 }, { method: "", net: 5_00 }]);
+});
