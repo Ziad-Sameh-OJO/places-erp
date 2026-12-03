@@ -1,9 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { EntrySaved, MoveEffect, PeriodView, YearCloseView } from "@places/contracts";
-import { DateInput, Chip, Empty, Icon, Modal, Note, Table, useAction, useConfirm } from "@/components/ui";
+import type { EntrySaved, EntryView, MoveEffect, PeriodView, YearCloseView } from "@places/contracts";
+import { DateInput, Chip, Empty, Icon, Modal, Note, Table, Tabs, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { money } from "./money";
@@ -14,7 +14,10 @@ import { useEntry, useJournal, useRefreshFinance, type JournalQuery } from "./us
 
 const PAGE = 25;
 
-/** 9.5 · دفتر اليومية + 9.13 «قيد يومية جديد» + 9.8 the periods and «اقفل الشهر / الربع». */
+/**
+ * 9.5 · دفتر اليومية + 9.13 «قيد يومية جديد» + 9.8 the periods and «اقفل الشهر / الربع». «القيود الأوتوماتيك» (client
+ * 2/12): what the system posted by itself, why, and the accountant's «اتراجع»; the notification links here (?auto · ?entry).
+ */
 export function Journal() {
   const t = useTranslations("finance");
   const { can } = useMe();
@@ -23,27 +26,39 @@ export function Journal() {
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState(false);
   const [saved, setSaved] = useState<EntrySaved | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.has("auto")) setF({ auto: "true", ...(p.has("unreviewed") ? { unreviewed: "true" } : {}) });
+    setOpen(p.get("entry"));
+  }, []);
+  const auto = f.auto === "true";
   const q = useJournal(f, page, PAGE);
   // M-09: a hidden memo has no column and no search; a hidden amount no column or totals; no new entry without the amount
   const fields = useFields("finance");
   const set = (k: keyof JournalQuery, v: string) => { setF((o) => ({ ...o, [k]: v || undefined })); setPage(1); };
   const d = q.data;
+  const tab = (k: "all" | "auto") => { setF(k === "auto" ? { auto: "true" } : {}); setPage(1); };
   return (
     <>
-      <Periods />
-      <Years />
+      <Tabs<"all" | "auto"> value={auto ? "auto" : "all"} onChange={tab} items={[["all", t("journal.all")], ["auto", t("journal.auto")]]} />
+      {!auto && <Periods />}
+      {!auto && <Years />}
+      {auto && <Note>{t("journal.autoNote")}</Note>}
       <div className="row">
         {fields.shows("memo") && <input type="search" placeholder={t("journal.search")} onChange={(e) => set("q", e.target.value)} />}
         <label className="hint">{t("common.from")} <DateInput onChange={(e) => set("from", e.target.value)} /></label>
         <label className="hint">{t("common.until")} <DateInput onChange={(e) => set("to", e.target.value)} /></label>
+        {auto && <label className="hint"><input type="checkbox" checked={f.unreviewed === "true"} onChange={(e) => set("unreviewed", e.target.checked ? "true" : "")} /> {t("journal.unreviewed")}</label>}
         <span className="spacer" />
         {can("finance", "create") && fields.edits("amount") && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("entry.newTitle")}</button>}
       </div>
       {!d ? <Empty text={t("common.loading")} icon="clock" /> : (
         <>
-          {fields.shows("amount") && <Note kind={d.totals.balanced ? "ok" : "warn"}>{t("journal.note", { debit: money(d.totals.debit), credit: money(d.totals.credit) })} · {d.totals.balanced ? t("common.balanced") : t("journal.unbalanced")}</Note>}
-          <Table head={[t("journal.entry"), t("common.date"), t("journal.type"), ...(fields.shows("memo") ? [t("common.memo")] : []), ...(fields.shows("amount") ? [t("common.amount")] : []), t("journal.by")]} empty={t("journal.empty")} onRow={(i) => setOpen(d.items[i]!.id)}
-            rows={d.items.map((e) => [<b key="n" className="mono">{e.no}</b>, e.date.slice(0, 10), serverText(e.nature), ...(fields.shows("memo") ? [serverText(e.memo)] : []), ...(fields.shows("amount") ? [money(e.debit)] : []), e.by])} />
+          {!auto && fields.shows("amount") && <Note kind={d.totals.balanced ? "ok" : "warn"}>{t("journal.note", { debit: money(d.totals.debit), credit: money(d.totals.credit) })} · {d.totals.balanced ? t("common.balanced") : t("journal.unbalanced")}</Note>}
+          {/* automatic: «بناءً على» = the step that made it, then the memo when it isn't hidden (M-09) */}
+          <Table head={[t("journal.entry"), t("common.date"), t("journal.type"), ...(auto ? [t("journal.reason")] : fields.shows("memo") ? [t("common.memo")] : []), ...(fields.shows("amount") ? [t("common.amount")] : []), t("journal.by"), ...(auto ? [t("journal.reviewed")] : [])]} empty={t("journal.empty")} onRow={(i) => setOpen(d.items[i]!.id)}
+            rows={d.items.map((e) => [<b key="n" className="mono">{e.no}</b>, e.date.slice(0, 10), serverText(e.nature), ...(auto ? [serverText([e.reason ?? "", fields.shows("memo") ? e.memo : ""].filter(Boolean).join(" · "))] : fields.shows("memo") ? [serverText(e.memo)] : []), ...(fields.shows("amount") ? [money(e.debit)] : []), e.by,
+              ...(auto ? [<Reviewed key="r" e={e} />] : [])])} />
           {d.total > PAGE && (
             <div className="row">
               <button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("common.prev")}</button>
@@ -126,6 +141,7 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
           <div ref={ref}><div className="pdf">
             <div className="pdf-head"><b>Places · {t("journal.journalEntry")}</b><span className="mono">{e.no}</span></div>
             <p className="hint">{e.date.slice(0, 10)} · {serverText(e.nature)}{e.memo ? ` · ${serverText(e.memo)}` : ""} · {e.by}</p>
+            {e.reason && <p className="hint no-print">{t("journal.reason")}: {serverText(e.reason)}</p>}
             <table className="je">
               <thead><tr><th>{t("common.account")}</th><th>{t("common.debit")}</th><th>{t("common.credit")}</th></tr></thead>
               <tbody>
@@ -140,11 +156,30 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
             </>}
           </div></div>
           <div className="row end no-print">
+            {e.auto && <Reviewed e={e} />}
             {e.source === "manual" && can("finance", "approve") && <button className="btn ghost sm" onClick={() => setEdit(true)}><Icon name="filter" />{t("journal.edit")}</button>}
             <button className="btn ghost sm" onClick={() => printBlock(ref.current)}><Icon name="file" />{t("journal.print")}</button>
           </div>
         </>
       )}
     </Modal>
+  );
+}
+
+/** «اتراجع» on an automatic entry (client 2/12): a tick for finance «edit», the mark alone for anyone else. */
+function Reviewed({ e }: { e: EntryView }) {
+  const t = useTranslations("finance.journal");
+  const { can } = useMe();
+  const run = useAction();
+  const refresh = useRefreshFinance();
+  const mark = e.reviewedBy !== null ? <Chip tone="ok">{t("reviewedBy", { name: e.reviewedBy })}</Chip> : <Chip tone="warn">{t("unreviewed")}</Chip>;
+  if (!can("finance", "edit")) return mark;
+  const flip = (reviewed: boolean) => run(async () => { await api.put(`/finance/journal/${e.id}/reviewed`, { reviewed }); await refresh(); }, reviewed ? t("markedReviewed") : t("unmarked"));
+  return (
+    // the row opens the entry: the tick mustn't
+    <span className="row" onClick={(ev) => ev.stopPropagation()}>
+      {mark}
+      <button className="btn ghost sm" disabled={run.busy} onClick={() => void flip(e.reviewedBy === null)}><Icon name={e.reviewedBy === null ? "check" : "x"} />{e.reviewedBy === null ? t("markReviewed") : t("unmark")}</button>
+    </span>
   );
 }

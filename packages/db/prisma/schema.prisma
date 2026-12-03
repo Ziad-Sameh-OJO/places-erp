@@ -1558,6 +1558,9 @@ model JournalEntry {
   memo        String
   createdById String
   createdAt   DateTime      @default(now())
+  /// «اتراجع» (client 2/12): the accountant ticked an automatic entry as reviewed
+  reviewedById String?
+  reviewedAt   DateTime?
   lines       JournalLine[]
 
   @@index([date])
