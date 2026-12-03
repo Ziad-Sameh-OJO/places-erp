@@ -2,7 +2,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import type { KpiBandsInput, KpiCardSummary, KpiCompany, KpiSheetSetup } from "@places/contracts";
 import { SHEET_FIELD_KEYS, type SheetField } from "@places/domain";
-import { Avatar, Card, Chip, Empty, Icon, Note, Tabs, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
+import { Avatar, Card, Chip, Empty, Icon, Note, Tabs, Table, onFormSubmit, useAction, useConfirm, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { dayTime, money } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
@@ -307,7 +307,7 @@ function SheetSetup({ s, edit }: { s: KpiSheetSetup; edit: boolean }) {
         edit ? <button key="x" className="btn ghost sm" onClick={() => del(b.id)} aria-label={t("common.remove", { name: `${b.minPct}%` })}><Icon name="x" /></button> : ""])} />
       {edit && <form className="row" onSubmit={onFormSubmit(add)}>
         <input name="minPct" type="number" min="1" placeholder={t("sheet.minPctPh")} aria-label={t("sheet.minPctPh")} required style={{ maxWidth: 120 }} />
-        <input name="amount" type="number" min="1" placeholder={t("sheet.amount")} aria-label={t("sheet.amount")} required style={{ maxWidth: 120 }} />
+        <MoneyInput name="amount" placeholder={t("sheet.amount")} aria-label={t("sheet.amount")} required style={{ maxWidth: 120 }} />
         <button className="btn ghost sm"><Icon name="plus" />{t("common.add")}</button>
       </form>}
     </Card>

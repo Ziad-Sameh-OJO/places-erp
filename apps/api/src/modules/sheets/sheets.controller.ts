@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { FolderInput, Id, SheetCellInput, SheetColumnDueInput, SheetColumnInput, SheetColumnMove, SheetColumnRename, SheetFileId, SheetFileIds, type SheetRowView } from "@places/contracts";
+import { FolderInput, Id, SeatProfitQuery, SheetCellInput, SheetColumnDueInput, SheetColumnInput, SheetColumnRoleInput, SheetColumnMove, SheetColumnRename, SheetFileId, SheetFileIds, type SheetRowView } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
 import { Requires } from "../../core/authz/requires.decorator";
@@ -22,6 +22,13 @@ export class SheetsController {
 
   @Put("accounts/columns/:id/due") @Requires("sheets_accounts", "edit")
   setColumnDue(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetColumnDueInput)) body: SheetColumnDueInput) { return this.sheets.setColumnDue(me, id, body.due); }
+
+  /** finance 2/12 «الربحية»: every building's profit over `?period=2026-12|2026-Q4|2026`, and this month / quarter / year */
+  @Get("accounts/profit") @Requires("sheets_accounts", "view")
+  profit(@Query(new ZodPipe(SeatProfitQuery)) q: SeatProfitQuery) { return this.sheets.profit(q.period); }
+
+  @Put("accounts/columns/:id/role") @Requires("sheets_accounts", "edit")
+  setColumnRole(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetColumnRoleInput)) body: SheetColumnRoleInput) { return this.sheets.setColumnRole(me, id, body.role); }
 
   @Get("accounts/export") @Requires("sheets_accounts", "export")
   async export(@Me() me: CurrentUser, @Res() res: Response) {

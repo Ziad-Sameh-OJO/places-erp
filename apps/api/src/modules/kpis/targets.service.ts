@@ -239,11 +239,13 @@ export class TargetsService {
     return tlIds.flatMap((tlId) => {
       const members = people.filter((p) => p.teamLeaderId === tlId);
       if (!members.length) return [];
-      const res = teamResult(members.map((p) => {
+      const figures = members.map((p) => {
         const t = targets.find((x) => x.employeeId === p.id), f = periodFigures(p.id, rows, b.from, b.to);
-        return { goal: t ? piasters(t.value) : piasters(p.target), achieved: f.achieved, shareOfCollections: f.share };
-      }), tiers);
-      return [{ tlId, name: members[0]!.teamLeader!.name, commission: res.commission }];
+        return { name: p.name, goal: t ? piasters(t.value) : piasters(p.target), achieved: f.achieved, shareOfCollections: f.share };
+      });
+      const res = teamResult(figures, tiers);
+      // client 2/12: «صرف عمولة تيم ليدر» shows what the figure stands on — the team's achievement, its tier, each member's collections
+      return [{ tlId, name: members[0]!.teamLeader!.name, commission: res.commission, basis: { ...res, members: figures } }];
     });
   }
 

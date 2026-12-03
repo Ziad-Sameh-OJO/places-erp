@@ -421,6 +421,26 @@ export class LedgerService {
     return dec(s._sum.credit) - dec(s._sum.debit);
   }
 
+  /** Same, for every sourceId of that source at once (client 2/12: the TL's months posted to his account). */
+  async creditedBySource(accountId: string, source: string): Promise<Map<string, Piasters>> {
+    const out = new Map<string, Piasters>();
+    for (const l of await this.repo.sourceLines(accountId, source)) {
+      const k = l.entry.sourceId ?? "";
+      out.set(k, (out.get(k) ?? 0) + dec(l.credit) - dec(l.debit));
+    }
+    return out;
+  }
+
+  /** What entries from one source put on an account, by the entry's month («2026-12»), credit − debit (client 2/12, #671: the TL's share booked on each collection). */
+  async creditedByMonth(accountId: string, source: string): Promise<Map<string, Piasters>> {
+    const out = new Map<string, Piasters>();
+    for (const l of await this.repo.sourceLines(accountId, source)) {
+      const k = l.entry.date.toISOString().slice(0, 7); // the entry's date is the Cairo day at UTC midnight
+      out.set(k, (out.get(k) ?? 0) + dec(l.credit) - dec(l.debit));
+    }
+    return out;
+  }
+
   /** The petty-cash ceilings finance set on cash accounts (M-08 3.1 «سقف العهدة»), as decimal strings. */
   async caps(): Promise<Map<string, string>> {
     return new Map((await this.repo.caps()).map((a) => [a.id, a.cap!.toFixed(2)]));

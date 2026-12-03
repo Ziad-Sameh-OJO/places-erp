@@ -2028,6 +2028,8 @@ model SheetColumn {
   repeat         String?
   /// «نبّه قبلها بـ» days; null = the kind's default
   alertDays      Int?
+  /// finance 2/12 «الربحية»: the input this column holds (SEAT_PROFIT_ROLES); one column per role
+  profitRole     String?  @unique
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

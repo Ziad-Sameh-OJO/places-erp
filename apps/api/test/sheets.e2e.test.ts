@@ -86,19 +86,20 @@ test("«الحسابات»: the accountant builds his own grid — columns of hi
   assert.equal(grid.columns.some((c) => c.id === building), false);
 });
 
-test("client 2/12 · «المساحة (م²)» and «الحالة» are on every grid, first, and stay: no delete, rename or move; the status is Rented or Available", async () => {
+test("client 2/12 · «المساحة (م²)», «الحالة» (and «التشطيب», «مصاريف تانية») are on every grid, first, and stay: no delete, rename or move; the status is Rented or Available", async () => {
   const grid = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;
-  assert.deepEqual(grid.columns.slice(0, 2).map((c) => [c.fixed, c.type]), [["space", "number"], ["status", "choice"]]);
-  assert.equal(grid.columns.slice(2).every((c) => c.fixed === null), true);
+  // finance 2/12 «الربحية»: then «التشطيب» and «مصاريف تانية»
+  assert.deepEqual(grid.columns.slice(0, 4).map((c) => [c.fixed, c.type]), [["space", "number"], ["status", "choice"], ["fitout", "number"], ["expenses", "number"]]);
+  assert.equal(grid.columns.slice(4).every((c) => c.fixed === null), true);
   const [space, status] = grid.columns as [SheetGrid["columns"][number], SheetGrid["columns"][number]];
-  for (const c of [space, status]) {
+  for (const c of grid.columns.slice(0, 4)) {
     assert.equal((await call(`/sheets/accounts/columns/${c.id}`, { method: "DELETE", cookie: accountant })).status, 409);
     assert.equal((await call(`/sheets/accounts/columns/${c.id}`, { method: "PATCH", cookie: accountant, body: { name: `${NAME} x` } })).status, 409);
     assert.equal((await call(`/sheets/accounts/columns/${c.id}/move`, { method: "POST", cookie: accountant, body: { by: 1 } })).status, 409);
   }
   // the accountant's first own column can't step in front of them either
-  if (grid.columns[2]) assert.equal((await call(`/sheets/accounts/columns/${grid.columns[2].id}/move`, { method: "POST", cookie: accountant, body: { by: -1 } })).status, 409);
-  assert.equal(await prisma.sheetColumn.count({ where: { fixed: { in: ["space", "status"] } } }), 2);
+  if (grid.columns[4]) assert.equal((await call(`/sheets/accounts/columns/${grid.columns[4].id}/move`, { method: "POST", cookie: accountant, body: { by: -1 } })).status, 409);
+  assert.equal(await prisma.sheetColumn.count({ where: { fixed: { in: ["space", "status", "fitout", "expenses"] } } }), 4);
 
   const row = await call("/sheets/accounts/rows", { method: "POST", cookie: accountant });
   rowIds.push(row.body.id);

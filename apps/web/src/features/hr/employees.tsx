@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { activeValues, type EmployeeFile, type EmployeesView, type Settings } from "@places/contracts";
 import { DEFAULT_RULES, excuseDeduction } from "@places/domain";
-import { DateInput, Chip, Empty, Field, Icon, Note, Table, Tabs, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Chip, Empty, Field, Icon, Note, Table, Tabs, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { Drawer, KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -112,8 +112,8 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         </>
       ) : tab === "one" ? <OneOnOneTab employeeId={id} /> : tab === "docs" ? <EmployeeDocsTab employeeId={id} /> : (
         <form className="grid" onSubmit={save}>
-          {only("salary", <Field label={tr("common.salary")} req><input name="salary" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue={Number(e.salary) ? e.salary : ""} required /></Field>)}
-          {only("target", <Field label={tr("employees.target")}><input name="target" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue={Number(e.target) ? e.target : ""} /></Field>)}
+          {only("salary", <Field label={tr("common.salary")} req><MoneyInput name="salary" defaultValue={Number(e.salary) ? e.salary : ""} required /></Field>)}
+          {only("target", <Field label={tr("employees.target")}><MoneyInput name="target" defaultValue={Number(e.target) ? e.target : ""} /></Field>)}
           {only("commissionPct", <Field label={tr("employees.scheme")}><input name="commissionPct" type="number" min={0} max={100} step="0.1" defaultValue={Number(e.commissionPct)} /></Field>)}
           {only("partTime", <Field label={tr("employees.schedule")}><select value={pt ? "pt" : "ft"} onChange={(x) => setPartTime(x.target.value === "pt")}><option value="ft">Full-time</option><option value="pt">{tr("employees.ptNoFingerprint")}</option></select></Field>)}
           {pt && only("partTimeDeductions", <Field label={tr("employees.ptDeductions")}><select name="ptDeduct" defaultValue={e.partTimeDeductions ? "yes" : "no"}><option value="no">{tr("employees.noDeductions")}</option><option value="yes">{tr("employees.withTierDeductions")}</option></select></Field>)}
