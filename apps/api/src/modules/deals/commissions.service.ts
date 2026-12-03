@@ -126,11 +126,13 @@ export class CommissionsService {
   /** 5.8 · client 2/12: each month's TL commission posted to his account, with the team figures it came from (TargetsService). */
   private async tlBasis(employeeId: string, accountId: string | null, payouts: Array<{ dealId: string | null; amount: { toFixed(n: number): string } }>, tlDue: Piasters): Promise<CommissionStatement["tl"]> {
     if (!accountId) return null;
-    const posted = [...(await this.ledger.creditedBySource(accountId, "tl-commission"))]
-      .filter(([k, v]) => k.startsWith(`${employeeId}:`) && v !== 0).sort(([a], [b]) => b.localeCompare(a));
+    // #671: the TL's % is booked on each collection («deal-collection»); the monthly tiers («tl-commission») only correct it
+    const byMonth = new Map<string, Piasters>();
+    for (const [k, v] of await this.ledger.creditedBySource(accountId, "tl-commission")) if (k.startsWith(`${employeeId}:`)) byMonth.set(k.slice(employeeId.length + 1), (byMonth.get(k.slice(employeeId.length + 1)) ?? 0) + v);
+    for (const [m, v] of await this.ledger.creditedByMonth(accountId, "deal-collection")) byMonth.set(m, (byMonth.get(m) ?? 0) + v);
+    const posted = [...byMonth].filter(([, v]) => v !== 0).sort(([a], [b]) => b.localeCompare(a));
     if (!posted.length) return null;
-    const months = await Promise.all(posted.map(async ([k, v]) => {
-      const month = k.slice(employeeId.length + 1);
+    const months = await Promise.all(posted.map(async ([month, v]) => {
       const b = (await this.targets.tlCommissions([employeeId], month, this.db))[0]?.basis;
       return { month, posted: toDecimal(v), basis: b ? {
         goal: toDecimal(b.goal), achieved: toDecimal(b.achieved), achievedPercent: Math.round(b.achievedPercent * 10) / 10, tierPercent: b.tier.percent,

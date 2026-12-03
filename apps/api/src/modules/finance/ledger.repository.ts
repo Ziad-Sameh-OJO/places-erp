@@ -109,7 +109,7 @@ export class LedgerRepository {
   }
 
   sourceLines(accountId: string, source: string) {
-    return this.db.journalLine.findMany({ where: { accountId, entry: { source } }, select: { debit: true, credit: true, entry: { select: { sourceId: true } } } });
+    return this.db.journalLine.findMany({ where: { accountId, entry: { source } }, select: { debit: true, credit: true, entry: { select: { sourceId: true, date: true } } } });
   }
 
   closedMonths(tx: Tx | PrismaClient = this.db) {
