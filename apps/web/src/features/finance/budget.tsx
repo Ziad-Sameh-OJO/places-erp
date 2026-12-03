@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { BudgetRow } from "@places/contracts";
-import { Chip, Empty, ExportButton, Field, Icon, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Chip, Empty, ExportButton, Field, Icon, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -41,8 +41,8 @@ export function Budget() {
     await refresh();
   }, t("budget.added")));
   const amount = (r: BudgetRow) => edMoney
-    ? <input key={`b${r.budget}`} style={{ width: 110 }} inputMode="decimal" defaultValue={r.budget ?? ""} placeholder={t("budget.noBudget")} aria-label={t("budget.budgetOf", { name: serverText(r.name) })}
-        onBlur={(e) => { const v = e.target.value.trim(); if (v !== (r.budget ?? "") && /^\d+(\.\d{1,2})?$/.test(v)) void save(r, { budget: v }); }} />
+    ? <MoneyInput key={`b${r.budget}`} style={{ width: 110 }} defaultValue={r.budget ?? ""} placeholder={t("budget.noBudget")} aria-label={t("budget.budgetOf", { name: serverText(r.name) })}
+        onBlur={(v) => { if (v !== (r.budget ?? "") && /^\d+(\.\d{1,2})?$/.test(v)) void save(r, { budget: v }); }} />
     : r.budget ? money(r.budget) : "—";
   const periodOptions = PERIODS.map((k) => <option key={k} value={k}>{period(k)}</option>);
   return (
@@ -80,7 +80,7 @@ export function Budget() {
           <h3 className="mini-h wide"><Icon name="plus" /> {t("budget.newTitle")}</h3>
           <Field label={t("budget.name")} req><input name="name" required minLength={2} placeholder={t("budget.namePlaceholder")} /></Field>
           <Field label={t("budget.under")} req><select name="parent" defaultValue="52"><option value="52">{t("budget.g52")}</option><option value="53">{t("budget.g53")}</option></select></Field>
-          <Field label={t("budget.budget")} req><input name="budget" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required /></Field>
+          <Field label={t("budget.budget")} req><MoneyInput name="budget" required /></Field>
           <Field label={t("budget.periodLabel")}><select name="period" defaultValue="month">{periodOptions}</select></Field>
           <Field label={t("budget.alertAt")}><input name="alert" type="number" min={1} max={100} defaultValue={80} /></Field>
           <Field label={t("common.owner")}><select name="ownerId" defaultValue=""><option value="">—</option>{people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}</select></Field>

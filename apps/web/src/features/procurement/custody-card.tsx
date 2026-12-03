@@ -1,6 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
-import { Card, Icon, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Icon, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -36,7 +36,7 @@ export function CustodyCard() {
       {can("finance", "edit") && (
         <form className="row" onSubmit={onFormSubmit(save)}>
           <select name="accountId" aria-label={t("custody.safe")} defaultValue={o.data.cash.find((c) => /مختار/.test(c.name))?.accountId}>{o.data.cash.map((c) => <option key={c.accountId} value={c.accountId}>{serverText(c.name)}</option>)}</select>
-          <input name="cap" required inputMode="decimal" type="number" min={0} step="0.01" placeholder={t("custody.capLabel")} aria-label={t("custody.capLabel")} style={{ maxWidth: 140 }} />
+          <MoneyInput name="cap" required placeholder={t("custody.capLabel")} aria-label={t("custody.capLabel")} style={{ maxWidth: 140 }} />
           <button className="btn ghost sm"><Icon name="check" />{t("custody.setCap")}</button>
         </form>
       )}

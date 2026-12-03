@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { AccountNode } from "@places/contracts";
-import { DateInput, Field, Modal, Note, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Field, Modal, Note, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
@@ -43,7 +43,7 @@ export function AccountForm({ roots, parentId, onClose }: { roots: AccountNode[]
         <Field label={t("accountForm.kind")}>
           <select name="kind" defaultValue=""><option value="">{t("accountKind.normal")}</option><option value="treasury">{t("accountKind.treasury")}</option><option value="bank">{t("accountKind.bank")}</option><option value="wallet">{t("accountKind.wallet")}</option></select>
         </Field>
-        {only(fields, "amount", <Field label={t("accountForm.opening")}><input name="opening" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>)}
+        {only(fields, "amount", <Field label={t("accountForm.opening")}><MoneyInput name="opening" placeholder="0" /></Field>)}
         <Field label={t("accountForm.counter")}>
           <select name="counterId" defaultValue=""><option value="">{t("accountForm.retained")}</option>{leaves.map(({ node }) => <option key={node.id} value={node.id}>{node.code} · {serverText(node.name)}</option>)}</select>
         </Field>

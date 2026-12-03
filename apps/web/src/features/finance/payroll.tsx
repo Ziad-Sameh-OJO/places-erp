@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { PayrollRowView } from "@places/contracts";
-import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction } from "@/components/ui";
+import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -68,8 +68,8 @@ export function Payroll() {
             Number(r.insurance) ? `−${money(r.insurance)}` : "—",
             Number(r.advanceLeft) ? <a key="l" className="click" onClick={() => setLedger(r.advanceAccountId)}>{money(r.advanceLeft)}</a> : "—",
             Number(r.advanceLeft) && canPost && !p.run
-              ? <input key={`a${r.advance}`} style={{ width: 100 }} inputMode="decimal" defaultValue={r.advance} aria-label={t("payroll.advanceOf", { name: r.name })}
-                  onBlur={(e) => { const v = e.target.value.trim(); if (v !== r.advance && /^\d+(\.\d{1,2})?$/.test(v)) void plan(r, v); }} />
+              ? <MoneyInput key={`a${r.advance}`} style={{ width: 100 }} defaultValue={r.advance} aria-label={t("payroll.advanceOf", { name: r.name })}
+                  onBlur={(v) => { if (v !== r.advance && /^\d+(\.\d{1,2})?$/.test(v)) void plan(r, v); }} />
               : Number(r.advance) ? `−${money(r.advance)}` : "—",
             <b key="net">{money(r.net)}</b>,
           ])} />

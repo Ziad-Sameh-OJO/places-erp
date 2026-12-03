@@ -5,7 +5,7 @@ import type { DealCollected, DealCollection, DealSheetRow, DealTcr } from "@plac
 import { DEAL_TYPES, NO_DEDUCTIONS, collectionSplit, fromDecimal, localDate, toDecimal } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
 import { NewClaim } from "@/components/new-claim";
-import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
+import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, money, num } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
@@ -155,8 +155,8 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
         {only("space", <Field label={t("space")}><input name="space" type="number" min="1" defaultValue={d.space} /></Field>)}
         {only("type", <Field label={t("type")}><select name="type" defaultValue={d.type}>{DEAL_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}</select></Field>)}
         {only("location", <Field label={t("location")}><input name="location" defaultValue={d.location} /></Field>)}
-        {only("commissionOwner", <Field label={t("commOwner")}><input name="commissionOwner" inputMode="decimal" defaultValue={d.commissionOwner} /></Field>)}
-        {only("commissionClient", <Field label={t("commClient")}><input name="commissionClient" inputMode="decimal" defaultValue={d.commissionClient} /></Field>)}
+        {only("commissionOwner", <Field label={t("commOwner")}><MoneyInput name="commissionOwner" defaultValue={d.commissionOwner} /></Field>)}
+        {only("commissionClient", <Field label={t("commClient")}><MoneyInput name="commissionClient" defaultValue={d.commissionClient} /></Field>)}
         <Field label={t("buyers")} wide>
           <div className="tag-picker">
             <select value="" onChange={(e) => e.target.value && setBuyers([...buyers, e.target.value])} aria-label={t("buyersPick")}>
@@ -196,7 +196,7 @@ function EditCollection({ dealId, tcr, onClose, onDone }: { dealId: string; tcr:
     <Modal title={t("title", { code: tcr.code })} onClose={onClose}>
       <form className="grid" onSubmit={send}>
         <Note>{t("note")}</Note>
-        <Field label={t("amount")} req wide><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required defaultValue={tcr.amount} /></Field>
+        <Field label={t("amount")} req wide><MoneyInput name="amount" required defaultValue={tcr.amount} /></Field>
         <Field label={t("reason")} req wide><input name="reason" required placeholder={t("reasonPh")} /></Field>
         <div className="row end wide"><button className="btn">{t("save")}</button></div>
       </form>
@@ -263,7 +263,7 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
       <Field label={t("to")} req>
         <select name="toId" required defaultValue=""><option value="" disabled>{cash ? td("pick") : td("loading")}</option>{cash?.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
       </Field>
-      <Field label={t("amount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required placeholder={t("amountPh")} /></Field>
+      <Field label={t("amount")} req><MoneyInput name="amount" required placeholder={t("amountPh")} /></Field>
       <Field label={t("date")} req><DateInput name="date" defaultValue={localDate(new Date())} min={localDate(new Date(d.closedAt))} max={localDate(new Date())} required /></Field>
       <Field label={t("revenue")} req wide>
         <select name="revenueId" required defaultValue=""><option value="" disabled>{td("pick")}</option>{opts?.incomes.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select>

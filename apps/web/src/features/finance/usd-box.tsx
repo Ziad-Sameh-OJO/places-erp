@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { UsdBoxView } from "@places/contracts";
 import { localDate, USD_SAFE_ACCOUNT } from "@places/domain";
-import { Card, Chip, DateInput, Field, Icon, Table, onFormSubmit, useAction } from "@/components/ui";
+import { Card, Chip, DateInput, Field, Icon, Table, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { moneyIn } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { money } from "./money";
-import { flatten, SYSTEM_CODES, useChart, useRefreshFinance } from "./use-finance";
+import { flatten, SYSTEM_CODES, useChart, useRefreshFinance, useAccountLabel } from "./use-finance";
 
 /**
  * «خزنة الدولار» (client 29/11 · 2/12): account 11106. Every movement is in dollars at the day's rate and posts its
@@ -18,6 +18,7 @@ import { flatten, SYSTEM_CODES, useChart, useRefreshFinance } from "./use-financ
  */
 export function UsdBox() {
   const t = useTranslations("finance");
+  const label = useAccountLabel(1);
   const { can } = useMe();
   const fields = useFields("finance");
   const run = useAction();
@@ -40,10 +41,10 @@ export function UsdBox() {
         <form className="grid" onSubmit={add}>
           <Field label={t("usd.date")} req><DateInput name="date" defaultValue={today} max={today} required /></Field>
           <Field label={t("usd.type")} req><select name="direction" defaultValue="in"><option value="in">{t("usd.in")}</option><option value="out">{t("usd.out")}</option></select></Field>
-          <Field label={t("usd.amount")} req><input name="amount" inputMode="decimal" pattern="\d+(\.\d{1,2})?" required /></Field>
+          <Field label={t("usd.amount")} req><MoneyInput name="amount" required /></Field>
           <Field label={t("usd.rate")} req><input name="rate" inputMode="decimal" pattern="\d{1,6}(\.\d{1,4})?" required /></Field>
           <Field label={t("usd.counter")} req wide>
-            <select name="counterId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{counters.map(({ node }) => <option key={node.id} value={node.id}>{node.code} · {serverText(node.name)}</option>)}</select>
+            <select name="counterId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{counters.map(({ node }) => <option key={node.id} value={node.id}>{label(node)}</option>)}</select>
           </Field>
           <Field label={t("usd.note")} req><input name="note" required minLength={2} maxLength={200} /></Field>
           <div className="row end wide"><button className="btn" disabled={run.busy}><Icon name="plus" />{t("usd.add")}</button></div>
