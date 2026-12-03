@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SEAT_STATUSES, SHEET_COLUMN_TYPES, type SheetCellType, type SheetFixedKey } from "@places/domain";
+import { SEAT_DUE_KINDS, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, type SeatDueItem, type SheetCellType, type SheetFixedKey } from "@places/domain";
 import { CalendarDay, Id } from "./common.ts";
 
 /** «Seats» (client 29/11): the accountant's free grid, the folders and the Company Profile. */
@@ -28,7 +28,25 @@ export const SHEET_CELL: Record<SheetCellType, z.ZodType<string>> = {
 };
 
 /** `fixed`: one of the two columns every row has (client 2/12), null = the accountant's own. */
-export interface SheetColumnView { id: string; name: string; type: SheetCellType; fixed: SheetFixedKey | null }
+export interface SheetColumnView {
+  id: string; name: string; type: SheetCellType; fixed: SheetFixedKey | null;
+  /** a date column's meaning for the Places dashboard (finance, client 2/12); null = not set (alerts as «تاني») */
+  due: SheetColumnDue | null;
+}
+
+/** finance, client 2/12: what a date column means — its kind, the number column with its amount, how often, how early. */
+export const SheetColumnDue = z.object({
+  kind: z.enum(SEAT_DUE_KINDS, { errorMap: () => ({ message: "اختار نوع الميعاد" }) }),
+  amountColumnId: Id.nullable(),
+  repeat: z.enum(SEAT_REPEATS, { errorMap: () => ({ message: "اختار بيتكرر إزاي" }) }).nullable(),
+  alertDays: z.number({ invalid_type_error: "نبّه قبلها بكام يوم؟" }).int("نبّه قبلها بكام يوم؟").min(0, "نبّه قبلها بكام يوم؟").max(365, "أقصى حاجة 365 يوم").nullable(),
+});
+export type SheetColumnDue = z.infer<typeof SheetColumnDue>;
+/** The settings, or null to clear them. */
+export const SheetColumnDueInput = z.object({ due: SheetColumnDue.nullable() });
+export type SheetColumnDueInput = z.infer<typeof SheetColumnDueInput>;
+/** One line of «مواعيد Seats». */
+export type SeatDueView = SeatDueItem;
 export interface SheetRowView { id: string; cells: Record<string, string> }
 export interface SheetGrid { columns: SheetColumnView[]; rows: SheetRowView[] }
 

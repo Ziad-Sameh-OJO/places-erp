@@ -229,3 +229,37 @@ export function incomeStatement(leaves: readonly StatementLine[], heads: readonl
   const r = sum(revenue), d = sum(dir), s = sum(selling), a = sum(admin), o = other.reduce((t, x) => t + x.head.value, 0);
   return { revenue: r, direct: d, gross: r - d, selling: s, contribution: r - d - s, admin: a, other: o, net: r - d - s - a - o, lines: { revenue, direct: dir, selling, admin, other } };
 }
+
+/* ---- «القيود الأوتوماتيك» (client 2/12, Ahmed Ashraf: «أي قيد بيتعمل أوتوماتيك تجيبلي نوتيفيكيشن … ما يتعملش لوحده وأتفاجئ بيه») ---- */
+/** What a person typed and saved themselves: a manual entry or a voucher. Every other source is the system's own entry. */
+export const TYPED_SOURCES = ["manual", "voucher"];
+export const isAutoEntry = (source: string): boolean => !TYPED_SOURCES.includes(source);
+
+/** Why the system posted it, by its source (and, for a deal, the step of the deal it came from). */
+const DEAL_STEP: Record<string, string> = {
+  "إثبات إيراد عمولة": "أول تحصيل على الصفقة",
+  "تكاليف الصفقة المباشرة": "أول تحصيل على الصفقة",
+  "عمولة مبيعات مستحقة": "الصفقة اتحصّلت بالكامل",
+};
+const SOURCE_REASON: Record<string, string> = {
+  // client 2/12 (#671): each collection books its revenue and deductions; the memo «تحصيل D-412 · …» is the reason itself
+  "deal-collection": "تحصيل",
+  "tl-commission": "تغيّر تحقيق الفريق",
+  reversal: "عكس قيد",
+  opening: "رصيد افتتاحي",
+  [YEAR_CLOSE]: "إقفال السنة",
+  usd: "حركة خزنة الدولار",
+  "client-merge": "دمج ملفين لنفس العميل",
+};
+
+/** The step alone («أول تحصيل على الصفقة»): what the journal shows next to the memo, so a hidden memo (M-09) stays hidden. */
+export const autoEntryWhy = (e: { source: string; nature: string }): string => (e.source === "deal" ? DEAL_STEP[e.nature] ?? "صفقة" : SOURCE_REASON[e.source] ?? e.nature);
+
+/**
+ * The readable «بناءً على …» of an automatic entry: the step that made it, then its memo, which the system writes with
+ * the specifics (deal code and company, the TL and the month, the entry it reverses): «أول تحصيل على الصفقة · عمولة D-413 · مكتب الريادة».
+ */
+export function autoEntryReason(e: { source: string; nature: string; memo: string }): string {
+  const why = autoEntryWhy(e);
+  return !e.memo ? why : e.memo.startsWith(why) ? e.memo : `${why} · ${e.memo}`;
+}

@@ -12,7 +12,8 @@ import { dateLocale, money, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { MyKpisCard } from "@/features/kpis/today";
 import { AhmedPage } from "./ahmed-dashboard";
-import { useMoneyMask } from "./money-mask";
+import { MoneyCell, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
+import { SeatsDueCard } from "./seats-due-card";
 import { markLanded, useDashboardLayout, useMyDashboard, usePerson } from "./use-dashboard";
 
 /**
@@ -113,6 +114,8 @@ const leadsOn = (day: string) => `/leads?from=${day}&to=${day}`;
 function RoleDashboard() {
   const t = useTranslations("dashboard.mine");
   const { data: d } = useMyDashboard(true);
+  const { can } = useMe();
+  const [shown] = useMoneyShown();
   if (!d) return <Empty text={t("loading")} icon="clock" />;
   return (
     <>
@@ -132,6 +135,8 @@ function RoleDashboard() {
         </Card>}
       </div>
       <MyKpisCard />
+      {/* finance, client 2/12: the Seats sheet's dates on the accountant's own page too, money behind the eye */}
+      {can("sheets_accounts") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}
     </>
   );
 }

@@ -13,7 +13,7 @@ export function useLedger(id: string | null, range?: LedgerRange) {
   return useQuery({ queryKey: ["finance", "ledger", id, qs], queryFn: () => api.get<AccountLedger>(`/finance/accounts/${id}/ledger${qs}`), enabled: !!id });
 }
 
-export interface JournalQuery { from?: string; to?: string; q?: string }
+export interface JournalQuery { from?: string; to?: string; q?: string; auto?: string; unreviewed?: string }
 export function useJournal(f: JournalQuery, page: number, pageSize: number) {
   const p = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   for (const [k, v] of Object.entries(f)) if (v) p.set(k, v);

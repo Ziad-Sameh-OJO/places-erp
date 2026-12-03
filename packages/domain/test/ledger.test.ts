@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp } from "../src/money.ts";
-import { balanceOf, breakdown, entryProblem, entryTotals, natureOf, nextChildCode, openingLines, reversalLines, rollUp } from "../src/ledger.ts";
+import { balanceOf, breakdown, entryProblem, entryTotals, natureOf, nextChildCode, openingLines, reversalLines, rollUp, autoEntryReason, autoEntryWhy, isAutoEntry } from "../src/ledger.ts";
 
 test("«المصروفات المستحقة» (client 2/12): 211 by parent, each expandable to its people; empty accounts drop out", () => {
   const cr = "cr" as const;
@@ -172,4 +172,24 @@ test("9.6: a reversal swaps every line's sides and stays balanced", () => {
   const r = reversalLines(lines);
   assert.deepEqual(r, [{ accountId: "client", debit: 0, credit: egp(100_000) }, { accountId: "revenue", debit: egp(100_000), credit: 0 }]);
   assert.equal(entryProblem(r), null);
+});
+
+test("client 2/12: only a manual entry or a saved voucher is a person's; every other source is an automatic entry", () => {
+  for (const s of ["manual", "voucher"]) assert.equal(isAutoEntry(s), false);
+  for (const s of ["deal", "tl-commission", "reversal", "opening", "year-close", "usd", "client-merge"]) assert.equal(isAutoEntry(s), true);
+});
+
+test("client 2/12: each automatic entry says why it was made, from its source and the memo the system wrote", () => {
+  const r = (source: string, nature: string, memo: string) => autoEntryReason({ source, nature, memo });
+  assert.equal(r("deal", "إثبات إيراد عمولة", "عمولة D-413 · مكتب الريادة"), "أول تحصيل على الصفقة · عمولة D-413 · مكتب الريادة");
+  assert.equal(r("deal", "تكاليف الصفقة المباشرة", "عمولة اوبريشن وعمولة خارجية على D-413 · مكتب الريادة"), "أول تحصيل على الصفقة · عمولة اوبريشن وعمولة خارجية على D-413 · مكتب الريادة");
+  assert.equal(r("deal", "عمولة مبيعات مستحقة", "عمولة السيلز على D-413 · اتحصّلت بالكامل"), "الصفقة اتحصّلت بالكامل · عمولة السيلز على D-413 · اتحصّلت بالكامل");
+  assert.equal(r("tl-commission", "عمولة تيم ليدر مستحقة", "عمولة عبدالله سليم (Team Leader) · 2026-11 · شريحة تحقيق الفريق"), "تغيّر تحقيق الفريق · عمولة عبدالله سليم (Team Leader) · 2026-11 · شريحة تحقيق الفريق");
+  assert.equal(r("reversal", "عكس إثبات إيراد عمولة", "إلغاء D-413 · مكتب الريادة · عكس JV-12"), "عكس قيد · إلغاء D-413 · مكتب الريادة · عكس JV-12");
+  assert.equal(r("opening", "رصيد افتتاحي", "رصيد افتتاحي · بنك مصر"), "رصيد افتتاحي · بنك مصر"); // the memo already says it
+  assert.equal(r("year-close", "إقفال سنة", "إقفال سنة 2025 · صافي ربح 100.00 لأرباح مرحلة"), "إقفال السنة · إقفال سنة 2025 · صافي ربح 100.00 لأرباح مرحلة");
+  assert.equal(r("usd", "وارد خزنة الدولار", "شراء دولار"), "حركة خزنة الدولار · شراء دولار");
+  assert.equal(r("client-merge", "دمج ملفين", ""), "دمج ملفين لنفس العميل");
+  assert.equal(r("something-new", "قيد جديد", "x"), "قيد جديد · x"); // a source added later still says its nature
+  assert.equal(autoEntryWhy({ source: "deal", nature: "عمولة مبيعات مستحقة" }), "الصفقة اتحصّلت بالكامل"); // the journal's column, without the memo
 });

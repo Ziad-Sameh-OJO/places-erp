@@ -391,7 +391,18 @@
     "journalEntry": "Journal entry",
     "total": "Total",
     "edit": "Edit entry",
-    "print": "Print entry"
+    "print": "Print entry",
+    "all": "All entries",
+    "auto": "Automatic entries",
+    "autoNote": "Entries the system made by itself (deal collection, commissions due, a reversal, opening balance, year close…) · tick «Reviewed» on the ones you checked",
+    "reason": "Because of",
+    "reviewed": "Reviewed",
+    "unreviewed": "Not reviewed yet",
+    "reviewedBy": "Reviewed · {name}",
+    "markReviewed": "Mark reviewed",
+    "unmark": "Remove the reviewed mark",
+    "markedReviewed": "Marked as reviewed",
+    "unmarked": "Reviewed mark removed"
   },
   "ledger": {
     "title": "Account statement",
