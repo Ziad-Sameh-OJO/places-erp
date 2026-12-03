@@ -183,7 +183,8 @@
       "tasks": "Late tasks (their day passed, not done)",
       "tickets": "Tickets past the SLA, still open",
       "thresholdWarn": "Close to a Threshold (KPIs under the Threshold mid-quarter)",
-      "idleDay": "Leads over 24 hours without an action"
+      "idleDay": "Leads over 24 hours without an action",
+      "dealRest": "Deal remainders due to collect"
     },
     "money": {
       "title": "Money",

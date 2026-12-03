@@ -29,6 +29,7 @@ import { tlThresholdWarnTick } from "./processors/tl-threshold-warn.ts";
 import { contractRenewalTick } from "./processors/contract-renewal.ts";
 import { clientsInactiveTick } from "./processors/clients-inactive.ts";
 import { installmentAlertsTick } from "./processors/installment-alerts.ts";
+import { dealRestTick } from "./processors/deal-rest.ts";
 import { postReminderTick } from "./processors/post-reminder.ts";
 import { staleUnitsTick } from "./processors/stale-units.ts";
 import { rentEndingTick } from "./processors/rent-ending.ts";
@@ -63,6 +64,7 @@ const JOBS: Array<{ name: string; pattern: string; processor: Processor }> = [
   { name: "contract-expiry", pattern: "5 0 * * *", processor: () => contractExpiryTick() }, // just after midnight: past its last day → ended, unit open (6.4)
   { name: "contract-renewal", pattern: "10 11 * * *", processor: () => contractRenewalTick() }, // daily: 90 / 60 / 30 days before the end (M-11 2.4)
   { name: "installment-alerts", pattern: "15 11 * * *", processor: () => installmentAlertsTick() }, // daily: 3 days before, late, 7 days late (M-11 2.4)
+  { name: "deal-rest", pattern: "15 11 * * *", processor: () => dealRestTick() }, // daily: the day Ahmed gave for a deal's remainder (client 2/12)
   { name: "stale-uploads", pattern: "0 4 * * *", processor: () => staleUploadsTick() }, // daily at night: uploads never completed (#209)
   { name: "clients-inactive", pattern: "10 11 * * *", processor: () => clientsInactiveTick() }, // daily at the start of work: a year without dealing = Inactive (M-10 3.3)
   { name: "post-reminder", pattern: "* * * * *", processor: () => postReminderTick() }, // every minute: the Content plan Reminder at the post's time (M-04 2.4 · 7.1)

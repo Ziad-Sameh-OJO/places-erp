@@ -31,7 +31,13 @@
     "accountName": "Account name",
     "accountNo": "Account number",
     "iban": "IBAN",
-    "save": "Save"
+    "save": "Save",
+    "added": "The company was added to the list",
+    "newPh": "A new company claims go out under",
+    "add": "Add a company",
+    "renamed": "The name was changed",
+    "name": "The name as written on the claim",
+    "rename": "Rename"
   },
   "template": {
     "kinds": { "claim": "Claim template", "receipt": "Cash receipt template", "installment": "Contract installment receipt template" },

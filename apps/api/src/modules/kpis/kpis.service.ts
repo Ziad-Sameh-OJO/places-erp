@@ -681,7 +681,7 @@ export class KpisService {
     const [m, rules] = await Promise.all([this.repo.sheetMoney(c.employeeId, months, from, to), this.repo.bonusRules()]);
     const goal = quarterTarget(quarter, m.targets.map((t) => ({ month: t.month, value: piasters(t.value) })), piasters(m.target));
     const deals = m.deals.map((d) => dealRowOf({ ...d, commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2), targetBase: d.targetBase?.toFixed(2) ?? null,
-      payments: d.payments.map((p) => ({ side: p.side, amount: p.amount.toFixed(2), receivedAt: p.receivedAt })) }));
+      payments: d.payments.map((p) => ({ side: p.side, amount: p.amount.toFixed(2), receivedAt: p.receivedAt, net: p.net })) }));
     const scheme = Number(m.commissionPct), f = sheetFigures(c.employeeId, deals, from, to, goal, scheme, rules.map((r) => ({ minPct: r.minPct, amount: piasters(r.amount) })));
     const egp = (p: number) => `<span class="num">${toDecimal(p)}</span> ج.م`;
     const value: Record<SheetField, string> = {

@@ -78,6 +78,11 @@ test("«سجّل صفقة»: the salesperson's own leads with their company, ope
   assert.equal(units.body[0].agent, null); // 2.36: the unit's agent is the Inventory Manager's only (M-09, the picker follows it)
 
   assert.equal((await call("/deals/form", { cookie: hr })).status, 403);
+  // the admin (scope «all») registers on anyone's lead: an empty scope inside OR used to empty the list
+  const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
+  const all = await call("/deals/form", { cookie: await session(adminEmail) });
+  assert.equal(all.status, 200, JSON.stringify(all.body));
+  assert.ok(all.body.leads.some((l: { id: string }) => l.id === leadId));
   assert.equal((await call("/deals", { cookie: hr })).status, 403);
   assert.equal((await register(hr, dealBody())).status, 403);
 });
@@ -168,19 +173,19 @@ test("Q13 · 5.6: a lead created and closed within 24 hours → Alarm to the Off
   assert.match(alarm!.text, /^Alarm: اتسجّلت وقت القفل/);
 });
 
-test("the note (Office Manager / Finance) on an approved deal: target only, audited; not before approval, not for sales", async () => {
-  const body = { note: `${C} التارجت بمبلغ تاني`, targetBase: "60000" };
+test("the note (Office Manager / Finance) on an approved deal: a comment only (client 2/12), audited; not before approval, not for sales", async () => {
+  const body = { note: `${C} ملاحظة على الصفقة`, targetBase: "60000" };
   assert.equal((await call(`/deals/${dealId}/note`, { method: "PUT", cookie: mohsen, body })).status, 403);
   const r = await call(`/deals/${dealId}/note`, { method: "PUT", cookie: ashraf, body }); // Finance
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.note, body.note);
-  assert.equal(r.body.targetBase, "60000.00");
-  assert.equal(r.body.commissionOwner, "45000.50"); // the commission doesn't move
+  assert.equal(r.body.targetBase, null); // «التارجت يتحسب بمبلغ» is gone: an amount sent is ignored
+  assert.equal(r.body.commissionOwner, "45000.50");
   const audit = await prisma.auditLog.findFirst({ where: { module: "deals", entityId: dealId, action: "note" } });
-  assert.deepEqual(audit!.after, { note: body.note, targetBase: "60000.00" });
+  assert.deepEqual(audit!.after, { note: body.note });
 
-  const cleared = await call(`/deals/${dealId}/note`, { method: "PUT", cookie: nancy, body: { note: "", targetBase: null } });
-  assert.equal(cleared.body.targetBase, null);
+  const cleared = await call(`/deals/${dealId}/note`, { method: "PUT", cookie: nancy, body: { note: "" } });
+  assert.equal(cleared.body.note, null);
   const pending = (await call(`/deals?q=${encodeURIComponent(C)}&status=Pending%20Review`, { cookie: nancy })).body.items[0];
   assert.equal((await call(`/deals/${pending.id}/note`, { method: "PUT", cookie: nancy, body })).status, 400);
 });

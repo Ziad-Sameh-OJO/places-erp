@@ -99,7 +99,7 @@
       "commOwner": "Expected commission from the Owner",
       "commClient": "Expected commission from the Client",
       "collected": "Collected (owner side / client side)",
-      "net": "Net commission",
+      "net": "Total collected",
       "remaining": "Remaining",
       "firstPaid": "Date (first collection)"
     },
@@ -108,7 +108,6 @@
     "sellerWait": "<b>Seller:</b> {names} (the Agent for {unit}) is waiting for Manar's approval before being added.",
     "sellerAdded": "Seller added to the deal",
     "approveSeller": "Approve the Seller",
-    "targetBasedOn": " · target counted at {base} instead of {collected}",
     "split": "Commission split",
     "splitSub": "Half to the Buyer and half to the Seller, each half split by the number of salespeople on that side",
     "shareLine": "share {share} · rate {pct}%",
@@ -117,16 +116,14 @@
     "rejectReason": "Rejection reason: {reason}",
     "waitingReview": "Waiting for the Office Manager's review.",
     "noteForm": {
-      "saved": "Saved · it only changes the target",
+      "saved": "The note was saved",
       "title": "note (Office Manager / Finance)",
-      "sub": "Changes only what it specifies",
+      "sub": "A comment on the deal",
       "note": "Note",
-      "notePh": "e.g. count the target at a different amount",
-      "targetBase": "Count the target at (optional)",
+      "notePh": "Write your note on the deal",
       "save": "Save"
     },
     "collection": "Collection and TCR",
-    "left": "{amount} left",
     "fullyCollected": "Fully collected",
     "notSigned": "· not yet",
     "waitingSigs": "Waiting for {count} signatures",
@@ -140,27 +137,11 @@
     "cancelReason": "Cancellation reason",
     "edit": "Edit",
     "editTitle": "Manual correction",
-    "edited": "Corrected manually: {from} ← {to} · {reason}"
-  },
-  "exec": {
-    "chip": {
-      "onTime": "Carried out on time",
-      "late": "Carried out late",
-      "overdue": "Past its execution date"
-    },
-    "whatsWrong": "What's wrong?",
-    "reviewed": "Review saved",
-    "title": "Execution and papers",
-    "due": "Execution date",
-    "dueSaved": "Execution date saved",
-    "executedOn": "Carried out {date}",
-    "executedToast": "Execution logged",
-    "executed": "Carried out",
-    "dueRead": "Execution date: {date}",
-    "papers": "Deal papers (contract · mandate · registration):",
-    "notReviewed": "Not reviewed yet",
-    "ok": "In order",
-    "wrong": "Has an error"
+    "edited": "Corrected manually: {from} ← {to} · {reason}",
+    "noPct": "No commission % is set for {names} · the TCR will say 0% · set it in HR ← Employees ← «Commission %»",
+    "restNote": "{amount} still expected, due on {date}",
+    "closedHere": "Collection closed here · no more money from this deal",
+    "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}"
   },
   "review": {
     "rejected": "Deal sent back to sales with the reason",
@@ -172,7 +153,6 @@
     "location": "Building / project",
     "commOwner": "Commission from the Owner",
     "commClient": "Commission from the Client",
-    "external": "External commission (if any)",
     "buyersPick": "Add a Buyer salesperson",
     "buyersRemove": "Remove {name}",
     "buyers": "Buyer salespeople",
@@ -185,11 +165,27 @@
     "saved": "Collection logged · the receipt voucher and journal entry were created",
     "from": "From",
     "to": "To safe / bank",
-    "amountLeft": "Amount ({left} left)",
     "amount": "Amount",
     "date": "Date",
-    "revenue": "Revenue type (the first collection books the whole commission)",
-    "submit": "Log a collection"
+    "revenue": "Revenue type",
+    "submit": "Log a collection",
+    "amountPh": "Any amount collected (less or more than expected)",
+    "deductions": "Taxes and deductions (optional)",
+    "vat": "VAT",
+    "incomeTax": "Income tax",
+    "invoice": "Invoice purchase (the invoice's price)",
+    "external": "External commissions (resellers / brokers)",
+    "charity": "Charity",
+    "tl": "Team Leader %",
+    "none": "None",
+    "tooMuch": "The deductions are more than the amount collected",
+    "netPreview": "Net the salespeople are paid on: {net} · Nancy's {pct}%: {om}",
+    "more": "Is more money left from the deal?",
+    "moreYes": "Yes",
+    "moreNo": "No",
+    "rest": "How much is still expected",
+    "restDueOn": "Date to collect the rest",
+    "closesHint": "The deal becomes Fully Collected with this amount"
   },
   "claims": {
     "title": "Claims and receipts",
@@ -209,5 +205,16 @@
     "saved": "The correction is in the Audit Log"
   },
   "range": "Closed {from} to {to}",
-  "rangeClear": "Clear the dates filter"
+  "rangeClear": "Clear the dates filter",
+  "money": {
+    "net": "Net {amount}",
+    "vat": "VAT {amount}",
+    "incomeTax": "Income tax {amount}",
+    "invoice": "Invoice purchase {amount}",
+    "external": "External commissions {amount}",
+    "om": "Nancy {pct}% {amount}",
+    "tl": "Team Leader {pct}% {amount}",
+    "charity": "Charity {pct}% {amount}",
+    "ops": "Operations {amount}"
+  }
 }
