@@ -43,7 +43,8 @@ export function hideAttendance(r: AttendanceRowView, h: Keys): AttendanceRowView
 
 export function hideDeduction(r: DeductionRowView, h: Keys): DeductionRowView {
   if (!h.size) return r;
-  return { ...r, salary: h.has("salary") ? NONE : r.salary, kpi: h.has("kpi") ? NONE : r.kpi, amount: h.has("amount") ? NONE : r.amount, net: h.has("net") ? NONE : r.net };
+  return { ...r, salary: h.has("salary") ? NONE : r.salary, kpi: h.has("kpi") ? NONE : r.kpi, amount: h.has("amount") ? NONE : r.amount,
+    deductions: h.has("amount") ? NONE : r.deductions, late: h.has("amount") && r.late !== null ? NONE : r.late, net: h.has("net") ? NONE : r.net };
 }
 
 export function hidePenalty(p: PenaltyView, h: Keys): PenaltyView {
