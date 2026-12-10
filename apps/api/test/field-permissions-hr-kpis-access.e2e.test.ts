@@ -30,7 +30,7 @@ before(async () => {
     employee: { create: { name: NAME, jobTitle: "Sales", department: "Sales", salary: 12000, target: 50000 } } }, include: { employee: true } });
   staffId = staff.id; employeeId = staff.employee!.id;
   person = await session(email);
-  const rules = { hr: { salary: "hide", target: "read" }, kpis: { money: "hide", plan: "read" }, access: { phone: "hide", otpRequired: "read" } };
+  const rules = { hr: { salary: "hide", target: "read", payMethod: "read" }, kpis: { money: "hide", plan: "read" }, access: { phone: "hide", otpRequired: "read" } };
   for (const [module, r] of Object.entries(rules)) assert.equal((await call(`/access/roles/${KEY}/fields`, { method: "PUT", cookie: admin, body: { module, rules: r } })).status, 204);
 });
 after(async () => {
@@ -67,7 +67,7 @@ test("the catalogs: the identity can't be hidden; the person learns the rules", 
   // the role creates accounts: the email (required) can't be hidden from it
   assert.equal((await call(`/access/roles/${KEY}/fields`, { method: "PUT", cookie: admin, body: { module: "access", rules: { email: "hide" } } })).status, 400);
   const me = (await call("/auth/me", { cookie: person })).body as { fields: Record<string, object> };
-  assert.deepEqual([me.fields.hr, me.fields.kpis, me.fields.access], [{ salary: "hide", target: "read" }, { money: "hide", plan: "read" }, { phone: "hide", otpRequired: "read" }]);
+  assert.deepEqual([me.fields.hr, me.fields.kpis, me.fields.access], [{ salary: "hide", target: "read", payMethod: "read" }, { money: "hide", plan: "read" }, { phone: "hide", otpRequired: "read" }]);
 });
 
 test("HR: the salary and what's computed from it never leave the API; a save keeps the hidden and read-only values", async () => {
@@ -85,11 +85,12 @@ test("HR: the salary and what's computed from it never leave the API; a save kee
   // the attendance export has no amount column
   assert.doesNotMatch(await file("/hr/attendance/export", person), /مبلغ الخصم/);
   // the person saves the whole file: salary (hidden) and target (read only) are kept, the commission is saved
-  const put = await call(`/hr/employees/${employeeId}`, { method: "PATCH", cookie: person, body: { salary: "1", target: "999", commissionPct: 5 } });
+  const put = await call(`/hr/employees/${employeeId}`, { method: "PATCH", cookie: person, body: { salary: "1", target: "999", commissionPct: 5, payMethod: "كاش" } });
   assert.equal(put.status, 200);
   assert.equal((put.body as Record<string, unknown>).salary, "0.00");
   const e = await prisma.employee.findUniqueOrThrow({ where: { id: employeeId } });
   assert.deepEqual([e.salary.toFixed(2), e.target.toFixed(2), e.commissionPct.toFixed(2)], ["12000.00", "50000.00", "5.00"]);
+  assert.equal(e.payMethod, null); // «طريقة الدفع» read only for this role: kept (client 2/12 · review item 16)
 });
 
 test("KPIs: the money is the watcher's view for the person; the pay can't be changed", async () => {

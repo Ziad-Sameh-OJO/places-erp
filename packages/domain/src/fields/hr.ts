@@ -16,6 +16,7 @@ export const hr: readonly FieldDef[] = [
   { key: "deductionTiers", label: "شرايح الخصم", covers: ["customTiers"] },
   { key: "fixedSchedule", label: "مواعيد خاصة" },
   { key: "joinedAt", label: "بدأ الشغل" },
+  { key: "payMethod", label: "طريقة الدفع" }, // client 2/12: hidden or read only like the salary (not any HR may change it)
   { key: "email", label: "الإيميل" },
   { key: "manager", label: "بيتابعه" },
   { key: "team", label: "الفريق" },

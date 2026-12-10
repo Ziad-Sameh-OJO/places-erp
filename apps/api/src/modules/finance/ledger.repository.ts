@@ -45,6 +45,11 @@ export class LedgerRepository {
     return tx.journalLine.groupBy({ by: ["accountId"], _sum: { debit: true, credit: true } });
   }
 
+  /** «خزنة الدولار»: the dollar moves behind these entries, and the old ones that have no entry (before client 2/12). */
+  usdMoves(entryIds: string[]) {
+    return this.db.usdMove.findMany({ where: { OR: [{ entryId: { in: entryIds } }, { entryId: null }] }, select: { entryId: true, direction: true, amount: true } });
+  }
+
   /** «خزنة الدولار» (client 2/12): the dollars in and out, for the «$ X» next to 11106. */
   usdTotals() {
     return this.db.usdMove.groupBy({ by: ["direction"], _sum: { amount: true } });

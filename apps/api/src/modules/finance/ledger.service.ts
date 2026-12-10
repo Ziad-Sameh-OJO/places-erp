@@ -513,10 +513,17 @@ export class LedgerService {
     const [{ accounts, balance }, lines] = await Promise.all([this.balances(), this.repo.accountLines(id, range)]);
     const a = accounts.find((x) => x.id === id);
     if (!a) throw new NotFoundException(NO_ACCOUNT);
-    let running = 0;
+    // client 2/12 (review item 4): «خزنة الدولار» runs in dollars too — each line's move, after the old moves with no entry
+    const usd = a.code === USD_SAFE_ACCOUNT ? await this.repo.usdMoves(lines.map((l) => l.entryId)) : null;
+    const usdOf = new Map((usd ?? []).filter((m) => m.entryId).map((m) => [m.entryId!, (m.direction === "in" ? 1 : -1) * dec(m.amount)]));
+    let running = 0, usdRunning = range.from || range.to ? 0 : usdBalance((usd ?? []).filter((m) => !m.entryId).map((m) => ({ direction: m.direction as "in" | "out", amount: dec(m.amount) })));
     const rows = lines.map((l) => {
       running += balanceOf(a.nature as Nature, dec(l.debit), dec(l.credit));
-      return { entryId: l.entryId, no: entryNo(l.entry.no, l.entry.source), date: dayOf(l.entry.date), nature: l.entry.nature, memo: l.entry.memo, debit: toDecimal(dec(l.debit)), credit: toDecimal(dec(l.credit)), balance: toDecimal(running) };
+      const row = { entryId: l.entryId, no: entryNo(l.entry.no, l.entry.source), date: dayOf(l.entry.date), nature: l.entry.nature, memo: l.entry.memo, debit: toDecimal(dec(l.debit)), credit: toDecimal(dec(l.credit)), balance: toDecimal(running) };
+      if (!usd) return row;
+      const move = usdOf.get(l.entryId) ?? 0;
+      usdRunning += move;
+      return { ...row, usd: toDecimal(move), usdBalance: toDecimal(usdRunning) };
     });
     return {
       account: { id: a.id, code: a.code, name: a.name, path: this.path(a, accounts), nature: a.nature as Nature },
