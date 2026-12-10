@@ -129,11 +129,10 @@ export class NotActiveRepository {
     return this.db.notActiveRow.update({ where: { id }, data: { status, feedback } });
   }
 
-  /** The team rows are sent to: active people whose role works the rows («edit») without managing them («approve»). */
+  /** Who rows are sent to (client 10/12): any active employee — the rows open «Not Active» for him (withSentRows). */
   assignees() {
-    const works = { module: "notactive", actions: { has: "edit" }, NOT: { actions: { has: "approve" } } } satisfies Prisma.RolePermissionWhereInput;
     return this.db.employee.findMany({
-      where: { user: { status: "ACTIVE", roles: { some: { role: { permissions: { some: works } } } } } },
+      where: { user: { status: "ACTIVE" } },
       select: { userId: true, name: true }, orderBy: { name: "asc" },
     });
   }

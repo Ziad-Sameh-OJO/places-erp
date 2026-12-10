@@ -119,3 +119,19 @@ test("sales has no Not Active", async () => {
   assert.equal((await call(`/not-active/sheets/${sheetId}/rows`, { cookie: sales })).status, 403);
   assert.equal((await classify(sales, rowOf["C-2"]!, { status: "No Answer" })).status, 403);
 });
+
+test("client 10/12: Manar sends a row to anyone — the salesperson then opens Not Active for his row only, and works it", async () => {
+  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const row = (await prisma.notActiveRow.create({ data: { sheetId, data: { "رقم الوحدة": "C-5", "المالك": "أ. نادر", "الرقم": "01000000005" }, dedupeKey: `c-5-${stamp}` } })).id;
+  assert.ok((await call("/not-active/assignees", { cookie: manar })).body.some((p: { id: string }) => p.id === salesId)); // anyone, not only the inventory team
+  const sent = await call(`/not-active/sheets/${sheetId}/assign`, { method: "POST", cookie: manar, body: { rowIds: [row], to: salesId } });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  const me = (await call("/auth/me", { cookie: sales })).body as { permissions: Record<string, string[]> };
+  assert.deepEqual([...me.permissions.notactive!].sort(), ["edit", "view"]); // no «approve»: not the sheet's manager
+  const mine = (await call(`/not-active/sheets/${sheetId}/rows`, { cookie: sales })).body;
+  assert.deepEqual(mine.items.map((x: { id: string }) => x.id), [row]);
+  const r = await classify(sales, row, { status: "No Answer" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await classify(sales, rowOf["C-2"]!, { status: "No Answer" })).status, 404); // Marwa's row
+  assert.equal((await call(`/not-active/sheets/${sheetId}/assign`, { method: "POST", cookie: sales, body: { rowIds: [row], to: salesId } })).status, 403);
+});

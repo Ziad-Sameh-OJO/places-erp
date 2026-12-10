@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, mergeFieldRules, withOwnerData } from "@places/domain";
+import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, mergeFieldRules, withSentRows, withOwnerData } from "@places/domain";
 import { PRISMA } from "../database/database.module";
 import type { CurrentUser } from "../auth/current-user.decorator";
 
@@ -11,6 +11,8 @@ export class GrantsService {
 
   /** `db` can be a transaction, so a change can be checked (e.g. «don't lock yourself out») before it commits. */
   async currentUser(userId: string, db: Pick<PrismaClient, "user"> = this.db): Promise<CurrentUser> {
+    // client 10/12: Not Active rows Manar sent this person (as a task) open the page to them
+    const sent = !!(await this.db.notActiveRow.findFirst({ where: { assignedTo: userId }, select: { id: true } }));
     const u = await db.user.findUniqueOrThrow({
       where: { id: userId },
       include: { roles: { include: { role: { include: { permissions: true, fieldRules: true } } } }, overrides: true, reportsAccess: { select: { userId: true } }, ownerDataAccess: { select: { userId: true } }, employee: { include: { teamMembers: { select: { id: true } } } } },
@@ -37,7 +39,7 @@ export class GrantsService {
       roleLabels: [...u.roles].sort((a, b) => Number(b.primary) - Number(a.primary)).map(({ role }) => role.label),
       employeeId: u.employee?.id ?? null,
       // 11.20: «التقارير والتارجت» is the heads' and whoever they listed, whatever the roles say
-      grants: gateReports(effectiveGrants(roles, overrides), u.roles.map(({ role }) => role.key), !!u.reportsAccess),
+      grants: withSentRows(gateReports(effectiveGrants(roles, overrides), u.roles.map(({ role }) => role.key), !!u.reportsAccess), sent),
       fieldRules,
       fields: fieldAccess(fieldRules),
       ownerData: !!u.ownerDataAccess,

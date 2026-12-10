@@ -1265,6 +1265,7 @@ model NotActiveRow {
   createdAt  DateTime       @default(now()) // rows are listed in the order they came in
 
   @@index([sheetId, dedupeKey])
+  @@index([assignedTo]) // client 10/12: «has rows sent to him» on every request (Not Active opens for him)
   @@index([sheetId, status])
   @@schema("inventory")
 }

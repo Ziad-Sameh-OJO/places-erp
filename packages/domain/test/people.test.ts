@@ -175,3 +175,13 @@ test("ideal employee by KPIs: highest score first and ideal, ties share the rank
   assert.deepEqual(rankByKpi([{ id: "a", score: 0 }]).rows.map((x) => x.ideal), [false]); // nobody scored yet
   assert.deepEqual(rankByKpi([]).rows, []);
 });
+
+test("client 10/12: rows sent from Not Active open it (view + edit) for anyone; nothing else changes", async () => {
+  const { withSentRows } = await import("../src/permissions.ts");
+  const sales = effectiveGrants([{ scope: "own", modules: { leads: ["view", "create"] } }], {});
+  assert.equal(withSentRows(sales, false).can("notactive", "view"), false);
+  const sent = withSentRows(sales, true);
+  assert.deepEqual([sent.can("notactive", "view"), sent.can("notactive", "edit"), sent.can("notactive", "approve")], [true, true, false]);
+  assert.equal(sent.can("leads", "create"), true);
+  assert.equal(sent.can("inventory", "view"), false);
+});

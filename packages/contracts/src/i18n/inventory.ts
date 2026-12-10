@@ -36,7 +36,7 @@ export default [
   ["خانة «{column}» مش في الشيت", "Column «{column}» isn't in the sheet"],
   ["الشيت مفيهوش صفوف", "The sheet has no rows"],
   ["{n} رقم في شيت {sheet} موجود في الانفنتوري الأصلي · حددي حالتهم", "{n} numbers in sheet {sheet} are in the main Inventory · set their status"],
-  ["اختار حد من فريق الانفنتوري", "Pick someone from the Inventory team"],
+  ["اختار حد من الموظفين", "Pick an employee"],
   ["{name} بعتتلك {n} رقم من شيت {sheet} تصنّفيهم", "{name} sent you {n} numbers from sheet {sheet} to classify"],
   ["الصف ده Done خلاص", "This row is already Done"],
   ["Done معناها وحدة جديدة · دخّل بياناتها", "Done means a new unit · enter its details"],
