@@ -48,9 +48,10 @@ export function LeadsList() {
   const [f, setF] = useState<LeadQuery>({});
   const [mode, setMode] = useState<"list" | "board">("list");
   const [page, setPage] = useState(1);
-  const [kind, setKind] = useState<LeadKind | "safwat">("client"); // the tab; the filters stay when it changes (1.28)
-  // «Safwat Deals» (client 2/12): that channel's leads of both kinds; they're in «الليدز» too
-  const tab = kind === "safwat" ? { channel: SAFWAT_DEALS_CHANNEL } : { kind };
+  const [kind, setKind] = useState<LeadKind | "safwat" | "doneDeal">("client"); // the tab; the filters stay when it changes (1.28)
+  // «Safwat Deals» (client 2/12): that channel's leads of both kinds; they're in «الليدز» too.
+  // «Done Deal» (client 10/12): the leads at Done Deal, both kinds — they leave «الليدز» for it
+  const tab = kind === "safwat" ? { channel: SAFWAT_DEALS_CHANNEL } : kind === "doneDeal" ? { doneDeal: true } : { kind };
   const [open, setOpen] = useState<string | null>(null);
   const [visit, setVisit] = useState<"Visit" | "Meeting" | undefined>(); // the drawer opened by a Kanban drop on Visit / Meeting (1.32)
   const [creating, setCreating] = useState(false);
@@ -85,7 +86,7 @@ export function LeadsList() {
   const canPick = can("leads", "edit") || can("leads", "approve");
   useEffect(() => setPicked([]), [f, page, kind, mode]);
   const period = rangePeriod(f.from, f.to); // 14.12: «السنة والربع» is the «من / لحد» filter set to a whole quarter
-  const summary = useLeadSummary(kind === "safwat" ? "client" : kind, period, kind === "safwat" ? SAFWAT_DEALS_CHANNEL : undefined);
+  const summary = useLeadSummary(kind === "safwat" || kind === "doneDeal" ? "client" : kind, period, kind === "safwat" ? SAFWAT_DEALS_CHANNEL : undefined);
   const calls = useMyCalls().data;
   const options = useLeadOptions();
   const settings = useSettings();
@@ -115,11 +116,11 @@ export function LeadsList() {
   const tabRow = (
     <>
       <div className="row">
-        <Tabs<LeadKind | "safwat" | "archive" | "sent" | "tags"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
+        <Tabs<LeadKind | "safwat" | "doneDeal" | "archive" | "sent" | "tags"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
           const d = k === "archive" || k === "sent" || k === "tags";
           setDraftTab(k === "archive" ? draftTabs[0]![0] : d ? k : null); if (!d) setKind(k); setPage(1);
         }}
-          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
+          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
       </div>
       {inArchive && draftTabs.length > 0 && <div className="row"><Tabs<DraftKind> value={draftTab} onChange={setDraftTab} items={draftTabs} /></div>}
     </>
@@ -163,7 +164,7 @@ export function LeadsList() {
         ? <LeadsBoard board={board.data} canMove={can("leads", "edit")} onOpen={(id) => { setVisit(undefined); setOpen(id); }} onVisit={(id, k) => { setVisit(k); setOpen(id); }} />
         : <LeadsTable leads={leads.data?.items ?? []} onOpen={setOpen} sort={sort} onSort={(by, dir) => { setSort({ sort: by, dir }); setPage(1); }} {...(canPick ? { picked, onPick: setPicked } : {})} />}
       {mode === "list" && picked.length > 0 && <BulkBar ids={picked} onDone={() => setPicked([])} />}
-      {creating && <NewLead kind={kind === "safwat" ? "client" : kind} onClose={() => setCreating(false)} onOpenLead={(id) => { setCreating(false); setOpen(id); }} />}
+      {creating && <NewLead kind={kind === "safwat" || kind === "doneDeal" ? "client" : kind} onClose={() => setCreating(false)} onOpenLead={(id) => { setCreating(false); setOpen(id); }} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {bulk && <BulkNew settings={settings.data} onClose={() => setBulk(false)} />}
       {can("leads", "create") && <Fab onClick={() => setCreating(true)} label={t("newLead")} />}

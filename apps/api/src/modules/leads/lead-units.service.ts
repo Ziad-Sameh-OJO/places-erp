@@ -44,8 +44,8 @@ export class LeadUnitsService {
       this.inventory.journeyUnits(ids), this.leads.userNames(byUser), this.files.ofMany(LIST_FILE, steps.filter((s) => s.kind === "list").map((s) => s.id)),
     ]);
     const fileOf = new Map(kept.map((f) => [f.entityId, { id: f.id, name: f.name }]));
-    const noProject = me.fields.hidden("inventory").has("project"); // M-09
-    const unit = new Map(units.map((u) => [u.id, { id: u.id, code: u.code, project: noProject ? "" : u.project }]));
+    const hidden = me.fields.hidden("inventory"), noProject = hidden.has("project"), noSpace = hidden.has("space"); // M-09
+    const unit = new Map(units.map((u) => [u.id, { id: u.id, code: u.code, project: noProject ? "" : u.project, space: noSpace ? 0 : u.space }]));
     const name = new Map(people.map((p) => [p.userId, p.name]));
     const of = (unitIds: string[]) => unitIds.flatMap((u) => unit.get(u) ?? []);
     const entries: JourneyEntry[] = [
@@ -70,11 +70,11 @@ export class LeadUnitsService {
   async shortlist(me: CurrentUser, id: string, input: ShortlistInput): Promise<UnitJourney> {
     const open = await this.inventory.openForVisit(input.unitIds);
     if (input.unitIds.some((u) => !open.has(u))) throw new BadRequestException("فيه وحدة مش متاحة · اختار من القايمة");
-    const codes = await this.inventory.codes(input.unitIds);
+    const named = await this.inventory.labels(input.unitIds); // client 10/12: project · space, not codes
     await this.db.$transaction(async (tx) => {
       if (!(await this.leads.findInScope(leadScope(me) as never, id, tx))) throw new NotFoundException(NO_LEAD);
       const step = await this.repo.addStep(tx, id, "shortlist", input.unitIds, me.id);
-      const activity = await this.leads.addActivity(tx, id, "comment", `Short list: ${codes.map((u) => u.code).join("، ")}`, me.id);
+      const activity = await this.leads.addActivity(tx, id, "comment", `Short list: ${input.unitIds.map((u) => named.get(u)).join("، ")}`, me.id);
       await this.leads.markActed(tx, id, activity.at, me.employeeId);
       await this.leads.addSuggestedUnits(tx, id, input.unitIds, me.id);
       await this.audit.record({ module: "leads", entity: "LeadUnitStep", entityId: step.id, action: "shortlist", userId: me.id, after: { leadId: id, unitIds: input.unitIds } }, tx);
@@ -92,7 +92,7 @@ export class LeadUnitsService {
     const lead = await this.leads.findInScope(leadScope(me) as never, id);
     if (!lead) throw new NotFoundException(NO_LEAD);
     const doc = await this.docs.renderList(me, { ...input, client: input.client ?? lead.name });
-    const codes = new Map((await this.inventory.codes(input.unitIds)).map((u) => [u.id, u.code]));
+    const codes = await this.inventory.labels(input.unitIds); // client 10/12: project · space, not codes
     const stepId = await this.db.$transaction(async (tx) => {
       if (!(await this.leads.findInScope(leadScope(me) as never, id, tx))) throw new NotFoundException(NO_LEAD);
       const step = await this.repo.addStep(tx, id, "list", input.unitIds, me.id);

@@ -49,6 +49,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const [channel, setChannel] = useState(from?.channel ?? "");
   const [area, setArea] = useState("");
   const [company, setCompany] = useState(from?.company ?? "");
+  const [wa, setWa] = useState(""); // client 10/12: with a WhatsApp username the mobile may come later
   const [busy, setBusy] = useState(false);
   const checked = phonesOf(useSettled(phones)).filter((p) => /^01[0-25]\d{8}$/.test(p));
   const dup = useQuery({
@@ -84,7 +85,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
       ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}),
       ...(text("campaignId") ? { campaignId: text("campaignId") } : {}), ...(text("assignToId") ? { assignToId: text("assignToId") } : {}),
       ...(isTelesales ? { keep: text("keep") === "keep" } : {}), ...(text("companyCategory") && text("company") ? { companyCategory: text("companyCategory") } : {}), ...(text("note") ? { note: text("note") } : {}),
-      ...(text("email") ? { email: text("email") } : {}),
+      ...(text("email") ? { email: text("email") } : {}), ...(text("whatsappUsername") ? { whatsappUsername: text("whatsappUsername") } : {}),
     };
     setBusy(true);
     try {
@@ -122,12 +123,20 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
             </select>
             <small className="hint">{t("straightToSheet", { name: typedCompany })}</small>
           </Field>
-          : <div className="wide"><Note>{t("newCompanyNote", { name: typedCompany })}</Note></div>)}
+          // client 10/12: anyone may suggest the category (optional); it goes to Telesales with the company to confirm
+          : <><Field label={t("companyCategory")}>
+            <select name="companyCategory" defaultValue="">
+              <option value="">{t("noCategory")}</option>
+              {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </Field>
+          <div className="wide"><Note>{t("newCompanyNote", { name: typedCompany })}</Note></div></>)}
         {/* a «Safwat Deals» lead may have no mobile (client 2/12) */}
-        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(channel)}>
-          <textarea name="phones" required={leadNeedsPhone(channel)} placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
-          {!leadNeedsPhone(channel) && <small className="hint">{t("phoneOptional")}</small>}
+        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(channel, wa)}>
+          <textarea name="phones" required={leadNeedsPhone(channel, wa)} placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
+          {!leadNeedsPhone(channel) ? <small className="hint">{t("phoneOptional")}</small> : wa.trim() && !phones.trim() ? <small className="hint">{t("phoneLater")}</small> : null}
         </Field>, true)}
+        {only("phones", <Field label={t("whatsappUsername")}><input name="whatsappUsername" dir="ltr" maxLength={80} placeholder="@username" value={wa} onChange={(e) => setWa(e.target.value)} /></Field>, true)}
         {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" /></Field>, true)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
         {dup && (
           <div className="wide">

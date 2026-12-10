@@ -12,6 +12,7 @@ export function hideEmployee<T extends EmployeeRow>(e: T, h: Keys): T {
   const out: EmployeeRow = {
     ...e, salary: h.has("salary") ? NONE : e.salary, target: h.has("target") ? NONE : e.target, commissionPct: h.has("commissionPct") ? NONE : e.commissionPct,
     partTime: h.has("partTime") ? false : e.partTime, customTiers: h.has("customTiers") ? false : e.customTiers,
+    payMethod: h.has("payMethod") ? null : e.payMethod,
   };
   if (!("email" in e)) return out as T;
   const f = e as unknown as EmployeeFile;
@@ -31,7 +32,7 @@ export function keepEmployee(p: EmployeePatch, before: Omit<EmployeeFile, "month
     ...(k("target") ? { target: undefined } : {}), ...(k("commissionPct") ? { commissionPct: undefined } : {}),
     ...(k("partTime") ? { partTime: undefined } : {}), ...(k("partTimeDeductions") ? { partTimeDeductions: undefined } : {}),
     ...(k("joinedAt") ? { joinedAt: undefined } : {}), ...(k("deductionTiers") ? { deductionTiers: undefined } : {}),
-    ...(k("fixedSchedule") ? { fixedSchedule: undefined } : {}),
+    ...(k("fixedSchedule") ? { fixedSchedule: undefined } : {}), ...(k("payMethod") ? { payMethod: undefined } : {}),
   };
 }
 

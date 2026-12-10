@@ -192,7 +192,8 @@ export interface AhmedDashboard {
 }
 
 /** One line of a field list (client 2/12, Nancy): when · the salesperson · the company (Farming: the place); `href` null = nothing to open. */
-export interface FieldLine { id: string; at: string; who: string; what: string; href: string | null }
+/** `status` (client 10/12, a Showing / Meeting): «pending» until the salesperson presses Done, then «done»; Farming has none. */
+export interface FieldLine { id: string; at: string; who: string; what: string; href: string | null; status?: "pending" | "done" }
 export interface FieldList { count: number; items: FieldLine[] }
 /** «Team tasks»: a task or a ticket of the person's, today. */
 export interface TeamTaskLine { id: string; text: string; done: boolean; late: boolean; href: string }

@@ -4,6 +4,8 @@ import type { Pair } from "./translate.ts";
 export default [
   // the lead itself
   ["الليد ده مش موجود أو مبقاش معاك", "This lead doesn't exist or isn't yours any more"],
+  ["اكتب رقم موبايل أو يوزر نيم الواتساب", "Write a mobile or the WhatsApp username"],
+  ["اليوزر نيم طويل", "The username is too long"],
   ["الـ List دي مش موجودة", "This list doesn't exist"],
   ["الملف بتاع الـ List دي مش محفوظ", "This list's file wasn't kept"],
   ["الـ Logs للأدمن والأدوار اللي اختارها بس", "The Logs are for the admin and the roles they chose only"],

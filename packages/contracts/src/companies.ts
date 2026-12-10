@@ -60,5 +60,6 @@ export interface CompanySheet {
   outboundThisWeek: number;
 }
 /** A company someone wrote on a lead that isn't in the sheet yet (M-01 6.1). */
-export interface PendingCompany { id: string; name: string; lead: { id: string; code: string }; by: string; at: string }
+/** `category` (client 10/12): what whoever entered the lead suggested, null when they left it */
+export interface PendingCompany { id: string; name: string; category: string | null; lead: { id: string; code: string }; by: string; at: string }
 export interface AddedCompany { id: string; name: string; category: string; leadCode: string | null }

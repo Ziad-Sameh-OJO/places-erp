@@ -9,11 +9,12 @@ import type { CreateLead, LeadDetail, LeadFilters, LeadRow, LeadSide, RecommendA
  */
 type Hidden = ReadonlySet<string>;
 
-export function hideLeadRow<T extends Pick<LeadRow, "company" | "phones" | "area" | "type" | "propertyType" | "space" | "budget" | "channel" | "campaign">>(r: T, hidden: Hidden): T {
+export function hideLeadRow<T extends Pick<LeadRow, "company" | "phones" | "whatsappUsername" | "area" | "type" | "propertyType" | "space" | "budget" | "channel" | "campaign">>(r: T, hidden: Hidden): T {
   if (!hidden.size) return r;
   const h = (k: string) => hidden.has(k);
   return {
     ...r, company: h("company") ? null : r.company, propertyType: h("propertyType") ? null : r.propertyType, phones: h("phones") ? [] : r.phones, area: h("area") ? "" : r.area, type: h("type") ? "" : r.type, space: h("space") ? null : r.space,
+    whatsappUsername: h("phones") ? null : r.whatsappUsername, // client 10/12: a way to reach the client, hidden with the mobiles
     budget: h("budget") ? null : r.budget, channel: h("channel") ? "" : r.channel, campaign: h("campaign") ? null : r.campaign,
   };
 }
@@ -80,10 +81,11 @@ export function keepFixedUpdate(input: UpdateLead, before: StoredLead, fixed: Hi
     ...(keep("company") ? { company: before.company ?? undefined } : {}), ...(keep("space") ? { space: before.space ?? undefined } : {}),
     ...(keep("condition") ? { condition: before.condition ?? undefined } : {}), ...(keep("budget") ? { budget: before.budget ?? undefined } : {}),
     ...(keep("note") ? { note: before.note ?? undefined } : {}), ...(keep("email") ? { email: before.email ?? undefined } : {}),
+    ...(keep("phones") ? { whatsappUsername: before.whatsappUsername ?? undefined } : {}),
     ...(keep("propertyType") ? { propertyType: (before.propertyType ?? undefined) as UpdateLead["propertyType"] } : {}),
   } as Required<Pick<UpdateLead, "phones" | "area" | "type">> & UpdateLead;
 }
-export interface StoredLead { phones: string[]; email: string | null; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; note: string | null }
+export interface StoredLead { phones: string[]; email: string | null; whatsappUsername: string | null; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; note: string | null }
 
 // ───────── the units shown from a lead: the inventory's rules ─────────
 

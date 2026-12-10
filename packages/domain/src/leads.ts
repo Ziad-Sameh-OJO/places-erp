@@ -19,10 +19,10 @@ export const stageLabel = (stage: string): string => (stage === "Visit" ? "Showi
 /**
  * «غيّر المرحلة» in the lead's window (client, 11 Nov): only these buttons, in this order, Hold and Cancellation in a
  * row under the rest. The other stages stay (old leads, the Visit / Meeting outcomes, the Kanban); they're just not
- * picked by hand from there any more.
+ * picked by hand from there any more. Client 10/12: Near to Close before Done Deal, the way a lead goes.
  */
 export const STAGE_PICKER: { readonly main: readonly LeadStage[]; readonly side: readonly LeadStage[] } = {
-  main: ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Done Deal", "Near to Close"],
+  main: ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Near to Close", "Done Deal"],
   side: ["Hold", "Cancellation"],
 };
 
@@ -60,7 +60,12 @@ export const leadAreaOrDefault = (area: string | null | undefined): string => ar
  * under that salesperson without the client's number. Every other channel's lead needs a mobile.
  */
 export const SAFWAT_DEALS_CHANNEL = "Safwat Deals";
-export const leadNeedsPhone = (channel: string): boolean => channel !== SAFWAT_DEALS_CHANNEL;
+export const leadNeedsPhone = (channel: string, whatsappUsername?: string | null): boolean => channel !== SAFWAT_DEALS_CHANNEL && !whatsappUsername?.trim();
+/**
+ * Client 10/12: a lead may come with only the client's WhatsApp username, no mobile yet; it is saved, and it shows
+ * «ناقصه رقم الموبايل» (an Alarm on the lead) until a mobile is written.
+ */
+export const missingPhone = (l: { phones: readonly string[]; whatsappUsername: string | null }): boolean => !l.phones.length && !!l.whatsappUsername?.trim();
 
 /**
  * The Kanban's lanes: the pickable stages in their order, then a lane of a stage no longer picked only while leads

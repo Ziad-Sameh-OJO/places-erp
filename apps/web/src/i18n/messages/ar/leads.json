@@ -11,6 +11,7 @@
     "both": "{hours} و{minutes}"
   },
   "today": {
+    "visitComing": "{at} · لما تخلّصها دوس Done",
     "visitSub": "{at} · لازم تدوس Done",
     "open": "افتح",
     "noAction": "{name} من غير أكشن",
@@ -19,6 +20,7 @@
     "bulkSub": "مستني موافقتك على التوزيع",
     "review": "راجع",
     "companyTitle": "شركة جديدة: {name}",
+    "companySubSuggested": "{category} · اقترحها {by} · أكّدها أو غيّرها وضيفها لشيت الشركات",
     "companySub": "محتاجة تتضاف لشيت الشركات بكاتيجوري",
     "companySheet": "شيت الشركات",
     "tlNote": "ملاحظة TL على {name}",
@@ -264,6 +266,8 @@
     "company": "الشركة",
     "phones": "الموبايل (رقم في كل سطر)",
     "email": "الإيميل",
+    "whatsappUsername": "يوزر نيم الواتساب",
+    "phoneLater": "ممكن تسيبه فاضي دلوقتي · الليد هيفضل عليه Alarm «ناقصه الرقم» لحد ما تكتبه",
     "phoneOptional": "اختياري لـ Safwat Deals",
     "save": "حفظ",
     "savedNoSales": "الليد اتحفظ · مفيش سيلز بيغطي المنطقة دي، الأوبريشن هتوزّعه",
@@ -290,15 +294,19 @@
     "cancel": "إلغاء",
     "sendToOps": "ابعته للأوبريشن تقرر",
     "saveLead": "حفظ الليد",
-    "newCompanyNote": "«{name}» شركة جديدة. هيروح إشعار لـ Telesales تضيفها لشيت الشركات.",
+    "newCompanyNote": "«{name}» شركة جديدة. هتروح لـ Telesales تأكد الكاتيجوري وتضيفها لشيت الشركات.",
     "tags": "Tags (سيلز شغالين معاك على الديل)",
     "tagsAsked": "اتبعت {n} طلب Tag للتيم ليدر",
+    "noCategory": "اختياري · سيبها لـ Telesales",
     "companyCategory": "كاتيجوري الشركة",
     "pickCategory": "اختار الكاتيجوري",
     "straightToSheet": "«{name}» شركة جديدة: هتتضاف على شيت الشركات على طول بالكاتيجوري دي",
     "propertyType": "النوع"
   },
   "drawer": {
+      "whatsappUsername": "يوزر نيم الواتساب",
+      "missingPhone": "Alarm: ناقصه رقم الموبايل",
+      "missingPhoneSub": "اتضاف بيوزر نيم الواتساب @{user} بس · اكتب رقمه من «تعديل البيانات»",
     "notFound": "الليد مش موجود",
     "loading": "بيحمّل…",
     "withTelesales": "مع Telesales",
@@ -377,6 +385,7 @@
     "sqm": "<s>{n}</s> م"
   },
   "table": {
+      "missingPhone": "ناقصه الرقم",
     "lead": "الليد",
     "sqm": "<s>{n}</s> م",
     "withTelesales": "مع Telesales",
@@ -525,6 +534,15 @@
     "visited": "اتزارت"
   },
   "visits": {
+    "hour": "الساعة",
+    "minute": "الدقايق",
+    "timeDone": "تمام",
+    "day": "اليوم",
+    "pickTime": "اختار الساعة",
+    "unpick": "شيل {code}",
+    "noUnits": "مفيش وحدات بالبحث ده",
+    "am": "ص",
+    "pm": "م",
     "doneToast": "الـ {kind} خلصت · اتحسبت Showing",
     "notDoneToast": "اتسجّلت إنها محصلتش · ظاهرة للـ HR في الحضور",
     "approvedToast": "اتوافق على التأجيل · من غير خصم",

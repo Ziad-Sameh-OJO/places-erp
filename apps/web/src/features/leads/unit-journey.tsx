@@ -48,8 +48,8 @@ function UnitJourney({ id }: { id: string }) {
                 <small>{s.steps.length > 1 ? `${num(i + 1)}. ` : ""}{day(x.at)}{x.by ? ` · ${x.by}` : ""}</small>
                 {x.outcome === "done" ? <Chip tone="ok">{t("done")}</Chip> : x.outcome === "not_done" ? <Chip tone="bad">{t("notDone")}</Chip> : null}
                 {x.units.map((u) => link
-                  ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.project}>{u.code}</Link>
-                  : <Chip key={u.id} tone="info">{u.code}</Chip>)}
+                  ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.code}>{unitName(u)}</Link>
+                  : <Chip key={u.id} tone="info">{unitName(u)}</Chip>)}
                 {x.extra && <small>{t("extra", { extra: x.extra })}</small>}
               </div>
             )) : <small>{t("none")}</small>}
@@ -100,7 +100,7 @@ function ManualPick({ id }: { id: string }) {
         {options.length ? options.map((u) => (
           <label key={u.id} className="rec">
             <input type="checkbox" checked={picked.some((p) => p.id === u.id)} onChange={(e) => tick(u, e.target.checked)} aria-label={t("pickUnit", { code: u.code })} />
-            <div className="rec-main"><b>{u.code} · {u.project}</b><small>{t("sqm", { n: num(u.space) })}</small></div>
+            <div className="rec-main"><b>{u.project || u.code}</b><small>{t("sqm", { n: num(u.space) })}</small></div>
           </label>
         )) : search ? <Empty text={t("empty")} icon="building" /> : <p className="hint">{t("hint")}</p>}
       </div>
@@ -136,8 +136,8 @@ function OptionLists({ id }: { id: string }) {
             <div key={x.id} className="opt-list">
               <b>{t("lists.nth", { n: i + 1 })}</b>
               <div className="row">{x.units.map((u) => link
-                ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.project}>{u.code}</Link>
-                : <Chip key={u.id} tone="info">{u.code}</Chip>)}</div>
+                ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.code}>{unitName(u)}</Link>
+                : <Chip key={u.id} tone="info">{unitName(u)}</Chip>)}</div>
               <span className="num opt-date">{ddmmyyyy(x.at)}</span>
               {x.by && <small className="hint">{x.by}</small>}
               {x.file ? <button type="button" className="btn ghost sm" onClick={() => open(x.id)} title={x.file.name}><Icon name="file" />{t("lists.open")}</button>
@@ -148,4 +148,12 @@ function OptionLists({ id }: { id: string }) {
       )}
     </Card>
   );
+}
+
+/**
+ * client 10/12 · a unit as the salespeople know it: «Mivida · 180 م²» — the sheet's code means nothing to them (it's
+ * only the fallback when the unit has no project, or the project is hidden from the reader, M-09).
+ */
+export function unitName(u: { code: string; project: string; space: number }) {
+  return [u.project.trim() || u.code, u.space ? `${new Intl.NumberFormat("en").format(u.space)} m²` : ""].filter(Boolean).join(" · ");
 }

@@ -50,6 +50,32 @@ test("a «Safwat Deals» lead saves without a mobile; any other channel still ne
   assert.deepEqual(edited.body.phones, []);
 });
 
+test("client 10/12: a lead with only the WhatsApp username saves without a mobile («@» dropped); clearing both is 400", async () => {
+  const ok = await call("/leads", { method: "POST", cookie: mohsen, body: lead("Facebook", { whatsappUsername: "@places.client" }) });
+  assert.equal(ok.status, 201, JSON.stringify(ok.body));
+  ids.push(ok.body.id);
+  const saved = await call(`/leads/${ok.body.id}`, { cookie: mohsen });
+  assert.equal(saved.body.whatsappUsername, "places.client");
+  assert.deepEqual(saved.body.phones, []);
+  assert.equal((await call(`/leads/${ok.body.id}`, { method: "PUT", cookie: mohsen, body: { name: NAME, phones: [], whatsappUsername: "" } })).status, 400);
+  const phone = `0127${stamp.slice(-7)}`;
+  const added = await call(`/leads/${ok.body.id}`, { method: "PUT", cookie: mohsen, body: { name: NAME, phones: [phone], whatsappUsername: "places.client" } });
+  assert.equal(added.status, 200, JSON.stringify(added.body));
+  assert.deepEqual(added.body.phones, [phone]);
+});
+
+test("client 10/12: a lead at Done Deal leaves «الليدز» for the «Done Deal» tab (both kinds), counted there", async () => {
+  const r = await call("/leads", { method: "POST", cookie: mohsen, body: lead("Facebook", { phones: [`0126${stamp.slice(-7)}`] }) });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  await prisma.lead.update({ where: { id: r.body.id }, data: { stage: "DONE_DEAL" } });
+  const q = `q=${encodeURIComponent(NAME)}`;
+  const ids = async (extra: string) => (await call(`/leads?${q}&pageSize=50${extra}`, { cookie: mohsen })).body.items.map((l: { id: string }) => l.id);
+  assert.ok(!(await ids("&kind=client")).includes(r.body.id));
+  assert.deepEqual(await ids("&doneDeal=true"), [r.body.id]);
+  assert.equal((await call(`/leads/tabs?${q}`, { cookie: mohsen })).body.doneDeal, 1);
+  await prisma.lead.delete({ where: { id: r.body.id } });
+});
+
 test("the «Safwat Deals» tab: its leads and count; they stay in «الليدز» in the usual scope", async () => {
   const q = `q=${encodeURIComponent(NAME)}`;
   const list = async (cookie: string, extra = "") => (await call(`/leads?${q}&pageSize=50${extra}`, { cookie })).body.items.map((l: { id: string }) => l.id).sort();
@@ -57,7 +83,7 @@ test("the «Safwat Deals» tab: its leads and count; they stay in «الليدز
 
   assert.deepEqual(await list(mohsen, "&channel=Safwat%20Deals"), safwat);
   assert.deepEqual(await list(mohsen, "&kind=client"), [...ids].sort()); // also in the main list
-  assert.deepEqual((await call(`/leads/tabs?${q}`, { cookie: mohsen })).body, { client: 3, broker: 0, safwat: 2 });
+  assert.deepEqual((await call(`/leads/tabs?${q}`, { cookie: mohsen })).body, { client: ids.length, broker: 0, safwat: 2, doneDeal: 0 }); // client 10/12 added a WhatsApp-only lead above
   assert.equal((await call(`/leads/tabs?${q}&channel=Facebook`, { cookie: mohsen })).body.safwat, 0);
   // the tab's tiles are that channel's leads only, not the whole list's (client 2/12)
   const tiles = async (extra: string) => (await call(`/leads/summary?kind=client${extra}`, { cookie: ops })).body as { total: number };

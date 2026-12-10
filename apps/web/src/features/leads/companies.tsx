@@ -92,7 +92,7 @@ function PendingList({ categories }: { categories: string[] }) {
       {pending.map((p) => (
         <form className="line-item" key={p.id} onSubmit={add(p)}>
           <span><span><b>{p.name}</b> · {t("pendingLine", { code: p.lead.code, by: p.by })}</span></span>
-          <select name="category" required defaultValue="" aria-label={t("categoryOf", { name: p.name })} style={{ maxWidth: 170 }}><option value="" disabled>{t("pickCategory")}</option>{categories.map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select>
+          <select name="category" required defaultValue={p.category && categories.includes(p.category) ? p.category : ""} aria-label={t("categoryOf", { name: p.name })} style={{ maxWidth: 170 }}><option value="" disabled>{t("pickCategory")}</option>{categories.map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select>
           <button className="btn sm">{t("addToSheet")}</button>
         </form>
       ))}

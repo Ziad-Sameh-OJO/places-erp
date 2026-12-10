@@ -148,8 +148,11 @@ export class LeadsRepository {
   /** How many leads each tab has under the current filters (the tab itself set aside). */
   tabCounts(scope: Prisma.LeadWhereInput, f: LeadQuery, safwat: string) {
     // «Safwat Deals» (client 2/12): both kinds, that channel unless another one is filtered
-    return Promise.all([this.db.lead.groupBy({ by: ["kind"], where: leadWhere(scope, { ...f, kind: undefined }), _count: { _all: true } }),
-      f.channel && f.channel !== safwat ? 0 : this.db.lead.count({ where: leadWhere(scope, { ...f, kind: undefined, channel: safwat }) })]);
+    const open = { ...f, doneDeal: undefined };
+    return Promise.all([this.db.lead.groupBy({ by: ["kind"], where: leadWhere(scope, { ...open, kind: undefined }), _count: { _all: true } }),
+      f.channel && f.channel !== safwat ? 0 : this.db.lead.count({ where: leadWhere(scope, { ...open, kind: undefined, channel: safwat }) }),
+      // «Done Deal» (client 10/12): both kinds
+      this.db.lead.count({ where: leadWhere(scope, { ...f, kind: undefined, doneDeal: true }) })]);
   }
 
   /** One lead with its Activity (newest first). Out of the caller's scope it simply isn't found. */
@@ -314,7 +317,7 @@ export class LeadsRepository {
   /** What «تعديل البيانات» changes, when the lead is in the caller's scope (M-01 «تعديل البيانات»). */
   editable(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient) {
     return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] },
-      select: { id: true, code: true, name: true, kind: true, phones: true, email: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true, company: { select: { name: true } } } });
+      select: { id: true, code: true, name: true, kind: true, phones: true, email: true, whatsappUsername: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true, company: { select: { name: true } } } });
   }
 
   /** Every arrival counts for its channel / campaign, the duplicate ones too (M-04 Q22). */
@@ -406,7 +409,7 @@ export class LeadsRepository {
 const LEAD_HOLDERS = ["sales", "tl", "telesales"] as const;
 
 const LEAD_ROW = {
-  id: true, code: true, name: true, phones: true, area: true, type: true, propertyType: true, space: true, budget: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
+  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
   assignedToId: true, assignedAt: true, arrivedAt: true, createdAt: true, campaign: { select: { id: true, name: true } }, company: { select: { name: true } },
 } satisfies Prisma.LeadSelect;
 export type LeadRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_ROW }>;
@@ -456,7 +459,8 @@ function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhere
   return {
     // a lead in a Draft tab shows only there (1.26, demo): not in the list, the board or the counts
     // the cancel reason also finds the cancelled leads still waiting in the Draft Admin for Operations' decision
-    AND: [scope, OPEN_LEAD, f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
+    // client 10/12: the «Done Deal» tab is the leads at Done Deal (they leave the list for it, client 2/12)
+    AND: [scope, f.doneDeal ? { stage: "DONE_DEAL" } : OPEN_LEAD, f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
       f.stage ? { stage: f.stage.toUpperCase().replace(/ /g, "_") as Prisma.LeadWhereInput["stage"] } : {},
       f.kind ? { kind: f.kind === "broker" ? "BROKER" : "CLIENT" } : {},
       // 14.6: the area typed or picked, any part of its name

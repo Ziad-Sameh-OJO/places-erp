@@ -8,12 +8,12 @@ import { type WorkCalendar, PLACES_CALENDAR, localDate } from "./business-time.t
 export type InboxTone = "bad" | "warn" | "";
 
 /**
- * A planned Visit / Meeting is on the board from its day on, until it is marked (Done / معملتهاش):
- * a past day is late, today is due, a later day isn't there yet (null). Days are Cairo days.
+ * A planned Showing / Meeting is on the board from the moment it's booked until it is marked (Done / معملتهاش), so
+ * the salesperson knows it waits for his Done (client 10/12; the demo showed it from its day only): a past day is
+ * late, today or a later day is "". Days are Cairo days.
  */
-export function visitDue(at: Date, now: Date, cal: WorkCalendar = PLACES_CALENDAR): InboxTone | null {
-  const day = localDate(at, cal), today = localDate(now, cal);
-  return day < today ? "bad" : day === today ? "" : null;
+export function visitDue(at: Date, now: Date, cal: WorkCalendar = PLACES_CALENDAR): InboxTone {
+  return localDate(at, cal) < localDate(now, cal) ? "bad" : "";
 }
 
 /**

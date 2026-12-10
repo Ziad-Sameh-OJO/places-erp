@@ -28,8 +28,10 @@ after(async () => {
   await prisma.$disconnect();
 });
 
+const newLeadRaw = (cookie: string, n: number, extra: object) =>
+  call("/leads", { method: "POST", cookie, body: { name: `${NAME} عميل ${n}`, phones: [`0108${stamp.slice(-6)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", ...extra } });
 const newLead = async (cookie: string, n: number, extra: object) => {
-  const r = await call("/leads", { method: "POST", cookie, body: { name: `${NAME} عميل ${n}`, phones: [`0108${stamp.slice(-6)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", ...extra } });
+  const r = await newLeadRaw(cookie, n, extra);
   assert.equal(r.status, 201, JSON.stringify(r.body));
   leadIds.push(r.body.id);
   return r.body as { id: string; code: string };
@@ -71,9 +73,20 @@ test("a new company on someone else's lead → Telesales is notified and adds it
   assert.deepEqual([p.lead.code, p.by], [lead.code, "Mohamed Mohsen"]);
   const r = await call(`/companies/pending/${p.id}`, { method: "POST", cookie: hadeer, body: { category } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id }, include: { company: true } })).company?.name, `${NAME} جديدة`);
+  const sheet = (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id }, include: { company: true } })).company;
+  assert.equal(sheet?.name, `${NAME} جديدة`);
+  // client 10/12: the lead's contact goes into the sheet with it, not the name and category only
+  assert.deepEqual([sheet?.contactName, sheet?.number], [`${NAME} عميل 2`, `0108${stamp.slice(-6)}2`]);
   assert.equal((await call(`/companies/pending/${p.id}`, { method: "POST", cookie: hadeer, body: { category } })).status, 409);
   assert.ok(!(await call("/companies/pending", { cookie: hadeer })).body.some((x: { id: string }) => x.id === p.id));
+});
+
+test("client 10/12: anyone may suggest the category; it waits for Telesales with it (a category off the list is 400)", async () => {
+  assert.equal((await newLeadRaw(mohsen, 9, { company: `${NAME} مقترحة غلط`, companyCategory: "مش موجودة" })).status, 400);
+  const lead = await newLead(mohsen, 8, { company: `${NAME} مقترحة`, companyCategory: category });
+  const p = ((await call("/companies/pending", { cookie: hadeer })).body as { name: string; category: string | null; lead: { code: string } }[]).find((x) => x.lead.code === lead.code)!;
+  assert.equal(p.category, category);
+  assert.equal(await prisma.company.count({ where: { name: `${NAME} مقترحة` } }), 0); // not in the sheet before Telesales adds it
 });
 
 test("Telesales' own lead with a new company: «أضيفها لشيت الشركات» adds it at once, nobody is notified", async () => {

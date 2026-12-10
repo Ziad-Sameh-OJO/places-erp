@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { LeadRow } from "@places/contracts";
 import { Chip, Empty, SortTh } from "@/components/ui";
-import { nextSort, type SortDir } from "@places/domain";
+import { missingPhone, nextSort, type SortDir } from "@places/domain";
 import { ago, money, num } from "@/lib/format";
 import { SlaBar, StageChip, Who } from "./lead-bits";
 import { serverText } from "@/lib/server-text";
@@ -29,7 +29,8 @@ export function LeadsTable({ leads, onOpen, picked, onPick, sort, onSort }: {
   const all = pick && leads.length > 0 && leads.every((l) => picked.includes(l.id));
   const toggle = (id: string, on: boolean) => onPick?.(on ? [...picked!.filter((x) => x !== id), id] : picked!.filter((x) => x !== id));
   const cells = (l: LeadRow): ReactNode[] => [
-    <span key="l"><b>{l.name}</b><span className="sub">{l.company && <>{l.company} · </>}<span className="mono">{l.code}</span></span>{fields.shows("phones") && <span className="sub mono">{l.phones.join(" · ")}</span>}</span>,
+    <span key="l"><b>{l.name}</b><span className="sub">{l.company && <>{l.company} · </>}<span className="mono">{l.code}</span></span>{fields.shows("phones") && <span className="sub mono">{l.phones.join(" · ")}</span>}
+      {missingPhone(l) && <Chip tone="bad">{t("missingPhone")}</Chip>}{/* client 10/12: only a WhatsApp username so far */}</span>,
     // 14.4: the area, the space and the type on the row itself
     <span key="a">{l.area ? serverText(l.area) : "—"}<span className="sub">{l.type}{l.propertyType && <> · {l.propertyType}</>}{l.space != null && <> · {t.rich("sqm", { n: num(l.space), s: (c) => <span className="num">{c}</span> })}</>}</span></span>,
     ...(budget ? [<span key="b" className="n">{money(l.budget)}</span>] : []),

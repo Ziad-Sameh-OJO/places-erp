@@ -113,7 +113,7 @@ export class CompaniesService {
     if (!keepsCompaniesSheet(me.roles)) throw new ForbiddenException(KEEPERS_ONLY);
     const rows = await this.repo.pending();
     const names = new Map((await this.repo.userNames(rows.map((r) => r.byUserId))).map((p) => [p.userId, p.name]));
-    return rows.map((r) => ({ id: r.id, name: r.name, lead: r.lead, by: names.get(r.byUserId) ?? "", at: r.createdAt.toISOString() }));
+    return rows.map((r) => ({ id: r.id, name: r.name, category: r.category, lead: r.lead, by: names.get(r.byUserId) ?? "", at: r.createdAt.toISOString() }));
   }
 
   /** «أضف للشيت»: the company that came on a lead goes in under its category, and that lead points to it. */
@@ -128,7 +128,7 @@ export class CompaniesService {
         throw new ConflictException("الشركة دي اتضافت خلاص");
       }
       const same = await this.findSame(req.name, null, tx);
-      const company = same ?? await tx.company.create({ data: { name: req.name, category, createdById: me.id } });
+      const company = same ?? await tx.company.create({ data: { name: req.name, category, createdById: me.id, ...(await contactOf(tx, req.leadId)) } });
       // every request for the same name goes with it, and each of their leads points to the company — not only the first
       const sameRequests = (await this.repo.pendingRequestNames(tx)).filter((r) => sameName(r.name, req.name));
       await tx.companyRequest.updateMany({ where: { id: { in: [req.id, ...sameRequests.map((r) => r.id)] } }, data: { status: "added", companyId: company.id } });
@@ -145,11 +145,13 @@ export class CompaniesService {
   async fromLead(tx: Prisma.TransactionClient, me: CurrentUser, lead: { id: string; code: string }, name: string, category: string | undefined) {
     if (category && keepsCompaniesSheet(me.roles)) {
       await this.checkCategory(category);
-      const c = await tx.company.create({ data: { name, category, createdById: me.id } });
+      const c = await tx.company.create({ data: { name, category, createdById: me.id, ...(await contactOf(tx, lead.id)) } });
       await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: { name, category, leadId: lead.id } }, tx);
       return { companyId: c.id, notify: false };
     }
-    await tx.companyRequest.create({ data: { name, leadId: lead.id, byUserId: me.id } });
+    // client 10/12: anyone may suggest its category (optional); Telesales confirms or changes it when adding it
+    if (category) await this.checkCategory(category);
+    await tx.companyRequest.create({ data: { name, leadId: lead.id, byUserId: me.id, category: category ?? null } });
     return { companyId: null, notify: true };
   }
 
@@ -187,3 +189,12 @@ function toRow(c: Prisma.CompanyGetPayload<object>): CompanyRow {
 
 /** The report's window when asked for (1.21): today to today + N days, Cairo calendar days. */
 const ending = (f: CompanyFilters) => (f.endingWithin ? contractEndingWindow(localDate(new Date()), f.endingWithin) : undefined);
+
+/**
+ * client 10/12: a company added from a lead carries the lead's contact into the sheet — the person (its name), the
+ * first mobile and the email — instead of a row with the name and the category only.
+ */
+async function contactOf(tx: Prisma.TransactionClient, leadId: string) {
+  const l = await tx.lead.findUnique({ where: { id: leadId }, select: { name: true, phones: true, email: true } });
+  return l ? { contactName: l.name, number: l.phones[0] ?? null, email: l.email } : {};
+}

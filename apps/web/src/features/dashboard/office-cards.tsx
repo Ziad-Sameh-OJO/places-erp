@@ -102,7 +102,9 @@ export function FieldListCard({ kind, list, multiDay }: { kind: "visits" | "meet
       {list.items.length ? (
         <div className="attn-list dash-scroll">
           {list.items.map((x) => {
-            const body = <><span className="hint num">{when(x.at)}</span><span className="spacer">{x.who}<small>{x.what}</small></span></>;
+            // client 10/12: Pending until the salesperson presses Done
+            const body = <><span className="hint num">{when(x.at)}</span><span className="spacer">{x.who}<small>{x.what}</small></span>
+              {x.status && <Chip tone={x.status === "done" ? "ok" : "warn"}>{t(x.status)}</Chip>}</>;
             return x.href ? <Link key={x.id} href={x.href} className="acct">{body}</Link> : <div key={x.id} className="acct">{body}</div>;
           })}
           {list.count > list.items.length && <p className="hint">{t("more", { n: num(list.count - list.items.length) })}</p>}

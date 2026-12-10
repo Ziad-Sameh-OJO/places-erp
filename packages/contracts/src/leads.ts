@@ -16,6 +16,8 @@ export const LeadFields = z.object({
   // the same mobile written twice is kept once; none only on a «Safwat Deals» lead (client 2/12, phoneRequired)
   phones: z.array(EgyptianMobile).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
   email: z.string().trim().toLowerCase().email("الإيميل مش صحيح").max(160, "الإيميل طويل").optional(), // client 2/12: the drawer's «إيميل»
+  // client 10/12: the client's WhatsApp username («@ahmed» kept as «ahmed»); with it the mobile may come later
+  whatsappUsername: z.string().trim().max(80, "اليوزر نيم طويل").transform((u) => u.replace(/^@+/, "")).optional(),
   area: z.string().min(1, "اختار الـ Area"),
   type: z.enum(["Rent", "Resale", "Primary", "Income"]),
   propertyType: z.enum(PROPERTY_TYPES).optional(), // 14.6: Commercial · Residential · Admin office
@@ -30,9 +32,9 @@ export const LeadFields = z.object({
   note: z.string().max(2000, "الملاحظة طويلة · 2000 حرف بالكتير").optional(),
 });
 
-/** Client 2/12: every lead needs a mobile except a «Safwat Deals» one (domain leadNeedsPhone). */
+/** Client 2/12: every lead needs a mobile except a «Safwat Deals» one; client 10/12: or one with a WhatsApp username (domain leadNeedsPhone). */
 export const phoneRequired = <T extends { phones: string[]; channel: string }, I>(s: z.ZodType<T, z.ZodTypeDef, I>) =>
-  s.refine((l) => l.phones.length > 0 || !leadNeedsPhone(l.channel), { path: ["phones"], message: "اكتب رقم موبايل" });
+  s.refine((l) => l.phones.length > 0 || !leadNeedsPhone(l.channel, (l as { whatsappUsername?: string }).whatsappUsername), { path: ["phones"], message: "اكتب رقم موبايل أو يوزر نيم الواتساب" });
 
 export const CreateLead = phoneRequired(LeadFields);
 export type CreateLead = z.infer<typeof CreateLead>;
@@ -41,7 +43,7 @@ export type CreateLead = z.infer<typeof CreateLead>;
  * «تعديل البيانات» (demo leads.js leadEdit): the whole form again; a field left empty is cleared. The mobiles go
  * through the same duplicate check as a new lead (M-01 Q7).
  */
-export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
+export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
   // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value.
   // No mobile is checked against the lead's channel in the service (client 2/12)
   .partial({ phones: true, area: true, type: true });
@@ -95,6 +97,8 @@ export const LeadFilters = Page.extend({
   actionFrom: CalendarDay.optional(), actionTo: CalendarDay.optional(), // «Action date»: someone did something on it then
   action: z.enum(LEAD_ACTIONS).optional(), // «Last action»: what a person did on it (in the action dates when they're set)
   cancelReason: z.enum(CANCEL_REASONS).optional(), // the reason picked with Cancellation (client, 22 Nov)
+  // client 10/12: the «Done Deal» tab — a lead at Done Deal leaves the list for this tab, it doesn't vanish
+  doneDeal: QueryBool.optional(),
   // the dashboard's Showings / Meetings: a Visit / Meeting held on it in those days (one marked «ما اتعملتش» doesn't count)
   visit: z.enum(["visit", "meeting"]).optional(), visitFrom: CalendarDay.optional(), visitTo: CalendarDay.optional(),
   kind: LeadKind.optional(), // the page's tab: «الليدز» (client) or «البروكرز»
@@ -128,6 +132,8 @@ export interface LeadRow {
   propertyType: string | null; // 14.6: Commercial · Residential · Admin office (older leads: null)
   campaign: { id: string; name: string } | null; stage: string; qualified: boolean; touched: boolean; kind: LeadKind;
   ownedByTelesales: boolean; // demo: «مع Telesales» — she keeps it to call herself, no SLA
+  /** client 10/12: the client's WhatsApp username; with no mobile yet the lead shows «ناقصه رقم الموبايل» (hidden with the mobiles, M-09) */
+  whatsappUsername: string | null;
   /** the SLA clock while the lead is Fresh and untouched (null otherwise): level, minutes left, % of the way to the pull */
   sla: { level: "ok" | "warn" | "pull"; minutesLeft: number; pct: number } | null;
   assignedTo: { id: string; name: string } | null; assignedAt: string | null; arrivedAt: string; createdAt: string;
@@ -232,7 +238,7 @@ export interface DuplicateRow {
 export const SummaryQuery = z.object({ kind: LeadKind.default("client"), ...PeriodQuery.shape, /** client 2/12 «Safwat Deals» tab: that channel, both kinds */ channel: z.string().trim().max(80).optional() });
 export type SummaryQuery = z.infer<typeof SummaryQuery>;
 /** Each tab's count under the current filters (they stay when moving between tabs · 1.28). */
-export interface LeadTabCounts { client: number; broker: number; safwat: number } // safwat: the «Safwat Deals» tab (client 2/12)
+export interface LeadTabCounts { client: number; broker: number; safwat: number; doneDeal: number } // doneDeal: the «Done Deal» tab (client 10/12) // safwat: the «Safwat Deals» tab (client 2/12)
 
 /** The KPI tiles and the saved views' counts, over the caller's whole scope (not the current filters). */
 export interface LeadSummary {

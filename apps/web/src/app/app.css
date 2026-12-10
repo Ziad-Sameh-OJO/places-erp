@@ -391,3 +391,35 @@ a.meter-a:hover { background: var(--surface-2); }
 .opt-list { display: grid; gap: 6px; align-content: start; min-width: 150px; flex: 0 1 200px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .opt-list .row { gap: 4px; }
 .opt-list .opt-date { font-size: 13px; font-weight: 600; color: var(--ink-2); border-top: 1px dashed var(--line); padding-top: 6px; }
+
+/* client 10/12: the Showing / Meeting units, ticked one by one; the picked ones as chips above */
+.unit-picked { gap: 6px; margin: 6px 0; }
+.unit-picked .chip { cursor: pointer; border: 0; }
+.unit-pick { display: grid; max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.unit-pick label { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+.unit-pick label:last-child { border-bottom: 0; }
+.unit-pick label:hover { background: var(--surface-2); }
+.unit-pick input { width: 16px; height: 16px; margin: 0; flex: none; }
+.unit-pick small { color: var(--ink-3); }
+.unit-pick > .hint { padding: 10px 12px; }
+
+/* client 10/12: the Showing time — one field opening a small hour / minutes / ص-م panel */
+.tp { position: relative; }
+.tp-req { position: absolute; inset: auto 0 0; width: 100%; height: 1px; opacity: 0; pointer-events: none; }
+.tp-field { width: 100%; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
+.tp-field:hover:not(:disabled) { border-color: var(--ink-3); }
+.tp-field[aria-expanded="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 10%, transparent); }
+.tp-field.tp-empty span { color: var(--ink-3); }
+.tp-field:disabled { opacity: .6; cursor: not-allowed; }
+.tp-field svg { width: 16px; height: 16px; color: var(--ink-3); }
+.tp-pop { position: absolute; z-index: 30; inset-inline-start: 0; top: calc(100% + 6px); width: min(300px, 86vw); display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 12px 32px rgba(0, 0, 0, .14); }
+.tp-col { display: grid; gap: 6px; }
+.tp-col small { font-size: 11.5px; color: var(--ink-3); font-weight: 600; }
+.tp-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; direction: ltr; }
+.tp-grid button, .tp-ampm button { height: 34px; border: 0; border-radius: 9px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.tp-grid button:hover:not(:disabled), .tp-ampm button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 10%, var(--surface-2)); }
+.tp-grid button.on, .tp-ampm button.on { background: var(--ink); color: var(--surface); font-weight: 600; }
+.tp-grid button:disabled, .tp-ampm button:disabled { opacity: .4; cursor: not-allowed; }
+.tp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tp-ampm { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); }
+.tp-ampm button { min-width: 48px; height: 30px; background: transparent; }

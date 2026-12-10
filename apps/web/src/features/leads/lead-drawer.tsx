@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadDetail, LeadLogRow } from "@places/contracts";
-import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, needsCancelReason, stageLabel, whatsappNumber } from "@places/domain";
+import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, missingPhone, needsCancelReason, stageLabel, whatsappNumber } from "@places/domain";
 import { CancelReasonModal } from "./cancel-reason";
 import { Drawer, Stepper } from "@/components/blocks";
 import { Chip, Empty, Icon, Modal, Note, Tabs, useAction, useToast } from "@/components/ui";
@@ -87,6 +87,7 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
     [t("enteredBy"), <Who key="c" person={l.createdBy} />], ["Area", l.area ? serverText(l.area) : "—", "area"],
     [t("propertyType"), l.propertyType ?? "—", "propertyType"],
     [t("mobile"), l.phones.length ? <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}</> : "—", "phones"], // none on a «Safwat Deals» lead (client 2/12)
+    [t("whatsappUsername"), l.whatsappUsername ? <span className="mono" dir="ltr">@{l.whatsappUsername}</span> : "—", "phones"], // client 10/12
     [t("email"), l.email ? <span className="mono" dir="ltr">{l.email}</span> : "—", "phones"], // client 2/12: shown and hidden with the mobiles (M-09)
     ["Budget", money(l.budget), "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
     ["Sales", <Who key="w" person={l.assignedTo} />], [t("cameIn"), `${day(l.createdAt)} · ${ago(l.createdAt)}`],
@@ -94,6 +95,8 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
   return (
     <>
       {onPipe && <Stepper stages={PIPE.map(stageLabel)} current={stageLabel(l.stage)} />}
+      {/* client 10/12: came with only a WhatsApp username — an Alarm on the lead until a mobile is written */}
+      {missingPhone(l) && <Note kind="warn"><b>{t("missingPhone")}</b> {t("missingPhoneSub", { user: l.whatsappUsername ?? "" })}</Note>}
       {l.tlNote && <Note kind="warn"><b>{t("tlNote")}</b> {l.tlNote.text}</Note>}{/* 1.33 */}
       <dl className="kv">{kv.filter(([, , f]) => !f || fields.shows(f)).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {l.note && <div className="quote">{l.note}</div>}

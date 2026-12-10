@@ -143,7 +143,7 @@ export class DashboardService {
     const names = await this.repo.userNames([...new Set([...visits[1], ...meetings[1]].map((v) => v.byUserId))]);
     const list = ([count, items]: typeof visits): FieldList => ({
       // a visit whose lead was deleted mid-read (Prisma loads the lead in a second query) comes back without it: skip it
-      count, items: items.filter((v) => v.lead != null).map((v) => ({ id: v.id, at: v.at.toISOString(), who: names.get(v.byUserId) ?? "—", what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}` })),
+      count, items: items.filter((v) => v.lead != null).map((v) => ({ id: v.id, at: v.at.toISOString(), who: names.get(v.byUserId) ?? "—", what: v.lead.company?.name ?? v.lead.name, href: `/leads?open=${v.lead.id}`, status: v.outcome === "done" ? "done" as const : "pending" as const })),
     });
     return {
       visits: list(visits), meetings: list(meetings),

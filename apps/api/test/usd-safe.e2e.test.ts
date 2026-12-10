@@ -7,7 +7,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import type { AhmedDashboard, UsdBoxView } from "@places/contracts";
+import type { AccountLedger, AhmedDashboard, UsdBoxView } from "@places/contracts";
 import { call, session } from "./helpers.ts";
 import { balance, cents, chart, cleanFinance, find, fresh, runPrefix } from "./finance-helpers.ts";
 
@@ -69,6 +69,15 @@ test("out: Dr the other account / Cr 11106 at the day's rate; above the dollar b
   const over = await move({ direction: "out", amount: String(cents((await box()).balance) / 100 + 1) });
   assert.equal(over.status, 400);
   assert.equal(over.body.error, "رصيد خزنة الدولار مش مكفّي");
+});
+
+test("the statement of 11106 runs in dollars too: each move ± and the dollars after it end at the box's balance (review item 4)", async () => {
+  const usdId = (await prisma.account.findUniqueOrThrow({ where: { code: "11106" } })).id;
+  const l = (await call(`/finance/accounts/${usdId}/ledger`, { cookie: accountant })).body as AccountLedger;
+  const mineIn = l.lines.find((x) => x.memo.includes(P) && x.usd === "1000.00"), mineOut = l.lines.find((x) => x.memo.includes(P) && x.usd === "-250.00");
+  assert.ok(mineIn && mineOut, JSON.stringify(l.lines.slice(-3)));
+  assert.equal(cents(mineOut.usdBalance!) - cents(mineIn.usdBalance!), -250_00);
+  assert.equal(l.lines.at(-1)!.usdBalance, (await box()).balance);
 });
 
 test("buying dollars needs the pounds in the safe; a pounds-only voucher can't move 11106", async () => {
