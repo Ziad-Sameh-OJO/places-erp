@@ -196,16 +196,33 @@ export function rentDatesProblem(d: { rentedUntil: string; alertMonthsBefore: nu
  * their clients — so they carry the unit, never the owner (name, number), the agent or the commission (M-03 1.2: the
  * sales' sheet has no owners' numbers). 2.23 · the spec table of the client's files (2026-11-05), in English, per type.
  */
-export const UNIT_SHEET_FIELDS: Record<UnitType, readonly (readonly [key: string, label: string])[]> = {
-  // the client's slide row for row; its Commission row stays out (M-03 1.2, asked on the PR)
-  Rent: [["project", "Building"], ["delivery", "Delivery date"], ["space", "Gross area"], ["condition", "Hand over Condition"], ["pricePerSqm", "Rent rate per meter"],
-    ["maintenance", "Maintenance"], ["parking", "Parking slots"], ["upfront", "Upfront rent"], ["security", "Security deposit"], ["payment", "Payment"], ["term", "Term"], ["grace", "Grace period"], ["escalationPct", "Annual increase"]],
-  Resale: [["project", "Building"], ["delivery", "Delivery date"], ["space", "Gross area"], ["condition", "Hand over Condition"], ["pricePerSqm", "Price per meter"], ["total", "Total price"],
-    ["maintenance", "Maintenance"], ["parking", "Parking slots"], ["paymentMethod", "Payment"]],
-  Income: [["project", "Building"], ["space", "Gross area"], ["pricePerSqm", "Sale price per meter"], ["total", "Total price"], ["monthly", "Monthly rent"], ["annual", "Annual rent"],
-    ["yield", "Yield"], ["tenant", "Tenant"], ["contractDuration", "Contract"], ["escalationPct", "Annual increase"], ["paymentMethod", "Payment"]],
-  Primary: [["project", "Building"], ["space", "Gross area"], ["condition", "Hand over Condition"], ["pricePerSqm", "Price per meter"], ["total", "Total price"], ["parking", "Parking slots"], ["paymentMethod", "Payment"]],
+export interface UnitSheet { readonly space: readonly (readonly [key: string, label: string])[]; readonly payment: readonly (readonly [key: string, label: string])[] }
+/**
+ * Client 10/12 (Final_List_v2.pptx · new pdf.pptx): the spec page is two tables, «Space Specifications» and «Payment
+ * Term», in the template's words. «location» is a «Click Here» link and only shows when the unit has one.
+ */
+export const UNIT_SHEET: Record<UnitType, UnitSheet> = {
+  Rent: {
+    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["condition", "Condition"], ["parking", "Parking slots"], ["delivery", "Available from"], ["location", "Location"]],
+    payment: [["pricePerSqm", "Rent Rate/ Sqm"], ["total", "Rent Rate/Monthly"], ["maintenance", "Maintenance"], ["upfront", "Upfront rent"], ["security", "Security deposit"],
+      ["payment", "Payment"], ["escalationPct", "Annual increase"], ["term", "Lease term"], ["grace", "Grace period"]],
+  },
+  Resale: {
+    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["condition", "Condition"], ["parking", "Parking slots"], ["delivery", "Delivery date"], ["location", "Location"]],
+    payment: [["pricePerSqm", "Price/ Sqm"], ["total", "Total price"], ["maintenance", "Maintenance"], ["paymentMethod", "Payment"]],
+  },
+  Income: {
+    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["tenant", "Tenant"], ["contractDuration", "Contract"], ["location", "Location"]],
+    payment: [["pricePerSqm", "Sale price/ Sqm"], ["total", "Total price"], ["monthly", "Monthly rent"], ["annual", "Annual rent"], ["yield", "Yield"], ["escalationPct", "Annual increase"], ["paymentMethod", "Payment"]],
+  },
+  Primary: {
+    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["condition", "Condition"], ["parking", "Parking slots"], ["location", "Location"]],
+    payment: [["pricePerSqm", "Price/ Sqm"], ["total", "Total price"], ["paymentMethod", "Payment"]],
+  },
 };
+/** Every row of a type's spec page, both tables. */
+const both = (t: UnitType) => [...UNIT_SHEET[t].space, ...UNIT_SHEET[t].payment];
+export const UNIT_SHEET_FIELDS: Record<UnitType, readonly (readonly [key: string, label: string])[]> = { Rent: both("Rent"), Resale: both("Resale"), Income: both("Income"), Primary: both("Primary") };
 
 /**
  * M-03 3.1 «التقرير اليومي للانفنتوري»: the system counts the day — units entered, owner updates, rented / sold, and the

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, fromDecimal, toDecimal } from "../src/money.ts";
-import { RENT_ALERT_MONTHS, rentAlertDay, rentAlertMonths, rentAlertDue, rentDatesProblem, rentRented, TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET_FIELDS, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
+import { RENT_ALERT_MONTHS, rentAlertDay, rentAlertMonths, rentAlertDue, rentDatesProblem, rentRented, TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET, UNIT_SHEET_FIELDS, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
 
 // The numbers are the client-approved demo's units (demo/design-2/js/data.js) and the requirements' examples (M-03 7.1).
 
@@ -183,9 +183,9 @@ test("2.8 · 2.23 · the PDF / slide show the unit, never its owner, agent or co
     for (const hidden of ["ownerName", "ownerPhone", "agent", "commission", "link"]) assert.ok(!keys.includes(hidden), `${type} shows ${hidden}`);
     assert.ok(keys.includes("space") && keys.includes("pricePerSqm"));
   }
-  // the client's slide (P1901) without its Commission row: 13 rows, the rent rate per meter (no total)
-  assert.deepEqual(UNIT_SHEET_FIELDS.Rent.map(([, l]) => l), ["Building", "Delivery date", "Gross area", "Hand over Condition", "Rent rate per meter", "Maintenance", "Parking slots",
-    "Upfront rent", "Security deposit", "Payment", "Term", "Grace period", "Annual increase"]);
+  // client 10/12 (new pdf.pptx): two tables in the template's words; its Commission / Brokerage Fees row stays out (M-03 1.2)
+  assert.deepEqual(UNIT_SHEET.Rent.space.map(([, l]) => l), ["Building", "Floor", "Gross Area", "Condition", "Parking slots", "Available from", "Location"]);
+  assert.deepEqual(UNIT_SHEET.Rent.payment.map(([, l]) => l), ["Rent Rate/ Sqm", "Rent Rate/Monthly", "Maintenance", "Upfront rent", "Security deposit", "Payment", "Annual increase", "Lease term", "Grace period"]);
   for (const k of ["total", "monthly", "annual", "yield", "tenant", "contractDuration"]) assert.ok(UNIT_SHEET_FIELDS.Income.some(([x]) => x === k), k);
   assert.ok(UNIT_SHEET_FIELDS.Resale.some(([x]) => x === "total"));
 });

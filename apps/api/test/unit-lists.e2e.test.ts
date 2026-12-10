@@ -55,26 +55,26 @@ function pptx(b: Buffer): Map<string, string> {
 const slides = (z: Map<string, string>) => [...z.keys()].filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k)).length;
 
 test("the inventory team puts several units in one List of options: full or short, PDF or PowerPoint", async () => {
-  // full, no photos: list cover · per unit (cover · building · specs · one interior) · contacts · thank you
+  // no photos (Final_List_v2.pptx): list cover · per unit (its «OPTION» divider · specs) · thank you
   const full = await list(manar, { unitIds: ids, kind: "pdf", format: "pdf", client: "ACME" });
   assert.equal(full.status, 200);
   assert.equal(full.headers.get("content-type"), "application/pdf");
   assert.equal(decodeURIComponent(full.headers.get("content-disposition") ?? ""), "inline; filename*=UTF-8''List of options - ACME.pdf");
-  assert.equal(pages(await bytes(full)), 1 + 2 * 4 + 2);
-  // short: list cover · per unit (specs · «Interior picture») · contacts · thank you
+  assert.equal(pages(await bytes(full)), 1 + 2 * 2 + 1);
+  // short: the same without the inside photos
   const short = await list(manar, { unitIds: ids, kind: "slide", format: "pdf" });
   assert.equal(short.status, 200);
   assert.match(decodeURIComponent(short.headers.get("content-disposition") ?? ""), /List of options \(2 units\)\.pdf$/);
-  assert.equal(pages(await bytes(short)), 1 + 2 * 2 + 2);
+  assert.equal(pages(await bytes(short)), 1 + 2 * 2 + 1);
   // PowerPoint: the same pages; the cover names the client; the units in the order picked; no commission or owner
   const pp = await list(manar, { unitIds: [ids[1], ids[0]], kind: "pdf", format: "pptx", client: "ACME" });
   assert.equal(pp.status, 200);
   assert.match(decodeURIComponent(pp.headers.get("content-disposition") ?? ""), /^attachment; .*List of options - ACME\.pptx$/);
   const z = pptx(await bytes(pp));
-  assert.equal(slides(z), 11);
-  assert.match(z.get("ppt/slides/slide1.xml") ?? "", /LIST OF OPTIONS.*2 UNITS.*PREPARED FOR : ACME/s);
-  assert.match(z.get("ppt/slides/slide2.xml") ?? "", /WATERWAY/, "the order picked");
-  assert.match(z.get("ppt/slides/slide6.xml") ?? "", /MIVIDA/);
+  assert.equal(slides(z), 6);
+  assert.match(z.get("ppt/slides/slide1.xml") ?? "", /List of Options For Leasing.*Prepared for ACME/s);
+  assert.match(z.get("ppt/slides/slide2.xml") ?? "", /01.*OPTION A.*Waterway/s, "the order picked");
+  assert.match(z.get("ppt/slides/slide4.xml") ?? "", /02.*OPTION B.*Mivida/s);
   assert.doesNotMatch([...z.values()].join(""), /Commission/);
 });
 
@@ -83,7 +83,7 @@ test("a salesperson lists only units they may see; HR can't; the list is checked
   assert.equal((await list(sales, { unitIds: ids, kind: "slide", format: "pdf" })).status, 404);
   const ok = await list(sales, { unitIds: [ids[0]], kind: "slide", format: "pdf" });
   assert.equal(ok.status, 200);
-  assert.equal(pages(await bytes(ok)), 1 + 2 + 2);
+  assert.equal(pages(await bytes(ok)), 1 + 2 + 1);
   // no inventory permission
   assert.equal((await list(hr, { unitIds: [ids[0]], kind: "pdf", format: "pdf" })).status, 403);
   // nothing picked, the same unit twice, more than 20, an unknown shape
@@ -97,7 +97,7 @@ test("client 10/12: the Location goes with the List only when ticked — a Googl
   assert.equal((await call(`/inventory/units/${ids[0]}/location`, { method: "POST", cookie: manar, body: { location: "30.0300, 31.4700" } })).status, 200);
   const text = async (location: boolean) => [...pptx(await bytes(await list(manar, { unitIds: [ids[0]], kind: "slide", format: "pptx", location }))).values()].join("");
   const withIt = await text(true);
-  assert.match(withIt, /Open in Google Maps/);
+  assert.match(withIt, /Click Here/);
   assert.match(withIt, /maps\.google\.com\/\?q=30\.0300%2C%2031\.4700/);
-  assert.doesNotMatch(await text(false), /Open in Google Maps|maps\.google/);
+  assert.doesNotMatch(await text(false), /Click Here|maps\.google/);
 });
