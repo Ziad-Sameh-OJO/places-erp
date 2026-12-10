@@ -73,7 +73,7 @@ export function attendanceDay(day: DayKind, rules: DeductionTiers | DeductionRul
     case "outside-approved": return { deduction: 0, lateMinutes: 0, label: "شغل من بره (معتمد)", alertManagement: false };
     case "forgot-fingerprint": return { deduction: day.confirmedByHr ? 1 : 0, lateMinutes: 0, label: "نسي البصمة", alertManagement: false };
     // Q29: a Visit never gets a deduction; one marked not done is flagged to HR
-    case "visit": return { deduction: 0, lateMinutes: 0, label: day.done ? "Visit" : "Visit · معملهاش", alertManagement: false };
+    case "visit": return { deduction: 0, lateMinutes: 0, label: day.done ? "Showing" : "Showing · معملهاش", alertManagement: false };
     case "excuse": {
       const n = day.excuseNumberThisMonth, late = lateMinutes(day.minutesAfterStart, r.graceMinutes);
       if (excuseRefused(n, r)) return { deduction: byTiers(day.minutesAfterStart, r), lateMinutes: late, label: `Excuse #${n} اترفض`, alertManagement: true };
@@ -254,12 +254,12 @@ export function dayStartTime(checkIn: string | null, visit: DayVisit | null): st
  * the lead rules), no fingerprint = no start (null); a postponement the TL approved (1.24) → no deduction that day.
  */
 export function visitDay(i: FingerprintDayInput, v: DayVisit): DayResult | null {
-  if (v.postponed) return { deduction: 0, lateMinutes: 0, label: "Visit اتأجلت (معتمد)", alertManagement: false };
+  if (v.postponed) return { deduction: 0, lateMinutes: 0, label: "Showing اتأجلت (معتمد)", alertManagement: false };
   const start = dayStartTime(i.checkIn, v);
   if (!start) return null;
   const r = fingerprintDay({ ...i, checkIn: start });
-  if (v.outcome === "not_done") return { ...r, label: "Visit · معملهاش" };
-  return { ...r, deduction: v.at <= VISIT_ON_TIME_UNTIL ? 0 : r.deduction, label: "Visit" };
+  if (v.outcome === "not_done") return { ...r, label: "Showing · معملهاش" };
+  return { ...r, deduction: v.at <= VISIT_ON_TIME_UNTIL ? 0 : r.deduction, label: "Showing" };
 }
 
 /** 1.23 · today's rotation: the earliest start first, nobody started yet last; a manual order for the day wins and someone not in it joins the end. */

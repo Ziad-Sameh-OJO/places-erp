@@ -387,6 +387,8 @@
     "dupTitle": "خانة منع التكرار"
   },
   "listOfOptions": {
+    "forLead": "اختار الوحدات من الشيت ✓ وبعدين «نزّل الملف»: الـ List of options هتتسجّل على {name} · {code} بتاريخ النهارده",
+    "forLeadCancel": "مش لليد ده",
     "logo": "لوجو الشركة (اختياري)",
     "logoPick": "ارفع اللوجو",
     "logoChange": "غيّر اللوجو",

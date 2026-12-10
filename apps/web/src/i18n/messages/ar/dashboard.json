@@ -336,6 +336,20 @@
       }
     },
     "team": {
+      "requests": "تذاكر وطلبات مفتوحة · {n}",
+      "noRequests": "مفيش تذاكر ولا طلبات مفتوحة",
+      "waitsOn": "مستنياه",
+      "sent": "طلبها",
+      "kinds": {
+        "ticket": "تذكرة",
+        "leave": "أجازة",
+        "excuse": "Excuse",
+        "purchase": "مشتريات",
+        "paper": "مستند",
+        "callSheet": "شيت كولز",
+        "company": "شركة للشيت",
+        "tag": "Tag"
+      },
       "title": "Team tasks",
       "filter": "مين يظهر",
       "everyone": "الكل",

@@ -14,6 +14,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [step, setStep] = useState<"login" | "otp" | "forgot" | "sent">("login");
   const [email, setEmail] = useState("");
+  const [showPw, setShowPw] = useState(false); // «show password»: check what was typed before signing in
   useEffect(() => { freshLanding(); }, []); // 14.1: a new sign-in opens on the Dashboard again (for its people)
 
   if (step === "otp") return <OtpStep email={email} onBack={() => setStep("login")} onDone={() => router.replace("/")} />;
@@ -43,7 +44,12 @@ export default function LoginPage() {
         if (r.otpRequired) setStep("otp"); else router.replace("/");
       }}>
         <Field label={t("email")} req><input name="email" type="email" autoComplete="username" required defaultValue={email} autoFocus /></Field>
-        <Field label={t("password")} req><input name="password" type="password" autoComplete="current-password" required /></Field>
+        <Field label={t("password")} req>
+          <div className="pw-field">
+            <input name="password" type={showPw ? "text" : "password"} autoComplete="current-password" required />
+            <button type="button" className="pw-toggle" aria-pressed={showPw} onClick={() => setShowPw((v) => !v)}>{showPw ? t("hidePassword") : t("showPassword")}</button>
+          </div>
+        </Field>
         <button className="btn">{t("submit")}</button>
         <button type="button" className="btn ghost sm" onClick={() => setStep("forgot")}>{t("forgot")}</button>
       </AuthForm>

@@ -336,6 +336,20 @@
       }
     },
     "team": {
+      "requests": "Open tickets & requests · {n}",
+      "noRequests": "No open tickets or requests",
+      "waitsOn": "Waits on them",
+      "sent": "Sent",
+      "kinds": {
+        "ticket": "Ticket",
+        "leave": "Leave",
+        "excuse": "Excuse",
+        "purchase": "Purchase",
+        "paper": "Document",
+        "callSheet": "Calls sheet",
+        "company": "Company for the sheet",
+        "tag": "Tag"
+      },
       "title": "Team tasks",
       "filter": "Who's shown",
       "everyone": "Everyone",

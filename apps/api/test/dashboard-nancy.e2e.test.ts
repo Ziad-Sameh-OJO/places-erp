@@ -14,7 +14,7 @@ import { call, mark, session } from "./helpers.ts";
 const T = `NCY${Date.now().toString(36)}`;
 const NANCY = "nancy.islam@places.com", MANAR = "manar.ahmed@places.com", SALES = "anas@places.com";
 let nancy: string, ahmed: string, sales: string, manarId: string, nancyId: string, savedPeople: string[] = [];
-let leadId: string, ticketId: string, attendanceId: string | null = null;
+let leadId: string, ticketId: string, sentTicketId: string, attendanceId: string | null = null;
 const taskIds: string[] = [];
 const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
 
@@ -28,6 +28,8 @@ before(async () => {
   for (const [title, dueOn] of [[`${T} today`, today], [`${T} old`, "2020-01-05"]] as const)
     taskIds.push((await prisma.task.create({ data: { kind: "team", title, toUserId: manarId, dueOn: new Date(`${dueOn}T00:00:00Z`) } })).id);
   ticketId = (await prisma.ticket.create({ data: { type: "request", department: "Inventory", title: `${T} تذكرة`, fromUserId: s!.id, createdAt: new Date("2020-01-05T10:00:00Z"), assignees: { create: { userId: manarId } } } })).id;
+  // client 10/12: a ticket Manar sent herself, still open (her «تذاكر وطلبات» line)
+  sentTicketId = (await prisma.ticket.create({ data: { type: "request", department: "HR", title: `${T} طلبها`, fromUserId: manarId } })).id;
   // something she did in the system today
   await prisma.auditLog.create({ data: { userId: manarId, module: "inventory", entity: "Unit", entityId: T, action: "create", after: { code: `U-${T}` } } });
   // a Showing now on a lead of the salesperson's
@@ -45,7 +47,7 @@ after(async () => {
   await prisma.leadVisit.deleteMany({ where: { leadId } });
   await prisma.lead.deleteMany({ where: { id: leadId } });
   await prisma.auditLog.deleteMany({ where: { entityId: T } });
-  await prisma.ticket.deleteMany({ where: { id: ticketId } });
+  await prisma.ticket.deleteMany({ where: { id: { in: [ticketId, sentTicketId] } } });
   await prisma.task.deleteMany({ where: { id: { in: taskIds } } });
   await prisma.$disconnect();
 });
@@ -91,6 +93,16 @@ test("client 2/12 · «حضور النهارده» and «Team tasks»: Manar's m
   assert.equal(ticket.late, true);
   assert.match(ticket.text, /^TK-\d+ · /);
   assert.deepEqual(box.logs.find((l) => l.ref === `U-${T}`), { at: box.logs.find((l) => l.ref === `U-${T}`)!.at, verb: "إضافة", noun: "وحدة", ref: `U-${T}` });
+});
+
+test("client 10/12 · «Team tasks»: the tickets and requests a person sent and still open, with the page that opens them", async () => {
+  const o = await get<OfficeDashboard>("/dashboard/office", nancy);
+  const box = o.team.find((p) => p.userId === manarId)!;
+  const sent = box.requests.find((x) => x.id === sentTicketId)!;
+  assert.deepEqual([sent.kind, sent.on, sent.href], ["ticket", false, `/tickets?id=${sentTicketId}`]);
+  assert.match(sent.ref, new RegExp(`^TK-\\d+ · ${T} طلبها$`));
+  // the ticket assigned to her stays with her tasks, it isn't one she sent
+  assert.ok(!box.requests.some((x) => x.id === ticketId));
 });
 
 test("client 2/12 · the Showings as a list (time · salesperson · company), a line opens its lead; the late tasks and tickets need attention", async () => {

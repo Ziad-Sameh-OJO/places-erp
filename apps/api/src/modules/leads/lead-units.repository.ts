@@ -15,6 +15,10 @@ export class LeadUnitsRepository {
     return this.db.leadUnitStep.findMany({ where: { leadId }, select: { id: true, kind: true, unitIds: true, byUserId: true, at: true } });
   }
 
+  step(id: string) {
+    return this.db.leadUnitStep.findUnique({ where: { id }, select: { leadId: true, kind: true } });
+  }
+
   visits(leadId: string) {
     return this.db.leadVisit.findMany({
       where: { leadId },

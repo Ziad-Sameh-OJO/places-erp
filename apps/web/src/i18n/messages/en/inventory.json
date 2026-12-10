@@ -387,6 +387,8 @@
     "dupTitle": "Duplicate-check column"
   },
   "listOfOptions": {
+    "forLead": "Tick the units in the sheet, then «Download»: the List of options is recorded on {name} · {code}, dated today",
+    "forLeadCancel": "Not for this lead",
     "logo": "Company logo (optional)",
     "logoPick": "Upload logo",
     "logoChange": "Change logo",

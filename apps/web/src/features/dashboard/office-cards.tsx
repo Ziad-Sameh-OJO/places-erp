@@ -24,15 +24,17 @@ export function AttendanceCard({ a }: { a: OfficeDashboard["attendance"] }) {
         {marks.map((m) => <Chip key={m} tone={MARK_TONE[m]}>{t(`marks.${m}`)} {num(a.people.filter((p) => p.mark === m).length)}</Chip>)}
       </div>
       {!a.people.length ? <p className="hint">{t("none")}</p> : (
-        <div className="att-grid">
-          {a.people.map((p) => (
-            <div key={p.employeeId} className={`att-p m-${p.mark}`} title={p.department}>
+        // client 10/12 (Nancy): names one under another with the time each came, not a box per person. Whoever came is
+        // listed first, by the time they came; the rest keep the server's order.
+        <ul className="att-list">
+          {[...a.people].sort((x, y) => (x.checkIn ? 0 : 1) - (y.checkIn ? 0 : 1) || (x.checkIn && y.checkIn ? x.checkIn.localeCompare(y.checkIn) : 0)).map((p) => (
+            <li key={p.employeeId} className={`m-${p.mark}`} title={p.department}>
               <b>{p.name}</b>
               <span className="num">{p.checkIn ? hhmm(p.checkIn) : "—"}</span>
-              <Chip tone={MARK_TONE[p.mark]}>{p.mark === "late" && p.lateMinutes ? t("lateBy", { minutes: p.lateMinutes }) : t(`marks.${p.mark}`)}</Chip>
-            </div>
+              <small className={`att-mark ${MARK_TONE[p.mark]}`}>{p.mark === "late" && p.lateMinutes ? t("lateBy", { minutes: p.lateMinutes }) : t(`marks.${p.mark}`)}</small>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </Card>
   );
@@ -62,6 +64,17 @@ export function TeamTasksCard({ team, picked, onPick }: { team: OfficeDashboard[
                     <Chip tone={x.done ? "ok" : x.late ? "bad" : "warn"}>{t(x.done ? "done" : x.late ? "late" : "open")}</Chip>
                   </Link>
                 )) : <small className="hint">{t("noTasks")}</small>}
+              </div>
+              {/* client 10/12 (Nancy): every ticket or request still open — what waits on them, then what they sent */}
+              <div className="team-half">
+                <small className="hint">{t("requests", { n: num(p.requests.length) })}</small>
+                {p.requests.length ? p.requests.map((x) => (
+                  <Link key={`${x.kind}-${x.id}`} href={x.href} className="acct">
+                    <Chip tone={x.on ? "warn" : "info"}>{t(`kinds.${x.kind}`)}</Chip>
+                    <span className="spacer">{x.ref}</span>
+                    <small className="hint">{t(x.on ? "waitsOn" : "sent")}</small>
+                  </Link>
+                )) : <small className="hint">{t("noRequests")}</small>}
               </div>
               <div className="team-half">
                 <small className="hint">{t("logs")}</small>

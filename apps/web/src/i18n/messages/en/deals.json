@@ -56,10 +56,10 @@
     "ofTarget": "of target",
     "yourTarget": "Counted in your target: {achieved} of {value}",
     "txSub": "Deals with your name, collected on",
-    "visitsDone": "Visits done",
+    "visitsDone": "Showings done",
     "boardSub": "{label} · ranked by what counted in target (each salesperson's share of the commission)",
     "target": "Target",
-    "visits": "Visits",
+    "visits": "Showings",
     "empty": "No salespeople",
     "of": "of {value}"
   },

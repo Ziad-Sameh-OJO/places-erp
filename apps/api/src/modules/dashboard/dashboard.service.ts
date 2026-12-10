@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { MyDashLayout } from "@places/contracts";
 import type {
-  AhmedDashboard, AhmedPerson, AhmedQuery, FieldList, OfficeDashboard, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar, TlDashboard,
+  AhmedDashboard, AhmedPerson, AhmedQuery, FieldList, OfficeDashboard, TeamCount, AttentionItem, AttentionLine, DashboardLayoutView, Funnel, MyDashboard, PacedBar, PersonPerformance, StageCount, TargetBar, TlDashboard, TeamRequestLine,
 } from "@places/contracts";
 import {
   CHARITY_ACCOUNT, CLIENTS_PARENT, USD_SAFE_ACCOUNT, incomeTotals, salesIncome, type SalesIncome, DASHBOARD_CUSTODY_ROLES, DASHBOARD_STAGES, FUNNEL_STAGES, IDLE_LEAD_DAYS, IDLE_SKIPPED_STAGES, budgetBroken, comparisonWindows,
@@ -100,10 +100,12 @@ export class DashboardService {
     const attendance = attendanceOf(staff, rows, excuses, onLeave, isWorkingDay(today, cal));
 
     const office = staff.filter((u) => isBackOffice(roles(u))), ids = office.map((u) => u.id);
-    const [tasks, tickets, logs, names] = await Promise.all([
+    const [tasks, tickets, logs, names, requests] = await Promise.all([
       this.repo.tasksOf(ids, today, since), this.repo.ticketsOf(ids, since), this.repo.logsOf(ids, since, AUDIT_NOT_WORK),
       this.repo.userNames([...new Set(lateTasks.map((t) => t.toUserId))]),
+      this.repo.requestsOf(ids, office.map((u) => u.employee!.id)),
     ]);
+    const requestsOf = teamRequests(requests);
     const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
     const team = office.map((u) => ({
       userId: u.id, employeeId: u.employee!.id, name: u.employee!.name,
@@ -114,6 +116,7 @@ export class DashboardService {
           id: t.id, text: `TK-${t.number} · ${t.title}`, done: !OPEN_TICKET_STATUSES.includes(t.status), late: isTicketLate(t, now, cal), href: `/tickets?id=${t.id}`,
         })),
       ],
+      requests: requestsOf(u.id, u.employee!.id),
       logs: logs.filter((l) => l.userId === u.id).slice(0, 8).map((l) => ({ at: l.at.toISOString(), ...auditLine(l) })),
     })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 
@@ -559,4 +562,33 @@ const byPercent = (a: { percent: number | null }, b: { percent: number | null })
 /** M-09 field permissions of «التقارير والتارجت»: a hidden amount comes blank, a hidden percent null. */
 function barOf(t: { goal: Piasters; achieved: Piasters; percent: number | null }, hidden: ReadonlySet<string>): TargetBar {
   return { goal: hidden.has("value") ? "" : toDecimal(t.goal), achieved: hidden.has("achieved") ? "" : toDecimal(t.achieved), percent: hidden.has("percent") ? null : t.percent };
+}
+
+type OpenRequests = Awaited<ReturnType<DashboardRepository["requestsOf"]>>;
+
+/**
+ * client 10/12 (Nancy) · a person's open requests for their «Team tasks» box: what waits on them by name first, then
+ * what they sent, oldest first in each. A leave / Excuse they decide for someone else names that person.
+ */
+function teamRequests([tickets, leaves, excuses, purchases, papers, sheets, companies, tags]: OpenRequests) {
+  return (userId: string, employeeId: string): TeamRequestLine[] => {
+    const at = (d: Date) => d.toISOString();
+    const lines: TeamRequestLine[] = [
+      ...tickets.filter((t) => t.fromUserId === userId).map((t) => ({ id: t.id, kind: "ticket" as const, ref: `TK-${t.number} · ${t.title}`, on: false, at: at(t.createdAt), href: `/tickets?id=${t.id}` })),
+      ...leaves.filter((l) => l.employeeId === employeeId || (l.tlUserId === userId && l.status === "PENDING_TL")).map((l) => {
+        const on = l.employeeId !== employeeId;
+        return { id: l.id, kind: "leave" as const, ref: [on ? l.employee.name : null, l.type, isoDay(l.fromDay)].filter(Boolean).join(" · "), on, at: at(l.createdAt), href: "/hr?tab=leaves" };
+      }),
+      ...excuses.filter((e) => e.employeeId === employeeId || (e.tlUserId === userId && e.status === "pending_tl")).map((e) => {
+        const on = e.employeeId !== employeeId;
+        return { id: e.id, kind: "excuse" as const, ref: [on ? e.employee.name : null, isoDay(e.day)].filter(Boolean).join(" · "), on, at: at(e.createdAt), href: "/hr?tab=leaves" };
+      }),
+      ...purchases.filter((p) => p.createdById === userId).map((p) => ({ id: p.id, kind: "purchase" as const, ref: `PR-${p.no} · ${p.item}`, on: false, at: at(p.createdAt), href: `/procurement?open=${p.id}` })),
+      ...papers.filter((d) => d.userId === userId).map((d) => ({ id: d.id, kind: "paper" as const, ref: d.template.name, on: false, at: at(d.createdAt), href: "/papers?tab=mine" })),
+      ...sheets.filter((c) => c.createdById === userId).map((c) => ({ id: c.id, kind: "callSheet" as const, ref: c.title, on: false, at: at(c.createdAt), href: "/calls" })),
+      ...companies.filter((c) => c.byUserId === userId).map((c) => ({ id: c.id, kind: "company" as const, ref: c.name, on: false, at: at(c.createdAt), href: `/leads?open=${c.leadId}` })),
+      ...tags.filter((g) => g.byUserId === userId || g.approverId === employeeId).map((g) => ({ id: g.id, kind: "tag" as const, ref: g.lead.name, on: g.approverId === employeeId, at: at(g.createdAt), href: "/leads?tags=1" })),
+    ];
+    return lines.sort((a, b) => Number(b.on) - Number(a.on) || a.at.localeCompare(b.at));
+  };
 }

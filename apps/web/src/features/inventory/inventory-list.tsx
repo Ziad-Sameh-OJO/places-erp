@@ -3,12 +3,12 @@ import { useNewParam } from "@/lib/new-param";
 import { useEffect, useState, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { INVENTORY_MANAGER, UNIT_TYPES, grantsOwnerData, keepsInventory, seesInventoryTiles, seesWebsiteAds } from "@places/domain";
-import { UNIT_SORTS } from "@places/contracts";
+import { UNIT_SORTS, type LeadDetail } from "@places/contracts";
 import { WebsiteAdCell } from "./website-ad";
 import { Fab, KpiTile } from "@/components/blocks";
 import { DateInput, Chip, Empty, ExportButton, Icon, Note, Table, Tabs, useAction, More, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFields, useMe } from "@/lib/me";
 import { num, short } from "@/lib/format";
 import { TypeChip, cell, columnsFor } from "./unit-bits";
@@ -46,6 +46,9 @@ export function InventoryList() {
   const [page, setPage] = useState(1);
   // M-03 6.1: the units picked for a List of options, kept across pages and filters until cleared
   const [picked, setPicked] = useState<string[]>([]);
+  // opened from a lead's drawer: the units picked here make a List of options recorded on that lead (14.9)
+  const [forLeadId, setForLeadId] = useState<string | null>(null);
+  const forLead = useQuery({ queryKey: ["lead", forLeadId, "brief"], queryFn: () => api.get<LeadDetail>(`/leads/${forLeadId}`), enabled: !!forLeadId });
   // the picked units' code and project, kept when the page changes (the List of options names them in its order)
   const seen = useRef(new Map<string, { code: string; project: string; space: number }>());
   const [open, setOpen] = useState<string | null>(null);
@@ -53,6 +56,7 @@ export function InventoryList() {
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     if (q.get("unit")) setOpen(q.get("unit"));
+    if (q.get("forLead")) setForLeadId(q.get("forLead")); // the lead drawer's «اعمل List of options» (client 10/12)
     if (q.get("report")) setReport(true); // «التقرير اليومي جاهز» (2.18)
     if (q.get("lists")) setLists(true); // «طلب List من …» (2.32)
     if (q.get("missing")) setF({ missing: "true" }); // «مهامي النهارده»: «N وحدة تانية ناقصها بيانات» (2.20)
@@ -187,6 +191,10 @@ export function InventoryList() {
           <button aria-pressed={mode === "drive"} title={t("list.folders")} onClick={() => setMode("drive")}><Icon name="board" /><span>{t("list.folders")}</span></button>
         </div>
       </div>
+      {forLead.data && <Note>
+        <span>{t("listOfOptions.forLead", { name: forLead.data.name, code: forLead.data.code })}</span>{" "}
+        <button type="button" className="btn ghost sm" onClick={() => setForLeadId(null)}>{t("listOfOptions.forLeadCancel")}</button>
+      </Note>}
       <div className="row"><span className="hint num">{t("list.count", { count: total })}</span></div>
       {failed ? <Note kind="warn">{failed}</Note> : mode === "drive"
         ? (list.length
@@ -205,7 +213,7 @@ export function InventoryList() {
         : <Table className="has-sheets" head={cols.map(([, l]) => l)} rows={list.map((u) => cols.map(([k]) => (k === "webAd" ? <WebsiteAdCell u={u} /> : cell(u, k, t))))} empty={t("list.empty")} onRow={(i) => setOpen(list[i]!.id)}
           sort={{ keys: cols.map(([k]) => (SORTABLE.has(k) ? k : null)), by: sort.sort, dir: sort.dir, onChange: (by, dir) => { setSort({ sort: by, dir }); setPage(1); } }}
           pick={{ ids: list.map((u) => u.id), picked, onChange: setPicked, all: t("listOfOptions.pickAll"), one: (i) => t("listOfOptions.pickOne", { code: list[i]!.code }) }} />}
-      {picked.length > 0 && <ListOfOptionsBar ids={picked} units={seen.current} onClear={() => setPicked([])} />}
+      {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null} />}
       {fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
       {!failed && pages > 1 && (
         <div className="row end">

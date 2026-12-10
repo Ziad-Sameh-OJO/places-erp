@@ -305,7 +305,7 @@
     "noAnswer": "No Answer ×{count} · rotation {rotation}",
     "overview": "Overview",
     "units": "Units",
-    "visits": "Visits",
+    "visits": "Showings",
     "company": "Company",
     "mobile": "Mobile",
     "sqm": "{n} m²",
@@ -323,7 +323,7 @@
     "stageNow": "Stage is now {stage}",
     "stageToOps": "Stage is now {stage} · the lead went to Operations (Draft Admin)",
     "changeStage": "Change stage",
-    "stageHint": "Once the lead reaches Interested or any later stage it's marked Qualified automatically, and stays counted for the campaign and channel. Showing opens the Visits tab to set the time and units.",
+    "stageHint": "Once the lead reaches Interested or any later stage it's marked Qualified automatically, and stays counted for the campaign and channel. Showing opens the Showings tab to set the time and units.",
     "archived": "{name} moved to {tab}",
     "callLogged": "Call logged · SLA stopped",
     "email": "Email",
@@ -522,7 +522,7 @@
       "back": "Back",
       "send": "Send to the client and log a comment"
     },
-    "visited": "Visited"
+    "visited": "Shown"
   },
   "visits": {
     "doneToast": "The {kind} is done · counted as a Showing",
@@ -543,7 +543,7 @@
     "didntDo": "Didn't do it",
     "postponed": "Postponed",
     "edit": "Edit",
-    "empty": "No visits yet",
+    "empty": "No showings yet",
     "postponeTitle": "Postpone the {kind} · {name}",
     "sentToTl": "Sent to the Team Leader for approval",
     "reason": "Reason for postponing",
@@ -566,7 +566,7 @@
     "extraPlaceholder": "e.g. floor 4 in building B6",
     "saveTime": "Save the time",
     "editUnits": "Edit units",
-    "lockedAfterDone": "The appointment is marked · only its units can change (one postponed or not visited)"
+    "lockedAfterDone": "The appointment is marked · only its units can change (one postponed or not shown)"
   },
   "whatsapp": {
     "saved": "Recorded as a comment on the lead",
@@ -576,6 +576,15 @@
     "yes": "Yes, I did"
   },
   "journey": {
+    "lists": {
+      "open": "Open the file",
+      "noFile": "File not kept (made before files were saved)",
+      "title": "Lists sent",
+      "sub": "Every List of options made for this client, each with its date under it",
+      "none": "No list made for this client yet",
+      "nth": "List {n}"
+    },
+    "newList": "New List of options",
     "title": "Units log",
     "sub": "Every stage with its date and units · the PDF is made whenever you ask for it",
     "loading": "Loading…",

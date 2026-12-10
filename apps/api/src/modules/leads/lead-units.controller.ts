@@ -25,6 +25,13 @@ export class LeadUnitsController {
     return this.units.shortlist(me, id, body);
   }
 
+  /** client 10/12 · «اللستات اللي اتنزلت»: the file of a List sent before, a short link to it */
+  @Get("lists/:stepId/file")
+  @Requires("leads", "view")
+  listFile(@Me() me: CurrentUser, @Param("id") id: string, @Param("stepId") stepId: string) {
+    return this.units.listFile(me, id, stepId);
+  }
+
   /** 14.9 · from the inventory's «List of options»; the service also checks «inventory: view». */
   @Post("options-list")
   @HttpCode(200)

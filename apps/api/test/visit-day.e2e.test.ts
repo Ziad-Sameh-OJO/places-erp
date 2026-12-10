@@ -72,13 +72,13 @@ test("7.3 · Visit 10:00 + fingerprint 11:40: Done = 10:00 without a deduction �
   const a = await leadWithVisit(x, D1, "10:00"), b = await leadWithVisit(y, D1, "10:00");
   assert.equal((await upload([[x.name, D1, "11:40", "19:00"], [y.name, D1, "11:40", "19:00"]])).imported, 2);
   // not marked yet: still the Visit; HR sees both times
-  assert.deepEqual(Object.values((({ checkIn, visitAt, deduction, label }) => ({ checkIn, visitAt, deduction, label }))(await dayRow(x, D1))), ["11:40", "10:00", 0, "Visit"]);
+  assert.deepEqual(Object.values((({ checkIn, visitAt, deduction, label }) => ({ checkIn, visitAt, deduction, label }))(await dayRow(x, D1))), ["11:40", "10:00", 0, "Showing"]);
   const done = await call(`/leads/${a.lead}/visits/${a.visit}/outcome`, { method: "POST", cookie: xs, body: { outcome: "done" } });
   assert.equal(done.status, 200, JSON.stringify(done.body));
   assert.deepEqual([(await dayRow(x, D1)).deduction, (await dayRow(x, D1)).visitAt], [0, "10:00"]);
   assert.equal((await call(`/leads/${b.lead}/visits/${b.visit}/outcome`, { method: "POST", cookie: ys, body: { outcome: "not_done" } })).status, 200);
   const r = await dayRow(y, D1);
-  assert.deepEqual([r.checkIn, r.deduction, r.lateMinutes, r.label], ["11:40", 0.5, 24, "Visit · معملهاش"]);
+  assert.deepEqual([r.checkIn, r.deduction, r.lateMinutes, r.label], ["11:40", 0.5, 24, "Showing · معملهاش"]);
 });
 
 test("7.3 · «نسي البصمة»: only a check-out → HR is told, no deduction until she confirms; sales can't confirm", async () => {
@@ -124,7 +124,7 @@ test("1.24 · «اتأجلت»: the reason is a must · only the TL approves · 
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal(ok.body.visits[0].postpone.status, "approved");
   const r = await dayRow(y, D4);
-  assert.deepEqual([r.deduction, r.label], [0, "Visit اتأجلت (معتمد)"]);
+  assert.deepEqual([r.deduction, r.label], [0, "Showing اتأجلت (معتمد)"]);
   assert.equal((await call(`${url}/decision`, { method: "POST", cookie: ytl, body: { approve: false } })).status, 400); // decided once
   const audits = await prisma.auditLog.findMany({ where: { entityId: v.visit }, select: { action: true } });
   assert.deepEqual(audits.map((a) => a.action).sort(), ["postpone-approve", "postpone-ask"]);

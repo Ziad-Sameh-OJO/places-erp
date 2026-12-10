@@ -16,7 +16,10 @@ import { useMe } from "@/lib/me";
  */
 type Known = ReadonlyMap<string, { code: string; project: string; space: number }>;
 
-export function ListOfOptionsBar({ ids, units, onClear }: { ids: string[]; units: Known; onClear: () => void }) {
+/** A lead the list goes on: one of the salesperson's own, or the one the lead's drawer opened the inventory for. */
+type ForLead = Pick<LeadRow, "id" | "name" | "code">;
+
+export function ListOfOptionsBar({ ids, units, onClear, forLead = null }: { ids: string[]; units: Known; onClear: () => void; forLead?: ForLead | null }) {
   const t = useTranslations("inventory.listOfOptions");
   const [open, setOpen] = useState(false);
   const many = ids.length > MAX_LIST_UNITS;
@@ -28,13 +31,13 @@ export function ListOfOptionsBar({ ids, units, onClear }: { ids: string[]; units
         <button className="btn sm" disabled={many} title={many ? t("tooMany", { max: String(MAX_LIST_UNITS) }) : undefined} onClick={() => setOpen(true)}><Icon name="file" />{t("make")}</button>
         <button className="btn ghost sm" onClick={onClear}>{t("clear")}</button>
       </div>
-      {open && <ListOfOptionsModal ids={ids} units={units} onClose={() => setOpen(false)} />}
+      {open && <ListOfOptionsModal ids={ids} units={units} onClose={() => setOpen(false)} forLead={forLead} />}
     </>,
     document.body,
   );
 }
 
-function ListOfOptionsModal({ ids, units, onClose }: { ids: string[]; units: Known; onClose: () => void }) {
+function ListOfOptionsModal({ ids, units, onClose, forLead }: { ids: string[]; units: Known; onClose: () => void; forLead: ForLead | null }) {
   const t = useTranslations("inventory.listOfOptions");
   // the order the client sees them in: «OPTION 1, 2…» in the file (client, 15 Nov); starts as picked
   const [order, setOrder] = useState(ids);
@@ -46,14 +49,14 @@ function ListOfOptionsModal({ ids, units, onClose }: { ids: string[]; units: Kno
   // 14.9 · the client from the salesperson's own leads (optional): the list is recorded on that lead too
   const { me, can } = useMe();
   const [leadQ, setLeadQ] = useState(""), [leadSearch, setLeadSearch] = useState("");
-  const [lead, setLead] = useState<LeadRow | null>(null);
+  const [lead, setLead] = useState<ForLead | null>(forLead);
   useEffect(() => { const h = setTimeout(() => setLeadSearch(leadQ.trim()), 300); return () => clearTimeout(h); }, [leadQ]);
   const leads = useQuery({
     queryKey: ["leads", "list-of-options", leadSearch, me?.employeeId],
     queryFn: () => api.get<Paged<LeadRow>>(`/leads?pageSize=20${leadSearch ? `&q=${encodeURIComponent(leadSearch)}` : ""}${me?.employeeId ? `&assignedToId=${me.employeeId}` : ""}`),
     enabled: can("leads", "edit"),
   });
-  const leadOptions = [...(lead ? [lead] : []), ...(leads.data?.items ?? []).filter((l) => l.id !== lead?.id)];
+  const leadOptions: ForLead[] = [...(lead ? [lead] : []), ...(leads.data?.items ?? []).filter((l) => l.id !== lead?.id)];
   // the client company's logo for the cover (optional, client 15 Nov): previewed here, uploaded on «نزّل الملف»
   const [logo, setLogo] = useState<File | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);

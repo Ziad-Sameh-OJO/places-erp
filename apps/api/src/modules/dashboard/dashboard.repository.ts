@@ -83,6 +83,38 @@ export class DashboardRepository {
     });
   }
 
+  /**
+   * client 10/12 (Nancy): every request still open that waits on one of them by name (a leave or an Excuse at its
+   * Team Leader, a Tag at its approver) or that one of them sent (a ticket, a leave, an Excuse, a purchase, a document,
+   * a calls sheet, a company for the sheet, a Tag). Requests that wait on a role, not a person, show under who sent them.
+   */
+  requestsOf(userIds: string[], employeeIds: string[]) {
+    const users = { in: userIds }, employees = { in: employeeIds };
+    return Promise.all([
+      this.db.ticket.findMany({ where: { fromUserId: users, status: { in: [...OPEN_TICKET_STATUSES] } }, select: { id: true, number: true, title: true, fromUserId: true, createdAt: true }, take: 300 }),
+      this.db.leaveRequest.findMany({
+        where: { OR: [{ employeeId: employees, status: { in: ["PENDING_TL", "APPROVED_BY_TL"] } }, { tlUserId: users, status: "PENDING_TL" }] },
+        select: { id: true, type: true, fromDay: true, status: true, employeeId: true, tlUserId: true, createdAt: true, employee: { select: { name: true } } }, take: 300,
+      }),
+      this.db.excuseRequest.findMany({
+        where: { OR: [{ employeeId: employees, status: { in: ["pending_tl", "approved_tl"] } }, { tlUserId: users, status: "pending_tl" }] },
+        select: { id: true, day: true, status: true, employeeId: true, tlUserId: true, createdAt: true }, take: 300,
+      }).then(async (rows) => {
+        // an Excuse has no relation to its employee: their names in one more query
+        const names = new Map((await this.db.employee.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.employeeId))] } }, select: { id: true, name: true } })).map((e) => [e.id, e.name]));
+        return rows.map((r) => ({ ...r, employee: { name: names.get(r.employeeId) ?? "—" } }));
+      }),
+      this.db.purchase.findMany({ where: { createdById: users, status: { in: ["Pending", "Approved"] } }, select: { id: true, no: true, item: true, status: true, createdById: true, createdAt: true }, take: 300 }),
+      this.db.wordDocument.findMany({ where: { userId: users, status: { in: ["pending", "preparing"] } }, select: { id: true, status: true, userId: true, createdAt: true, template: { select: { name: true } } }, take: 300 }),
+      this.db.callSheet.findMany({ where: { createdById: users, status: "pending" }, select: { id: true, title: true, createdById: true, createdAt: true }, take: 300 }),
+      this.db.companyRequest.findMany({ where: { byUserId: users, status: "pending" }, select: { id: true, name: true, byUserId: true, leadId: true, createdAt: true }, take: 300 }),
+      this.db.leadTag.findMany({
+        where: { status: "PENDING", OR: [{ byUserId: users }, { approverId: employees }] },
+        select: { id: true, byUserId: true, approverId: true, leadId: true, createdAt: true, lead: { select: { name: true } } }, take: 300,
+      }),
+    ]);
+  }
+
   /** «اللوجز»: what they did in the system since `since`, newest first. */
   logsOf(userIds: string[], since: Date, skipped: readonly string[]) {
     return this.db.auditLog.findMany({
