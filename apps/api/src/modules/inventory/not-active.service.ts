@@ -254,7 +254,7 @@ export class NotActiveService {
       return n;
     });
     const names = sheets.map((s) => s!.name).join(" · ");
-    if (count) await this.notifications.notify({ event: "notactive.task", text: `${me.name} بعتتلك ${count} رقم من ${sheets.length > 1 ? "الشيتات" : "شيت"} ${names} تصنّفيهم`, link: LINK, userIds: [to.id] });
+    if (count) await this.notifications.notify({ event: "notactive.task", text: sheets.length > 1 ? `${me.name} بعتتلك ${count} رقم من الشيتات ${names} تصنّفيهم` : `${me.name} بعتتلك ${count} رقم من شيت ${names} تصنّفيهم`, link: LINK, userIds: [to.id] });
     return { assigned: count };
   }
 
