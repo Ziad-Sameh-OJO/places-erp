@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { NOT_ACTIVE_STATUSES, type NotActiveStatus } from "@places/domain";
 import type { CreatedUnit, NotActiveCounts, NotActivePerson, NotActiveRowView, NotActiveSheetView, NotActiveTab, Paged, UnitOptions } from "@places/contracts";
 import { KpiTile } from "@/components/blocks";
-import { Chip, Empty, Field, Icon, Modal, Note, Table, Tabs, useAction } from "@/components/ui";
+import { Chip, Empty, Field, Icon, Modal, Note, Table, Tabs, useAction, useToast } from "@/components/ui";
 import { useFields, useMe } from "@/lib/me";
 import { api } from "@/lib/api";
 import { day, num } from "@/lib/format";
@@ -50,6 +50,9 @@ export function NotActivePage() {
 function FilesView({ files, manager, canFile, onOpen, onNew, onUpload }: { files: NotActiveSheetView[]; manager: boolean; canFile: boolean; onOpen: (id: string) => void; onNew: () => void; onUpload: () => void }) {
   const t = useTranslations("inventory.notActive");
   const [q, setQ] = useState("");
+  // client 10/12: Manar ticks whole files and sends them as one task
+  const [picked, setPicked] = useState<string[]>([]);
+  const tick = (id: string, on: boolean) => setPicked((x) => (on ? [...x, id] : x.filter((y) => y !== id)));
   const shown = files.filter((f) => !q.trim() || `${f.name} ${f.folder ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const folders = [...new Set(shown.map((f) => f.folder ?? ""))].sort((a, b) => (!a ? 1 : !b ? -1 : a.localeCompare(b, "ar")));
   return (
@@ -61,22 +64,26 @@ function FilesView({ files, manager, canFile, onOpen, onNew, onUpload }: { files
         {canFile && <button className="btn ghost" onClick={onUpload}><Icon name="upload" />{t("files.uploadSheet")}</button>}
         {canFile && <button className="btn" onClick={onNew}><Icon name="plus" />{t("files.new")}</button>}
       </div>
+      {manager && picked.length > 0 && <AssignBar files={picked} onDone={() => setPicked([])} />}
       {shown.length ? folders.map((folder) => {
         const inIt = shown.filter((f) => (f.folder ?? "") === folder);
         return <section key={folder || "-"} className="na-folder">
           <h3 className="na-folder-h"><Icon name="folder" />{folder || t("files.noFolder")} <span className="tab-n">{inIt.length}</span></h3>
-          <div className="drive">{inIt.map((f) => <FileCard key={f.id} f={f} onOpen={() => onOpen(f.id)} />)}</div>
+          <div className="drive">{inIt.map((f) => <FileCard key={f.id} f={f} onOpen={() => onOpen(f.id)} {...(manager ? { picked: picked.includes(f.id), onPick: (on: boolean) => tick(f.id, on) } : {})} />)}</div>
         </section>;
       }) : <Empty text={q.trim() ? t("files.noMatch") : t("files.none")} icon="layers" />}
     </>
   );
 }
 
-function FileCard({ f, onOpen }: { f: NotActiveSheetView; onOpen: () => void }) {
+function FileCard({ f, onOpen, picked, onPick }: { f: NotActiveSheetView; onOpen: () => void; picked?: boolean; onPick?: (on: boolean) => void }) {
   const t = useTranslations("inventory.notActive");
   return (
-    <article className="ucard" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()}>
-      <div className="u-img na-file"><Icon name="layers" /><span className="mono">{t("files.rows", { count: num(f.rows) })}</span></div>
+    <article className={`ucard${picked ? " picked" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()}>
+      <div className="u-img na-file"><Icon name="layers" /><span className="mono">{t("files.rows", { count: num(f.rows) })}</span>
+        {onPick && <label className="na-pick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <input type="checkbox" checked={!!picked} disabled={!f.rows} aria-label={t("files.pick", { name: f.name })} onChange={(e) => onPick(e.target.checked)} /></label>}
+      </div>
       <div className="u-body">
         <b>{f.name}</b>
         <small>{t("files.made", { day: day(f.createdAt) })}{f.createdBy ? ` · ${f.createdBy}` : ""}</small>
@@ -292,19 +299,49 @@ function DedupeDialog({ sheet, onClose }: { sheet: NotActiveSheetView; onClose: 
   );
 }
 
-/** «ابعتهم Task لمروة»: the picked rows to someone on the inventory team. */
-function AssignBar({ sheetId, rowIds, onDone }: { sheetId: string; rowIds: string[]; onDone: () => void }) {
+/** «ابعتهم Task»: the picked rows to any employee (client 10/12), found by typing his name. */
+function AssignBar({ sheetId, rowIds, files, onDone }: { sheetId?: string; rowIds?: string[]; files?: string[]; onDone: () => void }) {
   const t = useTranslations("inventory.notActive");
   const run = useAction();
+  const toast = useToast();
+  const qc = useQueryClient();
   const people = useQuery({ queryKey: ["not-active", "assignees"], queryFn: () => api.get<NotActivePerson[]>("/not-active/assignees") }).data ?? [];
-  const [to, setTo] = useState("");
-  const target = to || people[0]?.id || "";
+  const [target, setTarget] = useState("");
   const name = people.find((p) => p.id === target)?.name ?? "";
   return (
     <div className="note"><Icon name="send" />
-      <span className="spacer">{t("picked", { count: num(rowIds.length) })}</span>
-      <select value={target} onChange={(e) => setTo(e.target.value)} aria-label={t("sendTo")}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-      <button className="btn sm" disabled={!target} onClick={() => void run(async () => { await api.post(`/not-active/sheets/${sheetId}/assign`, { rowIds, to: target }); onDone(); }, t("sent", { count: num(rowIds.length), name }))}>{t("sendTask")}</button>
+      <span className="spacer">{files ? t("files.picked", { count: num(files.length) }) : t("picked", { count: num(rowIds!.length) })}</span>
+      <PersonSearch people={people} value={target} onChange={setTarget} label={t("sendTo")} placeholder={t("searchPerson")} none={t("noPerson")} />
+      <button className="btn sm" disabled={!target} onClick={() => void run(async () => {
+        const r = files ? await api.post<{ assigned: number }>("/not-active/assign-files", { sheetIds: files, to: target }) : await api.post<{ assigned: number }>(`/not-active/sheets/${sheetId}/assign`, { rowIds, to: target });
+        await qc.invalidateQueries({ queryKey: ["not-active"] });
+        toast(t("sent", { count: num(r.assigned), name }));
+        onDone();
+      })}>{t("sendTask")}</button>
+    </div>
+  );
+}
+
+/** A name box with the matching people under it: type, then click (or Enter for the first). Esc closes the list. */
+function PersonSearch({ people, value, onChange, label, placeholder, none }: {
+  people: NotActivePerson[]; value: string; onChange: (id: string) => void; label: string; placeholder: string; none: string;
+}) {
+  const chosen = people.find((p) => p.id === value)?.name ?? "";
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = people.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))).slice(0, 8);
+  const pick = (p: NotActivePerson) => { onChange(p.id); setQ(""); setOpen(false); };
+  return (
+    <div className="person-search">
+      <input type="search" role="combobox" aria-expanded={open} aria-label={label} placeholder={placeholder} value={open ? q : chosen}
+        onFocus={() => { setQ(""); setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); if (value) onChange(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) { e.preventDefault(); pick(hits[0]); } if (e.key === "Escape") setOpen(false); }} />
+      {open && <ul role="listbox">
+        {hits.length ? hits.map((p) => <li key={p.id} role="option" aria-selected={p.id === value}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)}>{p.name}</button></li>)
+          : <li className="hint">{none}</li>}
+      </ul>}
     </div>
   );
 }

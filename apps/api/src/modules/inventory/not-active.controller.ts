@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { Id, NotActiveAssign, NotActiveClassify, NotActiveDedupe, NotActiveFileInput, NotActiveImport, NotActiveRowFilters, UnitInput } from "@places/contracts";
+import { Id, NotActiveAssign, NotActiveAssignFiles, NotActiveClassify, NotActiveDedupe, NotActiveFileInput, NotActiveImport, NotActiveRowFilters, UnitInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { IMPORT_MAX_BYTES, readTable, type UploadedSheet } from "../../core/http/import";
 import { Requires } from "../../core/authz/requires.decorator";
@@ -101,6 +101,14 @@ export class NotActiveController {
   @UseInterceptors(sheet)
   async import(@Me() me: CurrentUser, @UploadedFile() file: UploadedSheet | undefined, @Body(new ZodPipe(NotActiveImport)) body: NotActiveImport) {
     return this.notActive.import(me, await readTable(file), body, file?.originalname ?? "");
+  }
+
+  /** Client 10/12: whole files from the files page, to one person. */
+  @Post("assign-files")
+  @HttpCode(200)
+  @Requires("notactive", "approve")
+  assignFiles(@Me() me: CurrentUser, @Body(new ZodPipe(NotActiveAssignFiles)) body: NotActiveAssignFiles) {
+    return this.notActive.assignFiles(me, body);
   }
 
   /** «ابعتهم Task لمروة». */

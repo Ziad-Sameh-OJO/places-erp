@@ -112,6 +112,11 @@ export class NotActiveRepository {
     return tx.notActiveRow.updateMany({ where: { sheetId, id: { in: rowIds }, ...NOT_DONE }, data: { assignedTo: to } });
   }
 
+  /** Whole files: their rows that aren't Done, each file on its own (counted for its audit line). */
+  assignFile(tx: Prisma.TransactionClient, sheetId: string, to: string) {
+    return tx.notActiveRow.updateMany({ where: { sheetId, ...NOT_DONE }, data: { assignedTo: to } });
+  }
+
   classify(tx: Prisma.TransactionClient, id: string, data: { status: string; feedback: string | null; matchSeen: boolean }) {
     return tx.notActiveRow.updateMany({ where: { id, ...NOT_DONE }, data });
   }
