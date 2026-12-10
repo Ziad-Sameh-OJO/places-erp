@@ -387,7 +387,9 @@
       "make": "Make the file",
       "saved": "Saved",
       "made2": "The file «{name}» was made · upload the sheet into it",
-      "uploadSheet": "Upload a sheet"
+      "uploadSheet": "Upload a sheet",
+      "picked": "{count} files picked · every row in them not Done goes",
+      "pick": "Pick file {name}"
     },
     "dupRows": "Duplicate rows",
     "dupBy": "by {by}",
@@ -399,7 +401,9 @@
     "dupRule": "· a row is a duplicate when {all, select, true {all these columns match} other {this column matches}} another row",
     "dupChange": "Change the duplicate-check column",
     "dupChip": "Duplicate ({by}) with {count} rows",
-    "dupTitle": "Duplicate-check column"
+    "dupTitle": "Duplicate-check column",
+    "searchPerson": "Type the employee's name…",
+    "noPerson": "No employee by that name"
   },
   "listOfOptions": {
     "forLead": "Tick the units in the sheet, then «Download»: the List of options is recorded on {name} · {code}, dated today",

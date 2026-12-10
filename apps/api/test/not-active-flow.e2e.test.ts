@@ -135,3 +135,17 @@ test("client 10/12: Manar sends a row to anyone — the salesperson then opens N
   assert.equal((await classify(sales, rowOf["C-2"]!, { status: "No Answer" })).status, 404); // Marwa's row
   assert.equal((await call(`/not-active/sheets/${sheetId}/assign`, { method: "POST", cookie: sales, body: { rowIds: [row], to: salesId } })).status, 403);
 });
+
+test("client 10/12: whole files from the files page — every row not Done goes to one person; only Manar may", async () => {
+  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const open = await prisma.notActiveRow.count({ where: { sheetId, OR: [{ status: null }, { status: { not: "Done" } }] } });
+  assert.equal((await call("/not-active/assign-files", { method: "POST", cookie: sales, body: { sheetIds: [sheetId], to: salesId } })).status, 403);
+  assert.equal((await call("/not-active/assign-files", { method: "POST", cookie: manar, body: { sheetIds: [], to: salesId } })).status, 400);
+  const r = await call("/not-active/assign-files", { method: "POST", cookie: manar, body: { sheetIds: [sheetId], to: salesId } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.assigned, open);
+  const done = await prisma.notActiveRow.findMany({ where: { sheetId, status: "Done" }, select: { assignedTo: true } });
+  assert.ok(done.every((d) => d.assignedTo !== salesId)); // Done rows stay with whoever did them
+  assert.equal((await call(`/not-active/sheets/${sheetId}/rows`, { cookie: sales })).body.total, open);
+  assert.ok(await prisma.notification.findFirst({ where: { userId: salesId, text: { contains: `${open} رقم من شيت ${NAME}` } } }));
+});
