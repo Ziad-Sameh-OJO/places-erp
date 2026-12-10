@@ -83,7 +83,18 @@
     "adminOnly": "The Super Admin role can only be changed by a Super Admin.",
     "viewOnly": "View only · editing needs «Roles & permissions: edit».",
     "partPerms": "Permissions",
-    "partFields": "Fields"
+    "partFields": "Fields",
+    "members": "Who has this role ({count})",
+    "membersNone": "No one has this role yet",
+    "applyTo": "These permissions apply to:",
+    "applyAll": "Everyone in the role",
+    "applySome": "Specific people",
+    "pickHint": "Pick, from the names above, whose permissions change.",
+    "someNote": "What you tick is saved for these {count} people only, as an exception to the role (removed from Users › Permissions).",
+    "sectionMain": "Main",
+    "sectionOpen": "{open} of {total} open",
+    "savedPeople": "Saved for {count} people · applies now",
+    "legend": "A coloured box differs from the role. A tick shows when everyone picked has it."
   },
   "roleForm": {
     "editTitle": "Edit {label}",

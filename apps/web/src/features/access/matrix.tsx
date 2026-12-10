@@ -11,8 +11,10 @@ export type MatrixValue = Partial<Record<ModuleKey, Action[]>>;
  * One permission matrix (modules × actions), for a role or for one person. With `base`, the cells where the
  * person differs from their roles are highlighted (a personal exception). Changes go out one module at a time.
  */
-export function Matrix({ value, base, editable, onChange }: {
+export function Matrix({ value, base, editable, onChange, modules = MODULES }: {
   value: MatrixValue; base?: MatrixValue; editable: boolean; onChange: (changes: MatrixValue) => void;
+  /** only these rows (one sidebar section); the column buttons act on them only */
+  modules?: readonly ModuleKey[];
 }) {
   const t = useTranslations("access.matrix");
   const mod = (m: ModuleKey) => serverText(MODULE_LABEL[m] ?? m);
@@ -25,8 +27,8 @@ export function Matrix({ value, base, editable, onChange }: {
   };
   const row = (m: ModuleKey) => onChange({ [m]: get(m).length === ACTIONS.length ? [] : [...ACTIONS] });
   const col = (a: Action) => {
-    const on = !MODULES.every((m) => get(m).includes(a));
-    onChange(Object.fromEntries(MODULES.map((m) => [m, normalizeActions(on ? [...get(m), a] : a === "view" ? [] : get(m).filter((x) => x !== a))])));
+    const on = !modules.every((m) => get(m).includes(a));
+    onChange(Object.fromEntries(modules.map((m) => [m, normalizeActions(on ? [...get(m), a] : a === "view" ? [] : get(m).filter((x) => x !== a))])));
   };
   return (
     <div className="tbl-wrap">
@@ -39,7 +41,7 @@ export function Matrix({ value, base, editable, onChange }: {
           </tr>
         </thead>
         <tbody>
-          {MODULES.map((m) => (
+          {modules.map((m) => (
             <tr key={m}>
               <td><span className="who"><b>{mod(m)}</b><small className="mono">{m}</small></span></td>
               {ACTIONS.map((a) => {

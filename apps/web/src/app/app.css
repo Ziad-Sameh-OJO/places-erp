@@ -423,3 +423,19 @@ a.meter-a:hover { background: var(--surface-2); }
 .tp-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .tp-ampm { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: var(--surface-2); }
 .tp-ampm button { min-width: 48px; height: 30px; background: transparent; }
+
+/* client 10/12: a role's people, who its permissions go to, and the modules grouped like the sidebar */
+.role-perms { display: flex; flex-direction: column; gap: 12px; }
+.role-who { display: flex; flex-direction: column; gap: 6px; }
+.role-who .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.role-who .chip.pick { cursor: pointer; border: 1px solid var(--line); background: var(--surface); padding: 4px 10px; border-radius: 999px; font: inherit; font-size: 13px; }
+.role-who .chip.pick.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.role-target { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.perm-groups { display: flex; flex-direction: column; gap: 8px; }
+.perm-groups details { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.perm-groups summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; list-style: none; }
+.perm-groups summary::-webkit-details-marker { display: none; }
+.perm-groups summary::before { content: "›"; transition: transform .15s; display: inline-block; }
+.perm-groups details[open] summary::before { transform: rotate(90deg); }
+.perm-groups details[open] summary { border-bottom: 1px solid var(--line); }
+.perm-groups .tbl-wrap { margin: 0; }
