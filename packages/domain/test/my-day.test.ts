@@ -4,12 +4,12 @@ import { inboxOrder, renewalOnBoard, seesVisitsOnBoard, taskTone, visitDue } fro
 
 const cairo = (iso: string) => new Date(`${iso}+02:00`);
 
-test("a visit is on the board from its Cairo day: yesterday's is late, today's is due, tomorrow's isn't there yet (1.22)", () => {
+test("a Showing is on the board once booked: yesterday's is late, today's and tomorrow's wait for Done (1.22, client 10/12)", () => {
   const now = cairo("2026-11-05T10:00:00");
   assert.equal(visitDue(cairo("2026-11-04T18:00:00"), now), "bad");
   assert.equal(visitDue(cairo("2026-11-05T18:00:00"), now), "");
   assert.equal(visitDue(cairo("2026-11-05T00:30:00"), now), ""); // 22:30 UTC the day before, but today in Cairo
-  assert.equal(visitDue(cairo("2026-11-06T11:00:00"), now), null);
+  assert.equal(visitDue(cairo("2026-11-06T11:00:00"), now), "");
 });
 
 test("visits show on the board of sales, the TL and the admin; not Operations' (demo home.js)", () => {

@@ -11,6 +11,7 @@
     "both": "{hours} and {minutes}"
   },
   "today": {
+    "visitComing": "{at} · press Done once it's done",
     "visitSub": "{at} · press Done",
     "open": "Open",
     "noAction": "{name} with no action",
@@ -19,6 +20,7 @@
     "bulkSub": "Waiting for your approval of the split",
     "review": "Review",
     "companyTitle": "New company: {name}",
+    "companySubSuggested": "{category} · suggested by {by} · confirm or change it and add it to the companies sheet",
     "companySub": "Needs adding to the companies sheet with a category",
     "companySheet": "Companies sheet",
     "tlNote": "TL note on {name}",
@@ -264,6 +266,8 @@
     "company": "Company",
     "phones": "Mobile (one number per line)",
     "email": "Email",
+    "whatsappUsername": "WhatsApp username",
+    "phoneLater": "You can leave it empty for now · the lead keeps a «missing number» Alarm until one is written",
     "phoneOptional": "Optional for Safwat Deals",
     "save": "Save",
     "savedNoSales": "Lead saved · no salesperson covers this area, Operations will assign it",
@@ -290,15 +294,19 @@
     "cancel": "Cancel",
     "sendToOps": "Send to Operations to decide",
     "saveLead": "Save lead",
-    "newCompanyNote": "“{name}” is a new company. Telesales will be notified to add it to the companies sheet.",
+    "newCompanyNote": "«{name}» is a new company. It goes to Telesales to confirm the category and add it to the companies sheet.",
     "tags": "Tags (salespeople working this deal with you)",
     "tagsAsked": "{n} tag requests sent to the Team Leader",
+    "noCategory": "Optional · leave it to Telesales",
     "companyCategory": "Company category",
     "pickCategory": "Pick a category",
     "straightToSheet": "«{name}» is new: it goes straight into the companies sheet under this category",
     "propertyType": "Type of space"
   },
   "drawer": {
+      "whatsappUsername": "WhatsApp username",
+      "missingPhone": "Alarm: the mobile is missing",
+      "missingPhoneSub": "Added with the WhatsApp username @{user} only · write the number from «Edit»",
     "notFound": "Lead not found",
     "loading": "Loading…",
     "withTelesales": "With Telesales",
@@ -377,6 +385,7 @@
     "sqm": "<s>{n}</s> m²"
   },
   "table": {
+      "missingPhone": "Missing number",
     "lead": "Lead",
     "sqm": "<s>{n}</s> m²",
     "withTelesales": "With Telesales",
@@ -525,6 +534,15 @@
     "visited": "Shown"
   },
   "visits": {
+    "hour": "Hour",
+    "minute": "Minutes",
+    "timeDone": "Done",
+    "day": "Day",
+    "pickTime": "Pick a time",
+    "unpick": "Remove {code}",
+    "noUnits": "No units match",
+    "am": "AM",
+    "pm": "PM",
     "doneToast": "The {kind} is done · counted as a Showing",
     "notDoneToast": "Recorded as not done · visible to HR in attendance",
     "approvedToast": "Postponement approved · no deduction",

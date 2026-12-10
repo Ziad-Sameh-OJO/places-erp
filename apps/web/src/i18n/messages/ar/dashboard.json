@@ -364,6 +364,8 @@
       "open": "لسه"
     },
     "field": {
+        "pending": "Pending",
+        "done": "Done",
       "visits": "Showings",
       "meetings": "Meetings",
       "farming": "Farming",

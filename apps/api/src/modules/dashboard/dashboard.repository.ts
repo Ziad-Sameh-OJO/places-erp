@@ -129,7 +129,7 @@ export class DashboardRepository {
     const where: Prisma.LeadVisitWhereInput = { AND: [held, { kind, at: { gte: from, lt: to } }, byUserIds ? { byUserId: { in: [...byUserIds] } } : {}] };
     return Promise.all([
       this.db.leadVisit.count({ where }),
-      this.db.leadVisit.findMany({ where, select: { id: true, at: true, byUserId: true, lead: { select: { id: true, name: true, company: { select: { name: true } } } } }, orderBy: { at: "desc" }, take: 200 }),
+      this.db.leadVisit.findMany({ where, select: { id: true, at: true, byUserId: true, outcome: true, lead: { select: { id: true, name: true, company: { select: { name: true } } } } }, orderBy: { at: "desc" }, take: 200 }),
     ]);
   }
 

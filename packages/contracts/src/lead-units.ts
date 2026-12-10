@@ -4,7 +4,7 @@ import { Id } from "./common.ts";
 import { MAX_LIST_UNITS } from "./inventory.ts";
 
 /** One unit of a step in the log; its page in the inventory opens from it (14.8). */
-export interface JourneyUnit { id: string; code: string; project: string }
+export interface JourneyUnit { id: string; code: string; project: string; space: number }
 /**
  * One dated step of the lead's units log (14.8): a List of options, a Short list, or a Visit / Meeting (with its
  * outcome and the spaces typed by hand).

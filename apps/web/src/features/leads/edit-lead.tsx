@@ -28,6 +28,7 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
   // M-09: a hidden field isn't in the form, a read-only one is locked; neither is sent (the API keeps what the lead has)
   const fields = useFields("leads");
   const [company, setCompany] = useState(l.company ?? "");
+  const [wa, setWa] = useState(l.whatsappUsername ?? ""); // client 10/12
   const only = (key: string, node: ReactNode) => (!fields.shows(key) ? null : fields.edits(key) ? node : <fieldset key={key} className="field-lock" disabled>{node}</fieldset>);
   // a value the settings no longer list (renamed, switched off) still shows, so saving doesn't change it by itself
   const withCurrent = (list: string[], v: string | null) => (v && !list.includes(v) ? [v, ...list] : list);
@@ -40,6 +41,7 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
       ...(text("company") ? { company: text("company") } : {}), ...(text("space") ? { space: Number(text("space")) } : {}),
       ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}), ...(text("note") ? { note: text("note") } : {}),
       ...(fields.edits("phones") && text("email") ? { email: text("email") } : {}), // left out when fixed: the API keeps it
+      ...(fields.edits("phones") ? { whatsappUsername: text("whatsappUsername") } : {}), // empty clears it
     });
     await refresh(l.id);
     onClose();
@@ -52,8 +54,9 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
         {only("company", <Field label={t("company")}><input name="company" maxLength={160} value={company} onChange={(e) => setCompany(e.target.value)} /></Field>)}
         {/* a changed company that may be the sheet's spelled another way (client, 22 Nov) */}
         {only("company", company.trim() && !sameName(company, l.company ?? "") ? <CloseCompanies name={company} onPick={setCompany} /> : null)}
-        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(l.channel)}><textarea name="phones" required={leadNeedsPhone(l.channel)} defaultValue={l.phones.join("\n")} />
+        {only("phones", <Field label={t("phones")} req={leadNeedsPhone(l.channel, wa)}><textarea name="phones" required={leadNeedsPhone(l.channel, wa)} defaultValue={l.phones.join("\n")} />
           {!leadNeedsPhone(l.channel) && <small className="hint">{t("phoneOptional")}</small>}</Field>)}
+        {only("phones", <Field label={t("whatsappUsername")}><input name="whatsappUsername" dir="ltr" maxLength={80} placeholder="@username" value={wa} onChange={(e) => setWa(e.target.value)} /></Field>)}
         {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" defaultValue={l.email ?? ""} /></Field>)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
         {only("area", <Field label="Area">
           <select name="area" defaultValue={l.area}>{withCurrent(activeValues(settings?.areas ?? []), l.area).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>

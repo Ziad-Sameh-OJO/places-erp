@@ -151,6 +151,15 @@ export class InventoryService {
     return ids.length ? this.repo.codes(ids) : Promise.resolve([]);
   }
 
+  /**
+   * client 10/12 · units as people know them, for a lead's Activity: «Mivida · 180 م²», not the sheet's code (the code
+   * only when the unit has no project). Kept in the order asked.
+   */
+  async labels(ids: string[]): Promise<Map<string, string>> {
+    const rows = ids.length ? await this.repo.named(ids) : [];
+    return new Map(rows.map((u) => [u.id, [u.project.trim() || u.code, u.space ? `${u.space} م²` : ""].filter(Boolean).join(" · ")]));
+  }
+
   /** The ids that are open units a salesperson may see (1.9). */
   async openForVisit(ids: string[]): Promise<Set<string>> {
     return new Set(ids.length ? (await this.repo.openForVisit(ids)).map((u) => u.id) : []);

@@ -127,9 +127,9 @@ export class LeadsService {
 
   /** «الليدز» and «البروكرز» with the counts the current filters give (1.28). */
   async tabs(me: CurrentUser, f: LeadFilters): Promise<LeadTabCounts> {
-    const [byKind, safwat] = await this.repo.tabCounts(leadScope(me) as never, await this.query(f, me.fields.hidden("leads")), SAFWAT_DEALS_CHANNEL);
+    const [byKind, safwat, doneDeal] = await this.repo.tabCounts(leadScope(me) as never, await this.query(f, me.fields.hidden("leads")), SAFWAT_DEALS_CHANNEL);
     const counts = new Map(byKind.map((c) => [c.kind, c._count._all]));
-    return { client: counts.get("CLIENT") ?? 0, broker: counts.get("BROKER") ?? 0, safwat };
+    return { client: counts.get("CLIENT") ?? 0, broker: counts.get("BROKER") ?? 0, safwat, doneDeal };
   }
 
   /** The filters' choices: campaigns, and the salespeople a person may filter by (a TL their team; sales nobody). */
@@ -439,7 +439,7 @@ export class LeadsService {
       const company = input.company ? await this.companies.byName(tx, input.company) : null;
       const lead = await tx.lead.create({
         data: {
-          code: `L-${n}`, name: input.name, phones: input.phones, email: input.email ?? null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
+          code: `L-${n}`, name: input.name, phones: input.phones, email: input.email ?? null, whatsappUsername: input.whatsappUsername || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
           condition: input.condition ?? null, budget: input.budget ?? null, channel: input.channel, channelType: input.channelType || null, campaignId: input.campaignId ?? null,
           assignedToId, assignedAt: assignedToId ? new Date() : null, createdById: me.id,
           ownedByTelesales: placement.kind === "telesales", // stops the SLA clock while it's with her (leadSla)
@@ -563,24 +563,25 @@ export class LeadsService {
       const lead = await this.repo.editable(leadScope(me) as never, id, tx);
       if (!lead) throw new NotFoundException(NO_LEAD);
       // M-09: a field the person may not change (or that their form left out) keeps what the lead has
-      const input = keepFixedUpdate(typed, { phones: lead.phones, email: lead.email, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
+      const input = keepFixedUpdate(typed, { phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
         condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note }, me.fields.fixed("leads"));
-      if (!input.phones.length && leadNeedsPhone(lead.channel)) throw new BadRequestException("اكتب رقم موبايل"); // only «Safwat Deals» goes without (client 2/12)
+      // only «Safwat Deals» (client 2/12) or a lead with a WhatsApp username (client 10/12) goes without
+      if (!input.phones.length && leadNeedsPhone(lead.channel, input.whatsappUsername)) throw new BadRequestException("اكتب رقم موبايل أو يوزر نيم الواتساب");
       const added = input.phones.filter((p) => !lead.phones.includes(p));
       if (added.length) await this.repo.lockRouting(tx); // the lock new leads take: a create of the same mobile can't slip in between (Q7)
       const dup = added.length ? await this.repo.findByPhone(added, id, tx) : null;
       if (dup) throw new ConflictException(`الرقم ده موجود في ليد تاني (${dup.code}) · العميل ده مكرر والأوبريشن هي اللي تقرر`);
       const company = input.company || null;
-      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? null, phones: lead.phones, email: lead.email, area: lead.area,
+      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? null, phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area,
         type: lead.type, propertyType: lead.propertyType, space: lead.space, condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note };
-      const after = { name: input.name, kind: input.kind, company, phones: input.phones, email: input.email || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
+      const after = { name: input.name, kind: input.kind, company, phones: input.phones, email: input.email || null, whatsappUsername: input.whatsappUsername || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
         condition: input.condition || null, budget: input.budget ? toDecimal(fromDecimal(input.budget)) : null, note: input.note || null };
       const diff = changes(before, after);
       if (!diff) return null;
       const inSheet = company ? await this.companies.byName(tx, company) : null;
       const companyChanged = "company" in diff.after;
       await this.repo.updateLead(tx, id, {
-        name: after.name, kind: after.kind === "broker" ? "BROKER" : "CLIENT", phones: after.phones, email: after.email, area: after.area, type: after.type,
+        name: after.name, kind: after.kind === "broker" ? "BROKER" : "CLIENT", phones: after.phones, email: after.email, whatsappUsername: after.whatsappUsername, area: after.area, type: after.type,
         propertyType: after.propertyType, space: after.space, condition: after.condition, budget: after.budget, note: after.note, ...(companyChanged ? { companyId: inSheet?.id ?? null } : {}),
       });
       if (companyChanged) await this.companies.dropRequests(tx, id);
@@ -829,7 +830,8 @@ export class LeadsService {
       if (lead.assignedToId) await this.attendance.refreshDay(lead.assignedToId, visit.at, tx); // 7.3: Done = the day starts at the Visit
       const kind = kindOf(visit.kind);
       // 14.10: Done is a Showing, written the way the salesperson says it: «نزلت معاه على …»
-      const codes = (await this.inventory.codes(visit.units.map((u) => u.unitId))).map((u) => u.code);
+      const named = await this.inventory.labels(visit.units.map((u) => u.unitId)); // client 10/12: project · space, not codes
+      const codes = visit.units.map((u) => named.get(u.unitId)).filter((x): x is string => !!x);
       const shown = [...codes, ...(visit.extra ? [visit.extra] : [])].join("، ");
       await this.repo.addActivity(tx, id, kind === "Meeting" ? "meeting" : "visit",
         input.outcome === "done" ? `${stageLabel(kind)} Done · نزلت معاه على ${shown || "—"} · اتحسبت Showing` : `الـ ${stageLabel(kind)} اتعلّمت إنها محصلتش`, me.id);
@@ -857,12 +859,12 @@ export class LeadsService {
     await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "stage", userId: me.id, before: { stage: lead.stage }, after: { stage: toDb(to) } }, tx);
   }
 
-  /** The picked units' codes. New picks must be open units a salesperson may see; ones already on the visit may stay. */
+  /** The picked units as «project · space» (client 10/12). New picks must be open units a salesperson may see; ones already on the visit may stay. */
   private async visitUnitCodes(ids: string[], kept: string[]) {
     const fresh = ids.filter((u) => !kept.includes(u));
     const open = await this.inventory.openForVisit(fresh);
     if (fresh.some((u) => !open.has(u))) throw new BadRequestException("فيه وحدة مش متاحة · اختار من القايمة");
-    return new Map((await this.inventory.codes(ids)).map((u) => [u.id, u.code]));
+    return this.inventory.labels(ids);
   }
 
   /** The first line of the Activity, in the demo's words: who entered the lead and where it went. */

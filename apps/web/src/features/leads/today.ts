@@ -6,6 +6,7 @@ import { stageLabel } from "@places/domain";
 import { api } from "@/lib/api";
 import { dayTime } from "@/lib/format";
 import type { InboxLine } from "@/components/inbox";
+import { serverText } from "@/lib/server-text";
 import { type LeadsT, slaText } from "./lead-bits";
 import { useBulkPending } from "./bulk";
 import { usePendingCompanies } from "./companies";
@@ -45,7 +46,9 @@ function toLine(x: LeadTodayItem, t: LeadsT): InboxLine {
     case "noAnswer":
       return { key: `na-${lead.id}`, tone: x.tone, icon: "phone", title: t("today.noAnswerTitle", { name }), sub: t("today.noAnswerSub", { h: x.remindH ?? 4 }), href, button: t("today.open") };
     case "visit":
-      if (x.visit) return { key: `visit-${x.visit.id}`, tone: x.tone, icon: "pin", title: `${stageLabel(x.visit.kind)}: ${name}`, sub: t("today.visitSub", { at: dayTime(x.visit.at) }), href, button: t("today.open") };
+      // client 10/12: a coming one is there from its booking, «مستنية Done» once its time comes
+      if (x.visit) return { key: `visit-${x.visit.id}`, tone: x.tone, icon: "pin", title: `${stageLabel(x.visit.kind)}: ${name}`,
+        sub: t(new Date(x.visit.at) > new Date() ? "today.visitComing" : "today.visitSub", { at: dayTime(x.visit.at) }), href, button: t("today.open") };
   }
   return { key: `sla-${lead.id}`, tone: x.tone, icon: "clock", title: t("today.noAction", { name }),
     sub: `${x.sla ? slaText(x.sla, t) : ""} · ${x.salesperson ?? "—"}`, href, button: t("today.openLead") };
@@ -62,5 +65,5 @@ export function useBulkLines(enabled: boolean): InboxLine[] {
 export function useNewCompanyLines(enabled: boolean): InboxLine[] {
   const t = useTranslations("leads.today");
   return (usePendingCompanies(enabled).data ?? []).map((p) => ({ key: `co-${p.id}`, tone: "warn", icon: "building", title: t("companyTitle", { name: p.name }),
-    sub: t("companySub"), href: "/companies", button: t("companySheet") }));
+    sub: p.category ? t("companySubSuggested", { category: serverText(p.category), by: p.by }) : t("companySub"), href: "/companies", button: t("companySheet") }));
 }

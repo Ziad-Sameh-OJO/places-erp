@@ -58,7 +58,7 @@ export class CompaniesRepository {
 
   pending() {
     return this.db.companyRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, take: 200,
-      select: { id: true, name: true, createdAt: true, byUserId: true, lead: { select: { id: true, code: true } } } });
+      select: { id: true, name: true, category: true, createdAt: true, byUserId: true, lead: { select: { id: true, code: true } } } });
   }
 
   userNames(ids: string[]) {

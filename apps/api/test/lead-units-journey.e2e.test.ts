@@ -66,7 +66,7 @@ test("14.9 · a List of options from the inventory recorded on his lead: the fil
   assert.equal(r.headers.get("content-type"), "application/pdf");
   assert.match(decodeURIComponent(r.headers.get("content-disposition") ?? ""), new RegExp(`E2E ${stamp} رحلة 1`)); // the lead's name on it
   const line = await prisma.leadActivity.findFirst({ where: { leadId: lead, text: { startsWith: "اتبعتله List of options" } } });
-  assert.ok(line?.text.includes(`U-J${stamp}1، U-J${stamp}2`), line?.text);
+  assert.ok(line?.text.includes(`رحلة ${stamp} · 95 م²، رحلة ${stamp} · 105 م²`), line?.text); // client 10/12: project · space
   const j = await journey(mohsen);
   assert.equal(j.status, 200);
   assert.deepEqual(stage(j.body, "list")[0]!.units.map((u) => u.id), [unit.a, unit.b]);
@@ -99,7 +99,8 @@ test("14.10 · Done records a Showing «نزلت معاه على …»; after it
   const done = await call(`/leads/${lead}/visits/${vid}/outcome`, { method: "POST", cookie: mohsen, body: { outcome: "done" } });
   assert.equal(done.status, 200);
   const line = await prisma.leadActivity.findFirst({ where: { leadId: lead, text: { contains: "نزلت معاه على" } } });
-  assert.equal(line?.text, `Showing Done · نزلت معاه على U-J${stamp}1، U-J${stamp}2، دور 4 في مبنى X · اتحسبت Showing`);
+  // client 10/12: the units as people know them (project · space), not the sheet's codes
+  assert.equal(line?.text, `Showing Done · نزلت معاه على رحلة ${stamp} · 95 م²، رحلة ${stamp} · 105 م²، دور 4 في مبنى X · اتحسبت Showing`);
   // the Showing: a Visit marked Done (the KPI's «visitsDone»)
   assert.equal(await prisma.leadVisit.count({ where: { id: vid, outcome: "done" } }), 1);
 

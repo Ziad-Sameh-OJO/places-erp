@@ -1,14 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { LeadDetail, VisitRow, VisitUnit } from "@places/contracts";
 import { stageLabel } from "@places/domain";
-import { Chip, Empty, Field, Icon, Modal, onFormSubmit, useAction } from "@/components/ui";
+import { Chip, DateInput, Empty, Field, Icon, Modal, onFormSubmit, useAction } from "@/components/ui";
 import { useMe } from "@/lib/me";
 import { api } from "@/lib/api";
 import { dateLocale } from "@/lib/format";
 import { useRefreshLead } from "./use-lead";
+import { unitName } from "./unit-journey";
 
 type Kind = VisitRow["kind"];
 
@@ -40,7 +41,7 @@ export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
           <div key={v.id} className={`visit ${v.outcome === "done" ? "done" : v.due ? "due" : ""}`}>
             <div className="v-date"><b>{d.toLocaleDateString("en-US", { timeZone: "Africa/Cairo", day: "numeric" })}</b><small>{d.toLocaleDateString(dateLocale(), { timeZone: "Africa/Cairo", month: "short" })}</small></div>
             <div className="v-main">
-              <b>{stageLabel(v.kind)} · {d.toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })} · {v.units.map((u) => u.code).join(t("sep")) || t("unitsTbd")}</b>
+              <b>{stageLabel(v.kind)} · {d.toLocaleTimeString(dateLocale(), { timeZone: "Africa/Cairo", hour: "numeric", minute: "2-digit" })} · {v.units.map(unitName).join(t("sep")) || t("unitsTbd")}</b>
               {v.extra && <small>{t("extra", { extra: v.extra })}</small>}
               {v.postpone && <small>{t("postponeReason", { reason: v.postpone.reason })}</small>}
               {v.due && <small className="bad-t"><Icon name="bell" />{t("alarm", { kind: stageLabel(v.kind) })}</small>}
@@ -83,7 +84,11 @@ function VisitForm({ l, kind, editing, onDone }: { l: LeadDetail; kind: Kind; ed
   const refresh = useRefreshLead();
   const t = useTranslations("leads.visits");
   const [k, setK] = useState<Kind>(editing?.kind ?? kind);
-  const [at, setAt] = useState(editing ? localInput(editing.at) : "");
+  // client 10/12: the day and the time as two fields (Safari's one date-time box was hard to set)
+  const [day, setDay] = useState(editing ? localInput(editing.at).slice(0, 10) : "");
+  const [time, setTime] = useState(editing ? localInput(editing.at).slice(11, 16) : "");
+  const at = day && time ? `${day}T${time}` : "";
+  const toggle = (u: VisitUnit) => setPicked((p) => (p.some((x) => x.id === u.id) ? p.filter((x) => x.id !== u.id) : [...p, u]));
   const [picked, setPicked] = useState<VisitUnit[]>(editing?.units ?? []);
   const [extra, setExtra] = useState(editing?.extra ?? "");
   const [q, setQ] = useState(""), [search, setSearch] = useState("");
@@ -95,7 +100,7 @@ function VisitForm({ l, kind, editing, onDone }: { l: LeadDetail; kind: Kind; ed
     try {
       if (editing) await api.put(`/leads/${l.id}/visits/${editing.id}`, body);
       else await api.post(`/leads/${l.id}/visits`, body);
-      onDone(); setAt(""); setPicked([]); setExtra(""); setQ("");
+      onDone(); setDay(""); setTime(""); setPicked([]); setExtra(""); setQ("");
     } finally { await refresh(l.id); }
   }, t("saved", { kind: stageLabel(k) }));
   return (
@@ -106,13 +111,24 @@ function VisitForm({ l, kind, editing, onDone }: { l: LeadDetail; kind: Kind; ed
         <Field label={t("kind")} req>
           <select disabled={!!editing?.outcome} value={k} onChange={(e) => setK(e.target.value as Kind)}>{(["Visit", "Meeting"] as const).map((x) => <option key={x} value={x}>{stageLabel(x)}</option>)}</select>
         </Field>
-        <Field label={t("time")} req><input type="datetime-local" required disabled={!!editing?.outcome} value={at} onChange={(e) => setAt(e.target.value)} /></Field>
+        <Field label={t("day")} req><DateInput required disabled={!!editing?.outcome} value={day} onChange={(e) => setDay(e.target.value)} /></Field>
+        <Field label={t("time")} req>
+          <TimePicker value={time} onChange={setTime} disabled={!!editing?.outcome} />
+        </Field>
         <Field label={t("unitsFromInventory")} wide>
           <div className="search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("searchPlaceholder")} aria-label={t("searchLabel")} /></div>
-          <select multiple size={6} aria-label={t("units")} value={picked.map((u) => u.id)}
-            onChange={(e) => { const on = new Set([...e.target.selectedOptions].map((o) => o.value)); setPicked(options.filter((u) => on.has(u.id))); }}>
-            {options.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.project} · {t("sqm", { n: u.space })}</option>)}
-          </select>
+          {/* client 10/12: several units, each ticked on its own line (no Ctrl/⌘-click); the picked ones as chips on top */}
+          {picked.length > 0 && <div className="row unit-picked">
+            {picked.map((u) => <button key={u.id} type="button" className="chip info" onClick={() => toggle(u)} aria-label={t("unpick", { code: unitName(u) })}>{unitName(u)} ✕</button>)}
+          </div>}
+          <div className="unit-pick" role="group" aria-label={t("units")}>
+            {options.length ? options.map((u) => (
+              <label key={u.id}>
+                <input type="checkbox" checked={picked.some((p) => p.id === u.id)} onChange={() => toggle(u)} />
+                <b className="spacer">{u.project || u.code}</b><small className="num">{t("sqm", { n: u.space })}</small>
+              </label>
+            )) : <small className="hint">{found.isLoading ? "…" : t("noUnits")}</small>}
+          </div>
         </Field>
         <Field label={t("extraLabel")} wide><input value={extra} onChange={(e) => setExtra(e.target.value)} placeholder={t("extraPlaceholder")} maxLength={300} /></Field>
       </div>
@@ -123,6 +139,56 @@ function VisitForm({ l, kind, editing, onDone }: { l: LeadDetail; kind: Kind; ed
     </form>
   );
 }
+
+/**
+ * client 10/12 · the time as one field that opens a small panel: the hour (1–12), the minutes (every 5) and ص / م,
+ * instead of a long list. `value` is «HH:MM» on the 24-hour Cairo clock, "" until an hour is picked.
+ */
+function TimePicker({ value, onChange, disabled }: { value: string; onChange: (v: string) => void; disabled?: boolean }) {
+  const t = useTranslations("leads.visits");
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const [h24, m] = value ? value.split(":").map(Number) as [number, number] : [null, 0];
+  const pm = h24 === null ? true : h24 >= 12; // nothing picked yet: «م», most showings are in the afternoon
+  const h12 = h24 === null ? null : h24 % 12 || 12;
+  const set = (h: number, min: number, isPm: boolean) => onChange(`${String((h % 12) + (isPm ? 12 : 0)).padStart(2, "0")}:${String(min).padStart(2, "0")}`);
+  return (
+    <div className="tp" ref={box}>
+      {/* the form's own «required» check, on the picked value */}
+      <input className="tp-req" tabIndex={-1} aria-hidden required value={value} onChange={() => undefined} />
+      <button type="button" className={`tp-field${value ? "" : " tp-empty"}`} disabled={disabled} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="clock" /><span className="num">{value ? clock(value, t("am"), t("pm")) : t("pickTime")}</span>
+      </button>
+      {open && <div className="tp-pop" role="dialog" aria-label={t("time")}>
+        <div className="tp-col">
+          <small>{t("hour")}</small>
+          <div className="tp-grid h">{Array.from({ length: 12 }, (_, i) => i + 1).map((h) =>
+            <button key={h} type="button" className={h === h12 ? "on" : ""} onClick={() => set(h, m, pm)}>{h}</button>)}</div>
+        </div>
+        <div className="tp-col">
+          <small>{t("minute")}</small>
+          <div className="tp-grid m">{Array.from({ length: 12 }, (_, i) => i * 5).map((x) =>
+            <button key={x} type="button" disabled={h12 === null} className={h12 !== null && x === m ? "on" : ""} onClick={() => set(h12!, x, pm)}>{String(x).padStart(2, "0")}</button>)}</div>
+        </div>
+        <div className="tp-foot">
+          <div className="tp-ampm">{([false, true] as const).map((p) =>
+            <button key={String(p)} type="button" disabled={h12 === null} className={h12 !== null && p === pm ? "on" : ""} onClick={() => set(h12!, m, p)}>{p ? t("pm") : t("am")}</button>)}</div>
+          <button type="button" className="btn sm" disabled={!value} onClick={() => setOpen(false)}>{t("timeDone")}</button>
+        </div>
+      </div>}
+    </div>
+  );
+}
+
+/** «HH:MM» (24h) read as «11:30 ص» / «11:30 AM». */
+const clock = (hhmm: string, am: string, pm: string) => { const [h, m] = hhmm.split(":").map(Number) as [number, number]; return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? am : pm}`; };
 
 /** The datetime-local value (Cairo wall clock) back as an instant: the browser's own zone must not move the visit. */
 function fromCairoInput(local: string): string {

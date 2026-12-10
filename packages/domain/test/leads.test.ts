@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { PLACES_CALENDAR } from "../src/business-time.ts";
 import assert from "node:assert/strict";
-import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
+import { CANCEL_REASONS, DEFAULT_LEAD_AREA, leadAreaOrDefault, leadNeedsPhone, missingPhone, SAFWAT_DEALS_CHANNEL, stageLabel, LeadRouter, distributeEvenly, isQualifiedAfter, leadSla, mergeDuplicate, needsCancelReason, placeNewLead, slaView, canSeeLeadLogs, tlNoteUnseen, writesTlNote } from "../src/leads.ts";
 
 const cairo = (iso: string) => new Date(`${iso}+03:00`);
 const fresh = (assignedAt: Date) => ({ stage: "Fresh" as const, touched: false, ownedByTelesales: false, assignedAt });
@@ -182,7 +182,7 @@ test("1.33: the Team Leader, Sales Director and admin write the note; the salesp
 
 test("«غيّر المرحلة» (client, 11 Nov): only the chosen buttons, Hold and Cancellation under the rest", async () => {
   const { STAGE_PICKER, LEAD_STAGES } = await import("../src/index.ts");
-  assert.deepEqual(STAGE_PICKER.main, ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Done Deal", "Near to Close"]);
+  assert.deepEqual(STAGE_PICKER.main, ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Near to Close", "Done Deal"]); // client 10/12
   assert.deepEqual(STAGE_PICKER.side, ["Hold", "Cancellation"]);
   for (const s of [...STAGE_PICKER.main, ...STAGE_PICKER.side]) assert.ok((LEAD_STAGES as readonly string[]).includes(s), s);
 });
@@ -191,7 +191,7 @@ test("the Kanban: the picked stages in order; a dropped stage's lane only while 
   const { boardLanes, isPickableStage } = await import("../src/index.ts");
   const lane = (stage: string, total: number) => ({ stage, total });
   const api = [lane("Fresh", 2), lane("Interested", 0), lane("Not Interested", 3), lane("Visit", 1), lane("No Answer", 0), lane("Meeting", 0), lane("Near to Close", 0), lane("Done Deal", 0), lane("Cancellation", 0), lane("Hold", 0)];
-  assert.deepEqual(boardLanes(api).map((l) => l.stage), ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Done Deal", "Near to Close", "Hold", "Cancellation", "Not Interested"]);
+  assert.deepEqual(boardLanes(api).map((l) => l.stage), ["Fresh", "Interested", "Visit", "No Answer", "Meeting", "Near to Close", "Done Deal", "Hold", "Cancellation", "Not Interested"]);
   assert.equal(isPickableStage("Not Interested"), false);
   assert.equal(isPickableStage("Hold"), true);
 });
@@ -214,6 +214,14 @@ test("client 2/12: only a «Safwat Deals» lead may come without the client's mo
   assert.equal(SAFWAT_DEALS_CHANNEL, "Safwat Deals");
   assert.equal(leadNeedsPhone("Safwat Deals"), false);
   for (const c of ["Facebook", "By Telesales", "Referral", "safwat deals"]) assert.equal(leadNeedsPhone(c), true);
+});
+
+test("client 10/12: with a WhatsApp username the mobile may come later; the lead shows «ناقصه الرقم» until it does", () => {
+  assert.equal(leadNeedsPhone("Facebook", "ahmed.places"), false);
+  assert.equal(leadNeedsPhone("Facebook", "  "), true);
+  assert.equal(missingPhone({ phones: [], whatsappUsername: "ahmed.places" }), true);
+  assert.equal(missingPhone({ phones: ["01012345678"], whatsappUsername: "ahmed.places" }), false);
+  assert.equal(missingPhone({ phones: [], whatsappUsername: null }), false); // a «Safwat Deals» lead isn't missing one
 });
 
 test("client 2/12: the stage «Visit» reads «Showing»; every other stage keeps its name", () => {

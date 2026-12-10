@@ -558,11 +558,11 @@ test("a broker isn't in «الليدز»; the filters apply to both tabs and the
   assert.deepEqual(await names(ops, "&kind=broker"), [[broker, "broker"]]);
 
   const tabs = async (cookie: string, q: string) => (await call(`/leads/tabs?q=${encodeURIComponent(`E2E-K ${stamp}`)}${q}`, { cookie })).body;
-  assert.deepEqual(await tabs(ops, ""), { client: 2, broker: 1, safwat: 0 });
-  assert.deepEqual(await tabs(ops, `&assignedToId=${mohsenId}&kind=broker`), { client: 2, broker: 1, safwat: 0 }); // the tab itself doesn't narrow the counts
+  assert.deepEqual(await tabs(ops, ""), { client: 2, broker: 1, safwat: 0, doneDeal: 0 });
+  assert.deepEqual(await tabs(ops, `&assignedToId=${mohsenId}&kind=broker`), { client: 2, broker: 1, safwat: 0, doneDeal: 0 }); // the tab itself doesn't narrow the counts
   const eidId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.eid@places.com" } } })).id;
-  assert.deepEqual(await tabs(ops, `&assignedToId=${eidId}`), { client: 0, broker: 0, safwat: 0 }); // the salesperson filter applies to both
-  assert.deepEqual(await tabs(mohsen, ""), { client: 2, broker: 1, safwat: 0 }); // all three are his
+  assert.deepEqual(await tabs(ops, `&assignedToId=${eidId}`), { client: 0, broker: 0, safwat: 0, doneDeal: 0 }); // the salesperson filter applies to both
+  assert.deepEqual(await tabs(mohsen, ""), { client: 2, broker: 1, safwat: 0, doneDeal: 0 }); // all three are his
   assert.equal((await call("/leads/tabs", { cookie: hr })).status, 403);
 
   const board = (await call(`/leads/board?q=${encodeURIComponent(`E2E-K ${stamp}`)}&kind=broker`, { cookie: ops })).body;

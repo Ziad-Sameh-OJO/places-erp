@@ -55,9 +55,9 @@ const mine = async (cookie: string) => {
 };
 const keys = (items: Item[]) => items.map((x) => `${x.kind}:${x.visit ? Object.keys(visitIds).find((k) => visitIds[k] === x.visit!.id) : x.lead!.name.split(" ").at(-1)}`);
 
-test("a salesperson: his own late lead and his visits due today or late, the late ones first; not tomorrow's, not a marked one", async () => {
+test("a salesperson: his own late lead and his visits not marked yet (client 10/12: tomorrow's too, from its booking), the late ones first; not a marked one", async () => {
   const items = await mine(mohsen);
-  assert.deepEqual(keys(items), ["sla:late", "visit:yesterday", "visit:today"]);
+  assert.deepEqual(keys(items), ["sla:late", "visit:yesterday", "visit:today", "visit:tomorrow"]);
   const [sla, yesterday, today] = items as [Item, Item, Item];
   assert.deepEqual([sla.tone, sla.sla?.level, sla.salesperson], ["bad", "pull", "Mohamed Mohsen"]);
   assert.deepEqual([yesterday.tone, yesterday.visit?.kind], ["bad", "Visit"]);
@@ -65,7 +65,7 @@ test("a salesperson: his own late lead and his visits due today or late, the lat
 });
 
 test("the TL: his team's (his salesperson's and the teammate's), not another team's", async () => {
-  assert.deepEqual(keys(await mine(tl)).sort(), ["sla:late", "sla:teammate", "visit:teammate", "visit:today", "visit:yesterday"]);
+  assert.deepEqual(keys(await mine(tl)).sort(), ["sla:late", "sla:teammate", "visit:teammate", "visit:today", "visit:tomorrow", "visit:yesterday"]);
 });
 
 test("Operations: every late lead, no visits (demo); Telesales: nothing of others'; HR has no leads: 403", async () => {
@@ -77,5 +77,5 @@ test("Operations: every late lead, no visits (demo); Telesales: nothing of other
 test("a lead leaves the board once acted on, a visit once marked", async () => {
   assert.equal((await call(`/leads/${ids.late}/comments`, { method: "POST", cookie: mohsen, body: { text: "كلمته" } })).status, 201);
   assert.equal((await call(`/leads/${ids.touched}/visits/${visitIds.yesterday}/outcome`, { method: "POST", cookie: mohsen, body: { outcome: "done" } })).status, 200);
-  assert.deepEqual(keys(await mine(mohsen)), ["visit:today"]);
+  assert.deepEqual(keys(await mine(mohsen)), ["visit:today", "visit:tomorrow"]);
 });

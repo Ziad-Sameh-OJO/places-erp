@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { LeadTodayItem } from "@places/contracts";
-import { LEAD_STAGES, backToTelesales, draftAdminAlarm, inboxOrder, isNamedIn, localDate, noAnswerReminderDue, seesVisitsOnBoard, tlNoteUnseen, visitDue } from "@places/domain";
+import { LEAD_STAGES, backToTelesales, draftAdminAlarm, inboxOrder, isNamedIn, noAnswerReminderDue, seesVisitsOnBoard, tlNoteUnseen, visitDue } from "@places/domain";
 import { ownedBy } from "../../core/authz/scope";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { BusinessTimeService } from "../../core/business-time/business-time.service";
@@ -38,7 +38,7 @@ export class LeadsTodayService {
     const isAdmin = me.roles.includes(ADMIN);
     const [candidates, visits, sla, notes, newLeads, back, drafts, postpones, noAnswer, calendar] = await Promise.all([
       this.repo.slaCandidates(scope),
-      seesVisitsOnBoard(me.roles) ? this.repo.dueVisits(scope, localDate(now)) : Promise.resolve([]),
+      seesVisitsOnBoard(me.roles) ? this.repo.dueVisits(scope) : Promise.resolve([]),
       this.leads.slaClock(now),
       mine ? this.repo.tlNotes(mine) : Promise.resolve([]),
       me.grants.can("leads", "approve") ? this.newLeads.pending(me, now) : Promise.resolve([]),
@@ -67,10 +67,7 @@ export class LeadsTodayService {
       drafts: { ...alarm, leads: drafts.slice(0, 4).map((d) => ({ name: d.lead.name, stage: STAGE.get(d.lead.stage) ?? d.lead.stage, from: nameOf(d.fromId) })) } })] : [];
     const postponeItems = deciding.map((v) => line({ kind: "postpone", tone: "warn", lead: { id: v.lead.id, name: v.lead.name }, salesperson: nameOf(v.lead.assignedToId),
       visit: { id: v.id, kind: kindOf(v.kind), at: v.at.toISOString() }, reason: v.postponeReason ?? "" }));
-    const visitItems = visits.flatMap((v) => {
-      const tone = visitDue(v.at, now);
-      return tone === null ? [] : [line({ kind: "visit", tone, lead: { id: v.lead.id, name: v.lead.name }, salesperson: nameOf(v.lead.assignedToId), visit: { id: v.id, kind: kindOf(v.kind), at: v.at.toISOString() } })];
-    });
+    const visitItems = visits.map((v) => line({ kind: "visit", tone: visitDue(v.at, now), lead: { id: v.lead.id, name: v.lead.name }, salesperson: nameOf(v.lead.assignedToId), visit: { id: v.id, kind: kindOf(v.kind), at: v.at.toISOString() } }));
     // 1.33: the Team Leader's note on the salesperson's own lead, until they open it (demo home.js «ملاحظة TL على …»)
     const noteItems = notes.filter(tlNoteUnseen).map((l) => line({ kind: "tlNote", tone: "", lead: { id: l.id, name: l.name }, tlNote: l.tlNote }));
     // Q5: the clock restarts at the mark and at every logged call (the board doesn't wait for the worker's Alarm)

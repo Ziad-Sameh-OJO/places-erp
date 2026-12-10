@@ -1,6 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { dayStart } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** «مهامي النهارده» (1.22): the leads the SLA clock runs on, and the visits due by the end of today, inside the scope. */
@@ -17,10 +16,11 @@ export class LeadsTodayRepository {
   }
 
   /** Planned (not marked Done / معملتهاش yet) and dated before tomorrow, Cairo days. */
-  dueVisits(scope: Prisma.LeadWhereInput, today: string) {
+  dueVisits(scope: Prisma.LeadWhereInput) {
     return this.db.leadVisit.findMany({
       // a postponement waiting for its decision or approved (1.24) takes it off: «لازم تدوس Done» no longer applies
-      where: { outcome: null, OR: [{ postponeStatus: null }, { postponeStatus: "rejected" }], at: { lt: dayStart(nextDay(today)) }, lead: { AND: [scope, { archivedAt: null }] } },
+      // client 10/12: the coming ones too, from the moment they're booked
+      where: { outcome: null, OR: [{ postponeStatus: null }, { postponeStatus: "rejected" }], lead: { AND: [scope, { archivedAt: null }] } },
       select: { id: true, kind: true, at: true, lead: { select: { id: true, name: true, assignedToId: true } } },
       orderBy: { at: "asc" }, take: 100,
     });
@@ -74,4 +74,3 @@ export class LeadsTodayRepository {
   }
 }
 
-const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

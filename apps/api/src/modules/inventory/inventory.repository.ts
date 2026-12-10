@@ -63,7 +63,7 @@ export class InventoryRepository {
 
   /** 14.8 · the units a lead's log names, archived ones too. */
   journeyUnits(ids: string[]) {
-    return this.db.unit.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, project: true } });
+    return this.db.unit.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, project: true, space: true } });
   }
 
   /** M-04 Broadcast · the Hot Inventory search: the same open, confirmed units, also by area, with what the sheet shows. */
@@ -157,6 +157,10 @@ export class InventoryRepository {
 
   codes(ids: string[]) {
     return this.db.unit.findMany({ where: { id: { in: ids } }, select: { id: true, code: true } });
+  }
+
+  named(ids: string[]) {
+    return this.db.unit.findMany({ where: { id: { in: ids } }, select: { id: true, code: true, project: true, space: true } });
   }
 
   /** Of these ids, the open units a salesperson may see (a Visit can't name a draft, archived or closed unit). */
