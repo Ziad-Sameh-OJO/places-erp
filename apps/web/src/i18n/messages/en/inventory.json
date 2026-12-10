@@ -1,5 +1,12 @@
 {
-  "ownerData": {"button": "Who sees the owners' data ({n})", "title": "Who sees the owners' data", "note": "The owners' data (name, number and Agent) is yours only. Open it to anyone here; the change applies at once and is recorded in the Audit Log.", "search": "Search by name", "on": "{name} now sees the owners' data", "off": "{name} no longer sees the owners' data"},
+  "ownerData": {
+    "button": "Who sees the owners' data ({n})",
+    "title": "Who sees the owners' data",
+    "note": "The owners' data (name, number and Agent) is yours only. Open it to anyone here; the change applies at once and is recorded in the Audit Log.",
+    "search": "Search by name",
+    "on": "{name} now sees the owners' data",
+    "off": "{name} no longer sees the owners' data"
+  },
   "common": {
     "cancel": "Cancel",
     "loading": "Loading…",
@@ -286,7 +293,14 @@
     "mergeIntoFile": "They go into «{name}» ({rows} rows).",
     "added": "{count} rows added",
     "skipped": "{count} duplicates left out",
-    "markedCount": "{count} duplicate rows (marked in red)"
+    "markedCount": "{count} duplicate rows (marked in red)",
+    "where": "Where does this sheet go?",
+    "asNew": "A new separate sheet",
+    "intoExisting": "Add to an existing sheet",
+    "pickSheet": "Pick the sheet",
+    "newName": "New sheet's name",
+    "folder": "Folder (optional)",
+    "nameTaken": "A sheet has this name · change it or choose «Add to an existing sheet»."
   },
   "teamTasks": {
     "sent": "Task sent",
@@ -372,7 +386,8 @@
       "pickSheet": "Choose an Excel or CSV file",
       "make": "Make the file",
       "saved": "Saved",
-      "made2": "The file «{name}» was made · upload the sheet into it"
+      "made2": "The file «{name}» was made · upload the sheet into it",
+      "uploadSheet": "Upload a sheet"
     },
     "dupRows": "Duplicate rows",
     "dupBy": "by {by}",

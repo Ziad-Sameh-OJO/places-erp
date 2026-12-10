@@ -79,6 +79,20 @@ export function gateReports(g: Grants, roles: readonly string[], listed: boolean
 }
 
 /**
+ * Client 10/12: Manar sends Not Active rows to anyone, as a task. Whoever has rows sent to them may open «Not Active»
+ * and work them (view + edit) whatever the roles say; the rows they see stay theirs only (the service's scope).
+ */
+export function withSentRows(g: Grants, sent: boolean): Grants {
+  if (!sent) return g;
+  const notactive: ReadonlySet<Action> = new Set<Action>([...g.actions("notactive"), "view", "edit"]);
+  return {
+    scope: g.scope,
+    can: (m, a) => (m === "notactive" ? notactive.has(a) : g.can(m, a)),
+    actions: (m) => (m === "notactive" ? notactive : g.actions(m)),
+  };
+}
+
+/**
  * M-09 2.4 «الحساب يتوقف في نفس يوم آخر يوم شغل»: the account works through its last working day (a Cairo calendar day,
  * stored as that date's UTC midnight) and stops when the next Cairo day starts — not at UTC midnight, 2–3 hours late.
  */

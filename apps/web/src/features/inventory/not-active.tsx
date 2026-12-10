@@ -27,6 +27,7 @@ export function NotActivePage() {
   const sheets = useQuery({ queryKey: ["not-active", "sheets"], queryFn: () => api.get<NotActiveSheetView[]>("/not-active/sheets") });
   const [openId, setOpenId] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
+  const [uploading, setUploading] = useState(false); // client 10/12: «ارفع شيت» from the files: a new sheet or into one
   const [first, setFirst] = useState<File | null>(null); // the sheet picked in «ملف جديد», uploaded right into it
   const all = sheets.data ?? [];
   const open = all.find((s) => s.id === openId);
@@ -37,15 +38,16 @@ export function NotActivePage() {
   if (!sheets.data) return <p className="hint">{t("common.loading")}</p>;
   return (
     <>
-      {open ? <FileView key={open.id} sheet={open} sheets={all} manager={manager} canFile={canFile} first={first} onBack={() => setOpenId(null)} onUploaded={() => setFirst(null)} />
-        : <FilesView files={all} manager={manager} canFile={canFile} onOpen={setOpenId} onNew={() => setMaking(true)} />}
+      {open ? <FileView key={open.id} sheet={open} sheets={all} manager={manager} canFile={canFile} first={first} onBack={() => setOpenId(null)} onUploaded={(id) => { setFirst(null); if (id) setOpenId(id); }} />
+        : <FilesView files={all} manager={manager} canFile={canFile} onOpen={setOpenId} onNew={() => setMaking(true)} onUpload={() => setUploading(true)} />}
+      {uploading && <UploadSheet sheets={all} onClose={() => setUploading(false)} onDone={(id) => { setUploading(false); setOpenId(id); }} />}
       {making && <FileForm onClose={() => setMaking(false)} onSaved={(f, sheet) => { setMaking(false); setFirst(sheet); setOpenId(f.id); }} />}
     </>
   );
 }
 
 /** Level 1: the files, grouped by folder (no folder last), with a search by the file's or the folder's name. */
-function FilesView({ files, manager, canFile, onOpen, onNew }: { files: NotActiveSheetView[]; manager: boolean; canFile: boolean; onOpen: (id: string) => void; onNew: () => void }) {
+function FilesView({ files, manager, canFile, onOpen, onNew, onUpload }: { files: NotActiveSheetView[]; manager: boolean; canFile: boolean; onOpen: (id: string) => void; onNew: () => void; onUpload: () => void }) {
   const t = useTranslations("inventory.notActive");
   const [q, setQ] = useState("");
   const shown = files.filter((f) => !q.trim() || `${f.name} ${f.folder ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -56,6 +58,7 @@ function FilesView({ files, manager, canFile, onOpen, onNew }: { files: NotActiv
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input type="search" placeholder={t("files.search")} value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <span className="spacer" />
+        {canFile && <button className="btn ghost" onClick={onUpload}><Icon name="upload" />{t("files.uploadSheet")}</button>}
         {canFile && <button className="btn" onClick={onNew}><Icon name="plus" />{t("files.new")}</button>}
       </div>
       {shown.length ? folders.map((folder) => {
@@ -88,7 +91,7 @@ function FileCard({ f, onOpen }: { f: NotActiveSheetView; onOpen: () => void }) 
 
 /** Level 2: one file — where it is, rename / move it, upload its sheet into it, then the sheet itself. */
 function FileView({ sheet, sheets, manager, canFile, first, onBack, onUploaded }: {
-  sheet: NotActiveSheetView; sheets: NotActiveSheetView[]; manager: boolean; canFile: boolean; first: File | null; onBack: () => void; onUploaded: () => void;
+  sheet: NotActiveSheetView; sheets: NotActiveSheetView[]; manager: boolean; canFile: boolean; first: File | null; onBack: () => void; onUploaded: (sheetId?: string) => void;
 }) {
   const t = useTranslations("inventory.notActive");
   const [renaming, setRenaming] = useState(false);
@@ -106,7 +109,7 @@ function FileView({ sheet, sheets, manager, canFile, first, onBack, onUploaded }
       {sheet.rows ? <SheetView sheet={sheet} manager={manager} canFile={canFile} />
         : <div className="ufolder empty"><Icon name="upload" /><b>{t("files.emptyTitle")}</b><span className="hint">{canFile ? t("files.emptyUp") : t("files.emptyView")}</span></div>}
       {renaming && <FileForm file={sheet} onClose={() => setRenaming(false)} onSaved={() => setRenaming(false)} />}
-      {uploading && <UploadSheet sheets={sheets} file={sheet} initial={first} onClose={() => { setUploading(false); onUploaded(); }} onDone={() => { setUploading(false); onUploaded(); }} />}
+      {uploading && <UploadSheet sheets={sheets} file={sheet} initial={first} onClose={() => { setUploading(false); onUploaded(); }} onDone={(id) => { setUploading(false); onUploaded(id); }} />}
     </>
   );
 }

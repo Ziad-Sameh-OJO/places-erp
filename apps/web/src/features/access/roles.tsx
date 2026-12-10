@@ -5,7 +5,8 @@ import { ACTIONS, MODULES } from "@places/domain";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { Card, Chip, Field, Modal, Note, onFormSubmit, Tabs, useAction, useConfirm } from "@/components/ui";
-import { Matrix, type MatrixValue } from "./matrix";
+import type { MatrixValue } from "./matrix";
+import { RolePerms } from "./role-perms";
 import { RoleFields } from "./role-fields";
 import { SCOPES, TIERS, type RoleRow } from "./types";
 import { useTranslations } from "next-intl";
@@ -60,13 +61,13 @@ export function RolesTab() {
               onChange={(e) => run(async () => { await api.patch(`/access/roles/${role.key}`, { scope: e.target.value }); await refresh(); }, t("saved"))}>
               {SCOPES.map((k) => <option key={k} value={k}>{tScope(k)}</option>)}
             </select>
-            {editable && <><span className="spacer" /><span className="hint">{t("startWith")}</span>
-              <button className="btn ghost sm" onClick={() => preset("all")}>{t("presetAll")}</button>
-              <button className="btn ghost sm" onClick={() => preset("view")}>{t("presetView")}</button>
-              <button className="btn ghost sm" onClick={() => preset("none")}>{t("presetNone")}</button></>}
           </div>
           {!editable && <Note>{role.key === "admin" ? t("adminOnly") : t("viewOnly")}</Note>}
-          <Matrix value={role.permissions} editable={editable} onChange={save} />
+          <RolePerms key={role.key} role={role} editable={editable} onSaveRole={save}
+            presets={editable && <div className="matrix-tools"><span className="hint">{t("startWith")}</span>
+              <button className="btn ghost sm" onClick={() => preset("all")}>{t("presetAll")}</button>
+              <button className="btn ghost sm" onClick={() => preset("view")}>{t("presetView")}</button>
+              <button className="btn ghost sm" onClick={() => preset("none")}>{t("presetNone")}</button></div>} />
           </> : <>
           {!editable && <Note>{role.key === "admin" ? t("adminOnly") : t("viewOnly")}</Note>}
           <RoleFields key={role.key} role={role} editable={editable} />

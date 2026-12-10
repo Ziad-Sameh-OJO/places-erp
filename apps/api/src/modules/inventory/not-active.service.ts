@@ -228,7 +228,7 @@ export class NotActiveService {
     const sheet = await this.repo.sheet(sheetId);
     if (!sheet) throw new NotFoundException(NO_SHEET);
     const to = (await this.assignees()).find((p) => p.id === input.to);
-    if (!to) throw new BadRequestException("اختار حد من فريق الانفنتوري");
+    if (!to) throw new BadRequestException("اختار حد من الموظفين");
     const { count } = await this.db.$transaction(async (tx) => {
       const r = await this.repo.assign(tx, sheetId, input.rowIds, to.id);
       await this.audit.record({ module: "notactive", entity: "NotActiveSheet", entityId: sheetId, action: "assign", userId: me.id, after: { to: to.id, rowIds: input.rowIds, assigned: r.count } }, tx);
