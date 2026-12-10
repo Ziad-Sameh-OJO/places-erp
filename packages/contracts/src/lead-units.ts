@@ -12,6 +12,8 @@ export interface JourneyUnit { id: string; code: string; project: string }
 export interface JourneyEntry {
   id: string; stage: JourneyStage; at: string; by: string | null; units: JourneyUnit[];
   extra: string | null; outcome: "done" | "not_done" | null;
+  /** a List of options: the file sent (client 10/12), null for one made before files were kept */
+  file: { id: string; name: string } | null;
 }
 export interface UnitJourney { stages: { stage: JourneyStage; steps: JourneyEntry[] }[] }
 

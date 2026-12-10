@@ -56,10 +56,10 @@
     "ofTarget": "من التارجت",
     "yourTarget": "دخلك في التارجت {achieved} من {value}",
     "txSub": "صفقة اسمك فيها واتحصّل منها",
-    "visitsDone": "زيارات خلصت",
+    "visitsDone": "Showings خلصت",
     "boardSub": "{label} · مترتب باللي دخل في التارجت (نصيب كل سيلز من الكوميشن)",
     "target": "التارجت",
-    "visits": "زيارات",
+    "visits": "Showings",
     "empty": "مفيش سيلز",
     "of": "من {value}"
   },

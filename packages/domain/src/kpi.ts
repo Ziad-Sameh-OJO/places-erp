@@ -226,7 +226,7 @@ const optionName = (k: MetricParam, v: string | number) => (METRIC_PARAMS[k].opt
 
 export const METRICS: Readonly<Record<string, MetricDef>> = {
   ownTarget: { group: "المبيعات", label: "تحقيق التارجت", unit: "%", describe: () => "نصيبه من الكوميشن في الصفقات اللي دخلت التارجت ÷ التارجت بتاعه" },
-  visitsDone: { group: "المبيعات", label: "Visits / Meetings اتعملت", unit: "#", params: ["kind", "per", "of"], describe: (p) => p.of === "team"
+  visitsDone: { group: "المبيعات", label: "Showings / Meetings اتعملت", unit: "#", params: ["kind", "per", "of"], describe: (p) => p.of === "team"
     ? `متوسط عدد الـ ${p.kind || "Visits والـ Meetings"} اللي اتعلّم عليها Done لكل بياع في فريقه · ${perName(p)}`
     : `عدد الـ ${p.kind || "Visits والـ Meetings"} اللي اتعلّم عليها Done في ليدزه · ${perName(p)}` },
   calls: { group: "المبيعات", label: "المكالمات", unit: "#", params: ["per", "avg"], describe: (p) => `عدد المكالمات اللي سجّلها بنفسه على الليدز · ${perName(p)}${weekly(p)}` },

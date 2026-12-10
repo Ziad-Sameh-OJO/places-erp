@@ -20,6 +20,7 @@ export function LeadUnitsTab({ id, name }: { id: string; name: string }) {
       <UnitJourney id={id} />
       <RecommendedUnits id={id} name={name} />
       {can("leads", "edit") && <ManualPick id={id} />}
+      <OptionLists id={id} />
     </>
   );
 }
@@ -36,14 +37,15 @@ function UnitJourney({ id }: { id: string }) {
   if (!q.data) return <p className="hint">{t("loading")}</p>;
   const link = can("inventory", "view");
   return (
-    <Card title={t("title")} icon="layers" sub={t("sub")}>
+    // client 10/12 (Nancy): from the lead, open the inventory sheet to tick the units of a new List of options for it
+    <Card title={t("title")} icon="layers" sub={t("sub")} extra={link && can("leads", "edit") ? <Link className="btn ghost sm" href={`/inventory?forLead=${id}`}><Icon name="plus" />{t("newList")}</Link> : undefined}>
       <div className="timeline">
         {q.data.stages.map((s) => (
           <div key={s.stage}>
             <b>{t(`stage.${s.stage}`)}</b>
-            {s.steps.length ? s.steps.map((x) => (
+            {s.steps.length ? s.steps.map((x, i) => (
               <div key={x.id} className="uj-step">
-                <small>{day(x.at)}{x.by ? ` · ${x.by}` : ""}</small>
+                <small>{s.steps.length > 1 ? `${num(i + 1)}. ` : ""}{day(x.at)}{x.by ? ` · ${x.by}` : ""}</small>
                 {x.outcome === "done" ? <Chip tone="ok">{t("done")}</Chip> : x.outcome === "not_done" ? <Chip tone="bad">{t("notDone")}</Chip> : null}
                 {x.units.map((u) => link
                   ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.project}>{u.code}</Link>
@@ -105,6 +107,45 @@ function ManualPick({ id }: { id: string }) {
       <div className="row end">
         <button className="btn" disabled={!picked.length} onClick={save}><Icon name="check" />{t("save", { n: picked.length })}</button>
       </div>
+    </Card>
+  );
+}
+
+/** dd/mm/yyyy in Cairo, as the client writes it (10/12/2026) */
+const ddmmyyyy = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { timeZone: "Africa/Cairo" });
+
+/**
+ * client 10/12 (Nancy): at the end of the tab, every List of options made for this lead side by side — the first, then
+ * the next one made days later — each with its date under it and its units. The same log as «سجل الوحدات» above.
+ */
+function OptionLists({ id }: { id: string }) {
+  const t = useTranslations("leads.journey");
+  const { can } = useMe();
+  const q = useQuery({ queryKey: key(id), queryFn: () => api.get<Journey>(`/leads/${id}/unit-journey`) });
+  const lists = q.data?.stages.find((s) => s.stage === "list")?.steps ?? [];
+  const run = useAction();
+  // the very file sent (client 10/12), through a short link the API signs after checking the lead is the caller's
+  const open = (stepId: string) => run(async () => { window.open((await api.get<{ url: string }>(`/leads/${id}/lists/${stepId}/file`)).url, "_blank", "noopener"); });
+  if (!q.data) return null;
+  const link = can("inventory", "view");
+  return (
+    <Card title={t("lists.title")} icon="file" sub={t("lists.sub")}>
+      {!lists.length ? <small className="hint">{t("lists.none")}</small> : (
+        <div className="opt-lists">
+          {lists.map((x, i) => (
+            <div key={x.id} className="opt-list">
+              <b>{t("lists.nth", { n: i + 1 })}</b>
+              <div className="row">{x.units.map((u) => link
+                ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.project}>{u.code}</Link>
+                : <Chip key={u.id} tone="info">{u.code}</Chip>)}</div>
+              <span className="num opt-date">{ddmmyyyy(x.at)}</span>
+              {x.by && <small className="hint">{x.by}</small>}
+              {x.file ? <button type="button" className="btn ghost sm" onClick={() => open(x.id)} title={x.file.name}><Icon name="file" />{t("lists.open")}</button>
+                : <small className="hint">{t("lists.noFile")}</small>}
+            </div>
+          ))}
+        </div>
+      )}
     </Card>
   );
 }

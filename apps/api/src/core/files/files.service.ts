@@ -20,7 +20,7 @@ const DAILY_BYTES = 2 * 1024 * 1024 * 1024;
 const DAY_MS = 24 * 3_600_000;
 /** Where a file lives once it's checked; the upload link writes to `incoming/`, so it can't touch a READY file (S12). */
 const finalKey = (id: string, ext: string, at: Date) => `${at.getUTCFullYear()}/${String(at.getUTCMonth() + 1).padStart(2, "0")}/${id}.${ext}`;
-const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "image/vnd.dwg": "dwg", "image/vnd.dxf": "dxf", "video/mp4": "mp4", "video/quicktime": "mov", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx" };
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf", "image/vnd.dwg": "dwg", "image/vnd.dxf": "dxf", "video/mp4": "mp4", "video/quicktime": "mov", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx" };
 /** «المستندات»: a Word file only ever belongs to a document template or a document issued from one. */
 const WORD = ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
 /** «Seats» (client 29/11): a folder's files and the Company Profile are PDF, Word or images, nothing else. */
@@ -178,6 +178,12 @@ export class FilesService implements OnModuleInit {
   /** The files tied to a record, oldest first. */
   of(entity: string, entityId: string) {
     return this.db.file.findMany({ where: { entity, entityId, status: "READY" }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, uploadedById: true, createdAt: true } });
+  }
+
+  /** The files tied to several records of one kind (a lead's Lists of options, client 10/12), newest first. */
+  ofMany(entity: string, entityIds: string[]) {
+    if (!entityIds.length) return Promise.resolve([]);
+    return this.db.file.findMany({ where: { entity, entityId: { in: entityIds }, status: "READY" }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, entityId: true } });
   }
 
   /** Takes a record's file away for good: the row inside the caller's transaction, the object after it (best effort). */

@@ -4,7 +4,7 @@
   "sales": "Sales",
   "inTarget": "Counted in target",
   "percent": "Rate",
-  "visits": "Visits",
+  "visits": "Showings",
   "noSales": "No salespeople",
   "teamGoal": "Team target",
   "teamAchieved": "Team achieved",
@@ -203,7 +203,7 @@
     "metrics": {
       "value": "Target (EGP)",
       "deals": "Transactions",
-      "visits": "Visits"
+      "visits": "Showings"
     },
     "howQuarter": "Type each month's target, or the quarter's total and it's spread evenly over its months. «For all» puts the same number for every salesperson. Nothing is saved until «Save».",
     "howYear": "Type each quarter's total and it's spread over its months, or the year's total over the 12 months. Past months don't change; the rest share what's left.",

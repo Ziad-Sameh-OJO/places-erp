@@ -62,7 +62,7 @@ export class AttendanceService {
     const decided = a.source === DECIDED ? DECISION[a.kind as keyof typeof DECISION] ?? null : null;
     const status = a.kind === "ABSENT" ? "absent" as const : a.kind === "DAY_OFF" ? "off" as const : a.lateMinutes > 0 ? "late" as const : "present" as const;
     const label = a.kind === "ABSENT" ? "غياب" : a.kind === "DAY_OFF" ? "Off" : decided ? "حضور · قرار HR" : a.kind === "EXCUSE" ? "Excuse" : a.kind === "OUTSIDE_APPROVED" ? "شغل من بره (معتمد)" : a.kind === "FORGOT" ? (a.hrConfirmed ? "نسي البصمة" : "نسي البصمة · مستني Confirmation")
-      : a.kind === "VISIT" ? (a.visitAt ? "Visit" : "Visit اتأجلت (معتمد)") : a.visitAt ? "Visit · معملهاش" : r.label;
+      : a.kind === "VISIT" ? (a.visitAt ? "Showing" : "Showing اتأجلت (معتمد)") : a.visitAt ? "Showing · معملهاش" : r.label;
     return { id: a.id, employeeId: e.id, name: e.name, department: e.department, day, checkIn, checkOut: this.hhmm(a.checkOutAt, day), visitAt: this.hhmm(a.visitAt, day),
       confirmForgot: a.kind === "FORGOT" && !a.hrConfirmed, lateMinutes: a.lateMinutes, deduction: ded,
       deductionAmount: toDecimal(deductionAmount(fromDecimal(e.salary.toFixed(2)), ded)), label, source: a.source, customTiers: e.deductionTiers != null, fixedSchedule: e.fixedSchedule, status, decided };

@@ -63,7 +63,7 @@ test("the visit Alarm goes to the salesperson's phone once; nobody's phone witho
   const p = pushesFor(mine.name);
   assert.equal(p.length, 1, JSON.stringify(sent));
   assert.equal(p[0]!.endpoint, `https://push.example.invalid/wp-${stamp}`);
-  assert.equal(p[0]!.payload.title, "Alarm ميعاد Visit / Meeting");
+  assert.equal(p[0]!.payload.title, "Alarm ميعاد Showing / Meeting");
   assert.match(p[0]!.payload.link, /^\/leads\?open=/);
   assert.equal(pushesFor(theirs.name).length, 0);
 });

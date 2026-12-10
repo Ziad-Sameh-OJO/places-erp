@@ -38,6 +38,9 @@ before(async () => {
 after(async () => {
   await prisma.attendanceDay.deleteMany({ where: { employee: { userId: mohsenUser }, source: "visit", createdAt: { gte: START } } });
   await prisma.notification.deleteMany({ where: { text: { contains: `E2E ${stamp}` } } });
+  // client 10/12: the Lists' files kept on their steps
+  const steps = await prisma.leadUnitStep.findMany({ where: { lead: { code: { startsWith: `L-J${stamp}` } } }, select: { id: true } });
+  await prisma.file.deleteMany({ where: { entity: "LeadUnitStep", entityId: { in: steps.map((x) => x.id) } } });
   await prisma.lead.deleteMany({ where: { code: { startsWith: `L-J${stamp}` } } });
   await prisma.unit.deleteMany({ where: { code: { startsWith: `U-J${stamp}` } } });
   await prisma.$disconnect();
@@ -68,6 +71,18 @@ test("14.9 · a List of options from the inventory recorded on his lead: the fil
   assert.equal(j.status, 200);
   assert.deepEqual(stage(j.body, "list")[0]!.units.map((u) => u.id), [unit.a, unit.b]);
   assert.equal(await prisma.auditLog.count({ where: { entity: "LeadUnitStep", action: "list", after: { path: ["leadId"], equals: lead } } }), 1);
+
+  // client 10/12 · «اللستات اللي اتنزلت»: the file sent is kept on its step and opens again (a short link to a PDF)
+  const step = (stage(j.body, "list")[0] as unknown as { id: string; file: { id: string; name: string } | null });
+  assert.match(step.file?.name ?? "", /\.pdf$/);
+  const link = await call(`/leads/${lead}/lists/${step.id}/file`, { cookie: mohsen });
+  assert.equal(link.status, 200);
+  const kept = await fetch(link.body.url);
+  assert.equal(kept.status, 200);
+  assert.equal((await kept.arrayBuffer()).byteLength > 1000, true);
+  // refused: HR (no leads) · the step asked for under another lead
+  assert.equal((await call(`/leads/${lead}/lists/${step.id}/file`, { cookie: hr })).status, 403);
+  assert.equal((await call(`/leads/${other}/lists/${step.id}/file`, { cookie: mohsen })).status, 404);
 
   // refused: HR (no leads), another salesperson's lead, a draft unit
   const post = (cookie: string, id: string, unitIds: string[]) => fetch(`${API}/leads/${id}/options-list`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ unitIds, kind: "slide", format: "pdf" }) });

@@ -196,6 +196,12 @@ export interface FieldLine { id: string; at: string; who: string; what: string; 
 export interface FieldList { count: number; items: FieldLine[] }
 /** «Team tasks»: a task or a ticket of the person's, today. */
 export interface TeamTaskLine { id: string; text: string; done: boolean; late: boolean; href: string }
+/**
+ * client 10/12 (Nancy) · a request still open in a «Team tasks» box: `on` = it waits on this person, else they sent it.
+ * `ref` is what it is about (TK-12 · title, PR-3 · item, a lead, a day); the web words the kind.
+ */
+export const TEAM_REQUEST_KINDS = ["ticket", "leave", "excuse", "purchase", "paper", "callSheet", "company", "tag"] as const;
+export interface TeamRequestLine { id: string; kind: (typeof TEAM_REQUEST_KINDS)[number]; ref: string; on: boolean; at: string; href: string }
 /** «اللوجز»: one thing done in the system today (domain auditLine: Arabic words with their pairs in the server catalog). */
 export interface TeamLogLine { at: string; verb: string; noun: string; ref: string | null }
 
@@ -209,7 +215,7 @@ export interface OfficeDashboard {
     people: { employeeId: string; name: string; department: string; mark: (typeof ATTENDANCE_MARKS)[number]; checkIn: string | null; lateMinutes: number }[];
   };
   /** the back office (domain isBackOffice), each with his KPI % this quarter (null = no card), today's tasks and tickets, today's actions newest first */
-  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; logs: TeamLogLine[] }[];
+  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; requests: TeamRequestLine[]; logs: TeamLogLine[] }[];
   /** the people picked on «Team tasks» (user ids; [] = everyone) */
   people: string[];
   visits: FieldList; meetings: FieldList; farming: FieldList;

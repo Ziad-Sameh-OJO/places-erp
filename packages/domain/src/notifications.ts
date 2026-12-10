@@ -19,10 +19,10 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "lead.sla_warn", label: "SLA ساعتين ونص", to: "Team Leader", toRoles: ["tl"], channels: ["app", "push", "email"], important: true },
   { key: "lead.pulled", label: "سحب ليد (3 ساعات)", to: "الأوبريشن · Sales Director", toRoles: ["ops", "salesdir"], channels: ["app", "push", "email"], important: true },
   { key: "lead.no_answer", label: "No Answer كل 4 ساعات", to: "السيلز المسؤول", toRoles: [], channels: ["app", "push"], important: false },
-  { key: "lead.visit_due", label: "Alarm ميعاد Visit / Meeting", to: "السيلز المسؤول", toRoles: [], channels: ["app", "push"], important: true }, // M-01 3.3 · 1.9
-  { key: "lead.visit_not_done", label: "Visit / Meeting معملهاش", to: "الـ HR (من قواعد الليدز)", toRoles: [], channels: ["app", "email"], important: false }, // 1.9 · the lead rules' visit.notDone
-  { key: "lead.visit_postpone", label: "طلب تأجيل Visit / Meeting", to: "الـ Team Leader (من قواعد الليدز)", toRoles: [], channels: ["app", "push"], important: false }, // 1.24 · visit.postpone
-  { key: "lead.visit_postponed", label: "قرار تأجيل Visit / Meeting", to: "السيلز · الأوبريشن · الـ HR", toRoles: [], channels: ["app"], important: false }, // 1.24 · visit.postponeInfo
+  { key: "lead.visit_due", label: "Alarm ميعاد Showing / Meeting", to: "السيلز المسؤول", toRoles: [], channels: ["app", "push"], important: true }, // M-01 3.3 · 1.9
+  { key: "lead.visit_not_done", label: "Showing / Meeting معملهاش", to: "الـ HR (من قواعد الليدز)", toRoles: [], channels: ["app", "email"], important: false }, // 1.9 · the lead rules' visit.notDone
+  { key: "lead.visit_postpone", label: "طلب تأجيل Showing / Meeting", to: "الـ Team Leader (من قواعد الليدز)", toRoles: [], channels: ["app", "push"], important: false }, // 1.24 · visit.postpone
+  { key: "lead.visit_postponed", label: "قرار تأجيل Showing / Meeting", to: "السيلز · الأوبريشن · الـ HR", toRoles: [], channels: ["app"], important: false }, // 1.24 · visit.postponeInfo
   { key: "lead.new_lead", label: "New Lead من Telesales", to: "الأوبريشن", toRoles: ["ops"], channels: ["app", "push"], important: false }, // M-01 2.3 · 1.17
   { key: "lead.draft_admin", label: "Not Interested / Cancellation راح الـ Draft Admin", to: "الأوبريشن (من قواعد الليدز)", toRoles: ["ops"], channels: ["app"], important: false }, // 1.27
   { key: "lead.draft_admin_alarm", label: "Alarm يومي: الـ Draft Admin مستني قرار", to: "الأوبريشن (من قواعد الليدز)", toRoles: ["ops"], channels: ["app"], important: true }, // 1.27

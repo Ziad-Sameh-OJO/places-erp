@@ -6,7 +6,7 @@ test("a salesperson's day with a Visit (7.3, 4 Nov meeting): Visit 10:00 + finge
   const { visitDay, pickDayVisit } = await import("../src/index.ts");
   const i = { checkIn: "11:40", partTime: false, partTimeDeductions: false, tiers: null, specialSchedule: false };
   const v = (at: string, outcome: "done" | "not_done" | null = null, postponed = false) => ({ at, outcome, postponed });
-  assert.deepEqual([visitDay(i, v("10:00", "done"))!.deduction, visitDay(i, v("10:00", "done"))!.label], [0, "Visit"]); // starts 10:00
+  assert.deepEqual([visitDay(i, v("10:00", "done"))!.deduction, visitDay(i, v("10:00", "done"))!.label], [0, "Showing"]); // starts 10:00
   assert.equal(visitDay(i, v("10:00"))!.deduction, 0); // nobody marked it yet: still the Visit
   assert.deepEqual([visitDay(i, v("10:00", "not_done"))!.deduction, visitDay(i, v("10:00", "not_done"))!.lateMinutes], [0.5, 24]); // back to 11:40
   assert.equal(visitDay({ ...i, checkIn: null }, v("10:00", "not_done")), null); // no fingerprint: no start

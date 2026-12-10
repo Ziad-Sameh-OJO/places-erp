@@ -321,7 +321,7 @@ export interface AreaRoute { salespeople: { id: string; name: string }[] }
 export const LeadBatch = z.object({
   ids: z.array(z.string().min(1).max(40)).min(1, "اختار ليد واحد على الأقل").max(100, "100 ليد بالكتير في المرة"),
   to: z.string().min(1).max(40).optional(),
-  stage: z.enum(LEAD_STAGES).refine((s) => s !== "Visit" && s !== "Meeting", "الـ Visit / Meeting محتاجة ميعاد ووحدات · من درج الليد")
+  stage: z.enum(LEAD_STAGES).refine((s) => s !== "Visit" && s !== "Meeting", "الـ Showing / Meeting محتاجة ميعاد ووحدات · من درج الليد")
     .refine((s) => !needsCancelReason(s), "الـ Cancellation محتاجة سبب لكل ليد · من درج الليد").optional(),
 }).refine((b) => b.to || b.stage, { message: "اختار سيلز أو مرحلة" });
 export type LeadBatch = z.infer<typeof LeadBatch>;

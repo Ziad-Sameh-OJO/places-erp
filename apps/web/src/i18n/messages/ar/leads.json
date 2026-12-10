@@ -305,7 +305,7 @@
     "noAnswer": "No Answer ×{count} · روتيشن {rotation}",
     "overview": "نظرة عامة",
     "units": "الوحدات",
-    "visits": "الزيارات",
+    "visits": "Showings",
     "company": "الشركة",
     "mobile": "الموبايل",
     "sqm": "{n} م",
@@ -323,7 +323,7 @@
     "stageNow": "المرحلة بقت {stage}",
     "stageToOps": "المرحلة بقت {stage} · الليد راح للأوبريشن (Draft Admin)",
     "changeStage": "غيّر المرحلة",
-    "stageHint": "أول ما الليد يوصل Interested أو أي مرحلة بعدها بيتعلّم Qualified أوتوماتيك، ويفضل محسوب في الكامبين والـ channel. Showing بتفتح تاب الزيارات عشان تحدد الميعاد والوحدات.",
+    "stageHint": "أول ما الليد يوصل Interested أو أي مرحلة بعدها بيتعلّم Qualified أوتوماتيك، ويفضل محسوب في الكامبين والـ channel. Showing بتفتح تاب الـ Showings عشان تحدد الميعاد والوحدات.",
     "archived": "{name} اتنقل لـ {tab}",
     "callLogged": "المكالمة اتسجّلت · الـ SLA وقف",
     "email": "الإيميل",
@@ -543,7 +543,7 @@
     "didntDo": "معملتهاش",
     "postponed": "اتأجلت",
     "edit": "تعديل",
-    "empty": "مفيش زيارات لسه",
+    "empty": "مفيش Showings لسه",
     "postponeTitle": "تأجيل الـ {kind} · {name}",
     "sentToTl": "اتبعت للـ Team Leader يوافق",
     "reason": "سبب التأجيل",
@@ -576,6 +576,15 @@
     "yes": "اه بعتله"
   },
   "journey": {
+    "lists": {
+      "open": "افتح الملف",
+      "noFile": "الملف مش محفوظ (اتعملت قبل ما نحفظ الملفات)",
+      "title": "اللستات اللي اتنزلت",
+      "sub": "كل List of options اتعملت للعميل ده، وتحت كل واحدة تاريخها",
+      "none": "لسه مفيش List اتعملت للعميل ده",
+      "nth": "List {n}"
+    },
+    "newList": "List of options جديدة",
     "title": "سجل الوحدات",
     "sub": "كل مرحلة بتاريخها والوحدات اللي فيها · الـ PDF بيتعمل وقت ما تطلبه",
     "loading": "بيحمّل…",
