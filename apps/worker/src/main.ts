@@ -3,9 +3,11 @@
  * BullMQ retries on failure. Repeatable jobs are (re)scheduled here at start-up, in Cairo time.
  * A job is listed in JOBS only once its processor exists, so nothing piles up in a queue nobody reads.
  */
+// first: imports run in order, and @places/db builds its Prisma client from DATABASE_URL the moment it loads, so
+// .env has to be read before it (otherwise every job fails with «credentials (not available)» under `pnpm dev`)
+import { env } from "./env.ts";
 import { Queue, Worker, type Processor } from "bullmq";
 import { prisma, pushSender, webPushTransport } from "@places/db";
-import { env } from "./env.ts";
 import { usePushSender } from "./push.ts";
 import { leadSlaTick } from "./processors/lead-sla.ts";
 import { noAnswerTick } from "./processors/no-answer.ts";

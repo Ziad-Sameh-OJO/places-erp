@@ -1,10 +1,12 @@
 import "reflect-metadata";
+// before anything that loads @places/db: its Prisma client reads DATABASE_URL the moment it loads, so .env has to be
+// read first (otherwise every query fails with «credentials (not available)» under `pnpm dev`)
+import { env } from "./config/env";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
-import { env } from "./config/env";
 import { AllExceptionsFilter } from "./core/http/all-exceptions.filter";
 
 async function bootstrap() {
