@@ -439,3 +439,11 @@ a.meter-a:hover { background: var(--surface-2); }
 .perm-groups details[open] summary::before { transform: rotate(90deg); }
 .perm-groups details[open] summary { border-bottom: 1px solid var(--line); }
 .perm-groups .tbl-wrap { margin: 0; }
+
+/* client 10/12: «ابعت كتاسك» — the employee found by typing his name */
+.person-search { position: relative; flex: 1 1 260px; min-width: 0; }
+.person-search input { width: 100%; }
+.person-search ul { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 30; margin: 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow-2, 0 8px 24px rgb(0 0 0 / .12)); max-height: 280px; overflow-y: auto; }
+.person-search li button { width: 100%; text-align: start; padding: 8px 10px; border: 0; background: none; border-radius: 6px; font: inherit; cursor: pointer; }
+.person-search li button:hover, .person-search li[aria-selected="true"] button { background: var(--surface-2); }
+.person-search li.hint { padding: 8px 10px; }

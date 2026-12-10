@@ -292,19 +292,42 @@ function DedupeDialog({ sheet, onClose }: { sheet: NotActiveSheetView; onClose: 
   );
 }
 
-/** «ابعتهم Task لمروة»: the picked rows to someone on the inventory team. */
+/** «ابعتهم Task»: the picked rows to any employee (client 10/12), found by typing his name. */
 function AssignBar({ sheetId, rowIds, onDone }: { sheetId: string; rowIds: string[]; onDone: () => void }) {
   const t = useTranslations("inventory.notActive");
   const run = useAction();
   const people = useQuery({ queryKey: ["not-active", "assignees"], queryFn: () => api.get<NotActivePerson[]>("/not-active/assignees") }).data ?? [];
-  const [to, setTo] = useState("");
-  const target = to || people[0]?.id || "";
+  const [target, setTarget] = useState("");
   const name = people.find((p) => p.id === target)?.name ?? "";
   return (
     <div className="note"><Icon name="send" />
       <span className="spacer">{t("picked", { count: num(rowIds.length) })}</span>
-      <select value={target} onChange={(e) => setTo(e.target.value)} aria-label={t("sendTo")}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+      <PersonSearch people={people} value={target} onChange={setTarget} label={t("sendTo")} placeholder={t("searchPerson")} none={t("noPerson")} />
       <button className="btn sm" disabled={!target} onClick={() => void run(async () => { await api.post(`/not-active/sheets/${sheetId}/assign`, { rowIds, to: target }); onDone(); }, t("sent", { count: num(rowIds.length), name }))}>{t("sendTask")}</button>
+    </div>
+  );
+}
+
+/** A name box with the matching people under it: type, then click (or Enter for the first). Esc closes the list. */
+function PersonSearch({ people, value, onChange, label, placeholder, none }: {
+  people: NotActivePerson[]; value: string; onChange: (id: string) => void; label: string; placeholder: string; none: string;
+}) {
+  const chosen = people.find((p) => p.id === value)?.name ?? "";
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = people.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))).slice(0, 8);
+  const pick = (p: NotActivePerson) => { onChange(p.id); setQ(""); setOpen(false); };
+  return (
+    <div className="person-search">
+      <input type="search" role="combobox" aria-expanded={open} aria-label={label} placeholder={placeholder} value={open ? q : chosen}
+        onFocus={() => { setQ(""); setOpen(true); }} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); if (value) onChange(""); }}
+        onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) { e.preventDefault(); pick(hits[0]); } if (e.key === "Escape") setOpen(false); }} />
+      {open && <ul role="listbox">
+        {hits.length ? hits.map((p) => <li key={p.id} role="option" aria-selected={p.id === value}><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)}>{p.name}</button></li>)
+          : <li className="hint">{none}</li>}
+      </ul>}
     </div>
   );
 }
