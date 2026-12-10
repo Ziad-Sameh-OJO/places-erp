@@ -185,3 +185,13 @@ test("client 10/12: rows sent from Not Active open it (view + edit) for anyone; 
   assert.equal(sent.can("leads", "create"), true);
   assert.equal(sent.can("inventory", "view"), false);
 });
+
+test("client 10/12: deleting a unit is the Inventory Manager's only — not Super Admin's nor Office Manager's", async () => {
+  const { gateUnitDelete } = await import("../src/permissions.ts");
+  const all = effectiveGrants([{ scope: "all", modules: { inventory: ["view", "edit", "delete"], leads: ["view", "delete"] } }], {});
+  for (const role of ["admin", "officemgr"]) {
+    const g = gateUnitDelete(all, [role]);
+    assert.deepEqual([g.can("inventory", "delete"), g.can("inventory", "edit"), g.can("leads", "delete"), g.actions("inventory").has("delete")], [false, true, true, false]);
+  }
+  assert.equal(gateUnitDelete(all, ["inventory"]).can("inventory", "delete"), true);
+});

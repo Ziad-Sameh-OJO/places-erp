@@ -74,6 +74,8 @@ test("only Manar and Randa add and edit (Q18): sales and marketing read, HR has 
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "PUT", cookie: sales, body: resale({ pricePerSqm: "1" }) })).status, 403);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: sales })).status, 403);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: randa })).status, 403); // archiving is Manar's
+  // client 10/12: Manar only — not the Super Admin either (the delete is gated by role, whatever the matrix says)
+  assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: await session("ahmed.islam@places.com") })).status, 403);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "PUT", cookie: randa, body: resale({ floor: "3" }) })).status, 200);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "PUT", cookie: manar, body: resale({ floor: "4" }) })).status, 200);
   // sales' failed edit changed nothing
