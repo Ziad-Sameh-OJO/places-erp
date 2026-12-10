@@ -47,6 +47,12 @@ export const NotActiveAssign = z.object({
   to: Id,
 });
 export type NotActiveAssign = z.infer<typeof NotActiveAssign>;
+/** Client 10/12: whole files from the files page — every row in them that isn't Done goes to one person. */
+export const NotActiveAssignFiles = z.object({
+  sheetIds: z.array(Id, { required_error: "حدد ملفات", invalid_type_error: "حدد ملفات" }).min(1, "حدد ملف واحد على الأقل").max(50, "50 ملف بالكتير").transform((r) => [...new Set(r)]),
+  to: Id,
+});
+export type NotActiveAssignFiles = z.infer<typeof NotActiveAssignFiles>;
 
 /** No Answer / Not True (+ the feedback it needs, M-03 2.3); Done for a number already in the inventory (Manar). */
 export const NotActiveClassify = z.object({

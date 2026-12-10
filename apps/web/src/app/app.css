@@ -447,3 +447,7 @@ a.meter-a:hover { background: var(--surface-2); }
 .person-search li button { width: 100%; text-align: start; padding: 8px 10px; border: 0; background: none; border-radius: 6px; font: inherit; cursor: pointer; }
 .person-search li button:hover, .person-search li[aria-selected="true"] button { background: var(--surface-2); }
 .person-search li.hint { padding: 8px 10px; }
+.ucard .na-pick { position: absolute; inset-block-start: 10px; inset-inline-end: 10px; background: var(--surface); border-radius: 6px; padding: 4px; line-height: 0; }
+.ucard .u-img.na-file { position: relative; }
+.ucard.picked { box-shadow: 0 0 0 2px var(--ink); }
+.note:has(.person-search) { position: relative; z-index: 40; overflow: visible; } /* the names list over the file cards under it */

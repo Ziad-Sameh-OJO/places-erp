@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type {
-  CreatedUnit, NotActiveAssign, NotActiveClassify, NotActiveCounts, NotActiveFileInput, NotActiveImport, NotActiveImportDone, NotActivePerson, NotActivePreview,
+  CreatedUnit, NotActiveAssign, NotActiveAssignFiles, NotActiveClassify, NotActiveCounts, NotActiveFileInput, NotActiveImport, NotActiveImportDone, NotActivePerson, NotActivePreview,
   NotActiveRowFilters, NotActiveRowView, NotActiveSheetView, Paged, UnitInput, UnitOptions,
 } from "@places/contracts";
 import { classifyProblem, defaultDedupe, duplicateCounts, guessNumberColumn, inventoryMatches, mergeColumns, mergeSheetRows, type SheetRow } from "@places/domain";
@@ -235,6 +235,26 @@ export class NotActiveService {
       return r;
     });
     if (count) await this.notifications.notify({ event: "notactive.task", text: `${me.name} بعتتلك ${count} رقم من شيت ${sheet.name} تصنّفيهم`, link: LINK, userIds: [to.id] });
+    return { assigned: count };
+  }
+
+  /** Client 10/12: whole files picked on the files page go to one person — every row not Done yet (a row sent before moves to him). */
+  async assignFiles(me: CurrentUser, input: NotActiveAssignFiles) {
+    const to = (await this.assignees()).find((p) => p.id === input.to);
+    if (!to) throw new BadRequestException("اختار حد من الموظفين");
+    const sheets = await Promise.all(input.sheetIds.map((id) => this.repo.sheet(id)));
+    if (sheets.some((s) => !s)) throw new NotFoundException(NO_SHEET);
+    const count = await this.db.$transaction(async (tx) => {
+      let n = 0;
+      for (const s of sheets) {
+        const r = await this.repo.assignFile(tx, s!.id, to.id);
+        await this.audit.record({ module: "notactive", entity: "NotActiveSheet", entityId: s!.id, action: "assign", userId: me.id, after: { to: to.id, wholeFile: true, assigned: r.count } }, tx);
+        n += r.count;
+      }
+      return n;
+    });
+    const names = sheets.map((s) => s!.name).join(" · ");
+    if (count) await this.notifications.notify({ event: "notactive.task", text: `${me.name} بعتتلك ${count} رقم من ${sheets.length > 1 ? "الشيتات" : "شيت"} ${names} تصنّفيهم`, link: LINK, userIds: [to.id] });
     return { assigned: count };
   }
 

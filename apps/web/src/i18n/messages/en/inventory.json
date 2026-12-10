@@ -387,7 +387,9 @@
       "make": "Make the file",
       "saved": "Saved",
       "made2": "The file «{name}» was made · upload the sheet into it",
-      "uploadSheet": "Upload a sheet"
+      "uploadSheet": "Upload a sheet",
+      "picked": "{count} files picked · every row in them not Done goes",
+      "pick": "Pick file {name}"
     },
     "dupRows": "Duplicate rows",
     "dupBy": "by {by}",
