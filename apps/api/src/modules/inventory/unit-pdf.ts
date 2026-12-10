@@ -1,5 +1,5 @@
 import type { UnitDetail } from "@places/contracts";
-import { UNIT_SHEET_FIELDS } from "@places/domain";
+import { UNIT_SHEET_FIELDS, locationUrl } from "@places/domain";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import PptxGenJS from "pptxgenjs";
@@ -17,7 +17,8 @@ export type Photo = string;
 type Bg = "red" | "paper" | "dark" | "contacts";
 /** a photo box: [photo or none, x, y, w, h] in % of the page */
 type Box = [Photo | null, number, number, number, number];
-type Row = [label: string, value: string, mark?: "area" | "rate"];
+/** «link»: the value is a URL — the file shows «Open in Google Maps» and opens it (client 10/12: the List's Location) */
+type Row = [label: string, value: string, mark?: "area" | "rate" | "link"];
 interface Page { bg: Bg; cover?: { title: string; area: string; building: string; code: string; logo?: Photo }; photos?: Box[]; title?: string; table?: Row[]; thanks?: boolean; option?: number }
 
 // the backgrounds come from the client's pptx (copied to the build by nest-cli.json), read once
@@ -54,9 +55,11 @@ const rows = (u: UnitDetail): Row[] => UNIT_SHEET_FIELDS[u.type].map(([k, label]
 const headline = (u: UnitDetail) => (u.type === "Rent" ? "NEW OFFICE AVAILABLE FOR LEASING" : u.type === "Income" ? "INCOME PROPERTY FOR SALE" : "NEW OFFICE AVAILABLE FOR SALE");
 
 /** «pdf» = cover · building · specs · one interior per page · contacts · thank you; «slide» = specs + «Interior picture» two a page. */
-function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide"): Page[] {
+function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = false): Page[] {
   const [front = null, ...inside] = photos;
-  const spec: Page = { bg: "paper", photos: [[front, 3.3, 19, 44.2, 45.4]], table: rows(u) };
+  // client 10/12: the List of options carries the unit's Location only when the person ticks it (some clients don't get it)
+  const loc = location ? locationUrl(u.location) : "";
+  const spec: Page = { bg: "paper", photos: [[front, 3.3, 19, 44.2, 45.4]], table: [...rows(u), ...(loc ? [["Location", loc, "link"] as Row] : [])] };
   if (kind === "pdf") return [
     { bg: "red", cover: { title: headline(u), area: areaText(u).toUpperCase(), building: `BUILDING NAME : ${dash(u.project).toUpperCase()}`, code: `CODE:${u.code}` } },
     { bg: "dark", photos: [[front, 2.5, 4, 95, 84]] },
@@ -77,14 +80,14 @@ function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide"): Page[] {
  * (its cover, building, specs and inside photos; or the slide's specs and photos), then contacts and thank you once.
  */
 export interface ListUnit { u: UnitDetail; photos: Photo[] }
-function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo): Page[] {
+function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false): Page[] {
   const n = units.length;
   return [
     { bg: "red", cover: { title: "LIST OF OPTIONS", area: `${n} ${n === 1 ? "UNIT" : "UNITS"}`, building: client ? `PREPARED FOR : ${client.toUpperCase()}` : "", code: "", ...(logo ? { logo } : {}) } },
     // a unit's «pdf» pages end with contacts + thank you: the list puts those once, at the end
     // each unit's first page says its place in the list («OPTION 1», «OPTION 2»…), in the order picked (client, 15 Nov)
     ...units.flatMap(({ u, photos }, i) => {
-      const P = kind === "pdf" ? pages(u, photos, "pdf").slice(0, -2) : pages(u, photos, "slide");
+      const P = kind === "pdf" ? pages(u, photos, "pdf", location).slice(0, -2) : pages(u, photos, "slide", location);
       return P.map((p, j) => (j === 0 ? { ...p, option: i + 1 } : p));
     }),
     { bg: "contacts" }, { bg: "red", thanks: true },
@@ -106,7 +109,7 @@ const CSS = `@page{size:1280px 720px;margin:0}
   .b-tbl{position:absolute;left:50%;top:5.5%;width:47.5%;margin:0;border-collapse:collapse;font:22px/1.2 ${SERIF};color:#1d1d1b}
   .b-tbl td{border:1.5px solid #9b9b9b;padding:0 14px;height:35px;background:rgba(232,229,224,.55);text-align:left}.b-tbl td:first-child{width:50%}
   .b-tbl tr:nth-child(even) td{background:rgba(160,160,160,.5)}
-  .b-tbl tr.area td{background:#a7a7a7;color:#e5372b;font-weight:700}.b-tbl tr.rate td{background:#ee3a4f;color:#fff;font-weight:700}
+  .b-tbl a{color:#1d1d1b;text-decoration:underline}.b-tbl tr.area td{background:#a7a7a7;color:#e5372b;font-weight:700}.b-tbl tr.rate td{background:#ee3a4f;color:#fff;font-weight:700}
   .b-title{position:absolute;left:37.5%;top:4.6%;width:25%;margin:0;text-align:center;font:400 34px ${SERIF};color:#1d1d1b}
   .b-thanks{position:absolute;left:1.8%;top:3.5%;font:60px 'Book Antiqua',Palatino,${SERIF}}
   .b-logo{position:absolute;right:4%;top:44%;width:300px;height:190px;background:#fff;border-radius:8px;padding:18px;display:flex;align-items:center;justify-content:center}.b-logo img{width:100%;height:100%;object-fit:contain}
@@ -119,7 +122,7 @@ const pageHtml = (p: Page) => `<section class="b-pg" style="background-image:url
   ${p.cover ? `<div class="b-cover"><h1>${esc(p.cover.title)}</h1><h2>${esc(p.cover.area)}</h2><div class="b-meta"><span>${esc(p.cover.building)}</span><span>${esc(p.cover.code)}</span></div></div>${p.cover.logo ? `<div class="b-logo"><img src="${esc(p.cover.logo)}" alt=""></div>` : ""}` : ""}
   ${(p.photos ?? []).map(box).join("")}
   ${p.title ? `<h3 class="b-title">${esc(p.title)}</h3>` : ""}
-  ${p.table ? `<table class="b-tbl">${p.table.map(([l, v, mark]) => `<tr class="${mark ?? ""}"><td>${esc(l)}</td><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
+  ${p.table ? `<table class="b-tbl">${p.table.map(([l, v, mark]) => `<tr class="${mark ?? ""}"><td>${esc(l)}</td><td>${mark === "link" ? `<a href="${esc(v)}">Open in Google Maps</a>` : esc(v)}</td></tr>`).join("")}</table>` : ""}
   ${p.option ? `<div class="b-opt${p.table ? " left" : ""}">OPTION ${p.option}</div>` : ""}
   ${p.thanks ? `<div class="b-thanks">Thank you</div><div class="b-site">Places-egy.com</div><p class="b-disc">${esc(DISCLAIMER)}</p>` : ""}
 </section>`;
@@ -127,7 +130,7 @@ const pageHtml = (p: Page) => `<section class="b-pg" style="background-image:url
 const deckHtml = (name: string, P: Page[]) => layout(name, `<style>${CSS}</style>${P.map(pageHtml).join("")}`);
 /** The deck as HTML for DocumentsService.pdf(…, { slide: true }). */
 export const unitDeckHtml = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide") => deckHtml(deckName(u, kind), pages(u, photos, kind));
-export const listDeckHtml = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo) => deckHtml(listName(units.length, client), listPages(units, kind, client, logo));
+export const listDeckHtml = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckHtml(listName(units.length, client), listPages(units, kind, client, logo, location));
 /**
  * 2.25 · the demo's deckPreview: the PDF's cover and specs page, each a page of its own (no fonts: the deck's are the
  * system ones), for the small preview in the unit's PDF tab. Only the first photo shows on those two pages.
@@ -154,7 +157,7 @@ function pixels(src: Photo): { w: number; h: number } | null {
 
 /** The same pages as a .pptx (the demo's unitDeckPptx, server-side). */
 export const unitDeckPptx = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide") => deckPptx(deckName(u, kind), pages(u, photos, kind));
-export const listDeckPptx = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo) => deckPptx(listName(units.length, client), listPages(units, kind, client, logo));
+export const listDeckPptx = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckPptx(listName(units.length, client), listPages(units, kind, client, logo, location));
 
 async function deckPptx(name: string, P: Page[]): Promise<Buffer> {
   const X = (v: number) => (v * 13.333) / 100, Y = (v: number) => (v * 7.5) / 100;
@@ -187,8 +190,9 @@ async function deckPptx(name: string, P: Page[]): Promise<Buffer> {
     }
     if (p.title) s.addText(p.title, { x: X(37.5), y: Y(4.6), w: X(25), h: Y(7.6), align: "center", fontFace: "Times New Roman", fontSize: 28, color: "1D1D1B" });
     if (p.table) {
-      s.addTable(p.table.map(([l, v, mark], i) => [l, v].map((text) => ({ text, options: {
-        bold: !!mark, color: mark === "rate" ? "FFFFFF" : mark === "area" ? "E5372B" : "1D1D1B",
+      s.addTable(p.table.map(([l, v, mark], i) => [l, v].map((text, c) => ({ text: mark === "link" && c === 1 ? "Open in Google Maps" : text, options: {
+        ...(mark === "link" && c === 1 ? { hyperlink: { url: v } } : {}),
+        bold: mark === "area" || mark === "rate", color: mark === "rate" ? "FFFFFF" : mark === "area" ? "E5372B" : "1D1D1B",
         fill: { color: mark === "rate" ? "EE3A4F" : mark === "area" ? "A7A7A7" : i % 2 ? "C4C4C4" : "E8E5E0" },
       } }))), { x: X(50), y: Y(5.5), w: X(47.5), colW: [X(23.75), X(23.75)], fontFace: "Times New Roman", fontSize: 14, border: { type: "solid", pt: 1, color: "9B9B9B" }, rowH: 0.36 });
     }

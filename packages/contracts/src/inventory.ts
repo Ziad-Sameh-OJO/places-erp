@@ -272,6 +272,8 @@ export const ListOfOptionsInput = z.object({
   client: optional(text(120, "اسم العميل طويل")),
   /** the client company's logo on the cover (optional, client 15 Nov): the person's own finished image upload */
   clientLogoFileId: Id.optional(),
+  /** client 10/12: each unit's Location (a Google Maps link) on its specs page — some clients don't get it */
+  location: z.boolean().default(false),
 });
 export type ListOfOptionsInput = z.infer<typeof ListOfOptionsInput>;
 export const UnitPhotoOrder = z.object({ fileIds: z.array(Id).max(MAX_UNIT_PHOTOS) });

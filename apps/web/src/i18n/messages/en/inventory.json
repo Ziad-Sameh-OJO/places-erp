@@ -438,7 +438,9 @@
     "leadSearch": "Search your leads",
     "noLead": "No client",
     "leadHint": "With a client: it's recorded in their Activity and units log",
-    "doneOnLead": "The List was made and recorded on {name}"
+    "doneOnLead": "The List was made and recorded on {name}",
+    "location": "Send the location with the file",
+    "locationHint": "A Google Maps link for each unit on its specs page · untick it if the client doesn't need it"
   },
   "lists": {
     "title": "List requests",

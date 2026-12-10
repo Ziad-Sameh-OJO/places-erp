@@ -46,6 +46,7 @@ function ListOfOptionsModal({ ids, units, onClose, forLead }: { ids: string[]; u
   const [kind, setKind] = useState<ListOfOptionsInput["kind"]>("pdf");
   const [format, setFormat] = useState<ListOfOptionsInput["format"]>("pdf");
   const [client, setClient] = useState("");
+  const [location, setLocation] = useState(true); // client 10/12: the Location goes with the file unless unticked
   // 14.9 · the client from the salesperson's own leads (optional): the list is recorded on that lead too
   const { me, can } = useMe();
   const [leadQ, setLeadQ] = useState(""), [leadSearch, setLeadSearch] = useState("");
@@ -78,7 +79,7 @@ function ListOfOptionsModal({ ids, units, onClose, forLead }: { ids: string[]; u
     setBusy(true);
     void run(async () => {
       try {
-        const body: ListOfOptionsInput = { unitIds: order, kind, format, ...(client.trim() ? { client: client.trim() } : {}), ...(logo ? { clientLogoFileId: await uploadLogo(logo) } : {}) };
+        const body: ListOfOptionsInput = { unitIds: order, kind, format, location, ...(client.trim() ? { client: client.trim() } : {}), ...(logo ? { clientLogoFileId: await uploadLogo(logo) } : {}) };
         await api.download(lead ? `/leads/${lead.id}/options-list` : "/inventory/unit-lists", `List of options.${format}`, body);
         onClose();
       } finally { setBusy(false); }
@@ -117,6 +118,8 @@ function ListOfOptionsModal({ ids, units, onClose, forLead }: { ids: string[]; u
           <button type="button" aria-pressed={format === "pptx"} onClick={() => setFormat("pptx")}>PowerPoint</button>
         </div>
       </Field>
+      <label className="tog"><input type="checkbox" checked={location} onChange={(e) => setLocation(e.target.checked)} /><span>{t("location")}</span></label>
+      <p className="hint">{t("locationHint")}</p>
       {can("leads", "edit") && <Field label={t("lead")}>
         <div className="search"><Icon name="search" /><input type="search" value={leadQ} onChange={(e) => setLeadQ(e.target.value)} placeholder={t("leadSearch")} aria-label={t("leadSearch")} /></div>
         <select value={lead?.id ?? ""} aria-label={t("lead")} onChange={(e) => setLead(leadOptions.find((l) => l.id === e.target.value) ?? null)}>

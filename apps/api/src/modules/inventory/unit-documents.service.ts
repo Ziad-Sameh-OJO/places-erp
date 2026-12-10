@@ -51,8 +51,8 @@ export class UnitDocumentsService {
     const name = listName(units.length, b.client);
     const logo = b.clientLogoFileId ? await this.clientLogo(me, b.clientLogoFileId) : undefined;
     return b.format === "pptx"
-      ? { name: `${name}.pptx`, mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", body: await listDeckPptx(units, b.kind, b.client, logo) }
-      : { name: `${name}.pdf`, mime: "application/pdf", body: await this.docs.pdf(listDeckHtml(units, b.kind, b.client, logo), new Date(), { slide: true }) };
+      ? { name: `${name}.pptx`, mime: "application/vnd.openxmlformats-officedocument.presentationml.presentation", body: await listDeckPptx(units, b.kind, b.client, logo, b.location) }
+      : { name: `${name}.pdf`, mime: "application/pdf", body: await this.docs.pdf(listDeckHtml(units, b.kind, b.client, logo, b.location), new Date(), { slide: true }) };
   }
 
   /** The client company's logo for the cover: an image the person uploaded themselves and finished (not anyone's file). */

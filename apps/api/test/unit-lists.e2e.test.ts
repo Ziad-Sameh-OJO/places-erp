@@ -92,3 +92,12 @@ test("a salesperson lists only units they may see; HR can't; the list is checked
     assert.equal((await list(manar, body)).status, 400, JSON.stringify(body).slice(0, 60));
   }
 });
+
+test("client 10/12: the Location goes with the List only when ticked — a Google Maps link on the specs page", async () => {
+  assert.equal((await call(`/inventory/units/${ids[0]}/location`, { method: "POST", cookie: manar, body: { location: "30.0300, 31.4700" } })).status, 200);
+  const text = async (location: boolean) => [...pptx(await bytes(await list(manar, { unitIds: [ids[0]], kind: "slide", format: "pptx", location }))).values()].join("");
+  const withIt = await text(true);
+  assert.match(withIt, /Open in Google Maps/);
+  assert.match(withIt, /maps\.google\.com\/\?q=30\.0300%2C%2031\.4700/);
+  assert.doesNotMatch(await text(false), /Open in Google Maps|maps\.google/);
+});
