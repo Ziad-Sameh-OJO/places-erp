@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { NotActiveImportDone, NotActivePreview, NotActiveSheetView } from "@places/contracts";
 import { Field, Icon, Modal, Note, Table, useAction, useToast } from "@/components/ui";
@@ -29,7 +29,15 @@ export function UploadSheet({ sheets, onClose, onDone, file: into, initial }: {
   const toast = useToast();
   const qc = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
-  const [name, setName] = useState(into?.name ?? sheets[0]?.name ?? "");
+  // client 10/12: every upload asks first — a sheet of its own, or into one already there (a file just made takes it as is)
+  const fixed = !!into && !into.rows;
+  const [mode, setMode] = useState<"existing" | "new">(fixed || into || sheets.length ? "existing" : "new");
+  const [intoId, setIntoId] = useState(into?.id ?? sheets[0]?.id ?? "");
+  const [newName, setNewName] = useState("");
+  const [folder, setFolder] = useState(into?.folder ?? "");
+  const folders = useQuery({ queryKey: ["not-active", "folders"], queryFn: () => api.get<string[]>("/not-active/folders"), enabled: !fixed }).data ?? [];
+  const name = mode === "new" ? newName : sheets.find((s) => s.id === intoId)?.name ?? into?.name ?? "";
+  const taken = mode === "new" && !!newName.trim() && sheets.some((s) => s.name.trim().toLowerCase() === newName.trim().toLowerCase());
   const [cols, setCols] = useState<string[]>([]);
   const [skip, setSkip] = useState(false);
   // the «Number» column the person picked ("" = «من غير مقارنة»); null = not picked yet, the file's / the guessed one shows
@@ -58,6 +66,8 @@ export function UploadSheet({ sheets, onClose, onDone, file: into, initial }: {
   };
   const numberCol = picked !== null && (picked === "" || p?.headers.includes(picked)) ? picked : p?.numberGuess ?? "";
   const merge = () => step(async () => {
+    // a sheet of its own: the file is made first (with its folder), then the rows go into it
+    if (mode === "new") await api.post<NotActiveSheetView>("/not-active/sheets", { name: name.trim(), folder: folder.trim() });
     const body = form(file!, { name: name.trim(), dedupeBy: JSON.stringify(cols), skipDupes: String(skip) });
     body.append("numberBy", numberCol); // sent even empty: "" is «من غير مقارنة», not «keep the file's old column»
     const r = await api.post<NotActiveImportDone>("/not-active/import", body);
@@ -75,12 +85,31 @@ export function UploadSheet({ sheets, onClose, onDone, file: into, initial }: {
           <input type="file" hidden accept=".xlsx,.csv" aria-label={t("upload.fileLabel")} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
       </div>
-      {!into && <div className="grid">
-        <Field label={t("upload.sheetName")} req>
-          <input value={name} list="na-sheets" maxLength={60} placeholder={t("upload.sheetExample")} onChange={(e) => setName(e.target.value)} onBlur={() => file && void look(file, name, cols)} />
-          <datalist id="na-sheets">{sheets.map((s) => <option key={s.id} value={s.name} />)}</datalist>
+      {!fixed && <>
+        <Field label={t("upload.where")}>
+          <div className="seg" role="group" aria-label={t("upload.where")}>
+            <button type="button" aria-pressed={mode === "new"} onClick={() => { setMode("new"); if (file) void look(file, newName, cols); }}>{t("upload.asNew")}</button>
+            <button type="button" aria-pressed={mode === "existing"} disabled={!sheets.length}
+              onClick={() => { setMode("existing"); const n = sheets.find((s) => s.id === intoId)?.name ?? ""; if (file) void look(file, n, cols); }}>{t("upload.intoExisting")}</button>
+          </div>
         </Field>
-      </div>}
+        <div className="grid">
+          {mode === "existing" ? <Field label={t("upload.pickSheet")} req wide>
+            <select value={intoId} onChange={(e) => { setIntoId(e.target.value); const n = sheets.find((s) => s.id === e.target.value)?.name ?? ""; if (file) void look(file, n, cols); }}>
+              {sheets.map((s) => <option key={s.id} value={s.id}>{s.name}{s.folder ? ` · ${s.folder}` : ""} ({t("upload.rows", { count: num(s.rows) })})</option>)}
+            </select>
+          </Field> : <>
+            <Field label={t("upload.newName")} req>
+              <input value={newName} maxLength={60} placeholder={t("upload.sheetExample")} onChange={(e) => setNewName(e.target.value)} onBlur={() => file && void look(file, newName, cols)} aria-invalid={taken} />
+            </Field>
+            <Field label={t("upload.folder")}>
+              <input list="na-up-folders" maxLength={60} value={folder} onChange={(e) => setFolder(e.target.value)} />
+              <datalist id="na-up-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+            </Field>
+          </>}
+        </div>
+        {taken && <Note kind="warn">{t("upload.nameTaken")}</Note>}
+      </>}
       {busy && !p && <p className="hint">{t("upload.reading")}</p>}
       {p && <>
         <Note>{t.rich("upload.intro", { count: num(p.total), b: (s) => <b>{s}</b> })}</Note>
@@ -104,13 +133,13 @@ export function UploadSheet({ sheets, onClose, onDone, file: into, initial }: {
             </select>
           </Field>
         </div>
-        {p.sheet && <p className="hint">{t("upload.mergeIntoFile", { name: p.sheet.name, rows: num(p.sheet.rows) })}</p>}
+        {p.sheet && mode === "existing" && <p className="hint">{t("upload.mergeIntoFile", { name: p.sheet.name, rows: num(p.sheet.rows) })}</p>}
         <Table head={p.headers} rows={p.sample.map((r) => p.headers.map((h) => r[h] ?? ""))} />
         {p.total > p.sample.length && <p className="hint">{t("upload.sample", { shown: p.sample.length, total: num(p.total) })}</p>}
       </>}
       <div className="row end">
         <button type="button" className="btn ghost" onClick={onClose}>{t("common.cancel")}</button>
-        <button type="button" className="btn" disabled={!p || busy || !name.trim() || !cols.length || !p.total} onClick={() => void merge()}>
+        <button type="button" className="btn" disabled={!p || busy || !name.trim() || taken || !cols.length || !p.total} onClick={() => void merge()}>
           {busy && p ? t("common.saving") : <><Icon name="upload" />{t("upload.go")}</>}
         </button>
       </div>
