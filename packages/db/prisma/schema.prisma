@@ -1123,6 +1123,7 @@ model Unit {
   location          String?     // "lat, lng" picked on the map
   agreementFileId   String?     // system.File (entity "Unit"): an Income unit's contract, «Agreement» (M-03, 2.31)
   pdfStatus         String      @default("draft") // draft · confirmed (Manar, Q15/Q19)
+  pdfHidden         String[]    @default([]) // client 11/12: the spec rows Manar took out of this unit's PDF / slide (domain PDF_ROW_KEYS)
   receivedAt        DateTime?   // KPI: entered within 24h of receiving it
   enteredAt         DateTime    @default(now())
   mediaUrl          String?

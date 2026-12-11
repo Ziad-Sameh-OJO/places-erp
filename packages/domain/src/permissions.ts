@@ -79,6 +79,17 @@ export function gateReports(g: Grants, roles: readonly string[], listed: boolean
 }
 
 /**
+ * Client 10/12: deleting (archiving) a unit is the Inventory Manager's (Manar's role) only, whatever the other roles'
+ * matrix says — Super Admin and Office Manager included. Her other inventory actions and everyone else's stay as they are.
+ */
+export const UNIT_DELETER_ROLE = "inventory";
+export function gateUnitDelete(g: Grants, roles: readonly string[]): Grants {
+  if (roles.includes(UNIT_DELETER_ROLE)) return g;
+  const strip = (m: ModuleKey): ReadonlySet<Action> => (m === "inventory" ? new Set([...g.actions(m)].filter((a) => a !== "delete")) : g.actions(m));
+  return { scope: g.scope, can: (m, a) => (m === "inventory" && a === "delete" ? false : g.can(m, a)), actions: strip };
+}
+
+/**
  * Client 10/12: Manar sends Not Active rows to anyone, as a task. Whoever has rows sent to them may open «Not Active»
  * and work them (view + edit) whatever the roles say; the rows they see stay theirs only (the service's scope).
  */

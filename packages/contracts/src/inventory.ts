@@ -58,6 +58,7 @@ const Rent = z.object({
   ownerPhone: optional(Phone),
   pricePerSqm: optional(Price("اكتب الـ Price per sqm")),
   delivery: optional(text(40, "الـ Delivery date طويل")), // «Ready to move» or a date
+  operationDate: optional(text(40, "الـ Operation date طويل")), // client 10/12: the template's «Operation date» («Ready to move», a date)
   upfront: optional(text(40, "الـ Upfront rent طويل")),
   security: optional(text(40, "الـ Security deposit طويل")),
   payment: optional(text(40, "الـ Payment طويل")), // «Quarterly»: how the rent is paid, not the sale payment plans list
@@ -219,6 +220,8 @@ export interface UnitDetail extends UnitRow {
   mediaUploadedAt: string | null; mediaOnTime: boolean | null;
   /** the Done Deals on it (Q16): waiting for Manar / Randa to confirm, or closed by them */
   locks: UnitLockView[];
+  /** client 11/12 · the spec rows Manar took out of this unit's file */
+  pdfHidden: string[];
 }
 
 /** A Done Deal on one side of a unit (Q16 · Q17). `canConfirm`: this person is the one who confirms it (Manar Rent, Randa the rest). */
@@ -262,6 +265,10 @@ export type UnitAgreementInput = z.infer<typeof UnitAgreementInput>;
  */
 export const PdfConfirmInput = z.object({ seen: z.string().datetime({ offset: true, message: "حدّث الصفحة وجرّب تاني" }).optional() });
 export type PdfConfirmInput = z.infer<typeof PdfConfirmInput>;
+/** client 11/12 · the spec rows Manar takes out (domain PDF_ROWS): of one unit's file, or of every unit's */
+export const PdfRowsInput = z.object({ hidden: z.array(z.string().max(40)).max(40, "صفوف كتير").transform((k) => [...new Set(k)]) });
+export type PdfRowsInput = z.infer<typeof PdfRowsInput>;
+export interface PdfRowsView { hidden: string[] }
 /** M-03 6.1 «list of options as pdf»: the picked units in one file for a client — the full deck or the slide, PDF or PowerPoint. */
 export const MAX_LIST_UNITS = 20;
 export const ListOfOptionsInput = z.object({
@@ -272,6 +279,8 @@ export const ListOfOptionsInput = z.object({
   client: optional(text(120, "اسم العميل طويل")),
   /** the client company's logo on the cover (optional, client 15 Nov): the person's own finished image upload */
   clientLogoFileId: Id.optional(),
+  /** client 10/12: each unit's Location (a Google Maps link) on its specs page — some clients don't get it */
+  location: z.boolean().default(false),
 });
 export type ListOfOptionsInput = z.infer<typeof ListOfOptionsInput>;
 export const UnitPhotoOrder = z.object({ fileIds: z.array(Id).max(MAX_UNIT_PHOTOS) });

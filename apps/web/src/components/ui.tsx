@@ -390,10 +390,20 @@ export function MoneyInput({ name, value, defaultValue, onChange, onBlur, disabl
 /** «⋯ أكتر»: the page's secondary actions under one button, so its main one stands alone. Closes after a choice. */
 export function More({ children }: { children: ReactNode }) {
   const t = useTranslations("ui");
+  const ref = useRef<HTMLDetailsElement>(null);
+  // closes on a press outside it (or Esc) — not on blur: Safari doesn't focus a clicked button, so a blur came on
+  // mousedown with nothing focused and closed the menu before the click reached its item (client 10/12: «ولا أوبشن شغال»)
+  useEffect(() => {
+    const out = (e: PointerEvent) => { const d = ref.current; if (d?.open && !d.contains(e.target as Node)) d.open = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && ref.current?.open) ref.current.open = false; };
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); document.removeEventListener("keydown", esc); };
+  }, []);
   const kids = Children.toArray(children);
   if (!kids.length) return null;
   return (
-    <details className="more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
+    <details className="more" ref={ref}>
       <summary className="btn ghost">⋯ {t("more")}</summary>
       <div className="more-menu" onClick={(e) => { e.currentTarget.parentElement!.removeAttribute("open"); }}>{kids}</div>
     </details>

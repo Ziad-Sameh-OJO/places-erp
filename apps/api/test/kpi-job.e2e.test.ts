@@ -74,13 +74,15 @@ test("11.13 · Farming: planned → «عملتها؟» after its time → the fo
 
   const t = workingNow();
   await kpiQuarterLock(async () => { // the job measures the current quarter: Q4 2026
-    const was = Number((await farming()).value ?? 0);
+    const item = await farming(), was = Number(item.value ?? 0);
     assert.ok((await kpiRefreshTick(t, [emp.id])) >= 1);
+    // audited: looked at at once and by this item — the other KPI files run alongside and, when they end, clear the
+    // «refresh» entries written since they began (this one too, when it was checked only at the end of the test)
+    assert.ok(await prisma.auditLog.findFirst({ where: { module: "kpis", entity: "KpiItem", action: "refresh", at: { gte: start }, after: { path: ["items"], array_contains: [{ id: item.id }] } } }), "audited");
     const is = Number((await farming()).value);
     assert.ok(is > was, `the Farming item rose (${was} → ${is})`);
     assert.equal(await kpiRefreshTick(t, [emp.id]), 0, "running twice changes nothing");
   });
-  assert.ok(await prisma.auditLog.findFirst({ where: { module: "kpis", entity: "KpiItem", action: "refresh", at: { gte: start } } }));
 });
 
 test("11.5 · the job adds nothing on a Friday", async () => {

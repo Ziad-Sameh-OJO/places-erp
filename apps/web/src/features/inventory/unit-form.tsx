@@ -19,14 +19,14 @@ type Key =
   | "type" | "project" | "area" | "space" | "condition" | "floor" | "building" | "parking" | "agentId" | "areaTabId" | "location"
   | "receivedAt" | "lastOwnerUpdateAt" | "divisible" | "minSplit" | "splitNote" | "ownerName" | "ownerPhone" | "pricePerSqm"
   | "leasePerSqm" | "maintenance" | "commission" | "paymentMethod" | "delivery" | "link" | "contractDuration" | "startsOn"
-  | "endsOn" | "escalationPct" | "serviceChargeUsd" | "tenant" | "note" | "alsoType" | "comment" | "upfront" | "security" | "payment" | "term" | "grace";
+  | "endsOn" | "escalationPct" | "serviceChargeUsd" | "tenant" | "note" | "alsoType" | "comment" | "upfront" | "security" | "payment" | "term" | "grace" | "operationDate";
 type Form = Record<Key, string>;
 
 /** [field, label, input type, required]: the demo's TYPE_FIELDS, with the requirements' names (M-03 3.1). Nothing is required (2.21). */
 type TypeField = readonly [Key, string | { w: ColWord }, "text" | "tel" | "money" | "number" | "date", boolean];
 const TYPE_FIELDS: Record<UnitTypeName, readonly TypeField[]> = {
   Rent: [["ownerName", "Contact", "text", false], ["ownerPhone", "Number", "tel", false], ["pricePerSqm", "Price per sqm", "money", false], ["maintenance", "Maintenance", "text", false], ["commission", "Commission", "text", false],
-    ["comment", "Comment", "text", false], ["delivery", "Delivery date", "text", false], ["upfront", "Upfront rent", "text", false], ["security", "Security deposit", "text", false], ["payment", "Payment", "text", false],
+    ["comment", "Comment", "text", false], ["delivery", "Delivery date", "text", false], ["operationDate", "Operation date", "text", false], ["upfront", "Upfront rent", "text", false], ["security", "Security deposit", "text", false], ["payment", "Payment", "text", false],
     ["term", "Term", "text", false], ["grace", "Grace period", "text", false], ["escalationPct", "Annual increase %", "number", false]],
   Resale: [["ownerName", w("ownerName"), "text", false], ["ownerPhone", w("number"), "tel", false], ["pricePerSqm", w("pricePerSqm"), "money", false], ["paymentMethod", w("paymentMethod"), "text", false], ["delivery", "Delivery date", "date", false], ["maintenance", w("maintenance"), "text", false], ["commission", "Commission", "text", false]],
   Income: [["ownerName", w("name"), "text", false], ["ownerPhone", w("number"), "tel", false], ["link", w("link"), "text", false], ["pricePerSqm", "Sale price per meter", "money", false], ["leasePerSqm", "Lease price per meter", "money", false], ["contractDuration", "Contract duration", "text", false], ["startsOn", "Start date", "date", false], ["endsOn", "End date", "date", false], ["escalationPct", "Escalation rate %", "number", false], ["paymentMethod", "Payment method", "text", false], ["serviceChargeUsd", "Service charge / m (USD)", "money", false], ["tenant", "Tenant name", "text", false], ["commission", "Commission", "text", false], ["note", "Note", "text", false]],
@@ -34,7 +34,7 @@ const TYPE_FIELDS: Record<UnitTypeName, readonly TypeField[]> = {
   Primary: [["ownerName", w("name"), "text", false], ["ownerPhone", w("number"), "tel", false], ["pricePerSqm", w("pricePerSqm"), "money", false], ["paymentMethod", w("paymentMethod"), "text", false]],
 };
 const NUMBERS: Key[] = ["space", "parking", "minSplit", "escalationPct"];
-const DETAIL_KEYS: Key[] = ["delivery", "upfront", "security", "payment", "term", "grace", "link", "contractDuration", "startsOn", "endsOn", "escalationPct", "serviceChargeUsd", "tenant", "note"];
+const DETAIL_KEYS: Key[] = ["delivery", "operationDate", "upfront", "security", "payment", "term", "grace", "link", "contractDuration", "startsOn", "endsOn", "escalationPct", "serviceChargeUsd", "tenant", "note"];
 
 const cairoDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 /** «2026-11-04T21:05» for a datetime-local field, in the browser's time (Cairo for the team). */

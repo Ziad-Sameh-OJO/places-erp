@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, mergeFieldRules, withSentRows, withOwnerData } from "@places/domain";
+import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, gateUnitDelete, mergeFieldRules, withSentRows, withOwnerData } from "@places/domain";
 import { PRISMA } from "../database/database.module";
 import type { CurrentUser } from "../auth/current-user.decorator";
 
@@ -39,7 +39,7 @@ export class GrantsService {
       roleLabels: [...u.roles].sort((a, b) => Number(b.primary) - Number(a.primary)).map(({ role }) => role.label),
       employeeId: u.employee?.id ?? null,
       // 11.20: «التقارير والتارجت» is the heads' and whoever they listed, whatever the roles say
-      grants: withSentRows(gateReports(effectiveGrants(roles, overrides), u.roles.map(({ role }) => role.key), !!u.reportsAccess), sent),
+      grants: gateUnitDelete(withSentRows(gateReports(effectiveGrants(roles, overrides), u.roles.map(({ role }) => role.key), !!u.reportsAccess), sent), u.roles.map(({ role }) => role.key)),
       fieldRules,
       fields: fieldAccess(fieldRules),
       ownerData: !!u.ownerDataAccess,
