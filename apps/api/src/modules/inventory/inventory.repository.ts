@@ -18,7 +18,7 @@ export const UNIT_ROW = {
   photos: { where: { pdf: false }, select: { fileId: true }, orderBy: { position: "asc" }, take: 1 },
   _count: { select: { photos: true, layouts: true } }, // 2.35: Layout = its Layout file folder has files
 } satisfies Prisma.UnitSelect;
-export const UNIT_DETAIL = { ...UNIT_ROW, archivedAt: true, ownerId: true, splitNote: true, receivedAt: true, enteredAt: true, createdById: true, updatedAt: true, mediaUploadedAt: true } satisfies Prisma.UnitSelect;
+export const UNIT_DETAIL = { ...UNIT_ROW, archivedAt: true, ownerId: true, splitNote: true, receivedAt: true, enteredAt: true, createdById: true, updatedAt: true, mediaUploadedAt: true, pdfHidden: true } satisfies Prisma.UnitSelect;
 export type UnitRowRecord = Prisma.UnitGetPayload<{ select: typeof UNIT_ROW }>;
 export type UnitRecord = Prisma.UnitGetPayload<{ select: typeof UNIT_DETAIL }>;
 

@@ -52,6 +52,8 @@ export default [
   ["المهمة مش موجودة", "The task doesn't exist"],
   // unit documents and photos
   ["الـ PDF ده اتعمله Confirm قبل كده", "This PDF was already Confirmed"],
+  ["الصف ده مش من صفحة المواصفات", "That row isn't on the spec page"],
+  ["صفوف كتير", "Too many rows"],
   ["الوحدة {code} ({project}) اتنشرت · جاهزة للسيلز والحملات", "Unit {code} ({project}) was published · ready for sales and campaigns"],
   ["صور (jpg / png / webp) أو PDF بس", "Photos (jpg / png / webp) or PDF only"],
   ["الوحدة ليها لحد {max} صورة", "A unit can have up to {max} photos"],

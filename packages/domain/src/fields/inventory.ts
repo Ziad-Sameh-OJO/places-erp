@@ -26,6 +26,7 @@ export const inventory: readonly FieldDef[] = [
   { key: "rentedUntil", label: "Rented until (مؤجرة لحد)", covers: ["rentAlertOn"] }, // client 29/11
   { key: "lastOwnerUpdateAt", label: "Last update", covers: ["lastUpdate", "stale"] },
   { key: "delivery", label: "Delivery date" },
+  { key: "operationDate", label: "Operation date" },
   { key: "upfront", label: "Upfront rent" },
   { key: "security", label: "Security deposit" },
   { key: "payment", label: "Payment (Rent)" },

@@ -161,3 +161,42 @@ test("2.23 · a unit with 4 photos: the PDF has 7 pages (building + 3 inside), t
     await prisma.file.deleteMany({ where: { id: { in: ids } } });
   }
 });
+
+test("client 11/12: Manar takes rows out of one unit's file or every unit's; the Location only when asked; Operation date", async () => {
+  const text = async (path: "pdf/pptx" | "slide/pptx", q = "") =>
+    [...pptx(await bytes(await fetch(`${API}/inventory/units/${unitId}/${path}${q}`, { headers: { cookie: manar } }))).values()].join("");
+  const put = (cookie: string, path: string, hidden: string[]) => call(path, { method: "PUT", cookie, body: { hidden } });
+  const rows = `/inventory/units/${unitId}/pdf/rows`;
+  // the template's «Operation date», and the Location as a «Click Here» link unless «?location=0»
+  assert.equal((await call(`/inventory/units/${unitId}`, { method: "PUT", cookie: manar, body: body({ pricePerSqm: "1300", operationDate: "Ready to move", location: "30.03, 31.47" }) })).status, 200);
+  const all = await text("pdf/pptx");
+  assert.match(all, /Operation date.*Ready to move/s);
+  assert.match(all, /Click Here/);
+  assert.doesNotMatch(await text("pdf/pptx", "?location=0"), /Click Here|maps\.google/);
+  assert.doesNotMatch(await text("slide/pptx", "?location=0"), /Click Here/);
+  // one unit: only Manar (approve); a row that isn't on the spec page, or the building, is refused
+  assert.equal((await put(randa, rows, ["parking"])).status, 403);
+  assert.equal((await put(sales, rows, ["parking"])).status, 403);
+  assert.equal((await put(manar, rows, ["commission"])).status, 400);
+  assert.equal((await put(manar, rows, ["project"])).status, 400);
+  assert.equal((await put(manar, rows, ["parking", "parking"])).status, 200);
+  assert.deepEqual(((await call(`/inventory/units/${unitId}`, { cookie: manar })).body as { pdfHidden: string[] }).pdfHidden, ["parking"]);
+  assert.doesNotMatch(await text("pdf/pptx"), /Parking slots/);
+  assert.match(await text("pdf/pptx"), /Upfront rent|Rent Rate/);
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "pdf-rows" } }));
+  // every unit: Manar's too; the grace period (no other test reads it) leaves this unit's file
+  assert.equal((await put(randa, "/inventory/pdf-rows", ["grace"])).status, 403);
+  assert.equal((await call("/inventory/pdf-rows", { cookie: sales })).status, 403);
+  const before = (await call("/inventory/pdf-rows", { cookie: manar })).body as { hidden: string[] };
+  try {
+    assert.equal((await put(manar, rows, [])).status, 200);
+    assert.equal((await call(`/inventory/units/${unitId}`, { method: "PUT", cookie: manar, body: body({ pricePerSqm: "1300", grace: "2 Months" }) })).status, 200);
+    assert.match(await text("pdf/pptx"), /Grace period.*2 Months/s);
+    assert.equal((await put(manar, "/inventory/pdf-rows", [...before.hidden, "grace"])).status, 200);
+    assert.doesNotMatch(await text("pdf/pptx"), /Grace period/);
+    assert.match(await text("pdf/pptx"), /Parking slots/, "back in the unit's own file");
+  } finally {
+    await put(manar, "/inventory/pdf-rows", before.hidden);
+    await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: "unitPdfHiddenRows", userId: { not: "" }, at: { gte: new Date(Number(stamp)) } } });
+  }
+});

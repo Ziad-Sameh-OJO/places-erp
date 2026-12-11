@@ -227,7 +227,14 @@
     "note": "The PDF and the slide are made automatically in the Places design: the cover and the table from the unit's data, the photos from the Pic & Info folder (the first photo is the building, the rest are inside shots). Nobody edits them by hand: any change to the data or photos shows in them right away, and the unit waits for Manar's Confirm again. The unit isn't shown to sales until it's confirmed.",
     "confirm": "Confirm and publish to sales",
     "waiting": "Awaiting Manar's Confirm",
-    "published2": "Published to sales"
+    "published2": "Published to sales",
+    "location": "Send the location with the file",
+    "rows": "The file's rows (Manar)",
+    "rowsHint": "Untick any row you don't want in this unit's file only (the PDF, the slide and the PowerPoint).",
+    "rowsAll": "Rows of every unit's file",
+    "rowsAllHint": "A row you untick here leaves every unit's file.",
+    "hiddenAll": "hidden from every unit",
+    "rowsSaved": "The file's rows were saved"
   },
   "photos": {
     "folderTitle": "Unit photo folder",

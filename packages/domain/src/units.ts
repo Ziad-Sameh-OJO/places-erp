@@ -203,7 +203,7 @@ export interface UnitSheet { readonly space: readonly (readonly [key: string, la
  */
 export const UNIT_SHEET: Record<UnitType, UnitSheet> = {
   Rent: {
-    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["condition", "Condition"], ["parking", "Parking slots"], ["delivery", "Available from"], ["location", "Location"]],
+    space: [["project", "Building"], ["floor", "Floor"], ["space", "Gross Area"], ["condition", "Condition"], ["parking", "Parking slots"], ["delivery", "Available from"], ["operationDate", "Operation date"], ["location", "Location"]],
     payment: [["pricePerSqm", "Rent Rate/ Sqm"], ["total", "Rent Rate/Monthly"], ["maintenance", "Maintenance"], ["upfront", "Upfront rent"], ["security", "Security deposit"],
       ["payment", "Payment"], ["escalationPct", "Annual increase"], ["term", "Lease term"], ["grace", "Grace period"]],
   },
@@ -223,6 +223,24 @@ export const UNIT_SHEET: Record<UnitType, UnitSheet> = {
 /** Every row of a type's spec page, both tables. */
 const both = (t: UnitType) => [...UNIT_SHEET[t].space, ...UNIT_SHEET[t].payment];
 export const UNIT_SHEET_FIELDS: Record<UnitType, readonly (readonly [key: string, label: string])[]> = { Rent: both("Rent"), Resale: both("Resale"), Income: both("Income"), Primary: both("Primary") };
+
+/**
+ * Client 11/12: Manar takes rows out of the spec page — of one unit's file, or of every unit's — so a row she doesn't
+ * want never reaches the client. Every row can go but the building, which names the unit. Each key with its labels
+ * (the same key reads «Rent Rate/ Sqm» on a Rent unit and «Price/ Sqm» on a Resale one).
+ */
+export const PDF_ROWS: readonly { readonly key: string; readonly labels: readonly string[] }[] = (() => {
+  const rows = new Map<string, string[]>();
+  for (const t of ["Rent", "Resale", "Income", "Primary"] as const) {
+    for (const [k, label] of both(t)) if (k !== "project" && !rows.get(k)?.includes(label)) rows.set(k, [...(rows.get(k) ?? []), label]);
+  }
+  return [...rows].map(([key, labels]) => ({ key, labels }));
+})();
+/** The rows to hide, each once, or why not: only rows of the spec page (PDF_ROWS). */
+export function pdfRowsProblem(keys: readonly string[]): string | null {
+  const known = new Set(PDF_ROWS.map((r) => r.key));
+  return keys.every((k) => known.has(k)) ? null : "الصف ده مش من صفحة المواصفات";
+}
 
 /**
  * M-03 3.1 «التقرير اليومي للانفنتوري»: the system counts the day — units entered, owner updates, rented / sold, and the

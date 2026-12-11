@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Res } from "@nestjs/common";
-import { ListOfOptionsInput, PdfConfirmInput } from "@places/contracts";
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
+import { ListOfOptionsInput, PdfConfirmInput, PdfRowsInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import type { Response } from "express";
 import { Requires } from "../../core/authz/requires.decorator";
@@ -11,10 +11,11 @@ import { UnitDocumentsService } from "./unit-documents.service";
 export class UnitDocumentsController {
   constructor(private readonly docs: UnitDocumentsService) {}
 
+  // client 11/12: «?location=0» leaves the unit's Location out (not every client gets it), as in the List of options
   @Get("pdf")
   @Requires("inventory", "view")
-  pdf(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
-    return this.send(res, this.docs.render(me, id, "pdf"));
+  pdf(@Me() me: CurrentUser, @Param("id") id: string, @Query("location") loc: string | undefined, @Res() res: Response) {
+    return this.send(res, this.docs.render(me, id, "pdf", "pdf", loc !== "0"));
   }
 
   /** 2.25 · the cover and the specs page, small, in the PDF tab */
@@ -26,20 +27,20 @@ export class UnitDocumentsController {
 
   @Get("slide")
   @Requires("inventory", "view")
-  slide(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
-    return this.send(res, this.docs.render(me, id, "slide"));
+  slide(@Me() me: CurrentUser, @Param("id") id: string, @Query("location") loc: string | undefined, @Res() res: Response) {
+    return this.send(res, this.docs.render(me, id, "slide", "pdf", loc !== "0"));
   }
 
   @Get("pdf/pptx")
   @Requires("inventory", "view")
-  pdfPptx(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
-    return this.send(res, this.docs.render(me, id, "pdf", "pptx"));
+  pdfPptx(@Me() me: CurrentUser, @Param("id") id: string, @Query("location") loc: string | undefined, @Res() res: Response) {
+    return this.send(res, this.docs.render(me, id, "pdf", "pptx", loc !== "0"));
   }
 
   @Get("slide/pptx")
   @Requires("inventory", "view")
-  slidePptx(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
-    return this.send(res, this.docs.render(me, id, "slide", "pptx"));
+  slidePptx(@Me() me: CurrentUser, @Param("id") id: string, @Query("location") loc: string | undefined, @Res() res: Response) {
+    return this.send(res, this.docs.render(me, id, "slide", "pptx", loc !== "0"));
   }
 
   @Post("pdf/confirm")
@@ -47,6 +48,13 @@ export class UnitDocumentsController {
   @Requires("inventory", "approve")
   confirm(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PdfConfirmInput)) body: PdfConfirmInput) {
     return this.docs.confirm(me, id, body.seen);
+  }
+
+  /** client 11/12 · the spec rows Manar takes out of this unit's file (her `approve`, the PDF's confirm) */
+  @Put("pdf/rows")
+  @Requires("inventory", "approve")
+  rows(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PdfRowsInput)) body: PdfRowsInput) {
+    return this.docs.setUnitRows(me, id, body.hidden);
   }
 
   private send(res: Response, doc: Promise<{ name: string; mime: string; body: Buffer }>) {
@@ -73,4 +81,22 @@ export async function sendDoc(res: Response, doc: Promise<{ name: string; mime: 
   res.setHeader("Content-Type", mime);
   res.setHeader("Content-Disposition", `${mime === "application/pdf" ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`);
   res.end(body);
+}
+
+/** client 11/12 · the spec rows taken out of every unit's file: Manar's (`approve`) */
+@Controller("inventory/pdf-rows")
+export class PdfRowsController {
+  constructor(private readonly docs: UnitDocumentsService) {}
+
+  @Get()
+  @Requires("inventory", "approve")
+  get() {
+    return this.docs.allRows();
+  }
+
+  @Put()
+  @Requires("inventory", "approve")
+  set(@Me() me: CurrentUser, @Body(new ZodPipe(PdfRowsInput)) body: PdfRowsInput) {
+    return this.docs.setAllRows(me, body.hidden);
+  }
 }

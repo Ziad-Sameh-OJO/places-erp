@@ -67,11 +67,15 @@ function value(u: UnitDetail, key: string): string {
     default: return dash(key in d ? d[key] : (u as unknown as Record<string, unknown>)[key]);
   }
 }
-/** The two tables; the Location row only with a location and when it's asked for (client 10/12: not every client gets it). */
-function tables(u: UnitDetail, location: boolean): { space: Row[]; payment: Row[] } {
+/**
+ * The two tables; the Location row only with a location and when it's asked for (client 10/12: not every client gets
+ * it); `hide` = the rows Manar took out, of this unit or of every unit (client 11/12).
+ */
+function tables(u: UnitDetail, location: boolean, hide: ReadonlySet<string>): { space: Row[]; payment: Row[] } {
   const loc = location ? locationUrl(u.location) : "";
   // an empty row stays out (the template has no «—»), the building and the area always show
   const row = ([k, label]: readonly [string, string]): Row[] => {
+    if (hide.has(k) && k !== "project") return [];
     if (k === "location") return loc ? [[label, loc, true]] : [];
     const v = value(u, k);
     return v === "—" && k !== "project" && k !== "space" ? [] : [[label, v]];
@@ -85,9 +89,9 @@ const headline = (u: UnitDetail) => (u.type === "Income" ? "Income Property For 
  * A unit's own file. «pdf» = cover · specs · building · the inside photos · thank you (new pdf.pptx); «slide» = the
  * specs and the inside photos only.
  */
-function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true): Page[] {
+function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide: ReadonlySet<string> = new Set()): Page[] {
   const [front, ...inside] = photos;
-  const spec: Page = { k: "spec", big: u.code, label: u.project.toUpperCase(), ...tables(u, location) };
+  const spec: Page = { k: "spec", big: u.code, label: u.project.toUpperCase(), ...tables(u, location, hide) };
   const insides = inside.map((photo): Page => ({ k: "photo", photo, mark: true }));
   if (kind === "slide") return [spec, ...insides];
   return [
@@ -104,18 +108,18 @@ function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location =
  * each unit in the order picked (client, 15 Nov) its divider «01 · OPTION A · Building | Area» beside the building, its
  * inside photos (the full list only) and its spec page; thank you once at the end.
  */
-export interface ListUnit { u: UnitDetail; photos: Photo[] }
+export interface ListUnit { u: UnitDetail; photos: Photo[]; hide?: ReadonlySet<string> }
 function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false): Page[] {
   const types = new Set(units.map(({ u }) => forWhat(u)));
   const title = types.size === 1 ? `List of Options ${[...types][0]}` : "List of Options";
   return [
     { k: "cover", title, ...(logo ? { logo } : client ? { sub: `Prepared for ${client}` } : {}) },
-    ...units.flatMap(({ u, photos }, i): Page[] => {
+    ...units.flatMap(({ u, photos, hide = new Set() }, i): Page[] => {
       const [front = null, ...inside] = photos;
       return [
         { k: "divider", num: i + 1, place: `${u.project} | ${u.area}`, photo: front },
         ...(kind === "pdf" ? inside.map((photo): Page => ({ k: "photo", photo, mark: true })) : []),
-        { k: "spec", big: two(i + 1), label: `OPTION ${letter(i + 1)}`, ...tables(u, location) },
+        { k: "spec", big: two(i + 1), label: `OPTION ${letter(i + 1)}`, ...tables(u, location, hide) },
       ];
     }),
     { k: "thanks" },
@@ -194,11 +198,11 @@ function pageHtml(p: Page): string {
 const section = (p: Page) => `<section class="b-pg">${pageHtml(p)}</section>`;
 const deckHtml = (name: string, P: Page[]) => layout(name, `<style>${CSS}</style>${P.map(section).join("")}`);
 /** The deck as HTML for DocumentsService.pdf(…, { slide: true }). */
-export const unitDeckHtml = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide") => deckHtml(deckName(u, kind), pages(u, photos, kind));
+export const unitDeckHtml = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide?: ReadonlySet<string>) => deckHtml(deckName(u, kind), pages(u, photos, kind, location, hide));
 export const listDeckHtml = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckHtml(listName(units.length, client), listPages(units, kind, client, logo, location));
 /** 2.25 · the small preview in the unit's PDF tab: the PDF's cover and spec page, each a page of its own. */
-export const unitPreviewPages = (u: UnitDetail, photos: Photo[]) =>
-  pages(u, photos.slice(0, 1), "pdf").slice(0, 2).map((p) => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}${CSS}</style></head><body>${section(p)}</body></html>`);
+export const unitPreviewPages = (u: UnitDetail, photos: Photo[], hide?: ReadonlySet<string>) =>
+  pages(u, photos.slice(0, 1), "pdf", true, hide).slice(0, 2).map((p) => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}${CSS}</style></head><body>${section(p)}</body></html>`);
 
 /* ---------- PowerPoint (13.333 × 7.5 in) ---------- */
 
@@ -216,7 +220,7 @@ function pixels(src: Photo): { w: number; h: number } | null {
 }
 
 /** The same pages as a .pptx (the demo's unitDeckPptx, server-side). */
-export const unitDeckPptx = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide") => deckPptx(deckName(u, kind), pages(u, photos, kind));
+export const unitDeckPptx = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide?: ReadonlySet<string>) => deckPptx(deckName(u, kind), pages(u, photos, kind, location, hide));
 export const listDeckPptx = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckPptx(listName(units.length, client), listPages(units, kind, client, logo, location));
 
 async function deckPptx(name: string, P: Page[]): Promise<Buffer> {

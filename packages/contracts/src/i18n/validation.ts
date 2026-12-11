@@ -156,6 +156,7 @@ export default [
   ["اكتب الـ Price per sqm", "Enter the Price per sqm"],
   ["الـ Delivery date طويل", "The Delivery date is too long"],
   ["الـ Upfront rent طويل", "The Upfront rent is too long"],
+  ["الـ Operation date طويل", "The Operation date is too long"],
   ["الـ Security deposit طويل", "The Security deposit is too long"],
   ["الـ Payment طويل", "The Payment is too long"],
   ["الـ Term طويل", "The Term is too long"],

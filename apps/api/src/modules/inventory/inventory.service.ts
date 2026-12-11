@@ -262,6 +262,7 @@ export class InventoryService {
       ...row!, splitNote: hidden.has("splitNote") ? null : u.splitNote, receivedAt: u.receivedAt?.toISOString() ?? null, enteredAt: u.enteredAt.toISOString(),
       createdBy: u.createdById && by ? { id: u.createdById, name: by.name } : null, updatedAt: u.updatedAt.toISOString(), locks,
       mediaUploadedAt: u.mediaUploadedAt?.toISOString() ?? null, mediaOnTime: u.mediaUploadedAt ? mediaOnTime(u.enteredAt, u.mediaUploadedAt) : null,
+      pdfHidden: u.pdfHidden,
     };
   }
 
@@ -612,7 +613,7 @@ export function shownFilters(f: UnitFilters, hidden: ReadonlySet<string>): UnitF
 /** A field the person may not set: its value as stored (an edit), or empty (a new unit). Keys a type doesn't have are ignored by toData. */
 const EMPTY: Record<string, unknown> = { area: "", space: 0, condition: "", parking: 0, divisible: false };
 const INPUT_KEYS = ["area", "space", "areaTabId", "condition", "floor", "building", "parking", "agentId", "maintenance", "commission", "location", "comment",
-  "lastOwnerUpdateAt", "divisible", "minSplit", "splitNote", "ownerName", "ownerPhone", "pricePerSqm", "leasePerSqm", "paymentMethod", "delivery", "upfront",
+  "lastOwnerUpdateAt", "divisible", "minSplit", "splitNote", "ownerName", "ownerPhone", "pricePerSqm", "leasePerSqm", "paymentMethod", "delivery", "operationDate", "upfront",
   "security", "payment", "term", "grace", "escalationPct", "link", "contractDuration", "startsOn", "endsOn", "serviceChargeUsd", "tenant", "note"] as const;
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((f) => f.writeOnCreate).flatMap((f) => [f.key, ...(f.covers ?? [])]));
 function keepFixed(input: UnitInput, before: UnitRecord | null, fixed: ReadonlySet<string>): UnitInput {
@@ -662,7 +663,7 @@ function toData(u: UnitInput) {
   const put = (k: string, v: string | number | undefined) => { if (v !== undefined) details[k] = v; };
   if (u.type === "Resale") put("delivery", u.delivery);
   if (u.type === "Rent") {
-    put("delivery", u.delivery); put("upfront", u.upfront); put("security", u.security); put("payment", u.payment); put("term", u.term); put("grace", u.grace);
+    put("delivery", u.delivery); put("operationDate", u.operationDate); put("upfront", u.upfront); put("security", u.security); put("payment", u.payment); put("term", u.term); put("grace", u.grace);
     put("escalationPct", u.escalationPct);
   }
   if (u.type === "Income") {
