@@ -94,4 +94,6 @@ export default [
   ["اكتب الإيميل والقسم", "Enter the email and the department"],
   // client 14/12
   ["حقول {name} في {module} اتعدّلت", "{name}'s fields in {module} were changed"],
+  ["مفيش صورة", "No photo"],
+  ["ارفع صورة (JPG أو PNG أو WEBP)", "Upload an image (JPG, PNG or WEBP)"],
 ] satisfies Pair[];

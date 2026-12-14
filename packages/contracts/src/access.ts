@@ -90,6 +90,9 @@ export const Otp = z.object({ email: z.string().trim().toLowerCase().email(), co
 export const SetPassword = z.object({ token: z.string().min(20).max(100), password: Password });
 export const Forgot = z.object({ email: z.string().trim().toLowerCase().email() });
 export const ChangePassword = z.object({ current: z.string().min(1).max(200), next: Password });
+/** client 14/12: «حسابي» — my photo, an image I just uploaded */
+export const SetPhoto = z.object({ fileId: Id });
+export type SetPhoto = z.infer<typeof SetPhoto>;
 
 /** M-09 2.2 · 7.1: a leaver's open leads and tasks go to `to` (a user id) once their direct manager approves. */
 export const HandoverInput = z.object({ to: Id });

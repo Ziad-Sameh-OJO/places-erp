@@ -232,7 +232,15 @@
     "next": "New password",
     "next2": "Confirm new password",
     "hint": "At least 10 characters, with letters and numbers.",
-    "change": "Change password"
+    "change": "Change password",
+    "photoAdd": "Add your photo",
+    "photoChange": "Change photo",
+    "photoRemove": "Remove photo",
+    "photoUploading": "Uploading…",
+    "photoSaved": "Photo saved",
+    "photoRemoved": "Photo removed",
+    "photoNeedImage": "Pick an image (JPG, PNG or WEBP)",
+    "changePasswordBtn": "Change password"
   },
   "access": {
     "roles": "Roles & permissions",
