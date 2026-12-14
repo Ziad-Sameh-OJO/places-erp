@@ -38,7 +38,8 @@ export function translate(text: string, locale: ServerLocale): string {
     const m = t.re.exec(text);
     if (!m) continue;
     const parts = Object.fromEntries(t.names.map((n, i) => [n, m[i + 1] ?? ""]));
-    out = t.en.replace(PART, (_, n: string) => { const v = parts[n] ?? ""; return exact.get(v) ?? v; });
+    // each part is translated as a whole line of its own (a «تقرير الأداء · 2026-12-06 → 2026-12-12» inside a sentence)
+    out = t.en.replace(PART, (_, n: string) => translate(parts[n] ?? "", locale));
     break;
   }
   // no pair for the whole line: a «name · label · …» line has each part looked up on its own

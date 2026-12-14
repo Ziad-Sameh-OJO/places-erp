@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type PaperLink, type PaperOptions, type PaperRow, type StoredFile, type TemplateCard, type TemplateView, requestPlan } from "@places/contracts";
 import { DOC_FIELD_KINDS, type DocFieldKind, toDecimal } from "@places/domain";
 import { api } from "@/lib/api";
+import { serverText } from "@/lib/server-text";
 import { day, moneyIn } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { Card, Chip, DateInput, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useConfirm, useToast, MoneyInput } from "@/components/ui";
@@ -90,7 +91,7 @@ function Request({ onSent, onNewType }: { onSent: () => void; onNewType?: (() =>
       <div className="paper-cards">
         {q.data.map((c) => (
           <button key={c.id} type="button" className="paper-card" onClick={() => setOpen(c)}>
-            <Icon name={c.kind === "custom" ? "file" : "handshake"} /><b>{c.name}</b>
+            <Icon name={c.kind === "custom" ? "file" : "handshake"} /><b>{serverText(c.name)}</b>
             <small className="hint">
               {c.kind === "custom" ? t("request.fields", { count: c.fields.length }) : t("request.contract")}
               {c.mode === "approve" && ` · ${t("request.needsApproval")}`}{c.prepared && ` · ${t("request.prepared")}`}
@@ -160,7 +161,7 @@ function Fill({ card, values = {}, onClose, onSent }: { card: TemplateCard; valu
   const [link, setLink] = useState<PaperLink | null>(null);
   const sentWord = card.mode === "approve" ? t("fill.sent") : card.prepared ? t("fill.toPrepare") : t("fill.ready");
   return (
-    <Modal title={card.name} onClose={onClose}>
+    <Modal title={serverText(card.name)} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(() => {
         setBusy(true);
         void run(async () => {
@@ -176,7 +177,7 @@ function Fill({ card, values = {}, onClose, onSent }: { card: TemplateCard; valu
         {card.mode === "approve" && <div className="wide"><Note>{t("fill.approveNote")}</Note></div>}
         {card.mode !== "approve" && card.prepared && <div className="wide"><Note>{t("fill.prepareNote")}</Note></div>}
         {card.fields.map((f) => (
-          <Field key={f.id} label={f.label} req={f.required} wide={f.kind === "text" || f.kind === "file"}>
+          <Field key={f.id} label={serverText(f.label)} req={f.required} wide={f.kind === "text" || f.kind === "file"}>
             <Input f={f} value={vals[String(f.id)] ?? ""} onChange={(v) => setVals({ ...vals, [String(f.id)]: v })} />
           </Field>
         ))}
@@ -215,7 +216,7 @@ function What({ d }: { d: PaperRow }) {
     <small className="hint">
       {c && <>{t(`contract.${c.terms.kind}`)} · {t(`contract.lang.${c.language === "ar-en" ? "ar-en" : "ar"}`)}{value !== null && ` · ${moneyIn(toDecimal(value), c.currency)}`}{c.second?.company && ` · ${c.second.company}`}</>}
       {d.values.map((v, i) => (
-        <span key={v.id}>{i > 0 && " · "}{v.label}: {v.fileId ? <button type="button" className="link" onClick={() => void run(() => open(`/papers/${d.id}/files/${v.fileId}`))}>{v.value || t("file")}</button> : v.value}</span>
+        <span key={v.id}>{i > 0 && " · "}{serverText(v.label)}: {v.fileId ? <button type="button" className="link" onClick={() => void run(() => open(`/papers/${d.id}/files/${v.fileId}`))}>{v.value || t("file")}</button> : v.value}</span>
       ))}
       {d.link && <> · <Icon name={d.link.kind === "lead" ? "users" : d.link.kind === "client" ? "id" : "handshake"} /> {d.link.label}</>}
     </small>
@@ -234,7 +235,7 @@ function Mine() {
     <Card title={t("tabs.mine")} icon="folder" sub={t("mine.sub")}>
       <Table head={[t("cols.code"), t("cols.doc"), t("cols.status"), t("cols.date"), t("cols.values"), ""]} empty={t("mine.empty")}
         rows={q.data.map((d) => [
-          <span key="c" className="mono">{d.code}</span>, <b key="n">{d.template.name}</b>, <Status key="s" d={d} />, day(d.createdAt), <What key="v" d={d} />,
+          <span key="c" className="mono">{d.code}</span>, <b key="n">{serverText(d.template.name)}</b>, <Status key="s" d={d} />, day(d.createdAt), <What key="v" d={d} />,
           <span key="a" className="row">
             {d.canDownload && <button className="btn ghost sm" onClick={() => void run(() => open(`/papers/${d.id}/file`))}><Icon name="download" />{t("download")}</button>}
             {d.template.kind === "custom" && cards.data?.some((c) => c.id === d.template.id) && <button className="btn ghost sm" onClick={() => setAgain(d)}><Icon name="undo" />{t("mine.again")}</button>}
@@ -271,7 +272,7 @@ function Assigned({ rows }: { rows: PaperRow[] | undefined }) {
     <Card title={t("tabs.assigned")} icon="file" sub={t("assigned.sub")}>
       <Table head={[t("cols.code"), t("cols.doc"), t("cols.by"), t("cols.date"), t("cols.values"), t("cols.status"), ""]} empty={t("assigned.empty")}
         rows={rows.map((d) => [
-          <span key="c" className="mono">{d.code}</span>, <b key="n">{d.template.name}</b>, d.by.name, day(d.createdAt), <What key="v" d={d} />, <Status key="s" d={d} />,
+          <span key="c" className="mono">{d.code}</span>, <b key="n">{serverText(d.template.name)}</b>, d.by.name, day(d.createdAt), <What key="v" d={d} />, <Status key="s" d={d} />,
           <span key="a" className="row">
             {d.contract && <button className="btn ghost sm" onClick={() => setReading(d)}><Icon name="eye" />{t("assigned.data")}</button>}
             {d.canDownload && <button className="btn ghost sm" onClick={() => void run(() => open(`/papers/${d.id}/file`))}><Icon name="download" />{t(d.canPrepare ? "assigned.draft" : "download")}</button>}
@@ -355,7 +356,7 @@ function Approvals({ rows }: { rows: PaperRow[] }) {
     <Card title={t("tabs.approvals")} icon="check" sub={t("approvals.sub")}>
       <Table head={[t("cols.code"), t("cols.doc"), t("cols.by"), t("cols.date"), t("cols.values"), t("cols.status"), ""]} empty={t("approvals.empty")}
         rows={rows.map((d) => [
-          <span key="c" className="mono">{d.code}</span>, <b key="n">{d.template.name}</b>, d.by.name, day(d.createdAt), <What key="v" d={d} />, <Status key="s" d={d} />,
+          <span key="c" className="mono">{d.code}</span>, <b key="n">{serverText(d.template.name)}</b>, d.by.name, day(d.createdAt), <What key="v" d={d} />, <Status key="s" d={d} />,
           <span key="a" className="row">
             {d.canDownload && <button className="btn ghost sm" onClick={() => void run(() => open(`/papers/${d.id}/file`))}><Icon name="download" />{t("approvals.read")}</button>}
             {d.status === "pending" && <>

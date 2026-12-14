@@ -195,7 +195,7 @@
       "company": "Company balance",
       "usd": "Dollar balance",
       "noUsd": "No dollar account in the chart yet",
-      "charity": "Charity balance (لله)",
+      "charity": "Charity balance",
       "custody": "{name}'s custody"
     },
     "inventory": {
