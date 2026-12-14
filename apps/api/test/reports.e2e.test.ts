@@ -7,13 +7,13 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import { isWorkingDay, localDate } from "@places/domain";
+import { localDate } from "@places/domain";
 import { call, kpiQuarterLock, session } from "./helpers.ts";
 import { scheduledReportsTick } from "../../worker/src/processors/scheduled-reports.ts";
 
 const RUN = `E2E-RPT-${Date.now()}`;
 const start = new Date();
-let admin: string, nancy: string, tlC: string, tlB: string, hosny: string, amr: string, rahma: string;
+let admin: string, nancy: string, tlC: string, hosny: string, amr: string, rahma: string;
 const ids = { hosny: "", hosnyUser: "", amrUser: "", amrEmp: "", tlCEmp: "", tlCUser: "", adminUser: "", item: "", sumItem: "", sumKey: "", adsItem: "", adsKey: "",
   rahmaUser: "", report: "", unit: "", deal: "" };
 const today = localDate(new Date());
@@ -22,8 +22,8 @@ const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
 const cairoTime = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
 
 before(async () => {
-  [admin, nancy, tlC, tlB, hosny, amr] = await Promise.all(["ahmed.islam@places.com", "nancy.islam@places.com", "abdelrahman.younes@places.com",
-    "mostafa.ezzat@places.com", "youssef.hosny@places.com", "ahmed.amr@places.com"].map((e) => session(e)));
+  [admin, nancy, tlC, hosny, amr] = await Promise.all(["ahmed.islam@places.com", "nancy.islam@places.com", "abdelrahman.younes@places.com",
+    "youssef.hosny@places.com", "ahmed.amr@places.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
   const [h, a, t, ad] = await Promise.all([emp("youssef.hosny@places.com"), emp("ahmed.amr@places.com"), emp("abdelrahman.younes@places.com"), emp("ahmed.islam@places.com")]);
   Object.assign(ids, { hosny: h.id, hosnyUser: h.userId, amrUser: a.userId, amrEmp: a.id, tlCEmp: t.id, tlCUser: t.userId, adminUser: ad.userId });
