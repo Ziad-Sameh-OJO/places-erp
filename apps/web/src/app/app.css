@@ -504,3 +504,8 @@ a.meter-a:hover { background: var(--surface-2); }
 .calls-filters { flex-wrap: wrap; gap: 8px; align-items: center; }
 .calls-date { display: inline-flex; align-items: center; gap: 6px; }
 .calls-date input { width: 150px; }
+
+/* Nancy 14/12: «نزّل الدرافت» under each document type */
+.paper-card-wrap { display: grid; gap: 6px; align-content: start; }
+.paper-card-wrap .paper-card { height: 100%; }
+.paper-draft { justify-self: start; }

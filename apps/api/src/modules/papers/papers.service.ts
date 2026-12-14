@@ -7,7 +7,7 @@ import {
 } from "@places/contracts";
 import {
   type DocField, type PaperKind, type DocStatus, type TemplateMode, addImagePart, approvedStatus, checkDocValues, docField, docIsReady, fillWordTemplate,
-  hasPreparers, imageMarks, imageRun, imageSize, preparesDoc, requestStatus, seesTemplate, templateFields,
+  hasPreparers, imageMarks, imageRun, imageSize, preparesDoc, requestStatus, seesTemplate,
 } from "@places/domain";
 import { assertSmallZip } from "../../core/http/import";
 import { AuditService } from "../../core/audit/audit.service";
@@ -34,7 +34,7 @@ const fieldsOf = (stored: Prisma.JsonValue | null): DocField[] => ((stored ?? []
 const isWordBlank = (f: DocField) => f.context !== undefined;
 /** What goes in the Word blanks: the boxes' values by id (a file box has nothing to print; added boxes aren't in the file). */
 const wordValues = (fields: DocField[], values: Record<string, string>): Record<number, string> =>
-  Object.fromEntries(fields.filter((f) => f.kind !== "file" && values[String(f.id)]).map((f) => [f.id, values[String(f.id)]!]));
+  Object.fromEntries(fields.filter((f) => isWordBlank(f) && f.kind !== "file" && values[String(f.id)]).map((f) => [f.id, values[String(f.id)]!]));
 
 /**
  * «المستندات» (client 25 Nov; Nancy 2/12: the one place for every document request). The manager («papers: import»)
@@ -83,15 +83,18 @@ export class PapersService {
     }));
   }
 
-  /** «نوع مستند جديد»: a name, and a Word file if it has one — read once to find its blanks, which become its first boxes. */
+  /**
+   * «نوع مستند جديد»: a name, and a Word file if it has one. Nancy 14/12: the system no longer turns the file's blanks
+   * into questions — she writes the questions herself; the file is the draft, kept as she uploaded it.
+   */
   async create(me: CurrentUser, input: NewTemplate): Promise<TemplateView> {
-    let fields: DocField[] = [], xml: string | undefined, fileName: string | null = null;
+    const fields: DocField[] = [];
+    let xml: string | undefined, fileName: string | null = null;
     if (input.fileId) {
       const f = await this.repo.file(input.fileId);
       if (!f || f.uploadedById !== me.id || f.status !== "READY" || f.entity) throw new BadRequestException("ارفع ملف الوورد الأول");
       if (f.mime !== DOCX) throw new BadRequestException("القالب لازم يبقى ملف Word (.docx)");
-      xml = await this.documentXml(f.id);
-      fields = templateFields(xml).map((x) => docField({ ...x, skip: false }));
+      xml = await this.documentXml(f.id); // a sound .docx, and where it marks the stamp and signature
       fileName = f.name;
     }
     const t = await this.repo.db.$transaction(async (tx) => {
@@ -113,7 +116,7 @@ export class PapersService {
     if (!t) throw new NotFoundException(NO_TEMPLATE);
     const stored = new Map(fieldsOf(t.fields).map((f) => [f.id, f]));
     if (input.fields.some((f) => f.id !== undefined && !stored.has(f.id))) throw new BadRequestException("فيه خانة مش في الملف");
-    if ([...stored.values()].some((s) => isWordBlank(s) && !input.fields.some((f) => f.id === s.id))) throw new BadRequestException("خانات ملف الوورد مينفعش تتشال · علّمها «مش خانة»");
+    // Nancy 14/12: the questions are hers — the boxes an older type took from its Word file may go too
     if (!t.fileId && !input.prepareRoles.length && !input.prepareUserIds.length) throw new BadRequestException("اختار مين يجهّز المستند (مفيش ملف Word يطلع لوحده)");
     let next = Math.max(0, ...stored.keys()) + 1;
     // the two contracts ask #640's own form, never boxes
@@ -369,6 +372,15 @@ export class PapersService {
     const d = (await this.repo.documents({ id }))[0];
     if (!d || !this.reads(d, me) || !(await this.files.of(ATTACH, id)).some((f) => f.id === fileId)) throw new NotFoundException("الملف مش موجود");
     return this.files.downloadUrl(fileId, false);
+  }
+
+  /**
+   * Nancy 14/12: «نزّل الدرافت» — whoever may request a type downloads its Word draft as she uploaded it, with no request.
+   */
+  async draft(me: CurrentUser, id: string) {
+    const t = await this.repo.template(id);
+    if (!t?.fileId || !t.active || t.kind !== "custom" || !seesTemplate(t, me)) throw new NotFoundException(NO_TEMPLATE);
+    return this.files.downloadUrl(t.fileId, false);
   }
 
   /** The Word file as uploaded, for the manager to check it. */

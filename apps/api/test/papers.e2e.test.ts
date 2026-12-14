@@ -1,8 +1,8 @@
 /**
- * «المستندات» (client, 25 Nov) against the real API, database and file storage: the Office Manager uploads a Word
- * file as it is, names its blanks and marks the ellipsis that isn't one; only sales see it; a salesperson fills it,
- * it waits for the Office Manager's approval, then he downloads the filled file; «بلّغ بس» issues it at once and tells
- * the people listed. Nobody else may set templates up.
+ * «المستندات» against the real API, database and file storage. Nancy 14/12: the Office Manager uploads a Word file
+ * (the draft, kept as it is) and writes the questions herself — the system no longer makes questions from the file;
+ * whoever may request the type downloads the draft with no request; a request's answers reach whoever prepares it.
+ * Only sales see it; «لازم موافقة» waits for the Office Manager. Nobody else may set templates up.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -74,94 +74,76 @@ test("a Word file goes up only for a template, and only the Super Admin / Office
   assert.equal((await call("/papers/templates/manage", { cookie: sales })).status, 403);
 });
 
-test("the Office Manager uploads it as it is: the blanks are found and named by the words before them", { skip }, async () => {
+test("Nancy 14/12 · the Office Manager uploads the Word draft: no questions made from it, off until set up", { skip }, async () => {
   const f = await upload(office, await wordFile(), "template");
   const r = await call("/papers/templates", { method: "POST", cookie: office, body: { name: NAME, fileId: f.body.id } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const v = r.body as TemplateView;
   templateId = v.id;
-  assert.deepEqual(v.fields.map((x) => [x.id, x.label, x.named]), [[1, "السادة", false], [2, "تحية طيبة و بعد", false], [3, "المبلغ", false], [4, "اسم العميل", true]]);
-  assert.deepEqual(v.marks, { stamp: false, signature: false });
-  // off until its setup is saved: nobody can issue «خانة 3» with no approval meanwhile
+  assert.deepEqual(v.fields, [], "the questions are hers");
   assert.equal(v.active, false);
   assert.equal(((await call("/papers/templates", { cookie: sales })).body as TemplateCard[]).some((c) => c.id === templateId), false);
-  assert.equal((await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "x" } } })).status, 404);
+  assert.equal((await call(`/papers/templates/${templateId}/draft`, { cookie: sales })).status, 404, "not before it's on");
 });
 
-test("setup: names, «مش خانة», sales only, needs the Office Manager's approval; refused without an approver", { skip }, async () => {
-  const body = {
-    name: NAME, fields: [{ id: 1, label: "اسم الشركة", skip: false }, { id: 2, label: "x", skip: true }, { id: 3, label: "قيمة العمولة", skip: false }, { id: 4, label: "اسم العميل", skip: false }],
-    seeRoles: ["sales"], seeUserIds: [], mode: "approve", approverIds: [officeUser, salesUser], notifyIds: [], stamp: false, active: true,
-  };
-  assert.equal((await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: { ...body, approverIds: [] } })).status, 400);
-  assert.equal((await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: { ...body, fields: [{ id: 99, label: "x", skip: false }] } })).status, 400);
-  const r = await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body });
+const QUESTIONS = [{ label: "اسم الشركة", kind: "text", required: true }, { label: "قيمة العمولة", kind: "text", required: false }];
+const settings = { name: NAME, fields: QUESTIONS, seeRoles: ["sales"], seeUserIds: [], prepareRoles: [], prepareUserIds: [] as string[], mode: "approve", approverIds: [] as string[], notifyIds: [], stamp: false, active: true };
+
+test("Nancy 14/12 · her own questions; sales only; «لازم موافقة» refused without an approver", { skip }, async () => {
+  assert.equal((await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: settings })).status, 400);
+  assert.equal((await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: { ...settings, approverIds: [officeUser], fields: [{ id: 99, label: "x" }] } })).status, 400);
+  const r = await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: { ...settings, approverIds: [officeUser, salesUser] } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const card = ((await call("/papers/templates", { cookie: sales })).body as TemplateCard[]).find((c) => c.id === templateId);
-  assert.deepEqual(card?.fields.map((f) => f.label), ["اسم الشركة", "قيمة العمولة", "اسم العميل"]); // the skipped one isn't asked
+  assert.deepEqual(card?.fields.map((f) => [f.id, f.label, f.required]), [[1, "اسم الشركة", true], [2, "قيمة العمولة", false]]);
+  assert.equal(card?.word, true);
   assert.equal(((await call("/papers/templates", { cookie: hr })).body as TemplateCard[]).some((c) => c.id === templateId), false); // HR isn't sales
 });
 
-test("«لازم موافقة»: waits for the Office Manager; he can't download it until approved; a rejection needs its reason", { skip }, async () => {
-  const r = await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "شركة المثال", 3: "50,000", 4: "عميل & شركاه", 2: "ignored" } } });
+test("Nancy 14/12 · «نزّل الدرافت»: a salesperson downloads the Word draft as uploaded, with no request; HR can't", { skip }, async () => {
+  const r = await call(`/papers/templates/${templateId}/draft`, { cookie: sales });
+  assert.equal(r.status, 200);
+  const xml = await (await JSZip.loadAsync(await (await fetch(r.body.url)).arrayBuffer())).file("word/document.xml")!.async("string");
+  assert.match(xml, /السادة \/ ……/);
+  assert.equal((await call(`/papers/templates/${templateId}/draft`, { cookie: hr })).status, 404);
+  assert.equal(await prisma.wordDocument.count({ where: { templateId } }), 0, "no request made");
+});
+
+test("«لازم موافقة»: his answers wait for the Office Manager; a rejection needs its reason; the draft stays untouched", { skip }, async () => {
+  assert.equal((await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 2: "50,000" } } })).status, 400, "the required question");
+  const r = await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "شركة المثال", 2: "50,000" } } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const d = r.body as PaperRow;
   docIds.push(d.id);
   assert.equal(d.status, "pending");
   assert.equal(d.canDownload, false);
-  assert.match(d.code, /^DOC-\d+$/);
-  assert.equal(await filled(d.id, sales), 404);
-  assert.equal(await filled(d.id, hr), 404);
+  assert.deepEqual(d.values.map((x) => [x.label, x.value]), [["اسم الشركة", "شركة المثال"], ["قيمة العمولة", "50,000"]]);
   const waiting = (await call("/papers/approvals", { cookie: office })).body as PaperRow[];
   assert.ok(waiting.some((x) => x.id === d.id && x.status === "pending"));
   assert.ok(await prisma.notification.findFirst({ where: { userId: officeUser, event: "paper.request", text: { contains: d.code } } }));
-  // the approver reads it before deciding: every blank filled, the skipped ellipsis untouched
   const text = await filled(d.id, office) as string[];
-  assert.deepEqual(text.slice(1), ["السادة / شركة المثال", "تحية طيبة و بعد ...", "المبلغ ( 50,000 ) جنيه", "العميل: عميل &amp; شركاه"]);
-  // he is an approver of the template too, but never of what he asked for himself — and he isn't asked
-  assert.equal((await call(`/papers/${d.id}/decide`, { method: "POST", cookie: sales, body: { approve: true } })).status, 403);
-  assert.equal(await prisma.notification.count({ where: { userId: salesUser, event: "paper.request", text: { contains: d.code } } }), 0);
+  assert.equal(text[1], "السادة / …………", "her questions aren't typed into the file's dots");
+  assert.equal((await call(`/papers/${d.id}/decide`, { method: "POST", cookie: sales, body: { approve: true } })).status, 403); // never his own
   assert.equal((await call(`/papers/${d.id}/decide`, { method: "POST", cookie: office, body: { approve: false } })).status, 400); // no reason
   const ok = await call(`/papers/${d.id}/decide`, { method: "POST", cookie: office, body: { approve: true } });
   assert.equal(ok.status, 200, JSON.stringify(ok.body));
   assert.equal((await call(`/papers/${d.id}/decide`, { method: "POST", cookie: office, body: { approve: true } })).status, 400); // decided already
-  assert.ok(Array.isArray(await filled(d.id, sales))); // his now
-  const mine = (await call("/papers/mine", { cookie: sales })).body as PaperRow[];
-  assert.equal(mine.find((x) => x.id === d.id)?.status, "approved");
-  assert.ok(await prisma.notification.findFirst({ where: { userId: salesUser, event: "paper.decided", text: { contains: d.code } } }));
   assert.ok(await prisma.auditLog.findFirst({ where: { entityId: d.id, action: "approve", userId: officeUser } }));
 });
 
-test("two decisions at once: only one lands, the other is told it was decided; a pasted Word line break still makes a valid file", { skip }, async () => {
-  const r = await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "شركة\u000Bالمثال\u0001", 3: "1\t000" } } });
+test("Nancy 14/12 · the request with its answers reaches her to prepare; a deleted type is gone from the list", { skip }, async () => {
+  const put = await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: { ...settings, fields: QUESTIONS.map((q, i) => ({ ...q, id: i + 1 })), mode: "notify", prepareUserIds: [officeUser] } });
+  assert.equal(put.status, 200, JSON.stringify(put.body));
+  const r = await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "شركة تانية" } } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const d = r.body as PaperRow;
   docIds.push(d.id);
-  const text = await filled(d.id, office) as string[]; // JSZip read it; the XML is well-formed (no raw \v)
-  assert.equal(text[1], "السادة / شركة المثال");
-  assert.equal(text[3], "المبلغ ( 1 000 ) جنيه");
-  const decide = (approve: boolean) => call(`/papers/${d.id}/decide`, { method: "POST", cookie: office, body: approve ? { approve } : { approve, note: "مش مظبوط" } });
-  const [a, b] = await Promise.all([decide(true), decide(false)]);
-  assert.deepEqual([a.status, b.status].filter((s) => s === 200), [200], `${a.status} ${b.status}`);
-  assert.ok([a.status, b.status].every((s) => [200, 400, 409].includes(s)));
-  assert.equal(await prisma.auditLog.count({ where: { entityId: d.id, action: { in: ["approve", "reject"] } } }), 1);
-  const won = (a.status === 200 ? a : b).body as PaperRow;
-  assert.equal((await prisma.wordDocument.findUniqueOrThrow({ where: { id: d.id } })).status, won.status);
-});
-
-test("«بلّغ بس»: ready at once and the people listed are told; a deleted template is gone from the list", { skip }, async () => {
-  const v = ((await call("/papers/templates/manage", { cookie: office })).body as TemplateView[]).find((x) => x.id === templateId)!;
-  const put = await call(`/papers/templates/${templateId}`, { method: "PUT", cookie: office, body: {
-    name: v.name, fields: v.fields.map((f) => ({ id: f.id, label: f.label, skip: f.skip })), seeRoles: [], seeUserIds: [], mode: "notify", approverIds: [], notifyIds: [officeUser], stamp: false, active: true,
-  } });
-  assert.equal(put.status, 200, JSON.stringify(put.body));
-  const r = await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: { 1: "شركة تانية" } } });
-  assert.equal(r.status, 201);
-  assert.equal((r.body as PaperRow).status, "ready");
-  assert.equal((r.body as PaperRow).canDownload, true);
-  assert.ok(await prisma.notification.findFirst({ where: { userId: officeUser, event: "paper.issued", text: { contains: (r.body as PaperRow).code } } }));
-  assert.equal((await call("/papers", { method: "POST", cookie: sales, body: { templateId, values: {} } })).status, 400); // nothing filled
+  assert.equal(d.status, "preparing");
+  const mine = ((await call("/papers/assigned", { cookie: office })).body as PaperRow[]).find((x) => x.id === d.id);
+  assert.equal(mine?.canPrepare, true);
+  assert.equal(mine?.values.find((x) => x.id === 1)?.value, "شركة تانية");
+  assert.ok(await prisma.notification.findFirst({ where: { userId: officeUser, event: "paper.prepare", text: { contains: d.code } } }));
   assert.equal((await call(`/papers/templates/${templateId}`, { method: "DELETE", cookie: office })).status, 204);
   assert.equal(((await call("/papers/templates", { cookie: sales })).body as TemplateCard[]).some((c) => c.id === templateId), false);
-  assert.ok(((await call("/papers/mine", { cookie: sales })).body as PaperRow[]).some((x) => x.id === (r.body as PaperRow).id)); // what he issued stays
+  assert.equal((await call(`/papers/templates/${templateId}/draft`, { cookie: sales })).status, 404);
 });

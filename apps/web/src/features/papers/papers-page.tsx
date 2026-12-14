@@ -29,6 +29,7 @@ async function open(path: string) {
   const { url } = await api.get<{ url: string }>(path);
   window.location.href = url;
 }
+const openFile = open; // where a component's own «open» state hides it
 
 /**
  * «المستندات» (client 25 Nov · Nancy 2/12: the one place for every document request). «طلب مستند» (requesters),
@@ -78,6 +79,7 @@ function Request({ onSent, onNewType }: { onSent: () => void; onNewType?: (() =>
   const t = useTranslations("papers");
   const q = useQuery({ queryKey: [...KEY, "cards"], queryFn: () => api.get<TemplateCard[]>("/papers/templates") });
   const [open, setOpen] = useState<TemplateCard | null>(null);
+  const run = useAction();
   if (!q.data) return <Empty text={t("loading")} icon="clock" />;
   // a manager's first visit: what the page is for, and where types come from
   if (!q.data.length) return (
@@ -90,13 +92,17 @@ function Request({ onSent, onNewType }: { onSent: () => void; onNewType?: (() =>
     <>
       <div className="paper-cards">
         {q.data.map((c) => (
-          <button key={c.id} type="button" className="paper-card" onClick={() => setOpen(c)}>
-            <Icon name={c.kind === "custom" ? "file" : "handshake"} /><b>{serverText(c.name)}</b>
-            <small className="hint">
-              {c.kind === "custom" ? t("request.fields", { count: c.fields.length }) : t("request.contract")}
-              {c.mode === "approve" && ` · ${t("request.needsApproval")}`}{c.prepared && ` · ${t("request.prepared")}`}
-            </small>
-          </button>
+          <div key={c.id} className="paper-card-wrap">
+            <button type="button" className="paper-card" onClick={() => setOpen(c)}>
+              <Icon name={c.kind === "custom" ? "file" : "handshake"} /><b>{serverText(c.name)}</b>
+              <small className="hint">
+                {c.kind === "custom" ? t("request.fields", { count: c.fields.length }) : t("request.contract")}
+                {c.mode === "approve" && ` · ${t("request.needsApproval")}`}{c.prepared && ` · ${t("request.prepared")}`}
+              </small>
+            </button>
+            {/* Nancy 14/12: the Word draft as she uploaded it, straight away — no request */}
+            {c.kind === "custom" && c.word && <button type="button" className="btn ghost sm paper-draft" disabled={run.busy} onClick={() => void run(() => openFile(`/papers/templates/${c.id}/draft`))}><Icon name="download" />{t("request.draft")}</button>}
+          </div>
         ))}
       </div>
       {open && open.kind !== "custom" && <ContractForm doc={{ templateId: open.id, kind: open.kind, name: open.name }} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); onSent(); }} />}
@@ -406,7 +412,7 @@ function Types({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean)
   );
 }
 
-/** «نوع مستند جديد»: its name, and a Word file if it has one (its blanks become its first boxes). */
+/** «نوع مستند جديد»: its name, and a Word file if it has one (the draft; Nancy 14/12: she writes the questions herself). */
 function NewType({ onClose, onCreated }: { onClose: () => void; onCreated: (v: TemplateView) => void }) {
   const t = useTranslations("papers.types");
   const run = useAction();
@@ -480,7 +486,7 @@ function Setup({ v, fresh, onClose }: { v: TemplateView; fresh: boolean; onClose
                   {b.context !== undefined && <Check label={t("skip")} checked={b.skip} onChange={(skip) => setBox(i, { skip })} />}
                   <button type="button" className="btn ghost sm" aria-label={t("up")} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
                   <button type="button" className="btn ghost sm" aria-label={t("down")} disabled={i === boxes.length - 1} onClick={() => move(i, 1)}>↓</button>
-                  {b.context === undefined && <button type="button" className="btn ghost sm" aria-label={t("remove")} onClick={() => setBoxes(boxes.filter((_, j) => j !== i))}><Icon name="x" /></button>}
+                  <button type="button" className="btn ghost sm" aria-label={t("remove")} onClick={() => setBoxes(boxes.filter((_, j) => j !== i))}><Icon name="x" /></button>
                 </div>
                 {b.kind === "choice" && !b.skip && <input value={b.options} required placeholder={t("optionsPh")} aria-label={t("options")} onChange={(e) => setBox(i, { options: e.target.value })} />}
               </div>

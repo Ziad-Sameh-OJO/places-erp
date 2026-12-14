@@ -32,6 +32,10 @@ export class PapersController {
   @Delete("templates/:id") @Requires("papers", "import") @HttpCode(204)
   archive(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.papers.archive(me, id); }
 
+  /** Nancy 14/12: the type's Word draft, for whoever may request it — no request needed. */
+  @Get("templates/:id/draft") @Requires("papers", "create")
+  draft(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.papers.draft(me, id); }
+
   @Get("templates/:id/file") @Requires("papers", "import")
   templateFile(@Param("id", new ZodPipe(Id)) id: string) { return this.papers.templateFile(id); }
 
