@@ -90,6 +90,13 @@ export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { ki
         {kind === "transfer" && <>{safes("fromId", t("common.from"))}{safes("toId", t("common.to"))}</>}
         {kind === "advance" && <>{safes("fromId", t("common.fromSafe"))}{people(t("common.employee"))}</>}
         {kind === "custody" && <>{safes("fromId", t("common.fromSafe"))}{people(t("move.custodyWith"))}</>}
+        {/* client 14/12 (Ahmed Ashraf): «صرف مكافأة» — to one employee, with what it was for */}
+        {kind === "reward" && <>{safes("fromId", t("common.fromSafe"))}{people(t("common.employee"))}
+          <Field label={t("rewards.kind")} req>
+            <select name="rewardKind" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>
+              {(["bonus", "target", "gift", "ideal", "other"] as const).map((k) => <option key={k} value={k}>{t(`rewards.kinds.${k}`)}</option>)}
+            </select>
+          </Field></>}
         {kind === "settle" ? <>
           <Field label={t("move.spent")} req><MoneyInput name="spent" defaultValue="0" required /></Field>{expenses("expenseId", t("move.onLine"), false)}
           <Field label={t("move.returned")} req><MoneyInput name="returned" defaultValue="0" required /></Field>

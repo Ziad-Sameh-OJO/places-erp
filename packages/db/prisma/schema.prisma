@@ -2193,7 +2193,9 @@ model TreasuryMove {
   spent       Decimal? @db.Decimal(14, 2)
   returned    Decimal? @db.Decimal(14, 2)
   party       String   // who received / paid (an employee's name, a vendor, a company)
-  partyId     String?  // the employee (user id) for advances and custody
+  partyId     String?  // the employee (user id) for advances, custody and rewards
+  /// client 14/12: «صرف مكافأة» — what the reward was for (bonus · target · gift · ideal · other)
+  rewardKind  String?
   ref         String?
   memo        String
   entryId     String   @unique
@@ -2205,6 +2207,7 @@ model TreasuryMove {
   @@index([fromId])
   @@index([toId])
   @@index([date])
+  @@index([kind, date])
   @@schema("finance")
 }
 

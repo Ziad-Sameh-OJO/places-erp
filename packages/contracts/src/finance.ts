@@ -72,7 +72,9 @@ export type OpeningBalances = z.infer<typeof OpeningBalances>;
 
 /** One form for every voucher kind (demo mvNew); the API checks which sides each kind needs. */
 export const NewMove = z.object({
-  kind: z.enum(["pay", "receive", "transfer", "advance", "custody", "settle"]),
+  kind: z.enum(["pay", "receive", "transfer", "advance", "custody", "settle", "reward"]),
+  /** reward (client 14/12): what it was for */
+  rewardKind: z.enum(["bonus", "target", "gift", "ideal", "other"], { errorMap: () => ({ message: "اختار نوع المكافأة" }) }).optional(),
   date: CalendarDay.optional(),
   fromId: Id.optional(),
   toId: Id.optional(),
@@ -83,7 +85,7 @@ export const NewMove = z.object({
   amount: Money.optional(),
   spent: Money.optional(),
   returned: Money.optional(),
-  /** advance / custody: the employee (user id) */
+  /** advance / custody / reward: the employee (user id) */
   partyId: Id.optional(),
   party: z.string().trim().max(120).optional(),
   ref: z.string().trim().max(60).optional(),
@@ -244,3 +246,21 @@ export const PayDay = z.object({ day: z.number().int().min(1).max(28) });
 export const AdvancePlan = z.object({ amount: Money });
 export const PayrollRunInput = z.object({ fromId: Id, date: CalendarDay.optional() });
 export type PayrollRunInput = z.infer<typeof PayrollRunInput>;
+
+/** Client 14/12 (Ahmed Ashraf): every reward of a year, by employee and kind — what each one got and its details. */
+export const RewardsQuery = z.object({
+  year: z.coerce.number().int().min(2020).max(2100).optional(),
+  userId: Id.optional(),
+  kind: z.enum(["bonus", "target", "gift", "ideal", "other", "kpi"]).optional(),
+});
+export type RewardsQuery = z.infer<typeof RewardsQuery>;
+export type RewardKindKey = "bonus" | "target" | "gift" | "ideal" | "other" | "kpi";
+export interface RewardsView {
+  year: number;
+  /** one row per employee who got anything (after the filters), the total and each kind */
+  people: Array<{ userId: string; name: string; total: string; byKind: Partial<Record<RewardKindKey, string>> }>;
+  /** every amount: a «صرف مكافأة» voucher, or a month's KPI reward paid with the salary */
+  items: Array<{ id: string; date: string; userId: string; name: string; kind: RewardKindKey; amount: string; memo: string; no: string | null }>;
+  total: string;
+  employees: Array<{ userId: string; name: string }>;
+}

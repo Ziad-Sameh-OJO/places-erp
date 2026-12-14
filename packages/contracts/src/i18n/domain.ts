@@ -729,4 +729,12 @@ export default [
   ["السيلز اللي اتبعتله", "The salesperson they were sent to"],
   ["نتيجة مكالمة على رقم من الانفنتوري مستنية مراجعتك", "A call result on an inventory number is waiting for your review"],
   ["مراجعة منار لنتيجة مكالمتك", "Manar's review of your call result"],
+  ["اختار نوع المكافأة", "Pick the reward kind"],
+  ["صرف مكافأة", "Reward payment"],
+  ["بونص", "Bonus"],
+  ["مكافأة تارجت", "Target reward"],
+  ["مكافأة الموظف المثالي", "Employee of the period reward"],
+  ["مكافأة أخرى", "Other reward"],
+  ["مكافأة KPI (مع المرتب)", "KPI reward (with salary)"],
+  ["مكافآت وحوافز", "Rewards and incentives"],
 ] satisfies Pair[];

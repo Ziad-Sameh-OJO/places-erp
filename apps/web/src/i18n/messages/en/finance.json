@@ -61,7 +61,8 @@
     "transfer": "Transfer between safes",
     "advance": "Employee advance",
     "custody": "Custody",
-    "settle": "Custody settlement"
+    "settle": "Custody settlement",
+    "reward": "Reward payment"
   },
   "accountKind": {
     "normal": "Regular",
@@ -655,5 +656,34 @@
     "owed": "Should get",
     "due": "Still owed",
     "empty": "No Team Leaders got a cut of this year's collections"
+  },
+  "rewards": {
+    "title": "Rewards",
+    "sub": "Every reward paid in the year: to whom, what for, how much · filter by employee or kind",
+    "pay": "Pay a reward",
+    "year": "Year",
+    "employee": "Employee",
+    "allEmployees": "All employees",
+    "kind": "Reward kind",
+    "allKinds": "All kinds",
+    "total": "Total rewards",
+    "people": "Employees",
+    "count": "Payments",
+    "name": "Employee",
+    "sum": "Got this year",
+    "date": "Date",
+    "amount": "Amount",
+    "memo": "Memo",
+    "no": "Voucher",
+    "empty": "No rewards for this filter",
+    "details": "Details",
+    "kinds": {
+      "bonus": "Bonus",
+      "target": "Target reward",
+      "gift": "Gifts",
+      "ideal": "Employee of the period",
+      "other": "Other reward",
+      "kpi": "KPI reward (with salary)"
+    }
   }
 }
