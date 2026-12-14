@@ -7,7 +7,9 @@ import { Card, Chip, Icon, Note, Table, useAction, useConfirm, type TablePick } 
 import { api } from "@/lib/api";
 import { ago, day } from "@/lib/format";
 import { type LeadsT, StageChip, Who } from "./lead-bits";
-import { useLeadOptions, useLeadSummary } from "./use-leads";
+import { useLeadOptions, useLeadSummary, useSettings } from "./use-leads";
+import { LeadsToolbar } from "./leads-toolbar";
+import { type LeadQuery, toParams } from "./filters";
 import { useFields, useMe } from "@/lib/me";
 
 const key = (kind: DraftKind) => ["lead-drafts", kind];
@@ -21,7 +23,12 @@ const cairoDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { ti
  */
 export function DraftView({ kind, onOpen }: { kind: DraftKind; onOpen: (id: string) => void }) {
   const t = useTranslations("leads");
-  const drafts = useQuery({ queryKey: key(kind), queryFn: () => api.get<DraftRow[]>(`/leads/drafts?kind=${kind}`), refetchInterval: 60_000 });
+  // client 14/12: the leads list's filters, each archive tab its own (the component is keyed by the tab)
+  const [f, setF] = useState<LeadQuery>({});
+  const settings = useSettings().data, options = useLeadOptions().data;
+  const params = toParams(f, 1, 100);
+  params.set("kind", kind);
+  const drafts = useQuery({ queryKey: [...key(kind), params.toString()], queryFn: () => api.get<DraftRow[]>(`/leads/drafts?${params}`), refetchInterval: 60_000 });
   const s = useLeadSummary("client").data;
   // the Draft Admin: the ones waiting for a decision first (demo)
   const rows = [...(drafts.data ?? [])].sort((a, b) => (kind === "admin" ? Number(a.kept) - Number(b.kept) : 0));
@@ -33,24 +40,25 @@ export function DraftView({ kind, onOpen }: { kind: DraftKind; onOpen: (id: stri
     <span key="l"><button className="link" onClick={() => onOpen(d.lead.id)}><b>{d.lead.name}</b></button>{d.lead.kind === "broker" && <> <Chip tone="info">Broker</Chip></>}
       <span className="sub">{company && <>{d.lead.company ?? t("drafts.noCompany")} · </>}{d.lead.code}</span></span>
   );
+  const toolbar = <LeadsToolbar f={f} set={setF} settings={settings} options={options} />;
   if (kind === "admin") {
-    return (
+    return (<>{toolbar}
       <Card title="Draft Admin" icon="layers" extra={<span className="row">{pick.button}{waiting ? <Chip tone="warn">{t("drafts.waiting", { count: waiting })}</Chip> : <Chip tone="ok">{t("drafts.allReviewed")}</Chip>}</span>}
         sub={t("drafts.adminSub")}>
         <Table {...pick.table} head={[t("drafts.lead"), t("drafts.became"), t("drafts.markedBy"), t("drafts.cameIn"), t("drafts.yourDecision")]} empty={t("drafts.adminEmpty")}
           rows={rows.map((d) => [lead(d), <StageChip key="s" stage={d.lead.stage} />, <Who key="w" person={d.from} />,
             <span key="a">{day(d.at)}{cairoDay(d.at) === today && <> <Chip tone="warn">{t("drafts.today")}</Chip></>}</span>,
             <Decide key="d" kind={kind} row={d} />])} />
-      </Card>
+      </Card></>
     );
   }
-  return (
+  return (<>{toolbar}
     <Card title="Taken back" icon="layers" extra={<span className="row">{pick.button}<Chip tone="warn">{rows.length}</Chip></span>} {...(s ? { sub: draftNote(s, t) } : {})}>
       <Table {...pick.table} head={[t("drafts.lead"), t("drafts.stage"), t("drafts.was"), t("drafts.pulled"), t("drafts.lastAction"), t("drafts.sendTo")]} empty={t("drafts.empty")}
         rows={rows.map((d) => [lead(d), <StageChip key="s" stage={d.lead.stage} />, <Who key="w" person={d.from} />,
           <span key="a">{day(d.at)}{d.days != null && <span className="sub">{t("drafts.afterDays", { count: d.days })}</span>}</span>,
           <span key="t">{ago(d.lastAction)}</span>, <Decide key="d" kind={kind} row={d} />])} />
-    </Card>
+    </Card></>
   );
 }
 

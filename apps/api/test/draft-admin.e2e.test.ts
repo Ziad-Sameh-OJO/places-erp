@@ -71,6 +71,13 @@ test("Not Interested / Cancellation → gone from the salesperson and Telesales,
   const tab = await adminTab(cHeba);
   assert.equal(tab.status, 200);
   assert.equal(tab.body.filter((d: { lead: { id: string } }) => Object.values(L).includes(d.lead.id)).length, 3);
+  // client 14/12: the leads list's filters on the archive tab too — the search, the stage, a filter nobody matches
+  const only = async (q: string) => ((await call(`/leads/drafts?kind=admin&${q}`, { cookie: cHeba })).body as { lead: { id: string } }[])
+    .map((d) => d.lead.id).filter((id) => Object.values(L).includes(id)).sort();
+  assert.deepEqual(await only(`q=${encodeURIComponent(`E2E ${stamp} DA 1`)}`), [L.toTelesales]);
+  assert.deepEqual(await only("stage=Cancellation"), [L.toSales]);
+  assert.deepEqual(await only("area=Nowhere"), []);
+  assert.equal((await call("/leads/drafts?kind=admin&budgetMin=abc", { cookie: cHeba })).status, 400, "the same checks as /leads");
   const summary = (await call("/leads/summary?kind=client", { cookie: cHeba })).body;
   assert.ok(summary.draftAdmin.waiting >= 3 && summary.draftAdmin.today >= 3);
   assert.equal((await call("/leads/summary?kind=client", { cookie: c1 })).body.draftAdmin, null);

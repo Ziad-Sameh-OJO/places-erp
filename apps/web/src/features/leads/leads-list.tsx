@@ -121,7 +121,7 @@ export function LeadsList() {
           const d = k === "archive" || k === "sent" || k === "tags" || k === "trash";
           setDraftTab(k === "archive" ? draftTabs[0]![0] : d ? k : null); if (!d) setKind(k); setPage(1);
         }}
-          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(can("leads", "delete") ? [["trash", t("trash"), undefined] as ["trash", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
+          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(can("leads", "delete") ? [["trash", t("trash"), undefined] as ["trash", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
       </div>
       {inArchive && draftTabs.length > 0 && <div className="row"><Tabs<DraftKind> value={draftTab} onChange={setDraftTab} items={draftTabs} /></div>}
     </>
@@ -131,7 +131,7 @@ export function LeadsList() {
   if (draftTab === "trash" && can("leads", "delete")) return <>{tabRow}<LeadsTrash /></>;
   if (draftTab === "tags" && tagsTab) return <>{tabRow}<TagsView />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
   if (draftTab && draftTab !== "sent" && draftTab !== "tags" && draftTab !== "trash" && draftTabs.some(([k]) => k === draftTab)) {
-    return <>{tabRow}<DraftView kind={draftTab} onOpen={setOpen} />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
+    return <>{tabRow}<DraftView key={draftTab} kind={draftTab} onOpen={setOpen} />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
   }
 
   return (

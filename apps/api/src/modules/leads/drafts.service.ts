@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow } from "@places/contracts";
+import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow, type LeadFilters } from "@places/contracts";
 import { LEAD_STAGES, LeadRouter, draftMinutesLeft, isNamedIn, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -40,9 +40,11 @@ export class DraftsService {
     }
   }
 
-  async list(me: CurrentUser, kind: DraftKind, now = new Date()): Promise<DraftRow[]> {
+  /** `f`: the leads list's filters, on this tab's leads (client 14/12; minus a hidden field's, M-09). */
+  async list(me: CurrentUser, kind: DraftKind, f?: LeadFilters, now = new Date()): Promise<DraftRow[]> {
     await this.mustSee(me, kind);
-    const [rows, { draftHours }] = await Promise.all([this.repo.drafts(kind), this.kpis.leadClocks()]);
+    const q = f ? await this.leads.query(f, me.fields.hidden("leads")) : undefined;
+    const [rows, { draftHours }] = await Promise.all([this.repo.drafts(kind, q), this.kpis.leadClocks()]);
     const names = new Map((await this.repo.employeeNames([...new Set(rows.map((r) => r.fromId).filter((x): x is string => !!x))])).map((e) => [e.id, e.name]));
     const hidden = me.fields.hidden("leads"); // M-09
     return rows.map((r) => {

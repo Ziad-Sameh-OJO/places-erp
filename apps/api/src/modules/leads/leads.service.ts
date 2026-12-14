@@ -74,7 +74,7 @@ export class LeadsService {
    * The filters as the repository applies them: minus those on hidden fields (M-09), and «التيم» (14.6) read as the
    * Team Leader's people. The caller's scope is still ANDed in the query, so a TL from another team finds nothing.
    */
-  private async query(f: LeadFilters, hidden: ReadonlySet<string>): Promise<LeadQuery> {
+  async query(f: LeadFilters, hidden: ReadonlySet<string>): Promise<LeadQuery> {
     const q = shownLeadFilters(f, hidden);
     // «بحث» finds the company spelled either way («اعمار» finds «إعمار مصر», client 22 Nov)
     const [team, movedFrom, wentTo, companyIds] = await Promise.all([f.teamLeaderId ? this.repo.teamOf(f.teamLeaderId) : undefined,

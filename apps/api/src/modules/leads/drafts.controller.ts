@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
-import { DraftDecision, DraftDelete, DraftQuery } from "@places/contracts";
+import { DraftDecision, DraftDelete, DraftQuery, LeadFilters } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
@@ -15,8 +15,10 @@ export class DraftsController {
 
   @Get()
   @Requires("leads", "view")
-  list(@Me() me: CurrentUser, @Query(new ZodPipe(DraftQuery)) q: DraftQuery) {
-    return this.drafts.list(me, q.kind);
+  // the tab («kind») and, client 14/12, the leads list's filters (the rest of the query, as /leads reads them)
+  list(@Me() me: CurrentUser, @Query() query: Record<string, string>) {
+    const { kind, ...rest } = query ?? {};
+    return this.drafts.list(me, DraftQuery.parse({ kind }).kind, LeadFilters.parse(rest));
   }
 
   @Post(":id/decide")
