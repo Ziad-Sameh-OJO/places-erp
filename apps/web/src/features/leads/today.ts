@@ -21,7 +21,7 @@ export function useLeadToday(enabled: boolean) {
   });
 }
 
-function toLine(x: LeadTodayItem, t: LeadsT): InboxLine {
+export function toLine(x: LeadTodayItem, t: LeadsT): InboxLine {
   if (x.kind === "draftAdmin" && x.drafts) { // 1.34: the Draft Admin's daily Alarm, not one lead
     const d = x.drafts;
     return { key: "draft-admin", tone: x.tone, icon: "alert", title: t("drafts.alarm", { count: d.waiting }) + (d.today ? t("drafts.alarmToday", { count: d.today }) : ""),

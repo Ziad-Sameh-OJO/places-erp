@@ -7,6 +7,9 @@ import { Card, Chip } from "@/components/ui";
 import { dateLocale, num } from "@/lib/format";
 import { serverText } from "@/lib/server-text";
 import { MultiPick } from "@/features/leads/multi-pick";
+import type { InboxLine } from "@/components/inbox";
+import { line as todayLine } from "@/features/home/today";
+import { toLine as leadLine } from "@/features/leads/today";
 
 /** client 2/12 «Nancy Dashboard»: the Office Manager's own cards on the owners' page. */
 const MARK_TONE: Record<AttendanceMark, "ok" | "warn" | "bad" | "info" | ""> = {
@@ -45,8 +48,14 @@ export function AttendanceCard({ a }: { a: OfficeDashboard["attendance"] }) {
  * tasks and tickets today (done or not), and «اللوجز» — what they did in the system today, newest first.
  */
 export function TeamTasksCard({ team, picked, onPick }: { team: OfficeDashboard["team"]; picked: string[]; onPick: (ids: string[]) => void }) {
-  const t = useTranslations("dashboard.office.team");
+  const t = useTranslations("dashboard.office.team"), th = useTranslations("pages.home.today"), tl = useTranslations("leads");
   const shown = picked.length ? team.filter((p) => picked.includes(p.userId)) : team;
+  // client 14/12: what waits on them — approvals and tasks — worded as on their own «مهامي النهارده», the late first;
+  // then today's tasks and tickets their home doesn't list (the ones done today)
+  const waitingOf = (p: (typeof team)[number]): InboxLine[] => [
+    ...p.waiting.leads.map((x) => leadLine(x, tl)), ...p.waiting.today.map((x) => todayLine(x, th)),
+    ...(p.waiting.duplicates ? [{ key: "dups", tone: "warn" as const, icon: "users" as const, title: t("duplicates", { n: p.waiting.duplicates }), sub: "", href: "/leads", button: "" }] : []),
+  ].sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
   return (
     <Card title={t("title")} icon="check"
       extra={<MultiPick label={t("filter")} all={t("everyone")} picked={picked.filter((id) => team.some((p) => p.userId === id)).join(",")}
@@ -56,15 +65,28 @@ export function TeamTasksCard({ team, picked, onPick }: { team: OfficeDashboard[
           {shown.map((p) => (
             <div key={p.userId} className="team-box">
               <div className="row"><b className="spacer">{p.name}</b><Chip tone={p.kpi == null ? "" : p.kpi >= 80 ? "ok" : p.kpi >= 50 ? "warn" : "bad"}>{t("kpi", { pct: p.kpi == null ? "—" : `${Math.round(p.kpi)}%` })}</Chip></div>
-              <div className="team-half">
-                <small className="hint">{t("tasks", { n: num(p.tasks.filter((x) => !x.done).length) })}</small>
-                {p.tasks.length ? p.tasks.map((x) => (
-                  <Link key={x.id} href={x.href} className="acct">
-                    <span aria-hidden>{x.done ? "✓" : "○"}</span><span className="spacer">{x.text}</span>
-                    <Chip tone={x.done ? "ok" : x.late ? "bad" : "warn"}>{t(x.done ? "done" : x.late ? "late" : "open")}</Chip>
-                  </Link>
-                )) : <small className="hint">{t("noTasks")}</small>}
-              </div>
+              {(() => {
+                const waits = waitingOf(p), listed = new Set([...p.waiting.today.map((x) => x.id)]);
+                const rest = p.tasks.filter((x) => x.done || !listed.has(x.id)), open = waits.length + rest.filter((x) => !x.done).length;
+                return (
+                  <div className="team-half">
+                    <small className="hint">{t("tasks", { n: num(open) })}</small>
+                    {waits.map((x) => (
+                      <Link key={x.key} href={x.href} className="acct">
+                        <span aria-hidden>○</span><span className="spacer">{x.title}{x.sub && <small> · {x.sub}</small>}</span>
+                        <Chip tone={x.tone === "bad" ? "bad" : "warn"}>{t(x.tone === "bad" ? "late" : "open")}</Chip>
+                      </Link>
+                    ))}
+                    {rest.map((x) => (
+                      <Link key={x.id} href={x.href} className="acct">
+                        <span aria-hidden>{x.done ? "✓" : "○"}</span><span className="spacer">{x.text}</span>
+                        <Chip tone={x.done ? "ok" : x.late ? "bad" : "warn"}>{t(x.done ? "done" : x.late ? "late" : "open")}</Chip>
+                      </Link>
+                    ))}
+                    {!waits.length && !rest.length && <small className="hint">{t("noTasks")}</small>}
+                  </div>
+                );
+              })()}
               {/* client 10/12 (Nancy): every ticket or request still open — what waits on them, then what they sent */}
               <div className="team-half">
                 <small className="hint">{t("requests", { n: num(p.requests.length) })}</small>

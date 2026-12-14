@@ -27,6 +27,6 @@ import { MarketingTodayController } from "./today.controller";
   imports: [InventoryModule, SettingsModule, KpisModule, DealsModule], // Company Profile: the deals on marketing's sheet · «تقرير المنافسين الشهري» (11.10) · the task's unit · «أنواع تاسكات التسويق» and «الـ Channels» (M-13)
   controllers: [AdCountsController, TasksController, CampaignsController, PostsController, NewUnitsController, BroadcastsController, CompetitorsController, MarketingTodayController, CompanyProfileController],
   providers: [AdCountsService, TasksService, TasksRepository, CampaignsService, CampaignsRepository, PostsService, BroadcastsService, CompanyProfileService, CompetitorsService],
-  exports: [TasksService, CampaignsService, AdCountsService], // the leads by channel and «عدد الإعلانات» on the owners' dashboard
+  exports: [TasksService, CampaignsService, AdCountsService, PostsService, BroadcastsService], // the leads by channel and «عدد الإعلانات» on the owners' dashboard
 })
 export class MarketingModule {}

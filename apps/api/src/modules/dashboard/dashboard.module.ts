@@ -9,6 +9,11 @@ import { SettingsModule } from "../settings/settings.module";
 import { ProcurementModule } from "../procurement/procurement.module";
 import { HrModule } from "../hr/hr.module";
 import { SheetsModule } from "../sheets/sheets.module";
+import { TicketsModule } from "../tickets/tickets.module";
+import { DealsModule } from "../deals/deals.module";
+import { PapersModule } from "../papers/papers.module";
+import { AuthzModule } from "../../core/authz/authz.module";
+import { TeamTodayService } from "./team-today.service";
 import { DashboardController } from "./dashboard.controller";
 import { DashboardService } from "./dashboard.service";
 import { DashboardRepository } from "./dashboard.repository";
@@ -20,8 +25,8 @@ import { DashboardRepository } from "./dashboard.repository";
  * (procurement), the penalties (HR) and the Seats m² (sheets) come from their modules' services; the plain counts from its repository.
  */
 @Module({
-  imports: [KpisModule, InventoryModule, FinanceModule, LeadsModule, MarketingModule, ContractsModule, SettingsModule, ProcurementModule, HrModule, SheetsModule],
+  imports: [KpisModule, InventoryModule, FinanceModule, LeadsModule, MarketingModule, ContractsModule, SettingsModule, ProcurementModule, HrModule, SheetsModule, TicketsModule, DealsModule, PapersModule, AuthzModule],
   controllers: [DashboardController],
-  providers: [DashboardService, DashboardRepository],
+  providers: [DashboardService, DashboardRepository, TeamTodayService],
 })
 export class DashboardModule {}

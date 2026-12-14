@@ -14,5 +14,6 @@ import { PapersService } from "./papers.service";
   imports: [LeadsModule, ClientsModule, ContractsModule],
   controllers: [PapersController, PapersTodayController],
   providers: [PapersService, PapersRepository],
+  exports: [PapersService], // the dashboard's «Team tasks»: what waits on each person (client 14/12)
 })
 export class PapersModule {}
