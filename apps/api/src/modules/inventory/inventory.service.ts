@@ -390,7 +390,7 @@ export class InventoryService {
     const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
     // the owner comes with their first unit, or the unit joins the file their number is on (M-10 2.1, 2.11)
     const ownerId = input.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: input.ownerName ?? null, phone: input.ownerPhone }) : null;
-    const u = await tx.unit.create({ data: { code: `U-${n}`, ...toData(input), alsoStatus: input.alsoType ? "available" : null, ownerId, createdById: me.id, ...(input.receivedAt ? { receivedAt: new Date(input.receivedAt) } : {}) } });
+    const u = await tx.unit.create({ data: { code: `P-${n}`, ...toData(input), alsoStatus: input.alsoType ? "available" : null, ownerId, createdById: me.id, ...(input.receivedAt ? { receivedAt: new Date(input.receivedAt) } : {}) } });
     await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "create", userId: me.id, after: u }, tx);
     return u;
   }
@@ -403,7 +403,7 @@ export class InventoryService {
     const [{ n: seq }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
     const ownerId = n.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: n.ownerName ?? null, phone: n.ownerPhone }) : null;
     const u = await tx.unit.create({
-      data: { code: `U-${seq}`, type, project: n.project, space: n.space, area: n.area ?? "", condition: n.condition ?? "", floor: n.floor || null,
+      data: { code: `P-${seq}`, type, project: n.project, space: n.space, area: n.area ?? "", condition: n.condition ?? "", floor: n.floor || null,
         ownerName: n.ownerName || null, ownerPhone: n.ownerPhone || null, ownerId, comment: n.comment ? `من صفقة: ${n.comment}` : "اتضافت من صفقة · كمّلي بياناتها",
         agentId: null, createdById: me.id },
       select: { id: true, code: true, project: true, space: true, type: true, agentId: true },

@@ -87,7 +87,7 @@ test("serial codes U-n from the sequence (M-03 3.2): one after the other, and ne
   const a = await create(manar, rent());
   const b = await create(manar, rent());
   const n = (c: string) => Number(c.replace("U-", ""));
-  assert.match(a.code, /^U-\d+$/);
+  assert.match(a.code, /^P-\d+$/); // client 14/12: «P» in place of «U»
   assert.ok(n(a.code) >= 101);
   assert.equal(n(b.code), n(a.code) + 1);
   const many = await Promise.all(Array.from({ length: 8 }, () => create(manar, rent())));

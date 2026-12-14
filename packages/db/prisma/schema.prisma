@@ -1129,7 +1129,7 @@ model InventoryAgent {
 
 model Unit {
   id                String      @id @default(cuid())
-  code              String      @unique // U-101… from inventory.unit_code_seq (M-03 3.2: serial codes)
+  code              String      @unique // P-101… from inventory.unit_code_seq (M-03 3.2: serial codes; «P» since client 14/12)
   type              UnitType
   alsoType          UnitType?   // available as a second type at the same time (M-03 Q17)
   status            UnitStatus  @default(available)

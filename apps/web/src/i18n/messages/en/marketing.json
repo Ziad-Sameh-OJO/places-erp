@@ -58,7 +58,7 @@
       "title": "Broadcast from marketing",
       "sub": "Send the message to your client list and press Done",
       "others": "Did a Broadcast for other units? (codes)",
-      "othersPlaceholder": "U-101, U-205",
+      "othersPlaceholder": "P-101, P-205",
       "note": "Done means you sent it. If you sent about other units, write their codes so marketing sees them."
     }
   },
