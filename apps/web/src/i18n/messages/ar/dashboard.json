@@ -424,5 +424,28 @@
     "notActive": "شيتات Not Active",
     "latest": "آخر وحدات اتضافت",
     "noUnits": "لسه مفيش وحدات"
+  },
+  "campaigns": {
+    "loading": "بيحمّل…",
+    "live": "الكامبينز الشغالة دلوقتي",
+    "liveSub": "{count} كامبين شغالة",
+    "noneLive": "مفيش كامبين شغالة دلوقتي",
+    "campaign": "الكامبين",
+    "channel": "الـ Channel",
+    "days": "الأيام",
+    "budget": "البادجت لحد دلوقتي",
+    "spent": "المصروف",
+    "units": "وحدات الانفنتوري",
+    "leads": "الليدز",
+    "qualified": "Qualified",
+    "rate": "نسبة الـ Qualified",
+    "cpl": "تكلفة الليد",
+    "cpq": "تكلفة الـ Qualified",
+    "compare": "مقارنة الكامبينز",
+    "compareSub": "القديمة جنب الجديدة: البادجت والمصروف والوحدات والليدز",
+    "old": "القديمة",
+    "new": "الجديدة",
+    "change": "الفرق",
+    "running": "شغالة"
   }
 }

@@ -424,5 +424,28 @@
     "notActive": "Not Active sheets",
     "latest": "Latest units added",
     "noUnits": "No units yet"
+  },
+  "campaigns": {
+    "loading": "Loading…",
+    "live": "Campaigns running now",
+    "liveSub": "{count} running",
+    "noneLive": "No campaign is running now",
+    "campaign": "Campaign",
+    "channel": "Channel",
+    "days": "Days",
+    "budget": "Budget so far",
+    "spent": "Spent",
+    "units": "Inventory units",
+    "leads": "Leads",
+    "qualified": "Qualified",
+    "rate": "Qualified rate",
+    "cpl": "Cost per lead",
+    "cpq": "Cost per Qualified",
+    "compare": "Compare campaigns",
+    "compareSub": "The old one beside the new one: budget, spend, units and leads",
+    "old": "Old",
+    "new": "New",
+    "change": "Change",
+    "running": "running"
   }
 }

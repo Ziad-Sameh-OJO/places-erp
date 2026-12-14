@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, type ReactNode } from "react";
+import { CampaignsOverview } from "./campaigns-overview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -126,6 +127,8 @@ function RoleDashboard() {
   return (
     <>
       <Hero sub={t(leads ? "sub" : "financeSub")} slim={!leads} />
+      {/* client 14/12: Rahma's dashboard starts with the running campaigns and the old-vs-new comparison */}
+      {roles.includes("marketing") && can("marketing") && <CampaignsOverview />}
       {/* client 3/12: finance has no leads — its dashboard is the money (safes, P&L, what waits), not empty lead tiles */}
       {!leads && can("finance") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
       {leads && <><div className="kpis">
