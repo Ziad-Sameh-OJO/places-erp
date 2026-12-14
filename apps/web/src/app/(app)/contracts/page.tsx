@@ -1,8 +1,6 @@
-"use client";
-import { Suspense } from "react";
-import { ContractsView } from "@/features/contracts/contracts-view";
+import { redirect } from "next/navigation";
 
-/** M-11 · العقود والتحصيل (6.2). Suspense: it reads the link's «?open=». */
+/** Client 14/12 (Nancy): «Contracts & collection» is cancelled; its old links land on the home page. */
 export default function ContractsPage() {
-  return <Suspense><ContractsView /></Suspense>;
+  redirect("/");
 }

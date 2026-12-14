@@ -17,7 +17,7 @@ type Nav = Partial<Record<string, { icon: string; section: NavSection }>>;
 /** The sidebar section a page sits in; the «Seats» parts go with «Seats» (admin). */
 const sectionOf = (m: ModuleKey): NavSection => (m.startsWith("sheets_") ? "admin" : (NAV as Nav)[m]?.section ?? "");
 const iconOf = (m: ModuleKey) => ((NAV as Nav)[m]?.icon ?? (m.startsWith("sheets_") ? "list" : "file")) as Parameters<typeof Icon>[0]["name"];
-const GROUPS = SECTIONS.map((s) => ({ section: s, modules: MODULES.filter((m) => sectionOf(m) === s) })).filter((g) => g.modules.length);
+const GROUPS = SECTIONS.map((s) => ({ section: s, modules: MODULES.filter((m) => sectionOf(m) === s && m !== "contracts") })).filter((g) => g.modules.length); // «Contracts & collection» is cancelled (client 14/12)
 /** The page's buttons, in the order a page shows them; «view» is the page itself (its switch sits on the header). */
 const BUTTONS = ["create", "edit", "approve", "delete", "import", "export"] as const satisfies readonly Action[];
 /** How a column behaves for him, from the most closed: gone, seen only, changed. */
