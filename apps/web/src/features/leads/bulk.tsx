@@ -6,6 +6,7 @@ import { activeValues, type BulkReview, type BulkSent, type Settings } from "@pl
 import { api } from "@/lib/api";
 import { Chip, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast, useConfirm } from "@/components/ui";
 import { useLeadOptions } from "./use-leads";
+import { serverText } from "@/lib/server-text";
 
 const KEY = ["lead-bulk"];
 
@@ -46,7 +47,7 @@ export function BulkNew({ settings, onClose }: { settings: Settings | undefined;
         <Field label="Channel" req>
           <select name="channel" required value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">{t("pick")}</option>
-            {activeValues(settings?.channels ?? []).map((c) => <option key={c}>{c}</option>)}
+            {activeValues(settings?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>
         <Field label="Campaign">

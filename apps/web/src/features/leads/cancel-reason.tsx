@@ -2,6 +2,7 @@
 import { useTranslations } from "next-intl";
 import { CANCEL_REASONS, type CancelReason } from "@places/domain";
 import { Field, Icon, Modal, onFormSubmit } from "@/components/ui";
+import { serverText } from "@/lib/server-text";
 
 /**
  * Client, 22 Nov: Cancellation isn't saved on the click. This asks why, from the client's list (the filter «سبب
@@ -19,7 +20,7 @@ export function CancelReasonModal({ name, onSave, onClose }: { name: string; onS
         <Field label={t("reason")} req wide>
           <select name="reason" required defaultValue="">
             <option value="" disabled>{t("pick")}</option>
-            {CANCEL_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+            {CANCEL_REASONS.map((r) => <option key={r} value={r}>{serverText(r)}</option>)}
           </select>
         </Field>
         <Field label={t("comment")} wide><textarea name="note" maxLength={2000} rows={3} placeholder={t("commentPh")} /></Field>
