@@ -64,23 +64,29 @@ test("Outbound: added under its category, counted this week, audited; same name 
   assert.equal((await call("/companies", { method: "POST", cookie: hadeer, body: { name: `${NAME} رابعة`, category } })).status, 400); // the number is required
 });
 
-test("client 14/12: a new company on anyone's lead goes straight into the sheet («others» until Telesales sets it), with the lead's contact", async () => {
+test("a new company on someone else's lead → Telesales is notified and adds it with its category; the lead points to it", async () => {
   const lead = await newLead(mohsen, 2, { company: `${NAME} جديدة` });
+  assert.ok(await prisma.notification.findFirst({ where: { userId: hadeerUser, text: `شركة جديدة «${NAME} جديدة» اتضافت في ليد ${lead.code} · محتاجة تتضاف لشيت الشركات` } }));
+  assert.deepEqual(await call("/companies/pending", { cookie: heba }).then((r) => r.status), 403);
+  const pending = (await call("/companies/pending", { cookie: hadeer })).body as { id: string; name: string; lead: { code: string }; by: string }[];
+  const p = pending.find((x) => x.name === `${NAME} جديدة`)!;
+  assert.deepEqual([p.lead.code, p.by], [lead.code, "Mohamed Mohsen"]);
+  const r = await call(`/companies/pending/${p.id}`, { method: "POST", cookie: hadeer, body: { category } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
   const sheet = (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id }, include: { company: true } })).company;
-  assert.deepEqual([sheet?.name, sheet?.category], [`${NAME} جديدة`, "others"]);
-  // the lead's contact goes into the sheet with it, not the name and category only (client 10/12)
+  assert.equal(sheet?.name, `${NAME} جديدة`);
+  // client 10/12: the lead's contact goes into the sheet with it, not the name and category only
   assert.deepEqual([sheet?.contactName, sheet?.number], [`${NAME} عميل 2`, `0108${stamp.slice(-6)}2`]);
-  // nothing waits for Telesales, nobody is asked to add it
-  assert.equal(await prisma.companyRequest.count({ where: { leadId: lead.id } }), 0);
-  assert.equal(await prisma.notification.count({ where: { text: { contains: `«${NAME} جديدة»` } } }), 0);
-  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Company", entityId: sheet!.id, action: "create" } }));
+  assert.equal((await call(`/companies/pending/${p.id}`, { method: "POST", cookie: hadeer, body: { category } })).status, 409);
+  assert.ok(!(await call("/companies/pending", { cookie: hadeer })).body.some((x: { id: string }) => x.id === p.id));
 });
 
-test("the category picked on the lead goes into the sheet with it (a category off the list is 400)", async () => {
+test("client 10/12: anyone may suggest the category; it waits for Telesales with it (a category off the list is 400)", async () => {
   assert.equal((await newLeadRaw(mohsen, 9, { company: `${NAME} مقترحة غلط`, companyCategory: "مش موجودة" })).status, 400);
   const lead = await newLead(mohsen, 8, { company: `${NAME} مقترحة`, companyCategory: category });
-  const c = (await prisma.lead.findUniqueOrThrow({ where: { id: lead.id }, include: { company: true } })).company;
-  assert.deepEqual([c?.name, c?.category], [`${NAME} مقترحة`, category]);
+  const p = ((await call("/companies/pending", { cookie: hadeer })).body as { name: string; category: string | null; lead: { code: string } }[]).find((x) => x.lead.code === lead.code)!;
+  assert.equal(p.category, category);
+  assert.equal(await prisma.company.count({ where: { name: `${NAME} مقترحة` } }), 0); // not in the sheet before Telesales adds it
 });
 
 test("Telesales' own lead with a new company: «أضيفها لشيت الشركات» adds it at once, nobody is notified", async () => {
@@ -128,12 +134,14 @@ test("«عدّل» a company whose category was switched off: its feedback is sa
   assert.equal((await call(`/companies/${c.id}`, { method: "PATCH", cookie: hadeer, body: { ...body, category } })).body.category, category);
 });
 
-test("every lead that writes the same new company points to the one row in the sheet", async () => {
+test("«أضف للشيت»: every lead that wrote the same new company points to it, not only the first", async () => {
   const one = await newLead(mohsen, 5, { company: `${NAME} مكررة` });
   const two = await newLead(mohsen, 6, { company: `${NAME} مكررة` });
-  const leads = await prisma.lead.findMany({ where: { id: { in: [one.id, two.id] } }, select: { companyId: true } });
-  assert.ok(leads[0]!.companyId && leads[0]!.companyId === leads[1]!.companyId);
-  assert.equal(await prisma.company.count({ where: { name: `${NAME} مكررة` } }), 1);
+  const p = ((await call("/companies/pending", { cookie: hadeer })).body as { id: string; lead: { id: string } }[]).find((x) => x.lead.id === one.id)!;
+  assert.equal((await call(`/companies/pending/${p.id}`, { method: "POST", cookie: hadeer, body: { category } })).status, 201);
+  const leads = await prisma.lead.findMany({ where: { id: { in: [one.id, two.id] } }, include: { company: true } });
+  assert.deepEqual(leads.map((l) => l.company?.name), [`${NAME} مكررة`, `${NAME} مكررة`]);
+  assert.equal(await prisma.companyRequest.count({ where: { leadId: { in: [one.id, two.id] }, status: "pending" } }), 0);
 });
 
 test("a lead whose company changed before Telesales added the old one keeps its new company; the old request is gone", async () => {
