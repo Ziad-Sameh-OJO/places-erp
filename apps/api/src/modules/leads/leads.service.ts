@@ -786,7 +786,7 @@ export class LeadsService {
       if (!lead) throw new NotFoundException(NO_LEAD);
       const at = new Date(input.at);
       const visit = await this.repo.addVisit(tx, id, { kind: input.kind.toLowerCase(), at, extra: input.extra ?? null, unitIds: input.unitIds }, me.id);
-      const activity = await this.repo.addActivity(tx, id, input.kind === "Meeting" ? "meeting" : "visit", visitText(input, at, units), me.id);
+      const activity = await this.repo.addActivity(tx, id, input.kind === "Meeting" ? "meeting" : "visit", visitText(input, at, units, true), me.id);
       await this.acted(tx, me, id, activity.at);
       await this.audit.record({ module: "leads", entity: "LeadVisit", entityId: visit.id, action: "create", userId: me.id,
         after: { leadId: id, kind: input.kind, at: input.at, unitIds: input.unitIds, extra: input.extra ?? null } }, tx);
@@ -885,8 +885,9 @@ const kindOf = (db: string): VisitKind => (db === "meeting" ? "Meeting" : "Visit
 /** A time as the Activity writes it, in Cairo. */
 const cairo = (d: Date) => d.toLocaleString("ar-EG-u-nu-latn", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
 /** Demo: «Visit 5 نوف 11:30 على: U-101، U-102 · دور 4 في مبنى B6». */
-const visitText = (v: VisitInput, at: Date, codes: Map<string, string>) =>
-  `${stageLabel(v.kind)} ${cairo(at)} على: ${v.unitIds.map((u) => codes.get(u)).join("، ") || "—"}${v.extra ? ` · ${v.extra}` : ""}`;
+// client 14/12: a booked one reads «Showing pending · …» on the lead's Activity until it's marked done or not
+const visitText = (v: VisitInput, at: Date, codes: Map<string, string>, pending = false) =>
+  `${stageLabel(v.kind)}${pending ? " pending ·" : ""} ${cairo(at)} على: ${v.unitIds.map((u) => codes.get(u)).join("، ") || "—"}${v.extra ? ` · ${v.extra}` : ""}`;
 
 /** An audit entry as one readable line of the Logs tab. */
 function auditText(a: { entity: string; action: string; before: unknown; after: unknown }): string {

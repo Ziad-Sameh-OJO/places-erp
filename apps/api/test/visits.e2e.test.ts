@@ -64,7 +64,8 @@ test("Interested + Visit → Visit (14.5: no «Follow up to Visit») → Alarm a
   // client 2/12: the stage Visit reads «Showing» in the texts; the data and the filter stay «Visit»
   const texts = r.body.activities.map((a: { text: string }) => a.text);
   assert.ok(texts.includes("المرحلة اتنقلت لوحدها لـ Showing"), JSON.stringify(texts));
-  assert.ok(texts.some((x: string) => x.startsWith("Showing ")), JSON.stringify(texts));
+  // client 14/12: the booking reads «Showing pending · when · على: units» on the lead's Activity (kind «visit»)
+  assert.ok(r.body.activities.some((a: { kind: string; text: string }) => a.kind === "visit" && a.text.startsWith("Showing pending · ") && a.text.includes("على: ")), JSON.stringify(texts));
   const listed = await call(`/leads?pageSize=100&stage=Visit&q=${encodeURIComponent(`E2E ${stamp}`)}`, { cookie: mohsen });
   assert.equal(listed.status, 200, JSON.stringify(listed.body));
   assert.deepEqual(listed.body.items.map((x: { id: string; stage: string }) => [x.id, x.stage]), [[ids.interested, "Visit"]]);
@@ -82,6 +83,8 @@ test("Interested + Visit → Visit (14.5: no «Follow up to Visit») → Alarm a
   assert.equal(done.body.stage, "Visit");
   assert.equal(done.body.visits[0].outcome, "done");
   assert.equal(done.body.visits[0].due, false);
+  // and the outcome is a line of its own there too
+  assert.ok(done.body.activities.some((a: { kind: string; text: string }) => a.kind === "visit" && a.text.startsWith("Showing Done")), JSON.stringify(done.body.activities));
   // marked once
   assert.equal((await call(`/leads/${ids.interested}/visits/${v.id}/outcome`, { method: "POST", cookie: mohsen, body: { outcome: "not_done" } })).status, 400);
   // a marked visit isn't edited any more
