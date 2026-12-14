@@ -528,3 +528,6 @@ a.meter-a:hover { background: var(--surface-2); }
 
 /* client 14/12: the deal opened from a lead shows its client, fixed */
 .deal-client { display: flex; gap: 8px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft, transparent); }
+
+/* client 14/12: a holiday's number of days */
+.holiday-days { width: 72px; }

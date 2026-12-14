@@ -4,12 +4,18 @@
  * return, with a document.
  */
 /** Fridays and Saturdays inside a leave don't come off the balance (client 29/11). Only for leave: the working calendar
- *  (business-time) still has Saturday as a working day for the SLAs. Official holidays inside a leave still count (open). */
+ *  (business-time) still has Saturday as a working day for the SLAs. Official holidays inside a leave don't come off
+ *  it either: they are a day off for everyone, with no deduction (client 14/12). */
 export const LEAVE_OFF_DAYS: readonly number[] = [5, 6];
-/** The days of [from, to] that come off the balance: every day except `LEAVE_OFF_DAYS`. */
-export function leaveDays(from: string, to: string): number {
+/** An official holiday, «من … لحد …» (YYYY-MM-DD). */
+export interface HolidayRange { from: string; to: string }
+/** The days of [from, to] that come off the balance: every day except `LEAVE_OFF_DAYS` and the official holidays. */
+export function leaveDays(from: string, to: string, holidays: readonly HolidayRange[] = []): number {
   let n = 0;
-  for (let d = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); d <= end; d += 86_400_000) if (!LEAVE_OFF_DAYS.includes(new Date(d).getUTCDay())) n++;
+  for (let d = Date.parse(`${from}T00:00:00Z`), end = Date.parse(`${to}T00:00:00Z`); d <= end; d += 86_400_000) {
+    const iso = new Date(d).toISOString().slice(0, 10);
+    if (!LEAVE_OFF_DAYS.includes(new Date(d).getUTCDay()) && !holidays.some((h) => h.from <= iso && iso <= h.to)) n++;
+  }
   return n;
 }
 
@@ -35,7 +41,7 @@ export const afterReturn = (type: string): boolean => /مرض|طوارئ|عار�
 export const OUTSIDE_REQUESTS = ["شغل من بره", "عذر غياب"] as const;
 export const isOutsideRequest = (type: string): boolean => (OUTSIDE_REQUESTS as readonly string[]).includes(type);
 
-export interface LeaveAsk { type: string; from: string; to: string; today: string; left: number; hasDocument: boolean }
+export interface LeaveAsk { type: string; from: string; to: string; today: string; left: number; hasDocument: boolean; holidays?: readonly HolidayRange[] }
 /** Why the request can't be sent, or null. */
 export function leaveProblem(a: LeaveAsk): string | null {
   if (a.from > a.to) return "«من» لازم تبقى قبل «لحد»";
@@ -43,7 +49,7 @@ export function leaveProblem(a: LeaveAsk): string | null {
   if (afterReturn(a.type)) {
     if (!a.hasDocument) return `الإجازة ${a.type} بتتسجّل بمستند`;
   } else if (a.from < a.today) return "الطلب بيتعمل قبل الإجازة";
-  const n = leaveDays(a.from, a.to);
+  const n = leaveDays(a.from, a.to, a.holidays);
   if (n > a.left) return `الرصيد ${a.left} يوم بس`;
   return null;
 }

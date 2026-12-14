@@ -51,3 +51,11 @@ test("the monthly report counts only the month's days", () => {
   assert.equal(daysWithin("2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30"), 0);
   assert.equal(daysWithin("2026-11-26", "2026-12-02", "2026-11-01", "2026-11-30"), 3); // Thu 26, Sun 29, Mon 30 (Fri 27, Sat 28 off)
 });
+
+test("client 14/12 · an official holiday inside a leave is a day off for everyone: it doesn't come off the balance", () => {
+  // Sun 3 → Thu 7 Jan 2027 = 5 working days; Thu 7 Jan (Coptic Christmas) is a holiday → 4
+  assert.equal(leaveDays("2027-01-03", "2027-01-07", [{ from: "2027-01-07", to: "2027-01-07" }]), 4);
+  // Eid 10–12 Mar 2027 (Wed → Fri): Wed and Thu off the count, Fri is off anyway
+  assert.equal(leaveDays("2027-03-07", "2027-03-11", [{ from: "2027-03-10", to: "2027-03-12" }]), 3);
+  assert.equal(leaveProblem({ type: "اعتيادي", from: "2027-01-03", to: "2027-01-07", today: "2027-01-01", left: 4, hasDocument: false, holidays: [{ from: "2027-01-07", to: "2027-01-07" }] }), null);
+});

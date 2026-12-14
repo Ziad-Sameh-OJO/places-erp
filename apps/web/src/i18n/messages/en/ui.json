@@ -88,7 +88,16 @@
     "namePlaceholder": "Holiday name (e.g. Eid al-Adha)",
     "name": "Holiday name",
     "toLabel": "To (leave empty for one day)",
-    "add": "Add"
+    "add": "Add",
+    "alarm": "Notice",
+    "alarmDay": "Sent a day before",
+    "alarmWeek": "Sent a week before",
+    "alarmPending": "Goes out a week and a day before",
+    "saved": "Saved",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit {label}",
+    "toAuto": "From the number of days"
   },
   "inbox": {
     "empty": "Nothing waiting for you. A quiet day!"

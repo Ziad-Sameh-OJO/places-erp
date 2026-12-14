@@ -116,7 +116,8 @@ export const HolidayRow = z.object({
   label: HolidayLabel,
 }).transform((h) => ({ ...h, to: h.to || h.from })).refine((h) => h.from <= h.to, { path: ["to"], message: "«لحد» قبل «من»" });
 export type HolidayRow = z.infer<typeof HolidayRow>;
-export interface HolidayView { id: string; from: string; to: string; label: string }
+/** `alarm`: when the «قبلها بأسبوع» / «قبلها بيوم» notices went out (null = not yet), client 14/12. */
+export interface HolidayView { id: string; from: string; to: string; label: string; alarm?: { week: string | null; day: string | null } }
 
 export const RuleInput = z.object({ channels: z.array(z.enum(["app", "push", "email"])).max(3) });
 export const Preferences = z.object({ emailNotifications: z.boolean() });

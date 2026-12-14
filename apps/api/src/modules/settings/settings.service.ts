@@ -150,7 +150,27 @@ export class SettingsService {
   /** The official holidays, earliest first, as «من … لحد …» (1.29). */
   async holidays(): Promise<HolidayView[]> {
     const rows = await this.db.holiday.findMany({ orderBy: [{ from: "asc" }, { to: "asc" }] });
-    return rows.map((h) => ({ id: h.id, from: isoDay(h.from), to: isoDay(h.to), label: h.label }));
+    return rows.map((h) => ({ id: h.id, from: isoDay(h.from), to: isoDay(h.to), label: h.label,
+      alarm: { week: h.weekAlarmAt?.toISOString() ?? null, day: h.dayAlarmAt?.toISOString() ?? null } }));
+  }
+
+  /**
+   * client 14/12: the holiday's name, first day and number of days are changed in place. New dates send the notices
+   * again (a week and a day before the new date). Audited old → new.
+   */
+  async updateHoliday(me: CurrentUser, id: string, h: HolidayInput, module = "master"): Promise<HolidayView> {
+    if (module === "master") this.mustOwn(me, "holidays");
+    const row = await this.db.$transaction(async (tx) => {
+      const old = await tx.holiday.findUnique({ where: { id } });
+      if (!old) throw new NotFoundException("الإجازة دي مش موجودة");
+      const moved = isoDay(old.from) !== h.from || isoDay(old.to) !== h.to;
+      const saved = await tx.holiday.update({ where: { id }, data: { from: asDate(h.from), to: asDate(h.to), label: h.label, ...(moved ? { weekAlarmAt: null, dayAlarmAt: null } : {}) } });
+      await this.audit.record({ module, entity: "Holiday", entityId: id, action: "update", userId: me.id,
+        before: { from: isoDay(old.from), to: isoDay(old.to), label: old.label }, after: h }, tx);
+      return saved;
+    });
+    this.time.invalidate();
+    return { id: row.id, from: isoDay(row.from), to: isoDay(row.to), label: row.label, alarm: { week: row.weekAlarmAt?.toISOString() ?? null, day: row.dayAlarmAt?.toISOString() ?? null } };
   }
 
   /**

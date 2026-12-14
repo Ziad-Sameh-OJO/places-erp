@@ -89,12 +89,15 @@ export class LeavesService {
       const types = await this.types(tx);
       if (!types.some((t) => t.name === a.type) && !isOutsideRequest(a.type)) throw new BadRequestException("نوع الإجازة مش موجود في الإعدادات");
       const bal = (await this.balances(e, a.from.slice(0, 4), tx, { pending: true })).find((b) => b.type === a.type) ?? { left: 0 }; // «شغل من بره / عذر غياب» have no balance
-      const problem = leaveProblem({ type: a.type, from: a.from, to: a.to, today: localDate(new Date()), left: bal.left, hasDocument: !!a.documentId });
+      // client 14/12: an official holiday inside the leave is a day off for everyone — it doesn't come off the balance
+      const holidays = (await tx.holiday.findMany({ where: { from: { lte: day(a.to) }, to: { gte: day(a.from) } }, select: { from: true, to: true } }))
+        .map((h) => ({ from: h.from.toISOString().slice(0, 10), to: h.to.toISOString().slice(0, 10) }));
+      const problem = leaveProblem({ type: a.type, from: a.from, to: a.to, today: localDate(new Date()), left: bal.left, hasDocument: !!a.documentId, holidays });
       if (problem) throw new BadRequestException(problem);
       const overlap = await tx.leaveRequest.findFirst({ where: { employeeId: e.id, status: { in: ["PENDING_TL", ...COUNTED] }, fromDay: { lte: day(a.to) }, toDay: { gte: day(a.from) } } });
       if (overlap) throw new BadRequestException("فيه طلب إجازة تاني في نفس الأيام");
       const tlUserId = e.teamLeader?.userId && e.teamLeader.userId !== me.id ? e.teamLeader.userId : null;
-      const r = await tx.leaveRequest.create({ data: { employeeId: e.id, type: a.type, fromDay: day(a.from), toDay: day(a.to), reason: a.reason ?? null, days: leaveDays(a.from, a.to), documentId: a.documentId ?? null, tlUserId }, ...ROW });
+      const r = await tx.leaveRequest.create({ data: { employeeId: e.id, type: a.type, fromDay: day(a.from), toDay: day(a.to), reason: a.reason ?? null, days: leaveDays(a.from, a.to, holidays), documentId: a.documentId ?? null, tlUserId }, ...ROW });
       // attach(): only my own finished upload that nothing holds yet (a pending or rejected file isn't a document)
       if (a.documentId) await this.files.attach(me, [a.documentId], "LeaveRequest", r.id, tx);
       await this.audit.record({ module: "hr", entity: "LeaveRequest", entityId: r.id, action: "create", userId: me.id, after: { type: a.type, from: a.from, to: a.to, days: r.days } }, tx);

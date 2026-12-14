@@ -35,6 +35,9 @@ export class SettingsController {
   @Post("holidays") @Requires("master", "edit")
   addHoliday(@Me() me: CurrentUser, @Body(new ZodPipe(HolidayInput)) b: HolidayInput) { return this.settings.addHoliday(me, b); }
 
+  @Put("holidays/:id") @Requires("master", "edit")
+  updateHoliday(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(HolidayInput)) b: HolidayInput) { return this.settings.updateHoliday(me, id, b); }
+
   /** The empty sheet with the right headers, so people fill the template instead of guessing column names. */
   @Get("holidays/import/template") @Requires("master", "edit")
   holidaysTemplate(@Res() res: Response) {
