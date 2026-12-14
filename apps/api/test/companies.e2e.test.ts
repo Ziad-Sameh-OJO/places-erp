@@ -154,3 +154,13 @@ test("«عدّل» the sheet's «date» (the last contact): Telesales writes it;
   assert.equal((await call(`/companies/${c.id}`, { method: "PATCH", cookie: hadeer, body })).body.date, "2026-10-01");
   assert.equal((await call(`/companies/${c.id}`, { method: "PATCH", cookie: hadeer, body: { ...body, contactedOn: null } })).body.date, c.createdAt.toISOString().slice(0, 10));
 });
+
+test("Nancy 14/12: a request Hadeer approves lands in the sheet with the lead's data — the person, the mobile, the email", async () => {
+  const lead = await newLead(heba, 0, { email: `c${stamp}@example.com` });
+  const req = await prisma.companyRequest.create({ data: { name: `${NAME} بموافقة`, leadId: lead.id, byUserId: hadeerUser, category } });
+  const r = await call(`/companies/pending/${req.id}`, { method: "POST", cookie: hadeer, body: { category } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const c = await prisma.company.findUniqueOrThrow({ where: { id: r.body.id } });
+  assert.deepEqual([c.name, c.category, c.contactName, c.number, c.email], [`${NAME} بموافقة`, category, `${NAME} عميل 0`, `0108${stamp.slice(-6)}0`, `c${stamp}@example.com`]);
+  assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: lead.id } })).companyId, c.id);
+});
