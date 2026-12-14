@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView, RewardsQuery, RewardsView } from "@places/contracts";
-import { ADVANCES_PARENT, accountWithParents, BUDGET_PERIODS, parentsByCode, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate, periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides, REWARD_EXPENSE_PARENT, REWARD_EXPENSE_NAME, REWARD_LABEL, type RewardKind } from "@places/domain";
+import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView, RewardsQuery, RewardsView, OpsBonusQuery, OpsBonusView } from "@places/contracts";
+import { quarterOfDay, periodChoices, ADVANCES_PARENT, accountWithParents, BUDGET_PERIODS, parentsByCode, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate, periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides, REWARD_EXPENSE_PARENT, REWARD_EXPENSE_NAME, REWARD_LABEL, type RewardKind } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { esc, layout } from "../../core/documents/documents.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -205,11 +205,13 @@ export class VouchersService {
       party = person.name; partyId = person.userId;
     }
     // client 14/12 «صرف مكافأة»: to one employee, for a kind of reward, against «مكافآت وحوافز» (opened under 52 the first time)
+    let rewardPeriod: string | null = null;
     if (kind === "reward") {
       from = cash(input.fromId, "الخزنة / البنك");
       const person = input.partyId ? await this.repo.person(input.partyId, tx) : null;
       if (!person) throw new BadRequestException("اختار الموظف");
       if (!input.rewardKind) throw new BadRequestException("اختار نوع المكافأة");
+      if (input.rewardKind === "ops") rewardPeriod = input.rewardPeriod ?? quarterOfDay(date);
       account = await this.ledger.namedAccount(me, REWARD_EXPENSE_PARENT, REWARD_EXPENSE_NAME, tx);
       party = person.name; partyId = person.userId;
     }
@@ -246,7 +248,7 @@ export class VouchersService {
     const move = await this.repo.createMove({
       kind, date: day(date), fromId: from?.id ?? null, toId: to?.id ?? null, accountId: account?.id ?? null, expenseId: expense?.id ?? null,
       amount: toDecimal(total), spent: kind === "settle" ? toDecimal(spent) : null, returned: kind === "settle" ? toDecimal(returned) : null,
-      party, partyId: partyId ?? null, rewardKind: kind === "reward" ? input.rewardKind ?? null : null, ref: input.ref || null, memo: input.memo, entryId: entry.id, createdById: me.id,
+      party, partyId: partyId ?? null, rewardKind: kind === "reward" ? input.rewardKind ?? null : null, rewardPeriod, ref: input.ref || null, memo: input.memo, entryId: entry.id, createdById: me.id,
     }, tx);
     await this.ledger.linkEntry(entry.id, move.id, tx);
     if (bill) await this.repo.markBill({ billId: bill.id, month: monthOf(date), status: "paid", moveId: move.id, byId: me.id }, tx);
@@ -266,6 +268,27 @@ export class VouchersService {
       if (c === "alert") crossed = { line: line.name, ownerId: bud.ownerId, text: `بند «${line.name}» وصل ${Math.round((now * 100) / b)}% من البادجت · فاضل ${formatEGP(b - now)}` };
     }
     return { saved: { move: this.view(move, entry.no, me.name), effect }, crossed };
+  }
+
+  /**
+   * Client 14/12: «بونص الأوبريشن» — everyone with a fixed quarterly bonus on their file, what was paid against the
+   * quarter (operations-bonus vouchers that name it), and what's still due.
+   */
+  async opsBonus(q: OpsBonusQuery): Promise<OpsBonusView> {
+    const periods = periodChoices(new Date(), 0); // Q4 2025 up to this quarter, latest first
+    const period = q.period ?? quarterOfDay(localDate(new Date()));
+    const [people, paid] = await Promise.all([this.repo.quarterBonusPeople(), this.repo.opsBonusPaid(period)]);
+    const paidBy = new Map<string, Piasters>();
+    for (const m of paid) if (m.partyId) paidBy.set(m.partyId, (paidBy.get(m.partyId) ?? 0) + fromDecimal(m.amount.toFixed(2)));
+    const rows = people.map((p) => {
+      const amount = fromDecimal(p.quarterBonus.toFixed(2)), got = paidBy.get(p.userId) ?? 0;
+      return { userId: p.userId, name: p.name, department: p.department, amount, paid: got, left: Math.max(0, amount - got) };
+    });
+    const sum = (k: "amount" | "paid" | "left") => toDecimal(rows.reduce((s, r) => s + r[k], 0));
+    return {
+      period, periods, total: sum("amount"), paid: sum("paid"), left: sum("left"),
+      people: rows.map((r) => ({ ...r, amount: toDecimal(r.amount), paid: toDecimal(r.paid), left: toDecimal(r.left) })),
+    };
   }
 
   /**

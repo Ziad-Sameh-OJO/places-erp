@@ -78,6 +78,7 @@ export class HrService {
         salary: p.salary,
         ...(p.target !== undefined ? { target: p.target } : {}),
         ...(p.commissionPct !== undefined ? { commissionPct: p.commissionPct } : {}),
+        ...(p.quarterBonus !== undefined ? { quarterBonus: p.quarterBonus } : {}),
         ...(p.partTime !== undefined ? { partTime: p.partTime } : {}),
         ...(p.partTimeDeductions !== undefined ? { partTimeDeductions: p.partTimeDeductions } : {}),
         ...(p.leaveBalance !== undefined ? { leaveBalance: p.leaveBalance } : {}),
@@ -88,7 +89,7 @@ export class HrService {
       };
       const after = await this.repo.update(id, data, tx);
       const b = this.view(before), a = this.view(after);
-      const keys = ["salary", "target", "commissionPct", "partTime", "partTimeDeductions", "leaveBalance", "joinedAt", "deductionTiers", "fixedSchedule", "payMethod"] as const;
+      const keys = ["salary", "target", "commissionPct", "quarterBonus", "partTime", "partTimeDeductions", "leaveBalance", "joinedAt", "deductionTiers", "fixedSchedule", "payMethod"] as const;
       const changed = keys.filter((k) => JSON.stringify(b[k]) !== JSON.stringify(a[k]));
       if (changed.length) await this.audit.record({ module: "hr", entity: "Employee", entityId: id, action: "update", userId: me.id,
         before: Object.fromEntries(changed.map((k) => [k, b[k]])), after: Object.fromEntries(changed.map((k) => [k, a[k]])) }, tx);
@@ -109,7 +110,7 @@ export class HrService {
 
   private row(e: EmployeeRowDb): EmployeeRow {
     return { id: e.id, userId: e.userId, name: e.name, jobTitle: e.jobTitle, department: e.department, partTime: e.partTime,
-      salary: money(e.salary), target: money(e.target), commissionPct: e.commissionPct.toFixed(2), leaveBalance: e.leaveBalance, customTiers: e.deductionTiers != null, payMethod: e.payMethod };
+      salary: money(e.salary), target: money(e.target), commissionPct: e.commissionPct.toFixed(2), quarterBonus: money(e.quarterBonus), leaveBalance: e.leaveBalance, customTiers: e.deductionTiers != null, payMethod: e.payMethod };
   }
 
   private view(e: EmployeeRowDb): Omit<EmployeeFile, "month"> {

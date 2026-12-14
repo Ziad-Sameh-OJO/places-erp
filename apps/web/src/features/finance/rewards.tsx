@@ -12,7 +12,7 @@ import { useCash } from "./use-finance";
 import { MoveForm } from "./move-form";
 import { VoucherById } from "./voucher";
 
-const KINDS: RewardKindKey[] = ["bonus", "target", "gift", "ideal", "other", "kpi"];
+const KINDS: RewardKindKey[] = ["bonus", "target", "gift", "ideal", "ops", "other", "kpi"];
 
 /**
  * Client 14/12 (Ahmed Ashraf): «المكافآت» — every reward of a year (a «صرف مكافأة» voucher, or a month's KPI reward

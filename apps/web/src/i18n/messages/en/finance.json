@@ -683,7 +683,25 @@
       "gift": "Gifts",
       "ideal": "Employee of the period",
       "other": "Other reward",
-      "kpi": "KPI reward (with salary)"
+      "kpi": "KPI reward (with salary)",
+      "ops": "Operations bonus (every quarter)"
     }
+  },
+  "opsBonus": {
+    "title": "Operations bonus",
+    "sub": "Each operations person's fixed bonus due for the quarter · set on the employee's file",
+    "quarter": "Quarter",
+    "name": "Employee",
+    "department": "Department",
+    "amount": "Due",
+    "paid": "Paid",
+    "left": "Left",
+    "pay": "Pay",
+    "total": "Due this quarter",
+    "paidTotal": "Paid",
+    "leftTotal": "Left",
+    "empty": "Nobody has a fixed bonus · set it on the employee's file (HR)",
+    "memo": "Operations bonus · {period}",
+    "done": "Fully paid"
   }
 }

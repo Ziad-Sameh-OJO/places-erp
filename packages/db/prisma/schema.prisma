@@ -227,6 +227,7 @@ model Employee {
   salary          Decimal         @db.Decimal(14, 2)
   target          Decimal         @default(0) @db.Decimal(14, 2)
   commissionPct   Decimal         @default(0) @db.Decimal(5, 2) // the scheme, e.g. 30
+  quarterBonus    Decimal         @default(0) @db.Decimal(14, 2) // client 14/12: the operations' fixed bonus, due every quarter (no % of deals)
   partTime        Boolean         @default(false)
   partTimeDeductions Boolean      @default(false) // M-05 3.1: HR decides if a part-timer has deductions
   joinedAt        DateTime?
@@ -2196,6 +2197,7 @@ model TreasuryMove {
   partyId     String?  // the employee (user id) for advances, custody and rewards
   /// client 14/12: «صرف مكافأة» — what the reward was for (bonus · target · gift · ideal · other)
   rewardKind  String?
+  rewardPeriod String? // client 14/12: the quarter an operations bonus settles, "2026-Q4"
   ref         String?
   memo        String
   entryId     String   @unique

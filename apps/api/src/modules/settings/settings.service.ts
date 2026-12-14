@@ -22,7 +22,7 @@ const DEFAULTS: Settings = {
   procurementBigApprovers: [], // the seed writes the client's (M-08 Q44)
   recommendTolerancePct: DEFAULT_RECOMMEND_TOLERANCE_PCT, // the proposed ±20% until the client confirms (M-03 7.2)
   tlTiers: [{ below: 70, percent: 4 }, { below: null, percent: 6 }], // the client's example (voice note 6)
-  opsCommissionPct: 5, // 9.6: the demo's rate until the client confirms
+  opsCommissionPct: 0, // client 14/12: no operations % any more (a fixed quarterly bonus instead); kept only so old settings read
   externalCommissionPct: 0,
   officeManagerPct: DEFAULT_OFFICE_MANAGER_PCT, // client 2/12: Nancy 0.5%
   charityPcts: [...DEFAULT_CHARITY_PCTS], // client 2/12: «3%، 3.5%»

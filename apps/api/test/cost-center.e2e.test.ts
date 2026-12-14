@@ -106,7 +106,7 @@ test("client 2/12: the client's example — 1,000,000 with every deduction posts
   const p = await prisma.payment.findFirstOrThrow({ where: { dealId } });
   paymentId = p.id;
   assert.deepEqual([p.net, p.vat, p.incomeTax, p.externalCommission, p.officeManager, p.tl, p.charity, p.opsCommission].map((x) => x!.toFixed(2)),
-    ["800000.00", "100000.00", "50000.00", "50000.00", "4000.00", "32000.00", "24000.00", "40000.00"]);
+    ["800000.00", "100000.00", "50000.00", "50000.00", "4000.00", "32000.00", "24000.00", "0.00"]); // client 14/12: no operations % any more
   const e = (await entry())!;
   const on = (pick: (l: (typeof e.lines)[number]) => boolean) => e.lines.filter(pick).reduce((t, l) => t + cents(l.credit.toFixed(2)) - cents(l.debit.toFixed(2)), 0);
   const code = (c: string) => on((l) => l.account.code === c);
@@ -121,7 +121,7 @@ test("client 2/12: the client's example — 1,000,000 with every deduction posts
   assert.equal(on((l) => l.account.partyType === "sales" && l.account.partyId === tl.id), cents("32000"));
   assert.equal(code("11105"), -cents("24000")); // charity 3% into «حساب لله»
   assert.equal(on((l) => l.accountId === bankId), cents("24000")); // … out of the bank it came into
-  assert.equal(code("5303"), -cents("40000")); // operations 5% of the NET
+  assert.equal(code("5303"), 0); // client 14/12: the operations get a fixed quarterly bonus, not 5% of the NET
   assert.equal(e.lines.reduce((t, l) => t + cents(l.debit.toFixed(2)) - cents(l.credit.toFixed(2)), 0), 0); // balanced
   assert.equal(await balance(ashraf, bankId), cents("976000"));
   // the Buyer's share is on the 800,000: half of it at 30%
@@ -142,8 +142,8 @@ test("9.10: the Cost Center — finance sees it, sales doesn't; the campaign's 3
   assert.equal(row.campaign, `${C} حملة`);
   assert.equal(cents(row.revenue), cents("850000"));
   assert.equal(cents(row.marketing), cents("15000"));
-  assert.equal(cents(row.commission), cents("246000")); // 120,000 + operations 40,000 + external 50,000 + Nancy 4,000 + TL 32,000
-  assert.equal(cents(row.net), cents("589000")); // 850,000 − 15,000 − 246,000
+  assert.equal(cents(row.commission), cents("206000")); // 120,000 + external 50,000 + Nancy 4,000 + TL 32,000 (no operations %, client 14/12)
+  assert.equal(cents(row.net), cents("629000")); // 850,000 − 15,000 − 206,000
   assert.deepEqual(r.body.byChannel, [{ channel: "LinkedIn", revenue: "850000.00", marketing: "15000.00" }]);
   assert.equal((await call(`/finance/cost-center?campaignId=${campaignId}&area=${encodeURIComponent("المعادي")}`, { cookie: ashraf })).body.rows.length, 0);
   assert.equal((await call(`/finance/cost-center?campaignId=${campaignId}&salesId=${buyer.id}`, { cookie: ashraf })).body.rows.length, 1);

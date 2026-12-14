@@ -16,10 +16,11 @@ export const VOUCHER_LABEL: Record<VoucherKind | "payroll" | "commission", strin
  * Client 14/12 (Ahmed Ashraf): «صرف مكافأة» — a payment voucher out of a safe to one employee, with what the reward was
  * for; booked against «مكافآت وحوافز», a line the system opens under «مصروفات ادارية» (52) the first time.
  */
-export const REWARD_KINDS = ["bonus", "target", "gift", "ideal", "other"] as const;
+export const REWARD_KINDS = ["bonus", "target", "gift", "ideal", "other", "ops"] as const;
 export type RewardKind = (typeof REWARD_KINDS)[number];
 export const REWARD_LABEL: Record<RewardKind | "kpi", string> = {
   bonus: "بونص", target: "مكافأة تارجت", gift: "هدايا", ideal: "مكافأة الموظف المثالي", other: "مكافأة أخرى",
+  ops: "بونص الأوبريشن (كل ربع سنة)",
   kpi: "مكافأة KPI (مع المرتب)",
 };
 export const REWARD_EXPENSE_PARENT = "52";
@@ -249,3 +250,4 @@ export function payrollLines(rows: readonly (PayRow & { line: "sales" | "admin";
   if (net) out.push({ accountId: accounts.from, debit: 0, credit: net });
   return out;
 }
+

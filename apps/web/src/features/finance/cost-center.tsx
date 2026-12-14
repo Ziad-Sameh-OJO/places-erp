@@ -70,10 +70,10 @@ function Rates({ s }: { s: Settings }) {
   const { canSet } = useMe();
   const run = useAction();
   const qc = useQueryClient();
-  const ed = canSet("opsCommissionPct"), edCharity = canSet("charityPcts");
+  // client 14/12: the operations' 5% is gone (a fixed quarterly bonus instead); Nancy's % stays the Super Admin's
+  const ed = canSet("officeManagerPct"), edCharity = canSet("charityPcts");
   const save = (f: FormData) => run(async () => {
     if (ed) {
-      await api.put("/settings/opsCommissionPct", { value: Number(f.get("ops")) });
       await api.put("/settings/officeManagerPct", { value: Number(f.get("om")) });
     }
     if (edCharity) await api.put("/settings/charityPcts", { value: String(f.get("charity") ?? "").split(/[،,\s]+/).filter(Boolean).map(Number) });
@@ -83,7 +83,6 @@ function Rates({ s }: { s: Settings }) {
   return (
     <Card title={t("cost.ratesTitle")} icon="wallet" sub={t("cost.ratesSub")}>
       <form className="row" onSubmit={onFormSubmit(save)}>
-        <label className="date-f"><span>{t("cost.ops")}</span><input name="ops" type="number" min={0} max={100} step="any" defaultValue={s.opsCommissionPct} disabled={!ed} style={{ width: 80 }} />%</label>
         <label className="date-f"><span>{t("cost.om")}</span><input name="om" type="number" min={0} max={100} step="any" defaultValue={s.officeManagerPct} disabled={!ed} style={{ width: 80 }} />%</label>
         <label className="date-f"><span>{t("cost.charity")}</span><input name="charity" defaultValue={(s.charityPcts ?? []).join("، ")} disabled={!edCharity} style={{ width: 120 }} />%</label>
         {(ed || edCharity) && <button className="btn ghost sm">{t("common.save")}</button>}

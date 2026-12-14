@@ -738,4 +738,5 @@ export default [
   ["مكافأة KPI (مع المرتب)", "KPI reward (with salary)"],
   ["مكافآت وحوافز", "Rewards and incentives"],
   ["مسؤول المشتريات بس هو اللي يختار الخزنة ويسوّي الطلب", "Only the procurement officer picks the safe and settles the request"],
+  ["بونص الأوبريشن (كل ربع سنة)", "Operations bonus (every quarter)"],
 ] satisfies Pair[];

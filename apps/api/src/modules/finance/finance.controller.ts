@@ -6,7 +6,7 @@ import { BillsService } from "./bills.service";
 import { PayrollService } from "./payroll.service";
 import type { PrismaClient } from "@places/db";
 import type { PayrollField } from "@places/domain";
-import { AdvancePlan, RewardsQuery, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances, ReviewEntry } from "@places/contracts";
+import { AdvancePlan, OpsBonusQuery, RewardsQuery, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances, ReviewEntry } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -89,6 +89,13 @@ export class FinanceController {
   @Requires("finance", "view")
   rewards(@Query(new ZodPipe(RewardsQuery)) q: RewardsQuery) {
     return this.vouchers.rewards(q);
+  }
+
+  /** client 14/12: the operations' fixed bonus due for a quarter, paid and left. */
+  @Get("ops-bonus")
+  @Requires("finance", "view")
+  opsBonus(@Query(new ZodPipe(OpsBonusQuery)) q: OpsBonusQuery) {
+    return this.vouchers.opsBonus(q);
   }
 
   @Get("accrued")

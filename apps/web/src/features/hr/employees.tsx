@@ -78,7 +78,7 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const save = onFormSubmit(async (d) => run(async () => {
     const n = (k: string) => Number(d.get(k));
     await api.patch(`/hr/employees/${id}`, {
-      salary: String(d.get("salary") || "0"), target: String(d.get("target") || "0"), commissionPct: n("commissionPct"), partTime: pt,
+      salary: String(d.get("salary") || "0"), target: String(d.get("target") || "0"), commissionPct: n("commissionPct"), quarterBonus: String(d.get("quarterBonus") || "0"), partTime: pt,
       partTimeDeductions: d.get("ptDeduct") === "yes", leaveBalance: n("leaveBalance"), joinedAt: String(d.get("joinedAt") || "") || null,
       deductionTiers: tiersOn ? { quarterFrom: n("quarterFrom"), halfFrom: n("halfFrom"), dayFrom: n("dayFrom") } : null,
       fixedSchedule: String(d.get("fixedSchedule") || "").trim() || null,
@@ -90,6 +90,7 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const kv = ([
     ["department", tr("common.department"), serverText(e.department)], ["jobTitle", tr("employees.jobTitle"), serverText(e.jobTitle)], ["partTime", tr("employees.schedule"), e.partTime ? `Part-time · ${e.partTimeDeductions ? tr("employees.withDeductions") : tr("employees.noDeductions")}` : "Full-time"],
     ["salary", tr("common.salary"), money(e.salary)], ["target", tr("employees.target"), Number(e.target) ? money(e.target) : "—"], ["commissionPct", tr("employees.commissionPct"), Number(e.commissionPct) ? `${Number(e.commissionPct)}%` : "—"],
+    ...(Number(e.quarterBonus) ? [["quarterBonus", tr("employees.quarterBonus"), money(e.quarterBonus)]] : []),
     ["manager", tr("employees.manager"), e.manager?.name ?? "—"], ["team", tr("employees.team"), e.team ?? "—"], ["joinedAt", tr("employees.joined"), e.joinedAt ?? "—"], ["leaveBalance", tr("employees.annualLeave"), String(e.leaveBalance)],
     ["deductionTiers", tr("employees.tiers"), e.deductionTiers ? tr("employees.customTiers", { quarter: e.deductionTiers.quarterFrom, half: e.deductionTiers.halfFrom, day: e.deductionTiers.dayFrom }) : tr("employees.default")],
     ["fixedSchedule", tr("employees.specialSchedule"), e.fixedSchedule ?? "—"],
@@ -114,6 +115,8 @@ function EmployeeDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         <form className="grid" onSubmit={save}>
           {only("salary", <Field label={tr("common.salary")} req><MoneyInput name="salary" defaultValue={Number(e.salary) ? e.salary : ""} required /></Field>)}
           {only("target", <Field label={tr("employees.target")}><MoneyInput name="target" defaultValue={Number(e.target) ? e.target : ""} /></Field>)}
+          {/* client 14/12: the operations get a fixed bonus every quarter instead of a % of deals */}
+          {only("quarterBonus", <Field label={tr("employees.quarterBonus")}><MoneyInput name="quarterBonus" defaultValue={Number(e.quarterBonus) ? e.quarterBonus : ""} placeholder={tr("employees.quarterBonusHint")} /></Field>)}
           {only("commissionPct", <Field label={tr("employees.scheme")}><input name="commissionPct" type="number" min={0} max={100} step="0.1" defaultValue={Number(e.commissionPct)} /></Field>)}
           {only("partTime", <Field label={tr("employees.schedule")}><select value={pt ? "pt" : "ft"} onChange={(x) => setPartTime(x.target.value === "pt")}><option value="ft">Full-time</option><option value="pt">{tr("employees.ptNoFingerprint")}</option></select></Field>)}
           {pt && only("partTimeDeductions", <Field label={tr("employees.ptDeductions")}><select name="ptDeduct" defaultValue={e.partTimeDeductions ? "yes" : "no"}><option value="no">{tr("employees.noDeductions")}</option><option value="yes">{tr("employees.withTierDeductions")}</option></select></Field>)}

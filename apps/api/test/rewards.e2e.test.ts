@@ -61,3 +61,21 @@ test("«المكافآت»: each employee's year by kind, filtered by employee a
   assert.deepEqual(mine.map((x: { userId: string; amount: string }) => [x.userId, x.amount]), [[b.userId, "500.00"]]);
   assert.equal((await call(`/finance/rewards?year=${year - 1}&userId=${a.userId}`, { cookie: ahmed })).body.items.length, 0);
 });
+
+test("«بونص الأوبريشن»: the fixed bonus on the file falls due each quarter; a payment settles its quarter", async () => {
+  const period = `${year}-Q${Math.floor((Number(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }).slice(5, 7)) - 1) / 3) + 1}`;
+  const set = await call(`/hr/employees/${a.id}`, { method: "PATCH", cookie: ahmed, body: { salary: "0", quarterBonus: "9000" } });
+  assert.equal(set.status, 200, JSON.stringify(set.body));
+  assert.equal(set.body.quarterBonus, "9000.00");
+  assert.equal((await call("/finance/ops-bonus", { cookie: sales })).status, 403);
+  const row = async () => (await call(`/finance/ops-bonus?period=${period}`, { cookie: ahmed })).body.people.find((p: { userId: string }) => p.userId === a.userId);
+  assert.deepEqual(await row(), { userId: a.userId, name: `${P} a`, department: "Sales", amount: "9000.00", paid: "0.00", left: "9000.00" });
+  assert.equal((await reward({ partyId: a.userId, rewardKind: "ops", rewardPeriod: period, amount: "4000" })).status, 201);
+  assert.equal((await reward({ partyId: a.userId, rewardKind: "ops", amount: "1000" })).status, 201); // no quarter: the voucher's own
+  assert.deepEqual([(await row()).paid, (await row()).left], ["5000.00", "4000.00"]);
+  // a past quarter doesn't take this quarter's payments
+  const prev = `${period.slice(0, 4)}-Q${Number(period.slice(6)) - 1 || 1}`;
+  if (prev !== period) assert.equal((await call(`/finance/ops-bonus?period=${prev}`, { cookie: ahmed })).body.people.find((p: { userId: string }) => p.userId === a.userId).paid, "0.00");
+  const kinds = (await call(`/finance/rewards?year=${year}&userId=${a.userId}&kind=ops`, { cookie: ahmed })).body;
+  assert.equal(kinds.total, "5000.00");
+});

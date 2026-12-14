@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
 import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealTlTiers, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters, tlCuts, effectiveTlPct, type TlCut } from "@places/domain";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, remaining, restProblem, splitDeal, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters, tlCuts, effectiveTlPct, type TlCut } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -369,7 +369,7 @@ export class DealsService {
       const from = input.side === "owner" ? "من الـ Owner" : "من الـ Client";
       const saved = await this.vouchers.recordDealCollection(me, { toId: input.toId, clientAccountId: client.id, amount: input.amount, party: d.company, ref: d.code, memo: `تحصيل عمولة ${d.code} ${from}`, date }, tx);
       const shares = await this.sharesOf(tx, money, input.side, amount, split.net);
-      const ops = percentOf(split.net, s.opsCommissionPct);
+      const ops = 0; // client 14/12: no operations % on a collection any more (they get a fixed quarterly bonus)
       const payment = await this.repo.addPayment(tx, {
         dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id,
         revenueId: input.revenueId, ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
@@ -490,7 +490,6 @@ export class DealsService {
   async editCollection(me: CurrentUser, id: string, tcrId: string, input: EditCollection): Promise<DealDetail> {
     mayChange(me.fields.fixed("deals"), "collected"); // it changes what's collected (M-09)
     const amount = fromDecimal(input.amount);
-    const s = await this.settings.all();
     const out = await this.db.$transaction(async (tx) => {
       await this.repo.lock(tx, id);
       const d = await this.repo.detail(this.scope(me), id, tx);
@@ -515,7 +514,7 @@ export class DealsService {
         const shares = await this.sharesOf(tx, money, p.side as "owner" | "client", amount, split.net);
         const parts = await this.partsOf(tx, split, shares, localDate(p.receivedAt));
         split = parts.split;
-        const ops = percentOf(split.net, s.opsCommissionPct);
+        const ops = 0; // client 14/12: no operations % on a collection any more (they get a fixed quarterly bonus)
         await this.saveTlCuts(tx, p.id, parts.cuts, split, ops);
         const booked = money.payments.some((x) => x.net == null);
         const client = await this.clientAccount(tx, me, d);

@@ -11,6 +11,7 @@ export function hideEmployee<T extends EmployeeRow>(e: T, h: Keys): T {
   if (!h.size) return e;
   const out: EmployeeRow = {
     ...e, salary: h.has("salary") ? NONE : e.salary, target: h.has("target") ? NONE : e.target, commissionPct: h.has("commissionPct") ? NONE : e.commissionPct,
+    quarterBonus: h.has("quarterBonus") ? NONE : e.quarterBonus,
     partTime: h.has("partTime") ? false : e.partTime, customTiers: h.has("customTiers") ? false : e.customTiers,
     payMethod: h.has("payMethod") ? null : e.payMethod,
   };
@@ -29,7 +30,7 @@ export function keepEmployee(p: EmployeePatch, before: Omit<EmployeeFile, "month
   const k = (key: string) => fixed.has(key);
   return {
     ...p, salary: k("salary") ? before.salary : p.salary,
-    ...(k("target") ? { target: undefined } : {}), ...(k("commissionPct") ? { commissionPct: undefined } : {}),
+    ...(k("target") ? { target: undefined } : {}), ...(k("commissionPct") ? { commissionPct: undefined } : {}), ...(k("quarterBonus") ? { quarterBonus: undefined } : {}),
     ...(k("partTime") ? { partTime: undefined } : {}), ...(k("partTimeDeductions") ? { partTimeDeductions: undefined } : {}),
     ...(k("joinedAt") ? { joinedAt: undefined } : {}), ...(k("deductionTiers") ? { deductionTiers: undefined } : {}),
     ...(k("fixedSchedule") ? { fixedSchedule: undefined } : {}), ...(k("payMethod") ? { payMethod: undefined } : {}),

@@ -74,7 +74,9 @@ export type OpeningBalances = z.infer<typeof OpeningBalances>;
 export const NewMove = z.object({
   kind: z.enum(["pay", "receive", "transfer", "advance", "custody", "settle", "reward"]),
   /** reward (client 14/12): what it was for */
-  rewardKind: z.enum(["bonus", "target", "gift", "ideal", "other"], { errorMap: () => ({ message: "اختار نوع المكافأة" }) }).optional(),
+  rewardKind: z.enum(["bonus", "target", "gift", "ideal", "other", "ops"], { errorMap: () => ({ message: "اختار نوع المكافأة" }) }).optional(),
+  /** the operations bonus: the quarter it settles (default: the voucher's own quarter) */
+  rewardPeriod: z.string().regex(/^\d{4}-Q[1-4]$/).optional(),
   date: CalendarDay.optional(),
   fromId: Id.optional(),
   toId: Id.optional(),
@@ -251,10 +253,20 @@ export type PayrollRunInput = z.infer<typeof PayrollRunInput>;
 export const RewardsQuery = z.object({
   year: z.coerce.number().int().min(2020).max(2100).optional(),
   userId: Id.optional(),
-  kind: z.enum(["bonus", "target", "gift", "ideal", "other", "kpi"]).optional(),
+  kind: z.enum(["bonus", "target", "gift", "ideal", "other", "ops", "kpi"]).optional(),
 });
 export type RewardsQuery = z.infer<typeof RewardsQuery>;
-export type RewardKindKey = "bonus" | "target" | "gift" | "ideal" | "other" | "kpi";
+export type RewardKindKey = "bonus" | "target" | "gift" | "ideal" | "other" | "ops" | "kpi";
+
+/** Client 14/12: «بونص الأوبريشن» — a quarter's fixed bonuses, what was paid against it, and what's left. */
+export const OpsBonusQuery = z.object({ period: z.string().regex(/^\d{4}-Q[1-4]$/).optional() });
+export type OpsBonusQuery = z.infer<typeof OpsBonusQuery>;
+export interface OpsBonusView {
+  period: string;
+  periods: Array<{ id: string; label: string }>;
+  people: Array<{ userId: string; name: string; department: string; amount: string; paid: string; left: string }>;
+  total: string; paid: string; left: string;
+}
 export interface RewardsView {
   year: number;
   /** one row per employee who got anything (after the filters), the total and each kind */
