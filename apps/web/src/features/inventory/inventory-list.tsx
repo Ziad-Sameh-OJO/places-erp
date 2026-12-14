@@ -18,13 +18,14 @@ import { UnitForm } from "./unit-form";
 import { OwnerUpdateButton } from "./owner-update";
 import { UnitImport } from "../imports/unit-import";
 import { AreaTabsBar } from "./area-tabs";
+import { RentedTabsBar } from "./rented-tabs";
 import { TeamTaskModal } from "./team-tasks";
 import { InventoryKpis } from "@/features/kpis/kpis-page";
 import { ListOfOptionsBar } from "./list-of-options";
 import { ListRequestsModal, useListRequests } from "./list-requests";
 import { OwnerDataAccess } from "./owner-data-access";
 import { PickedClose } from "./rent-dates";
-import { type UnitQuery, toParams, useAreaTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
+import { type UnitQuery, toParams, useAreaTabs, useRentedTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
 import { serverText } from "@/lib/server-text";
 import { SavedFilters } from "@/components/saved-filters";
 import { activeCount } from "@/lib/saved-filters";
@@ -95,6 +96,8 @@ export function InventoryList() {
   const options = useUnitOptions().data;
   const unit = useUnit(open);
   const areaTabs = useAreaTabs(query).data ?? [];
+  const rentedTabs = useRentedTabs(query, tab === "rented").data ?? [];
+  const rentedTabsAll = useRentedTabs({}, !!form).data ?? []; // the unit form's «Rented tab» pick
   const archive = async (id: string, code: string) => {
     if (!(await ask({ verb: "archive", text: t("list.archiveConfirm", { code }) }))) return;
     void run(async () => {
@@ -145,7 +148,7 @@ export function InventoryList() {
         <KpiTile label={t("list.missing")} value={s ? num(s.missing) : "…"} sub={t("list.missingSub")} icon="alert" tone="bad" onClick={() => filter({ ...f, missing: "true" })} />
       </div>}
       <div className="row">
-        <Tabs value={tab} onChange={(x) => { setTab(x); setPage(1); }} items={types} />
+        <Tabs value={tab} onChange={(x) => { setTab(x); setPage(1); if (x !== "rented" && f.rentedTabId) setF({ ...f, rentedTabId: undefined }); }} items={types} />
         <span className="spacer" />
         {/* the secondary actions under «⋯ أكتر», so «وحدة جديدة» stands alone on one line with the tabs */}
         <More>
@@ -218,7 +221,8 @@ export function InventoryList() {
       {/* client 14/12: Manar sends the picked units' owners to a salesperson's Calls */}
       {picked.length > 0 && !forLead.data && me.can("inventory", "approve") && <SendToCalls kind="units" ids={picked} onDone={() => setPicked([])} />}
       {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null}  extra={picked.length === 1 && !forLead.data && list.some((u) => u.id === picked[0]) ? <PickedClose u={list.find((u) => u.id === picked[0])!} onDone={() => setPicked([])} /> : null}/>}
-      {fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
+      {tab === "rented" && <RentedTabsBar tabs={rentedTabs} value={f.rentedTabId} onChange={(rentedTabId) => filter({ ...f, rentedTabId })} editable={me.can("inventory", "edit")} areas={(options?.areas ?? []).filter((a) => a.active).map((a) => a.value)} />}
+      {tab !== "rented" && fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
       {!failed && pages > 1 && (
         <div className="row end">
           <button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("common.prev")}</button>
@@ -236,7 +240,7 @@ export function InventoryList() {
             {me.can("inventory", "edit") && fields.edits("lastOwnerUpdateAt") && <OwnerUpdateButton u={unit.data} />}
           </div>
         )} />}
-      {form && <UnitForm unit={form === "edit" ? unit.data : undefined} options={options} tabs={areaTabs} onClose={() => setForm(null)}
+      {form && <UnitForm unit={form === "edit" ? unit.data : undefined} options={options} tabs={areaTabs} rentedTabs={rentedTabsAll} onClose={() => setForm(null)}
         onSaved={(id) => { setForm(null); setOpen(id); }} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {teamTask && <TeamTaskModal units={list} onClose={() => setTeamTask(false)} />}

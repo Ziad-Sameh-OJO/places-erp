@@ -1162,6 +1162,8 @@ model Unit {
   splitNote         String?     // what the split is (Q20: Manar writes it)
   areaTabId         String?     // the area tab Manar picked (M-03 3.2); null = by its area
   areaTab           AreaTab?    @relation(fields: [areaTabId], references: [id], onDelete: SetNull)
+  rentedTabId       String?     // client 14/12: the «Rented» tab Manar put it in (Rented Clinic…); null = by its area
+  rentedTab         RentedTab?  @relation(fields: [rentedTabId], references: [id], onDelete: SetNull)
   location          String?     // "lat, lng" picked on the map
   agreementFileId   String?     // system.File (entity "Unit"): an Income unit's contract, «Agreement» (M-03, 2.31)
   pdfStatus         String      @default("draft") // draft · confirmed (Manar, Q15/Q19)
@@ -1198,6 +1200,7 @@ model Unit {
   @@index([ownerPhone])
   @@index([ownerId])
   @@index([areaTabId])
+  @@index([rentedTabId])
   @@schema("inventory")
 }
 
@@ -1273,6 +1276,19 @@ model AreaTab {
   id        String   @id @default(cuid())
   min       Int
   max       Int?     // null = and above («+800»)
+  units     Unit[]
+  createdAt DateTime @default(now())
+
+  @@schema("inventory")
+}
+
+/// client 14/12: the «Rented» sheet's tabs at the bottom (Rented New Cairo, Rented Zayed, Rented Clinic…): a name, the
+/// areas it takes, and its place in the row. Manar adds, renames and removes them.
+model RentedTab {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  areas     String[]
+  sort      Int      @default(0)
   units     Unit[]
   createdAt DateTime @default(now())
 

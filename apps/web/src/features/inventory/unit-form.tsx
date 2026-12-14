@@ -2,8 +2,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import { activeValues, type AreaTabView, type CreatedUnit, type UnitDetail, type UnitOptions } from "@places/contracts";
-import { FIELDS, areaTabLabel, fromDecimal, incomeFigures, toDecimal, unitAreaTab, unitFiguresFit, unitTotal } from "@places/domain";
+import { activeValues, type AreaTabView, type RentedTabView, type CreatedUnit, type UnitDetail, type UnitOptions } from "@places/contracts";
+import { FIELDS, rentedTabOf, areaTabLabel, fromDecimal, incomeFigures, toDecimal, unitAreaTab, unitFiguresFit, unitTotal } from "@places/domain";
 import { DateInput, Field, Icon, Modal, Note, useAction, useToast, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { moneyExact } from "@/lib/format";
@@ -21,7 +21,7 @@ const OUTSIDE = "o:";
 /** 2.36 · the fields a new unit takes even from someone they are hidden from (domain FieldDef.writeOnCreate). */
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((x) => x.writeOnCreate).map((x) => x.key));
 type Key =
-  | "type" | "project" | "area" | "space" | "condition" | "floor" | "building" | "parking" | "agentId" | "areaTabId" | "location"
+  | "type" | "project" | "area" | "space" | "condition" | "floor" | "building" | "parking" | "agentId" | "areaTabId" | "rentedTabId" | "location"
   | "receivedAt" | "lastOwnerUpdateAt" | "divisible" | "minSplit" | "splitNote" | "ownerName" | "ownerPhone" | "pricePerSqm"
   | "leasePerSqm" | "maintenance" | "commission" | "paymentMethod" | "delivery" | "link" | "contractDuration" | "startsOn"
   | "endsOn" | "escalationPct" | "serviceChargeUsd" | "tenant" | "note" | "alsoType" | "comment" | "upfront" | "security" | "payment" | "term" | "grace" | "operationDate";
@@ -32,20 +32,20 @@ type TypeField = readonly [Key, string | { w: ColWord }, "text" | "tel" | "money
 const TYPE_FIELDS: Record<UnitTypeName, readonly TypeField[]> = {
   Rent: [["ownerName", "Contact", "text", false], ["ownerPhone", "Number", "tel", false], ["pricePerSqm", "Price per sqm", "money", false], ["maintenance", "Maintenance", "text", false], ["commission", "Commission", "text", false],
     ["comment", "Comment", "text", false], ["delivery", "Delivery date", "text", false], ["operationDate", "Operation date", "text", false], ["upfront", "Upfront rent", "text", false], ["security", "Security deposit", "text", false], ["payment", "Payment", "text", false],
-    ["term", "Term", "text", false], ["grace", "Grace period", "text", false], ["escalationPct", "Annual increase %", "number", false]],
+    ["term", "Term", "text", false], ["escalationPct", "Annual increase %", "number", false]],
   Resale: [["ownerName", w("ownerName"), "text", false], ["ownerPhone", w("number"), "tel", false], ["pricePerSqm", w("pricePerSqm"), "money", false], ["paymentMethod", w("paymentMethod"), "text", false], ["delivery", "Delivery date", "date", false], ["maintenance", w("maintenance"), "text", false], ["commission", "Commission", "text", false]],
   Income: [["ownerName", w("name"), "text", false], ["ownerPhone", w("number"), "tel", false], ["link", w("link"), "text", false], ["pricePerSqm", "Sale price per meter", "money", false], ["leasePerSqm", "Lease price per meter", "money", false], ["contractDuration", "Contract duration", "text", false], ["startsOn", "Start date", "date", false], ["endsOn", "End date", "date", false], ["escalationPct", "Escalation rate %", "number", false], ["paymentMethod", "Payment method", "text", false], ["serviceChargeUsd", "Service charge / m (USD)", "money", false], ["tenant", "Tenant name", "text", false], ["commission", "Commission", "text", false], ["note", "Note", "text", false]],
   // Primary's own columns weren't sent yet (needs-client): the common ones, price optional
   Primary: [["ownerName", w("name"), "text", false], ["ownerPhone", w("number"), "tel", false], ["pricePerSqm", w("pricePerSqm"), "money", false], ["paymentMethod", w("paymentMethod"), "text", false]],
 };
 const NUMBERS: Key[] = ["space", "parking", "minSplit", "escalationPct"];
-const DETAIL_KEYS: Key[] = ["delivery", "operationDate", "upfront", "security", "payment", "term", "grace", "link", "contractDuration", "startsOn", "endsOn", "escalationPct", "serviceChargeUsd", "tenant", "note"];
+const DETAIL_KEYS: Key[] = ["delivery", "operationDate", "upfront", "security", "payment", "term", "link", "contractDuration", "startsOn", "endsOn", "escalationPct", "serviceChargeUsd", "tenant", "note"];
 
 const cairoDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 /** «2026-11-04T21:05» for a datetime-local field, in the browser's time (Cairo for the team). */
 const localStamp = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-const TEXT_KEYS: Key[] = ["project", "area", "space", "floor", "building", "agentId", "areaTabId", "location", "minSplit", "splitNote", "ownerName", "ownerPhone",
+const TEXT_KEYS: Key[] = ["project", "area", "space", "floor", "building", "agentId", "areaTabId", "rentedTabId", "location", "minSplit", "splitNote", "ownerName", "ownerPhone",
   "pricePerSqm", "leasePerSqm", "maintenance", "commission", "paymentMethod", "comment", ...DETAIL_KEYS];
 
 /** A new unit: today's «last update», received now (the demo's defaults). */
@@ -61,7 +61,7 @@ function fromUnit(u: UnitDetail): Form {
   return {
     ...f, alsoType: u.alsoType ?? "", project: u.project, area: u.area, space: s(u.space), condition: u.condition, floor: s(u.floor), building: s(u.building),
     // an outside agent (client 14/12) is «o:<id>» in the form's one Agent list
-    parking: s(u.parking), agentId: u.agent ? (u.agent.outside ? `${OUTSIDE}${u.agent.id}` : u.agent.id) : "", areaTabId: s(u.areaTabId), location: s(u.location),
+    parking: s(u.parking), agentId: u.agent ? (u.agent.outside ? `${OUTSIDE}${u.agent.id}` : u.agent.id) : "", areaTabId: s(u.areaTabId), rentedTabId: s(u.rentedTabId), location: s(u.location),
     receivedAt: u.receivedAt ? localStamp(new Date(u.receivedAt)) : "", // hidden from the role it comes as "": left empty, so it isn't sent and the API keeps the stored day
     lastOwnerUpdateAt: u.lastOwnerUpdateAt ? cairoDay(new Date(u.lastOwnerUpdateAt)) : "",
     divisible: u.divisible ? "yes" : "no", minSplit: s(u.minSplit), splitNote: s(u.splitNote), ownerName: s(u.ownerName), ownerPhone: s(u.ownerPhone),
@@ -74,6 +74,7 @@ function fromUnit(u: UnitDetail): Form {
 function toBody(f: Form, sendReceived: boolean) {
   const body: Record<string, unknown> = { type: f.type, divisible: f.divisible === "yes" };
   const keys: Key[] = ["alsoType", "project", "area", "space", "condition", "floor", "building", "parking", "agentId", "areaTabId", "location", "lastOwnerUpdateAt", "maintenance", "commission",
+    ...(f.type === "Rent" || f.alsoType === "Rent" ? (["rentedTabId"] as Key[]) : []),
     ...TYPE_FIELDS[f.type as UnitTypeName].map(([k]) => k), ...(f.divisible === "yes" ? (["minSplit", "splitNote"] as Key[]) : [])];
   for (const k of new Set(keys)) {
     const v = f[k].trim();
@@ -116,8 +117,8 @@ function Figures({ f }: { f: Form }) {
  */
 export interface FromSheet { title: string; ownerPhone: string; save: (body: Record<string, unknown>) => Promise<CreatedUnit> }
 
-export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
-  unit?: UnitDetail | undefined; options: UnitOptions | undefined; tabs: AreaTabView[]; onClose: () => void; onSaved: (id: string) => void;
+export function UnitForm({ unit, options, tabs, rentedTabs = [], onClose, onSaved, fromSheet }: {
+  unit?: UnitDetail | undefined; options: UnitOptions | undefined; tabs: AreaTabView[]; rentedTabs?: RentedTabView[] | undefined; onClose: () => void; onSaved: (id: string) => void;
   fromSheet?: FromSheet | undefined;
 }) {
   const t = useTranslations("inventory");
@@ -249,6 +250,13 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
           <select name="areaTabId" value={f.areaTabId} onChange={set("areaTabId")}>
             <option value="">{t("form.auto")}{auto ? ` (${areaTabLabel(auto)})` : ""}</option>
             {tabs.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+          </select>
+        </Field>)}
+        {/* client 14/12: the «Rented» tab it shows under once rented (Rented Clinic…); empty = its area's tab */}
+        {(f.type === "Rent" || f.alsoType === "Rent") && rentedTabs.length > 0 && only("area", <Field label={t("rentedTabs.formLabel")}>
+          <select name="rentedTabId" value={f.rentedTabId} onChange={set("rentedTabId")}>
+            <option value="">{t("rentedTabs.formAuto")}{(() => { const id = rentedTabOf({ area: f.area, rentedTabId: null }, rentedTabs); return id ? ` (${rentedTabs.find((x) => x.id === id)!.name})` : ""; })()}</option>
+            {rentedTabs.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </Field>)}
         {/* 2.34 · a Google Maps link (an old unit's «lat, lng» still saves and opens) */}

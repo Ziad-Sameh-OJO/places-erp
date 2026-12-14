@@ -429,4 +429,8 @@ export default [
   ["اكتب اسم الملف", "Enter the file name"],
   ["اسم الملف قصير", "The file name is too short"],
   ["اسم الملف طويل", "The file name is too long"],
+  ["اختار تاب الـ Rented", "Pick a Rented tab"],
+  ["اكتب اسم التاب", "Enter the tab name"],
+  ["اسم التاب قصير", "The tab name is too short"],
+  ["اسم التاب طويل", "The tab name is too long"],
 ] satisfies Pair[];

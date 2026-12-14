@@ -555,5 +555,26 @@
     "removed": "Removed from the list",
     "confirmRemove": "Remove {name} from the list? The units that have them keep the name.",
     "empty": "No agents from outside yet"
+  },
+  "rentedTabs": {
+    "title": "Rented tabs",
+    "all": "All Rented",
+    "edit": "Edit the Rented tabs",
+    "editOne": "Edit",
+    "note": "Rented is split like the sheet: each tab takes the units in its areas, and any unit can be put in a tab by hand from «Edit unit» (like Clinic). Add, edit or remove any tab.",
+    "tab": "Tab",
+    "areas": "Areas",
+    "byHand": "By hand only",
+    "empty": "No tabs",
+    "remove": "Remove",
+    "name": "Tab name",
+    "pickAreas": "Pick areas",
+    "save": "Save the change",
+    "add": "Add a tab",
+    "added": "Tab added",
+    "edited": "Tab edited",
+    "removed": "Tab removed · its units went back to their area's tab",
+    "formLabel": "Rented tab",
+    "formAuto": "By area"
   }
 }

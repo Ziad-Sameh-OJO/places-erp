@@ -629,6 +629,7 @@ export class InventoryService {
     }
     if (input.lastOwnerUpdateAt && input.lastOwnerUpdateAt > localDate(new Date())) throw new BadRequestException("الـ Last update مايبقاش في المستقبل");
     if (input.areaTabId && !(await this.repo.areaTabs()).some((t) => t.id === input.areaTabId)) throw new BadRequestException("تاب المساحة ده اتشال · اختار تاب تاني");
+    if (input.rentedTabId && !(await this.repo.rentedTabs()).some((t) => t.id === input.rentedTabId)) throw new BadRequestException("تاب الـ Rented ده اتشال · اختار تاب تاني");
     // the lists (12.7): a new value must be an active one; a unit keeps the value it has even if it was switched off since
     const lists = await this.settings.all();
     if (input.area && !allowedValue(lists.areas, input.area, before?.area)) throw new BadRequestException("اختار Area من القايمة");
@@ -657,7 +658,7 @@ export class InventoryService {
       ownerName: s.insider || s.ownerData ? u.ownerName : null, ownerPhone: s.insider || s.ownerData ? u.ownerPhone : null, // client 29/11: or Manar opened it to them
       pricePerSqm: money(u.pricePerSqm), totalPrice: money(u.totalPrice), leasePerSqm: money(u.leasePerSqm),
       maintenance: u.maintenance, commission: u.commission, paymentMethod: u.paymentMethod, layout: u._count.layouts > 0, layoutCount: u._count.layouts, comment: u.comment,
-      divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId,
+      divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId, rentedTabId: u.rentedTabId,
       // an employee, or an outside agent from Manar's list (client 14/12)
       agent: u.agentId ? { id: u.agentId, name: agents.get(u.agentId) ?? "" } : u.outsideAgent ? { id: u.outsideAgent.id, name: u.outsideAgent.name, outside: true } : null,
       rentedUntil: u.rentedUntil ? isoDay(u.rentedUntil) : null, rentAlertOn: u.rentAlertOn ? isoDay(u.rentAlertOn) : null,
@@ -682,7 +683,7 @@ function hideFields(r: UnitRow, hidden: ReadonlySet<string>): UnitRow {
   const h = (k: string) => hidden.has(k);
   return {
     ...r,
-    area: h("area") ? "" : r.area, space: h("space") ? 0 : r.space, areaTabId: h("areaTabId") ? null : r.areaTabId, condition: h("condition") ? "" : r.condition,
+    area: h("area") ? "" : r.area, space: h("space") ? 0 : r.space, areaTabId: h("areaTabId") ? null : r.areaTabId, rentedTabId: h("area") ? null : r.rentedTabId, condition: h("condition") ? "" : r.condition,
     floor: h("floor") ? null : r.floor, building: h("building") ? null : r.building, parking: h("parking") ? 0 : r.parking,
     ownerName: h("ownerName") ? null : r.ownerName, ownerPhone: h("ownerPhone") ? null : r.ownerPhone,
     pricePerSqm: h("pricePerSqm") ? null : r.pricePerSqm, totalPrice: h("totalPrice") ? null : r.totalPrice, leasePerSqm: h("leasePerSqm") ? null : r.leasePerSqm,
@@ -716,7 +717,7 @@ export function shownFilters(f: UnitFilters, hidden: ReadonlySet<string>): UnitF
 
 /** A field the person may not set: its value as stored (an edit), or empty (a new unit). Keys a type doesn't have are ignored by toData. */
 const EMPTY: Record<string, unknown> = { area: "", space: 0, condition: "", parking: 0, divisible: false };
-const INPUT_KEYS = ["area", "space", "areaTabId", "condition", "floor", "building", "parking", "agentId", "outsideAgentId", "maintenance", "commission", "location", "comment",
+const INPUT_KEYS = ["area", "space", "areaTabId", "rentedTabId", "condition", "floor", "building", "parking", "agentId", "outsideAgentId", "maintenance", "commission", "location", "comment",
   "lastOwnerUpdateAt", "divisible", "minSplit", "splitNote", "ownerName", "ownerPhone", "pricePerSqm", "leasePerSqm", "paymentMethod", "delivery", "operationDate", "upfront",
   "security", "payment", "term", "grace", "escalationPct", "link", "contractDuration", "startsOn", "endsOn", "serviceChargeUsd", "tenant", "note"] as const;
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((f) => f.writeOnCreate).flatMap((f) => [f.key, ...(f.covers ?? [])]));
@@ -746,7 +747,9 @@ async function missingUnits(repo: InventoryRepository, s: UnitScope, agentIds?: 
 
 /** The list's «ناقصها بيانات» filter (2.20) as the units it names. */
 export async function withMissing(repo: InventoryRepository, s: UnitScope, f: UnitFilters): Promise<ListFilters> {
-  return f.missing == null ? f : { ...f, missingIds: (await missingUnits(repo, s)).map((u) => u.id) };
+  const rentedIn = f.rentedTabId ? (await repo.rentedTabs()).find((t) => t.id === f.rentedTabId) : undefined;
+  const g: ListFilters = rentedIn ? { ...f, rentedIn } : f;
+  return f.missing == null ? g : { ...g, missingIds: (await missingUnits(repo, s)).map((u) => u.id) };
 }
 
 /** A unit as the client's PDF list shows it (no owner details). */
@@ -782,7 +785,7 @@ function toData(u: UnitInput) {
     leasePerSqm: u.type === "Income" && u.leasePerSqm ? toDecimal(fromDecimal(u.leasePerSqm)) : null,
     maintenance: u.maintenance ?? null, commission: u.commission ?? null, comment: u.comment ?? null,
     paymentMethod: u.type === "Rent" ? null : (u.paymentMethod ?? null),
-    details, location: u.location ?? null, areaTabId: u.areaTabId ?? null,
+    details, location: u.location ?? null, areaTabId: u.areaTabId ?? null, rentedTabId: u.rentedTabId ?? null,
     divisible: u.divisible, minSplit: u.divisible ? (u.minSplit ?? null) : null, splitNote: u.divisible ? (u.splitNote ?? null) : null,
     lastOwnerUpdateAt: dayStart(u.lastOwnerUpdateAt ?? localDate(new Date())),
   };
