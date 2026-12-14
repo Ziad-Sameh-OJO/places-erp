@@ -225,6 +225,8 @@ test("review Q4: the Telesales in the rules is disabled → the first active Tel
   const a = await lead(marked), b = await lead({ ...marked, naMarkedAt: at("2021-01-24T15:00:00") }); // b's 24 hours end later the same day
   more.push(a, b);
   const heard = () => prisma.notification.count({ where: { userId: heba.userId, event: "lead.telesales_off", createdAt: { gte: since } } });
+  // the «told today» mark a run before left for this same (pinned) day would make it stay quiet
+  await prisma.setting.deleteMany({ where: { key: "noAnswerTelesalesOff" } });
   try {
     assert.equal((await noAnswerTick(at("2021-01-25T12:00:00"), gone)).telesales, 1);
     const l = await get(a);

@@ -50,12 +50,13 @@ test("HR has no leads permission → 403; a Team Leader works on the team scope"
   assert.equal((await call("/auth/me", { cookie: tl.cookie! })).body.scope, "team");
 });
 
-test("Abdallah Sleem is a Team Leader and a salesperson: the roles add up", async () => {
+// client 14/12 (migration abdallah_sleem_team_leader_only): Abdallah is a Team Leader only, like the other three
+test("Abdallah Sleem is a Team Leader: his team's scope and the Team Leader's rights", async () => {
   const s = await login("abdallah.sleem@places.com");
   const me = (await call("/auth/me", { cookie: s.cookie! })).body;
   assert.equal(me.scope, "team");
-  assert.ok(me.permissions.hr.includes("approve"));   // from Team Leader
-  assert.ok(me.permissions.contracts.includes("create")); // from Sales
+  assert.deepEqual(me.roles, ["tl"]);
+  assert.ok(me.permissions.hr.includes("approve")); // from Team Leader
 });
 
 test("logout ends the session at once", async () => {

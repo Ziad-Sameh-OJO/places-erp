@@ -513,9 +513,10 @@ test("Logs: the admin opens it to a role → that role sees it; still only insid
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: ops })).status, 200);
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: mohsen })).status, 200); // his lead
   assert.equal((await call(`/leads/${await idOf(3)}/logs`, { cookie: mohsen })).status, 404); // another team's: out of scope
-  const tlOnly = await session("mahmoud.ali@places.com"); // TL only (Abdallah is TL + sales, and sales was picked)
+  const tlOnly = await session("mahmoud.ali@places.com"); // a Team Leader: «tl» wasn't picked
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: tlOnly })).status, 403);
-  assert.equal((await call(`/leads/${logLeadId}`, { cookie: tl })).body.canSeeLogs, true); // Abdallah: his sales role counts
+  // client 14/12: Abdallah is a Team Leader only now (migration abdallah_sleem_team_leader_only), like the other three
+  assert.equal((await call(`/leads/${logLeadId}`, { cookie: tl })).body.canSeeLogs, false);
 });
 
 test("Logs: «مين يشوف الـ Logs» from the lead's Logs tab — whoever manages access sets it, audited under access; the tab's count", async () => {
