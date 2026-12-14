@@ -370,5 +370,5 @@ export default [
   ["تاريخ تطبيق زيادة الإيراد", "Revenue increase date"], ["طريقة التحصيل", "Collection method"], ["مبلغ التحصيل", "Collection amount"],
   // the chart of accounts' own names (chart.json): the partners' accounts and the fixed ones
   ["حساب لله", "Charity account"], ["عمولة Office Manager", "Office Manager commission"], ["احمد اسلام", "Ahmed Islam"], ["محمد صفوت", "Mohamed Safwat"],
-  ["عبدالله سليم", "Abdallah Sleem"], ["محمد محسن", "Mohamed Mohsen"], ["مصطفي لينكدان wolf egy", "Mostafa LinkedIn wolf egy"],
+  ["عبدالله سليم", "Abdallah Sleem"], ["أحمد إسلام", "Ahmed Islam"], ["محمد محسن", "Mohamed Mohsen"], ["مصطفي لينكدان wolf egy", "Mostafa LinkedIn wolf egy"],
 ] satisfies Pair[];

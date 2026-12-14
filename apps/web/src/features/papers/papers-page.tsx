@@ -389,7 +389,7 @@ function Types({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean)
       {!q.data ? <Empty text={t("loading")} icon="clock" /> : (
         <Table head={[t("cols.doc"), t("types.fieldsCol"), t("types.prepareCol"), t("types.modeCol"), t("types.issued"), t("cols.status"), ""]} empty={t("types.empty")}
           rows={q.data.map((x) => [
-            <span key="n"><b>{x.name}</b>{x.kind !== "custom" && <small className="hint"> · {t("types.builtin")}</small>}{x.file && <small className="hint"> · Word</small>}</span>,
+            <span key="n"><b>{serverText(x.name)}</b>{x.kind !== "custom" && <small className="hint"> · {t("types.builtin")}</small>}{x.file && <small className="hint"> · Word</small>}</span>,
             x.kind === "custom" ? String(x.fields.filter((f) => !f.skip).length) : "—",
             x.prepared ? <Chip key="p" tone="info">{t("types.prepared")}</Chip> : "—",
             t(`types.mode.${x.mode}`), String(x.issued),
