@@ -57,7 +57,6 @@ export function LeadsList() {
   const [visit, setVisit] = useState<"Visit" | "Meeting" | undefined>(); // the drawer opened by a Kanban drop on Visit / Meeting (1.32)
   const [creating, setCreating] = useState(false);
   const [bulk, setBulk] = useState(false);
-  const [trash, setTrash] = useState(false);
   // 2.32 · demo leads.js: a Team Leader's «اطلب List من الانفنتوري» (who may ask is the API's answer)
   const [lists, setLists] = useState(false);
   // links from the home board and the notifications: «/leads?open=<id>» opens the lead, «/leads?new=1» the form
@@ -76,7 +75,7 @@ export function LeadsList() {
   // «جديد» from any page (0.16): «?new=1» the form, «?new=bulk» the bulk entry
   useNewParam("1", () => setCreating(true), canCreate);
   useNewParam("bulk", () => setBulk(true), can("leads", "import"));
-  const [draftTab, setDraftTab] = useState<DraftKind | "sent" | "tags" | null>(null);
+  const [draftTab, setDraftTab] = useState<DraftKind | "sent" | "tags" | "trash" | null>(null);
   const tagsTab = useTags().decides; // «Tags» next to «البروكرز» (client, 11 Nov)
   const tagCounts = useLeadTags(tagsTab).data;
   const isTelesales = !!me?.roles.includes("telesales");
@@ -118,18 +117,20 @@ export function LeadsList() {
   const tabRow = (
     <>
       <div className="row">
-        <Tabs<LeadKind | "safwat" | "doneDeal" | "archive" | "sent" | "tags"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
-          const d = k === "archive" || k === "sent" || k === "tags";
+        <Tabs<LeadKind | "safwat" | "doneDeal" | "archive" | "sent" | "tags" | "trash"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
+          const d = k === "archive" || k === "sent" || k === "tags" || k === "trash";
           setDraftTab(k === "archive" ? draftTabs[0]![0] : d ? k : null); if (!d) setKind(k); setPage(1);
         }}
-          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
+          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(can("leads", "delete") ? [["trash", t("trash"), undefined] as ["trash", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
       </div>
       {inArchive && draftTabs.length > 0 && <div className="row"><Tabs<DraftKind> value={draftTab} onChange={setDraftTab} items={draftTabs} /></div>}
     </>
   );
   if (draftTab === "sent" && isTelesales) return <>{tabRow}<SentView /></>;
+  // client 14/12: the Trash beside «Tags»
+  if (draftTab === "trash" && can("leads", "delete")) return <>{tabRow}<LeadsTrash /></>;
   if (draftTab === "tags" && tagsTab) return <>{tabRow}<TagsView />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
-  if (draftTab && draftTab !== "sent" && draftTab !== "tags" && draftTabs.some(([k]) => k === draftTab)) {
+  if (draftTab && draftTab !== "sent" && draftTab !== "tags" && draftTab !== "trash" && draftTabs.some(([k]) => k === draftTab)) {
     return <>{tabRow}<DraftView kind={draftTab} onOpen={setOpen} />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
   }
 
@@ -159,7 +160,6 @@ export function LeadsList() {
         <PeriodPicker value={period} all onChange={(p) => filter(p ? { ...f, ...quarterDays(p) } : (Object.fromEntries(Object.entries(f).filter(([k]) => k !== "from" && k !== "to")) as LeadQuery))} />
         <span className="spacer" />
         {can("leads", "import") && <button className="btn ghost" onClick={() => setBulk(true)}><Icon name="upload" />{t("bulk")}</button>}
-        {can("leads", "delete") && <button className="btn ghost" onClick={() => setTrash(true)}><Icon name="undo" />{t("trash")}</button>}
         <ExportButton module="leads" path="/leads/export" query={toParams({ ...f, ...tab, ...sort }, 1, 100)} filename={t("exportFile")} label={t("export")} />
         {can("leads", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("newLead")}</button>}
       </div>
@@ -170,7 +170,6 @@ export function LeadsList() {
       {creating && <NewLead kind={kind === "safwat" || kind === "doneDeal" ? "client" : kind} onClose={() => setCreating(false)} onOpenLead={(id) => { setCreating(false); setOpen(id); }} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {bulk && <BulkNew settings={settings.data} onClose={() => setBulk(false)} />}
-      {trash && <LeadsTrash onClose={() => setTrash(false)} />}
       {can("leads", "create") && <Fab onClick={() => setCreating(true)} label={t("newLead")} />}
       {open && <LeadDrawer ids={ids} id={open} onGo={setOpen} onClose={() => { setOpen(null); setVisit(undefined); }} visit={visit} />}
       {!failed && mode === "list" && pages > 1 && (

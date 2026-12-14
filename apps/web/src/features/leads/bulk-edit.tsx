@@ -71,8 +71,11 @@ export function BulkEdit({ ids, onClose, onDone }: { ids: string[]; onClose: () 
   );
 }
 
-/** Client 14/12 · the Trash: the deleted leads, ticked one by one or all, and «رجّعهم» puts them back where they were. */
-export function LeadsTrash({ onClose }: { onClose: () => void }) {
+/**
+ * Client 14/12 · the Trash, a tab of the leads page beside «Tags»: the deleted leads, ticked one by one or all, and
+ * «رجّعهم» puts them back where they were.
+ */
+export function LeadsTrash() {
   const t = useTranslations("leads.trash");
   const run = useAction();
   const toast = useToast();
@@ -90,7 +93,7 @@ export function LeadsTrash({ onClose }: { onClose: () => void }) {
     toast(r.failed.length ? t("someFailed", { what: done, failed: r.failed.length, error: serverText(r.failed[0]!.error) }) : done, r.failed.length ? "bad" : undefined);
   });
   return (
-    <Modal title={t("title")} onClose={onClose}>
+    <section className="card">
       <Note>{t("note")}</Note>
       {rows.length ? <>
         <div className="row">
@@ -105,6 +108,6 @@ export function LeadsTrash({ onClose }: { onClose: () => void }) {
           <button key="b" type="button" className="btn ghost sm" onClick={() => restore([r.id])}><Icon name="undo" />{t("restoreOne")}</button>,
         ])} />
       </> : q.isLoading ? null : <Empty text={t("empty")} />}
-    </Modal>
+    </section>
   );
 }
