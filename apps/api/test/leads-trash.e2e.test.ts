@@ -84,4 +84,7 @@ test("«رجّع»: back as it was; not while a live lead has its number", async
   assert.equal((await call(`/leads/${ids[0]}`, { cookie: admin })).status, 200);
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Lead", entityId: ids[0], action: "restore" } }));
   assert.equal((await call("/leads/trash/restore", { method: "POST", cookie: admin, body: { ids: [ids[0]] } })).body.failed.length, 1, "not in the Trash any more");
+  // the admin's Logs tell both, in words
+  const logs = ((await call(`/leads/${ids[0]}/logs`, { cookie: admin })).body as { text: string }[]).map((x) => x.text);
+  assert.ok(logs.includes("الليد اتمسح (راح الـ Trash)") && logs.includes("الليد رجع من الـ Trash"), JSON.stringify(logs));
 });

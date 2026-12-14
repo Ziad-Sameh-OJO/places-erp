@@ -258,4 +258,5 @@ export default [
   ["الليد مش في الـ Trash", "The lead isn't in the Trash"],
   ["الليد اتمسح (في الـ Trash)", "The lead was deleted (in the Trash)"],
   ["الليد رجع من الـ Trash", "The lead came back from the Trash"],
+  ["الليد اتمسح (راح الـ Trash)", "The lead was deleted (to the Trash)"],
 ] satisfies Pair[];

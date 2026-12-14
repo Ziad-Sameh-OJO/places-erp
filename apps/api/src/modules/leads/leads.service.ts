@@ -951,6 +951,8 @@ function auditText(a: { entity: string; action: string; before: unknown; after: 
   const field = (v: unknown, k: string) => (v && typeof v === "object" && k in v ? String((v as Record<string, unknown>)[k]) : "");
   const stage = (v: unknown) => stageLabel(STAGE_LABEL.get(field(v, "stage")) ?? field(v, "stage"));
   switch (`${a.entity}:${a.action}`) {
+    case "Lead:delete": return "الليد اتمسح (راح الـ Trash)"; // client 14/12
+    case "Lead:restore": return "الليد رجع من الـ Trash";
     case "Lead:create": return "اتعمل الليد";
     case "Lead:update": return "اتعدّلت بيانات الليد";
     case "Lead:archive": return "الليد اتأرشف";
