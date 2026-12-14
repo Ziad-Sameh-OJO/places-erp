@@ -6,7 +6,8 @@ self.addEventListener("push", (event) => {
   let data = { title: "Places ERP", body: "", link: "/" };
   try { data = { ...data, ...event.data.json() }; } catch { /* a push without a payload still shows */ }
   // no `tag`: many events share a link («/finance», «/hr»), and a tag would silently replace the earlier one on the phone
-  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, dir: "rtl", lang: "ar", icon: "/brand/icon-192.png", badge: "/brand/favicon.png", data: { link: data.link } }));
+  // client 14/12 «بنغمة»: never silent, the device's own sound and a buzz on the phone
+  event.waitUntil(self.registration.showNotification(data.title, { body: data.body, dir: "rtl", lang: "ar", icon: "/brand/icon-192.png", badge: "/brand/favicon.png", data: { link: data.link }, silent: false, vibrate: [200, 100, 200] }));
 });
 
 self.addEventListener("notificationclick", (event) => {

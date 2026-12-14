@@ -4,6 +4,8 @@
  * event stream; the slow refresh is only the fallback), and filters by type and by «الجديد».
  */
 import { type MouseEvent, useEffect, useState } from "react";
+import { armChime, chime } from "@/lib/chime";
+import { pushSubscription } from "@/features/notifications/push";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { eventLabel } from "@places/domain";
 import { useTranslations } from "next-intl";
@@ -29,14 +31,31 @@ const ago = (iso: string, t: ReturnType<typeof useTranslations<"ui.bell">>) => {
   return m < 1 ? t("now") : m < 60 ? t("minutes", { count: m }) : m < 1440 ? t("hours", { count: Math.round(m / 60) }) : new Date(iso).toLocaleDateString(dateLocale());
 };
 
-/** A new notification for me → reload the bell. EventSource reconnects by itself. */
+/**
+ * A new notification for me → reload the bell, ring (client 14/12 «بنغمة»), and when this tab is in the background
+ * on a device without Push, show it as the system's own notification. EventSource reconnects by itself.
+ */
 function useLiveNotifications() {
   const qc = useQueryClient();
   useEffect(() => {
+    armChime();
     const es = new EventSource("/api/v1/notifications/stream", { withCredentials: true });
-    es.addEventListener("notification", () => void qc.invalidateQueries({ queryKey: ["notifications"] }));
+    es.addEventListener("notification", () => {
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      chime();
+      if (document.hidden) void showInBackground();
+    });
     return () => es.close();
   }, [qc]);
+}
+
+/** The newest notification as a system one (phone / laptop), unless Push already shows it on this device. */
+async function showInBackground() {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  if (await pushSubscription()) return; // the server's Push brings it, with the device's own sound
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  const n = (await api.get<{ items: Notif[] }>("/notifications?pageSize=1")).items[0];
+  if (n && !n.readAt) await reg.showNotification("Places ERP", { body: serverText(n.text), icon: "/brand/icon-192.png", badge: "/brand/favicon.png", data: { link: n.link ?? "/" }, silent: false });
 }
 
 export function useBell() {

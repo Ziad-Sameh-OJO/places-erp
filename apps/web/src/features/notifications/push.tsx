@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { Card, Note, useAction } from "@/components/ui";
 import { useTranslations } from "next-intl";
+import { chime, setSound, soundOn } from "@/lib/chime";
 
 type State = "loading" | "unsupported" | "off-server" | "blocked" | "on" | "off";
 
@@ -65,7 +66,7 @@ export function PushCard() {
   }, t("testSent"));
 
   return (
-    <Card title={t("title")} icon="bell" sub={t("sub")}>
+    <Card title={t("title")} icon="bell" sub={t("sub")} extra={<SoundToggle />}>
       {state === "unsupported" && <Note kind="warn">{t("unsupported")}</Note>}
       {state === "off-server" && <Note>{t("offServer")}</Note>}
       {state === "blocked" && <Note kind="warn">{t("blocked")}</Note>}
@@ -77,5 +78,51 @@ export function PushCard() {
         </div>
       )}
     </Card>
+  );
+}
+
+/** client 14/12: the chime for a new notification while the system is open (on by default; per device). */
+function SoundToggle() {
+  const t = useTranslations("notifications.push");
+  const [on, setOn] = useState(true);
+  useEffect(() => setOn(soundOn()), []);
+  return (
+    <label className="tog"><input type="checkbox" checked={on} onChange={(e) => { setSound(e.target.checked); setOn(e.target.checked); if (e.target.checked) chime(); }} /><span>{t("sound")}</span></label>
+  );
+}
+
+/**
+ * client 14/12 «النوتيفيكيشن بتوصل على الموبايل ذات نفسه»: on the home page, until this device has notifications
+ * on, a line that turns them on here (phone or laptop); on an iPhone it says to add the system to the Home Screen first.
+ */
+export function PushPrompt() {
+  const t = useTranslations("notifications.push");
+  const run = useAction();
+  const key = useQuery({ queryKey: ["push-key"], queryFn: () => api.get<{ publicKey: string | null }>("/notifications/push/key"), staleTime: Infinity });
+  const [state, setState] = useState<State | "hidden">("loading");
+  useEffect(() => {
+    if (window.localStorage.getItem("places.push-prompt") === "no") return setState("hidden");
+    if (!supported()) return setState(/iPhone|iPad/.test(navigator.userAgent) ? "unsupported" : "hidden");
+    if (!key.data?.publicKey || Notification.permission === "denied") return setState("hidden");
+    void navigator.serviceWorker.register("/sw.js").then((reg) => reg.pushManager.getSubscription()).then((sub) => setState(sub ? "on" : "off"));
+  }, [key.data]);
+  if (state !== "off" && state !== "unsupported") return null;
+  const later = () => { window.localStorage.setItem("places.push-prompt", "no"); setState("hidden"); };
+  const turnOn = () => run(async () => {
+    if ((await Notification.requestPermission()) !== "granted") { setState("hidden"); throw new Error(t("denied")); }
+    const reg = await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key.data!.publicKey!) });
+    await api.post("/notifications/push/subscriptions", sub.toJSON());
+    setState("on");
+  }, t("turnedOn"));
+  return (
+    <Note>
+      <span className="row" style={{ flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span>{state === "unsupported" ? t("promptIphone") : t("prompt")}</span>
+        {state === "off" && <button className="btn sm" onClick={() => void turnOn()}>{t("turnOn")}</button>}
+        <button className="btn ghost sm" onClick={later}>{t("later")}</button>
+      </span>
+    </Note>
   );
 }

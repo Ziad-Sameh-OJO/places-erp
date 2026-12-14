@@ -24,6 +24,7 @@ import { useKpiLines } from "@/features/kpis/today";
 import { useLanding } from "@/features/dashboard/use-dashboard";
 import { useTodayLines } from "@/features/home/today";
 import { ChecklistsCard } from "@/features/home/checklists";
+import { PushPrompt } from "@/features/notifications/push";
 import { AskedCard, ShootsToday } from "@/features/home/asked";
 
 /**
@@ -58,6 +59,7 @@ export default function HomePage() {
     <>
       <Hero name={me.name} total={lines.length} urgent={urgent} unread={unread} canCreateLead={can("leads", "create")}
         onToday={() => goToday(false)} onLate={() => goToday(true)} />
+      <PushPrompt />
       <MyHandIns />
       <HandoversCard />
       <MyBroadcasts />
