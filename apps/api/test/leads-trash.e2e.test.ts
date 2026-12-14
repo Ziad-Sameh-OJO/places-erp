@@ -55,6 +55,26 @@ test("Bulk Edit: what's filled goes to every ticked lead, what's empty stays eac
   assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: ids[2] } })).space, 333);
 });
 
+test("Bulk Edit: the Channel too, with its campaign; one not in the settings, a campaign of another channel, or a type alone is 400", async () => {
+  const fb = await prisma.campaign.findFirst({ where: { channel: "Facebook", archivedAt: null }, select: { id: true } });
+  const ig = await prisma.campaign.findFirst({ where: { channel: { not: "Facebook" }, archivedAt: null }, select: { id: true } });
+  const edit = (fields: object) => call("/leads/batch/edit", { method: "POST", cookie: admin, body: { ids: [ids[0], ids[1]], fields } });
+  assert.equal((await edit({ channel: "Pigeon post" })).status, 400);
+  assert.equal((await edit({ channelType: "Reel" })).status, 400, "a type needs its channel");
+  if (ig) assert.equal((await edit({ channel: "Facebook", campaignId: ig.id })).status, 400);
+  const r = await edit({ channel: "Instagram" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(r.body, { done: 2, failed: [] });
+  const after = await prisma.lead.findMany({ where: { id: { in: [ids[0]!, ids[1]!] } }, select: { channel: true, campaignId: true, area: true } });
+  assert.deepEqual(after.map((l) => l.channel), ["Instagram", "Instagram"]);
+  assert.ok(after.every((l) => l.area === "الشيخ زايد"), "the rest stays");
+  if (fb) {
+    assert.equal((await edit({ channel: "Facebook", campaignId: fb.id })).status, 200);
+    assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: ids[0] } })).campaignId, fb.id);
+  }
+  assert.ok(await prisma.leadActivity.findFirst({ where: { leadId: ids[0], text: { startsWith: "الـ Channel اتغيّر لـ" } } }));
+});
+
 test("«امسح» → the Trash: off the lists and the drawer; a Done Deal stays; only who may delete; audited", async () => {
   assert.equal((await call("/leads/batch/delete", { method: "POST", cookie: sales, body: { ids: [ids[0]] } })).status, 403);
   assert.equal((await call("/leads/trash", { cookie: sales })).status, 403);

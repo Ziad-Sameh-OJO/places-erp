@@ -261,4 +261,9 @@ export default [
   ["الليد اتمسح (في الـ Trash)", "The lead was deleted (in the Trash)"],
   ["الليد رجع من الـ Trash", "The lead came back from the Trash"],
   ["الليد اتمسح (راح الـ Trash)", "The lead was deleted (to the Trash)"],
+  ["اختار الـ Channel الأول", "Pick the Channel first"],
+  ["الـ Channel ده مش في الإعدادات", "That Channel isn't in the settings"],
+  ["الحملة دي مش من الـ Channel ده", "That campaign isn't from this Channel"],
+  ["الـ Channel مقفول على دورك", "The Channel is locked for your role"],
+  ["الـ Channel اتغيّر لـ {channel}", "Channel changed to {channel}"],
 ] satisfies Pair[];

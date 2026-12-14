@@ -3,12 +3,12 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { activeValues, type LeadBatchResult, type LeadBulkFields, type TrashLeadView } from "@places/contracts";
-import { PROPERTY_TYPES } from "@places/domain";
+import { PROPERTY_TYPES, channelTypesOf } from "@places/domain";
 import { Empty, Field, Icon, Modal, MoneyInput, Note, Table, onFormSubmit, useAction, useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { serverText } from "@/lib/server-text";
-import { useSettings } from "./use-leads";
+import { useLeadOptions, useSettings } from "./use-leads";
 
 const TYPES = ["Rent", "Resale", "Primary", "Income"] as const;
 const refreshLeads = (qc: ReturnType<typeof useQueryClient>) =>
@@ -22,6 +22,11 @@ export function BulkEdit({ ids, onClose, onDone }: { ids: string[]; onClose: () 
   const t = useTranslations("leads.bulkEdit");
   const tf = useTranslations("leads.form");
   const settings = useSettings().data;
+  const campaignsAll = useLeadOptions().data?.campaigns ?? [];
+  // client 14/12: the Channel too; its type and campaign follow the channel picked (as the new-lead form)
+  const [channel, setChannel] = useState("");
+  const channelTypes = channelTypesOf(settings?.channelTypes ?? {}, channel);
+  const campaigns = campaignsAll.filter((c) => c.channel === channel);
   const run = useAction();
   const ask = useConfirm();
   const toast = useToast();
@@ -38,6 +43,9 @@ export function BulkEdit({ ids, onClose, onDone }: { ids: string[]; onClose: () 
       ...(get("condition") ? { condition: get("condition") } : {}),
       ...(get("budget") ? { budget: get("budget") } : {}),
       ...(get("note") ? { note: get("note") } : {}),
+      ...(get("channel") ? { channel: get("channel") } : {}),
+      ...(get("channelType") ? { channelType: get("channelType") } : {}),
+      ...(get("campaignId") ? { campaignId: get("campaignId") } : {}),
     };
     if (!Object.keys(fields).length) { toast(t("pickOne")); return; }
     if (!(await ask({ verb: "apply", text: t("confirm", { count: ids.length, fields: Object.keys(fields).length }) }))) return;
@@ -61,6 +69,11 @@ export function BulkEdit({ ids, onClose, onDone }: { ids: string[]; onClose: () 
         <Field label="Space"><input name="space" type="number" min="1" step="1" placeholder={t("keep")} /></Field>
         <Field label="Condition"><select name="condition" defaultValue="">{keep}{activeValues(settings?.finishings ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>
         <Field label="Budget"><MoneyInput name="budget" placeholder={t("keep")} /></Field>
+        <Field label="Channel"><select name="channel" value={channel} onChange={(e) => setChannel(e.target.value)}>{keep}{activeValues(settings?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>
+        {channelTypes.length > 0 && <Field label={tf("channelType")}><select name="channelType" defaultValue="" key={`t-${channel}`}><option value="">—</option>{channelTypes.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>}
+        <Field label="Campaign name"><select name="campaignId" defaultValue="" key={`c-${channel}`} disabled={!channel}>
+          {channel ? <><option value="">—</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</> : <option value="">{tf("channelFirst")}</option>}
+        </select></Field>
         <Field label="Note" wide><textarea name="note" maxLength={2000} placeholder={t("keep")} /></Field>
         <div className="row end wide">
           <button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button>

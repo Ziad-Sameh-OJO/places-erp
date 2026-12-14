@@ -654,18 +654,40 @@ export class LeadsService {
    * Client 14/12 «Bulk Edit»: the fields picked go to every ticked lead; the rest of each lead stays its own. Each one
    * goes through «تعديل البيانات» itself (scope, M-09 fixed fields, a duplicate mobile, the company sheet, audit).
    */
-  batchEdit(me: CurrentUser, ids: string[], fields: LeadBulkFields): Promise<LeadBatchResult> {
-    const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as LeadBulkFields;
+  async batchEdit(me: CurrentUser, ids: string[], fields: LeadBulkFields): Promise<LeadBatchResult> {
+    const { channel, channelType, campaignId, ...rest } = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as LeadBulkFields;
+    // the Channel (client 14/12): as a new lead takes it — one of the settings' channels, its own type and campaign
+    if (channel) {
+      if (me.fields.fixed("leads").has("channel")) throw new ForbiddenException("الـ Channel مقفول على دورك");
+      const settings = await this.settings.all();
+      if (!activeValues(settings.channels).includes(channel)) throw new BadRequestException("الـ Channel ده مش في الإعدادات");
+      const typeProblem = channelTypeProblem(settings.channelTypes, channel, channelType);
+      if (typeProblem) throw new BadRequestException(typeProblem);
+      if (campaignId && !(await this.db.campaign.findFirst({ where: { id: campaignId, channel, archivedAt: null }, select: { id: true } }))) throw new BadRequestException("الحملة دي مش من الـ Channel ده");
+    }
+    const others = Object.keys(rest).length > 0;
     return this.eachLead(ids, async (id) => {
       const l = await this.db.$transaction((tx) => this.repo.editable(leadScope(me) as never, id, tx));
       if (!l) throw new NotFoundException(NO_LEAD);
-      const own: UpdateLead = {
-        name: l.name, kind: l.kind === "BROKER" ? "broker" : "client", phones: l.phones, area: l.area, type: l.type as UpdateLead["type"],
-        ...(l.company ? { company: l.company.name } : {}), ...(l.email ? { email: l.email } : {}), ...(l.whatsappUsername ? { whatsappUsername: l.whatsappUsername } : {}),
-        ...(l.propertyType ? { propertyType: l.propertyType as NonNullable<UpdateLead["propertyType"]> } : {}), ...(l.space != null ? { space: l.space } : {}),
-        ...(l.condition ? { condition: l.condition } : {}), ...(l.budget ? { budget: l.budget.toFixed(2) } : {}), ...(l.note ? { note: l.note } : {}),
-      };
-      await this.update(me, id, { ...own, ...set });
+      if (others) {
+        const own: UpdateLead = {
+          name: l.name, kind: l.kind === "BROKER" ? "broker" : "client", phones: l.phones, area: l.area, type: l.type as UpdateLead["type"],
+          ...(l.company ? { company: l.company.name } : {}), ...(l.email ? { email: l.email } : {}), ...(l.whatsappUsername ? { whatsappUsername: l.whatsappUsername } : {}),
+          ...(l.propertyType ? { propertyType: l.propertyType as NonNullable<UpdateLead["propertyType"]> } : {}), ...(l.space != null ? { space: l.space } : {}),
+          ...(l.condition ? { condition: l.condition } : {}), ...(l.budget ? { budget: l.budget.toFixed(2) } : {}), ...(l.note ? { note: l.note } : {}),
+        };
+        await this.update(me, id, { ...own, ...rest });
+      }
+      // a new Channel takes its own type and campaign (or none): the old ones belonged to the old Channel
+      if (channel) await this.db.$transaction(async (tx) => {
+        const before = await tx.lead.findUniqueOrThrow({ where: { id }, select: { channel: true, channelType: true, campaignId: true } });
+        const after = { channel, channelType: channelType || null, campaignId: campaignId ?? null };
+        const diff = changes(before, after);
+        if (!diff) return;
+        await tx.lead.update({ where: { id }, data: after });
+        await this.repo.addActivity(tx, id, "edit", `الـ Channel اتغيّر لـ ${channel}`, me.id);
+        await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "update", userId: me.id, ...diff }, tx);
+      });
     });
   }
 

@@ -455,10 +455,13 @@ export type LeadBatchArchive = z.infer<typeof LeadBatchArchive>;
  * Client 14/12 «Bulk Edit»: the fields picked in the bulk bar's form go to every lead ticked; a field left out keeps
  * each lead's own value. Each lead goes through the same checks as its own «تعديل البيانات» (scope, M-09, audit).
  */
-export const LeadBulkFields = UpdateLead.pick({ kind: true, company: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true }).partial();
+export const LeadBulkFields = UpdateLead.pick({ kind: true, company: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true }).partial()
+  // client 14/12: the Channel too (with its type and campaign, which go with it)
+  .extend({ channel: z.string().trim().min(1).max(80).optional(), channelType: z.string().trim().max(80).optional(), campaignId: Id.optional() });
 export type LeadBulkFields = z.infer<typeof LeadBulkFields>;
 export const LeadBatchEdit = z.object({ ids: LeadBatch.innerType().shape.ids, fields: LeadBulkFields })
-  .refine((b) => Object.values(b.fields).some((v) => v !== undefined), { path: ["fields"], message: "اختار حاجة تتعدل" });
+  .refine((b) => Object.values(b.fields).some((v) => v !== undefined), { path: ["fields"], message: "اختار حاجة تتعدل" })
+  .refine((b) => b.fields.channel || (!b.fields.channelType && !b.fields.campaignId), { path: ["fields", "channel"], message: "اختار الـ Channel الأول" });
 export type LeadBatchEdit = z.infer<typeof LeadBatchEdit>;
 /** Client 14/12: «امسح» sends leads to the Trash; «رجّع» brings them back. */
 export const LeadBatchIds = z.object({ ids: LeadBatch.innerType().shape.ids });
