@@ -929,6 +929,8 @@ model Payment {
   charity          Decimal  @default(0) @db.Decimal(14, 2)
   /// «فاضل فلوس من الصفقة؟»: لأ = closes the deal's collection; أيوه = the remainder expected and its day
   closes           Boolean  @default(false)
+  /// client 14/12 «الصفقة مقفولة بفاتورة؟»: none · places (Places' own invoice) · other (a company outside); null = recorded before
+  invoice          String?
   rest             Decimal? @db.Decimal(14, 2)
   restDueOn        DateTime? @db.Date
   /// the accountant was told on restDueOn (the worker's deal-rest job)

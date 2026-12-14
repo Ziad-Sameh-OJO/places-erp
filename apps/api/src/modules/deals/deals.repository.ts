@@ -22,7 +22,7 @@ const TCR = {
 export const PAYMENT = {
   id: true, side: true, amount: true, receivedAt: true, accountId: true, moveId: true, revenueId: true, net: true, vat: true, incomeTax: true, invoicePurchase: true,
   externalCommission: true, opsCommission: true, officeManagerPct: true, officeManager: true, tlPct: true, tl: true, charityPct: true, charity: true,
-  closes: true, rest: true, restDueOn: true,
+  closes: true, rest: true, restDueOn: true, invoice: true,
 } satisfies Prisma.PaymentSelect;
 const ORDER = [{ receivedAt: "asc" }, { createdAt: "asc" }] satisfies Prisma.PaymentOrderByWithRelationInput[];
 const DEAL_DETAIL = {

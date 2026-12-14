@@ -436,4 +436,5 @@ export default [
   ["الساعة مش مظبوطة", "The time isn't right"],
   ["عشر صفحات بالكتير", "Ten pages at most"],
   ["عشر لينكات بالكتير", "Ten links at most"],
+  ["اختار الصفقة مقفولة بفاتورة ولا لأ", "Pick whether the deal is closed on an invoice"],
 ] satisfies Pair[];

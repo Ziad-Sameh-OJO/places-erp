@@ -371,7 +371,7 @@ export class DealsService {
       const ops = percentOf(split.net, s.opsCommissionPct);
       const payment = await this.repo.addPayment(tx, {
         dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id,
-        revenueId: input.revenueId, ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
+        revenueId: input.revenueId, ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
       });
       // a deal collected before 2/12 had Places' whole commission booked as revenue at its first collection
       const booked = money.payments.some((p) => p.net == null);
@@ -384,7 +384,7 @@ export class DealsService {
       await this.audit.record({ module: "deals", entity: "Deal", entityId: id, action: "collect", userId: me.id,
         before: { status: d.status, collected: toDecimal(collected(money)) },
         after: { status: toDb(status), collected: toDecimal(collected(after)), side: input.side, amount: input.amount, payment: payment.id, move: saved.move.no, entry: entry?.no ?? null,
-          ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : input.restDueOn, tcrs: tcrs.map((t) => t.code) } }, tx);
+          ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : input.restDueOn, tcrs: tcrs.map((t) => t.code) } }, tx);
       if (status === "Fully Collected") await this.commissionsDue(tx, me, d, after, date);
       await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [date.slice(0, 7)], date); // 5.8: only a month the tiers already posted (before 2/12)
       return { signers: tcrs, result: { status, collected: toDecimal(collected(after)), remaining: toDecimal(remaining(after)), net: toDecimal(split.net), move: saved.move.no, entry: saved.move.entry.no, tcrs: tcrs.map((t) => t.code), code: d.code } };
@@ -771,7 +771,7 @@ function toDetail(d: DealRecord, reviewedBy: string | null, who: { all: boolean;
       }),
     })),
     collections: d.payments.map((p): DealCollection => ({
-      id: p.id, date: p.receivedAt.toISOString().slice(0, 10), side: p.side as "owner" | "client", amount: p.amount.toFixed(2), closes: p.closes, rest: p.rest?.toFixed(2) ?? null, restDueOn: day(p.restDueOn),
+      id: p.id, date: p.receivedAt.toISOString().slice(0, 10), side: p.side as "owner" | "client", amount: p.amount.toFixed(2), closes: p.closes, invoice: (p.invoice as DealCollection["invoice"]) ?? null, rest: p.rest?.toFixed(2) ?? null, restDueOn: day(p.restDueOn),
       // client 2/12: the taxes and the other deductions are finance's; a salesperson sees only his TCR
       money: who.finance && p.net ? {
         net: p.net.toFixed(2), vat: p.vat.toFixed(2), incomeTax: p.incomeTax.toFixed(2), invoicePurchase: p.invoicePurchase.toFixed(2), externalCommission: p.externalCommission.toFixed(2),

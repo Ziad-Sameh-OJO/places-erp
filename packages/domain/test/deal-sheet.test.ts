@@ -25,3 +25,10 @@ test("the sheet's owner side / client side", () => {
   assert.equal(collectedFrom(d, "owner"), egp(12_500));
   assert.equal(collectedFrom(d, "client"), egp(5_000));
 });
+
+test("client 14/12: collected above the expected and closed («مفيش فلوس تانية») leaves 0, not a negative", () => {
+  const over = deal({ status: "Fully Collected", payments: [{ side: "client", amount: egp(228_000), closes: true }] });
+  const open = deal({ status: "Partially Collected", payments: [{ side: "client", amount: egp(40_000) }] });
+  const b = revenueBoard([over, open], () => 30);
+  assert.equal(b.remaining, egp(60_000)); // only the open deal's 60,000
+});

@@ -103,8 +103,11 @@ test("5.3: only finance records a collection; each one needs the revenue line; l
 });
 
 test("5.3 · 9.12: collecting 30,000 → Partially Collected, the client's account −30,000, the bank +30,000, 113 = its sub-accounts", async () => {
-  const r = await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId, more: true, rest: "70000", restDueOn: localDate(new Date()) });
+  assert.equal((await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId, invoice: "maybe", more: true, rest: "70000", restDueOn: localDate(new Date()) })).status, 400);
+  // client 14/12 «الصفقة مقفولة بفاتورة؟»: the answer stays on the collection
+  const r = await collect(ashraf, { side: "client", toId: bankId, amount: "30000", revenueId, invoice: "other", more: true, rest: "70000", restDueOn: localDate(new Date()) });
   assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal((await call(`/deals/${dealId}`, { cookie: ashraf })).body.collections.at(-1).invoice, "other");
   assert.equal(r.body.status, "Partially Collected");
   assert.equal(r.body.collected, "30000.00");
   assert.equal(r.body.remaining, "70000.00"); // what Ahmed said is left

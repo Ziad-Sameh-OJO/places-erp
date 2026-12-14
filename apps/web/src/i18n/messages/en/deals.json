@@ -165,7 +165,12 @@
     "restNote": "{amount} still expected, due on {date}",
     "closedHere": "Collection closed here · no more money from this deal",
     "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}",
-    "alarmTakenBack": "<b>Alarm for the Office Manager:</b> the deal was closed while the lead was in the Taken back. It shouldn't count in the salesperson's target; you decide on the review."
+    "alarmTakenBack": "<b>Alarm for the Office Manager:</b> the deal was closed while the lead was in the Taken back. It shouldn't count in the salesperson's target; you decide on the review.",
+    "invoiceBy": {
+      "none": "No invoice",
+      "places": "Invoice from Places",
+      "other": "Invoice from another company"
+    }
   },
   "review": {
     "rejected": "Deal sent back to sales with the reason",
@@ -214,7 +219,13 @@
     "moreNo": "No",
     "rest": "How much is still expected",
     "restDueOn": "Date to collect the rest",
-    "closesHint": "The deal becomes Fully Collected with this amount"
+    "closesHint": "The deal becomes Fully Collected with this amount",
+    "invoiceQ": "Is the deal closed on an invoice?",
+    "invoiceBy": {
+      "none": "No invoice",
+      "places": "Invoice from Places",
+      "other": "Invoice from another company"
+    }
   },
   "claims": {
     "title": "Claims and receipts",
