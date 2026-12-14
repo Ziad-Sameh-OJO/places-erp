@@ -108,9 +108,15 @@ export function DealsPage() {
 function Sheet({ rows, q, setQ, onOpen }: { rows: DealSheetRow[]; q: string; setQ: (v: string) => void; onOpen: (id: string) => void }) {
   const t = useTranslations("deals");
   const needle = q.trim().toLowerCase();
-  const shown = needle ? rows.filter((d) => [d.company, d.code, d.unitCode, d.location, names(d.buyers), sellerNames(d)].join(" ").toLowerCase().includes(needle)) : rows;
-  const side = (d: DealSheetRow, s: "buyer" | "seller", f: (x: DealSheetRow["shares"][number]) => string) => d.shares.filter((x) => x.side === s).map(f).join(" / ") || "—";
   const fields = useFields("deals");
+  // client 14/12 (Ahmed Ashraf): one employee picked — only their deals, with what they took and what entered their target
+  const [person, setPerson] = useState("");
+  const people = [...new Map(rows.flatMap((d) => d.shares.map((x) => [x.salesId, x.name] as const))).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  const mineOf = (d: DealSheetRow) => d.shares.filter((x) => x.salesId === person);
+  const shown = rows.filter((d) => (!needle || [d.company, d.code, d.unitCode, d.location, names(d.buyers), sellerNames(d)].join(" ").toLowerCase().includes(needle)) && (!person || mineOf(d).length > 0));
+  const sum = (f: (x: DealSheetRow["shares"][number], d: DealSheetRow) => string) => toDecimal(shown.reduce((s, d) => s + mineOf(d).reduce((a, x) => a + fromDecimal(f(x, d)), 0), 0));
+  const inTarget = (x: DealSheetRow["shares"][number], d: DealSheetRow) => (d.offTarget ? "0" : x.targetShare);
+  const side = (d: DealSheetRow, s: "buyer" | "seller", f: (x: DealSheetRow["shares"][number]) => string) => d.shares.filter((x) => x.side === s).map(f).join(" / ") || "—";
   // [field (none = always shown), head, cell]: a hidden field's column is left out (M-09)
   const cols: [string | null, string, (d: DealSheetRow) => ReactNode][] = [
     [null, "Date", (d) => monthOf(d.firstPaidAt)], [null, "company", (d) => <span key="c"><b>{d.company}</b><span className="sub mono">{d.code}</span></span>],
@@ -124,13 +130,32 @@ function Sheet({ rows, q, setQ, onOpen }: { rows: DealSheetRow[]; q: string; set
     ["note", "note", (d) => <span key="no" className="wrap">{d.note}{d.targetBase && <span className="sub">{t("sheet.targetAt", { amount: money(d.targetBase) })}</span>}</span>],
     [null, "deal date", (d) => day(d.closedAt)],
   ];
+  // the picked employee's own columns first: their side and %, what they took, what entered their target
+  if (person) cols.splice(2, 0,
+    ["shares", t("sheet.person.side"), (d) => mineOf(d).map((x) => (x.side === "buyer" ? "Buyer" : "Seller")).join(" / ")],
+    ["shares", t("sheet.person.got"), (d) => <b key="g">{mineOf(d).map((x) => money(x.commission)).join(" / ")}</b>],
+    ["shares", t("inTarget"), (d) => (d.offTarget ? <Chip key="o" tone="warn">{t("offTarget")}</Chip> : mineOf(d).map((x) => money(x.targetShare)).join(" / "))],
+  );
   const shownCols = cols.filter(([k]) => !k || fields.shows(k));
   return (
     <>
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input type="search" placeholder={t("sheet.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("sheet.searchLabel")} /></label>
+        {fields.shows("shares") && (
+          <select className="input" style={{ width: "auto" }} value={person} onChange={(e) => setPerson(e.target.value)} aria-label={t("sheet.person.label")}>
+            <option value="">{t("sheet.person.all")}</option>
+            {people.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        )}
         <span className="hint">{t("sheet.afterApproval")}</span>
       </div>
+      {person && fields.shows("shares") && (
+        <div className="kpis sm">
+          <KpiTile label={t("sheet.person.deals")} value={num(shown.length)} icon="handshake" />
+          <KpiTile label={t("sheet.person.gotTotal")} value={money(sum((x) => x.commission))} icon="wallet" tone="ok" />
+          <KpiTile label={t("sheet.person.targetTotal")} value={money(sum(inTarget))} icon="chart" tone="warn" />
+        </div>
+      )}
       <Table head={shownCols.map(([, h]) => h)} empty={t("sheet.empty")} onRow={(i) => onOpen(shown[i]!.id)}
         rows={shown.map((d) => shownCols.map(([, , cell]) => cell(d)))} />
     </>
