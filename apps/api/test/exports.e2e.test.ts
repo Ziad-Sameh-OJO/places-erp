@@ -26,7 +26,7 @@ before(async () => {
   [admin, basant, ashraf, mohsen, tl, mokhtar] = await Promise.all([adminEmail, "basant.elsawy@places.com", "ahmed.ashraf@places.com", "m.mohsen@places.com", "mahmoud.ali@places.com", "mokhtar.gamal@places.com"].map((e) => session(e)));
   // its own account, so a shared role's permissions never change under the other test files
   const ops = await prisma.role.findUniqueOrThrow({ where: { key: "ops" } });
-  ids.user = (await prisma.user.create({ data: { email: `export-${stamp}@places.test`, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { roleId: ops.id, primary: true } }, overrides: { create: { module: "clients", actions: ["view", "export"] } } } })).id;
+  ids.user = (await prisma.user.create({ data: { email: `export-${stamp}@places.test`, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { roleId: ops.id, primary: true } }, overrides: { create: [{ module: "clients", actions: ["view", "export"] }, { module: "owners", actions: ["view", "export"] }] } } })).id; // client 14/12: owners are their own permission
   opsNoNumbers = await session(`export-${stamp}@places.test`);
 
   ids.clients.push((await prisma.client.create({ data: { name: `${P} مالك`, kind: "owner", phones: { create: [{ phone: phone(1) }] } } })).id);
