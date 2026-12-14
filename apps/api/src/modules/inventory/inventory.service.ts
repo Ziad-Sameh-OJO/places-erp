@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import {
-  type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, type UnitFilters, type UnitInput, type UnitOptions,
-  type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
+  type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, UnitFilters, type UnitInput, type UnitOptions,
+  type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts, type UnitOverview,
   type InventoryAgentInput, type InventoryAgentView, type DealNewUnit,
 } from "@places/contracts";
 import {
@@ -223,6 +223,21 @@ export class InventoryService {
     const s = this.scope(me);
     const [[available, pdfDraft, stale, divisible], missing] = await Promise.all([this.repo.summary(s), missingUnits(this.repo, s)]);
     return { available, pdfDraft, stale, divisible, missing: missing.length };
+  }
+
+  /** client 14/12 · Manar's dashboard: a summary of the whole inventory (the tiles, the tabs and what waits for her). */
+  async overview(me: CurrentUser): Promise<UnitOverview> {
+    const now = new Date(), today = localDate(now), [y, m] = today.split("-").map(Number) as [number, number];
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const since = { month: dayStart(`${y}-${pad(m)}-01`), quarter: dayStart(`${y}-${pad(m - ((m - 1) % 3))}-01`) };
+    const rentBy = dayStart(new Date(Date.UTC(y, m - 1 + 3, Number(today.slice(8)))).toISOString().slice(0, 10)); // the next 3 months
+    const [summary, tabs, o] = await Promise.all([this.summary(me), this.tabs(me, UnitFilters.parse({})), this.repo.overview(this.scope(me), since, rentBy)]);
+    return {
+      summary, tabs, added: { month: o.month, quarter: o.quarter },
+      rentEnding: o.rentEnding.map((u) => ({ id: u.id, code: u.code, project: u.project, rentedUntil: u.rentedUntil!.toISOString().slice(0, 10) })), rentEndingCount: o.rentEndingCount,
+      listRequests: o.listRequests, followups: o.followups, notActiveSheets: o.notActiveSheets,
+      latest: o.latest.map((u) => ({ id: u.id, code: u.code, project: u.project, type: u.type, createdAt: u.createdAt.toISOString() })),
+    };
   }
 
   /** client 2/12 «داشبورد التيم ليدر»: the units missing data that these salespeople brought (Unit.agentId), newest first. */

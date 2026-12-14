@@ -365,8 +365,8 @@
       "open": "لسه"
     },
     "field": {
-        "pending": "Pending",
-        "done": "Done",
+      "pending": "Pending",
+      "done": "Done",
       "visits": "Showings",
       "meetings": "Meetings",
       "farming": "Farming",
@@ -404,5 +404,25 @@
     "payNo": "دفع",
     "increaseNo": "زيادة سنوية",
     "contractEnd": "عقد هينتهي"
+  },
+  "inventory": {
+    "available": "الوحدات المتاحة",
+    "added": "وحدات اتضافت الشهر ده",
+    "addedSub": "{quarter} في الربع",
+    "closed": "Rented / Sold",
+    "stale": "Needs update",
+    "staleSub": "آخر تحديث من أكتر من شهر",
+    "missing": "Missing data",
+    "missingSub": "ناقصها بيانات",
+    "pdfDraft": "PDF مستني Confirm",
+    "pdfDraftSub": "قبل ما يتنشر للسيلز",
+    "waiting": "مستنيين منك",
+    "listRequests": "طلبات List",
+    "followups": "متابعات مع الملاك",
+    "rentEnding": "إيجارات بتخلص في 3 شهور",
+    "rentEndingList": "أقرب إيجارات بتخلص",
+    "notActive": "شيتات Not Active",
+    "latest": "آخر وحدات اتضافت",
+    "noUnits": "لسه مفيش وحدات"
   }
 }

@@ -190,6 +190,23 @@ export class InventoryRepository {
     ]);
   }
 
+  /** client 14/12 · Manar's dashboard summary: the counts beside the sheet's tiles (within the reader's scope). */
+  async overview(s: UnitScope, since: { month: Date; quarter: Date }, rentBy: Date) {
+    const base = visible(s);
+    const rented: Prisma.UnitWhereInput = { AND: [base, { rentedUntil: { not: null, lte: rentBy } }, { OR: [{ type: "Rent", status: "rented" }, { alsoType: "Rent", alsoStatus: "rented" }] }] };
+    const [month, quarter, rentEndingCount, rentEnding, listRequests, followups, notActiveSheets, latest] = await this.db.$transaction([
+      this.db.unit.count({ where: { AND: [base, { createdAt: { gte: since.month } }] } }),
+      this.db.unit.count({ where: { AND: [base, { createdAt: { gte: since.quarter } }] } }),
+      this.db.unit.count({ where: rented }),
+      this.db.unit.findMany({ where: rented, select: { id: true, code: true, project: true, rentedUntil: true }, orderBy: { rentedUntil: "asc" }, take: 5 }),
+      this.db.listRequest.count({ where: { doneAt: null } }),
+      this.db.task.count({ where: { kind: "followup", status: { not: "done" }, unitId: { not: null } } }),
+      this.db.notActiveSheet.count(),
+      this.db.unit.findMany({ where: base, select: { id: true, code: true, project: true, type: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 5 }),
+    ]);
+    return { month, quarter, rentEndingCount, rentEnding, listRequests, followups, notActiveSheets, latest };
+  }
+
   /** The type tabs' counts under the current filters (the tab itself set aside). */
   tabCounts(s: UnitScope, f: ListFilters, types: readonly UnitType[], tabs: Tab[]) {
     const count = (w: Prisma.UnitWhereInput) => this.db.unit.count({ where: w });

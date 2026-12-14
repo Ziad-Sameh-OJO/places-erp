@@ -28,6 +28,13 @@ export class InventoryController {
     return this.inventory.summary(me);
   }
 
+  /** client 14/12 · the inventory summary on Manar's dashboard */
+  @Get("overview")
+  @Requires("inventory", "view")
+  overview(@Me() me: CurrentUser) {
+    return this.inventory.overview(me);
+  }
+
   /**
    * 2.28 · «تصدير الوحدات»: the demo's columns (ui.js `cols.units`); a column on a field hidden from the reader isn't in
    * the file (M-09, the service blanks the values too).

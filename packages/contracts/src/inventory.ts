@@ -234,6 +234,17 @@ export interface UnitLockView {
 
 /** The demo's KPI tiles over the inventory the person can see. */
 export interface UnitSummary { available: number; pdfDraft: number; stale: number; divisible: number; missing: number }
+/**
+ * client 14/12 «الداشبورد بتاعتي يكون فيها ملخص لكل حاجه» (Manar): the inventory at a glance on her dashboard — the
+ * sheet's tiles and tabs, the units entered this month / quarter, rents ending, what waits for her, the latest units.
+ */
+export interface UnitOverview {
+  summary: UnitSummary; tabs: UnitTabCounts;
+  added: { month: number; quarter: number };
+  rentEnding: { id: string; code: string; project: string; rentedUntil: string }[]; rentEndingCount: number;
+  listRequests: number; followups: number; notActiveSheets: number;
+  latest: { id: string; code: string; project: string; type: string; createdAt: string }[];
+}
 /** 2.20 · «مهامي النهارده»: the first units missing data for this person (Manar Rent, Randa the rest), and how many in all. */
 export interface MissingUnitsToday { units: { id: string; code: string; missing: string[] }[]; total: number }
 /** The type tabs' counts (الكل · Rent · Resale · Income · Primary · Rented / Sold) under the current filters. */
