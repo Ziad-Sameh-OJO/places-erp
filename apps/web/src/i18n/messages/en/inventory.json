@@ -454,8 +454,8 @@
     "noLead": "No client",
     "leadHint": "With a client: it's recorded in their Activity and units log",
     "doneOnLead": "The List was made and recorded on {name}",
-    "location": "Send the location with the file",
-    "locationHint": "A Google Maps link for each unit on its specs page · untick it if the client doesn't need it"
+    "location": "Show the location in the file",
+    "locationHint": "The area (in English) next to the project's name and a Google Maps link for each unit · untick it to keep the location out"
   },
   "lists": {
     "title": "List requests",

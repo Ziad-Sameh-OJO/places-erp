@@ -1,5 +1,5 @@
 import type { UnitDetail } from "@places/contracts";
-import { UNIT_SHEET, locationUrl } from "@places/domain";
+import { UNIT_SHEET, locationUrl, pdfEnglish } from "@places/domain";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import PptxGenJS from "pptxgenjs";
@@ -40,7 +40,8 @@ const MARKS: readonly (readonly [logo: "places-logo" | "places-logo-white", x: n
   [["places-logo-white", 27.5, 40.4, 45, 19.2, 0.3], ["places-logo", 16, 42, 62.1, 26.4, 0.09]];
 const SPEC_MARK = [27.5, 40.4, 45, 19.2, 0.09] as const;
 
-const COND: Record<string, string> = { "متشطب": "Finished", "نص تشطيب": "Semi finished" };
+/** client 14/12 «أي PDF يطلع فقط باللغة الإنجليزية»: every value the file prints goes through pdfEnglish */
+const en = pdfEnglish;
 const dash = (v: unknown) => (v == null || v === "" || v === 0 ? "—" : String(v));
 const n = (v: number) => v.toLocaleString("en-US");
 const egp = (v: string | null | undefined) => (v && Number(v) ? `EGP ${Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}` : "—");
@@ -55,7 +56,7 @@ function value(u: UnitDetail, key: string): string {
   const d = u.details;
   switch (key) {
     case "space": return areaText(u);
-    case "condition": return dash(COND[u.condition] ?? u.condition);
+    case "condition": return dash(en(u.condition));
     case "pricePerSqm": return egp(u.pricePerSqm);
     case "total": return egp(u.totalPrice);
     // a free text on the sheet: a plain number is a price, anything else goes as written
@@ -64,7 +65,7 @@ function value(u: UnitDetail, key: string): string {
     case "annual": return egp(u.income?.annualRent);
     case "yield": return u.income?.yieldPct != null ? `${u.income.yieldPct.toFixed(1)}%` : "—";
     case "escalationPct": return d.escalationPct != null ? `${d.escalationPct}%` : "—";
-    default: return dash(key in d ? d[key] : (u as unknown as Record<string, unknown>)[key]);
+    default: { const v = key in d ? d[key] : (u as unknown as Record<string, unknown>)[key]; return dash(typeof v === "string" ? en(v) : v); }
   }
 }
 /**
@@ -91,11 +92,11 @@ const headline = (u: UnitDetail) => (u.type === "Income" ? "Income Property For 
  */
 function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide: ReadonlySet<string> = new Set()): Page[] {
   const [front, ...inside] = photos;
-  const spec: Page = { k: "spec", big: u.code, label: u.project.toUpperCase(), ...tables(u, location, hide) };
+  const spec: Page = { k: "spec", big: u.code, label: en(u.project).toUpperCase(), ...tables(u, location, hide) };
   const insides = inside.map((photo): Page => ({ k: "photo", photo, mark: true }));
   if (kind === "slide") return [spec, ...insides];
   return [
-    { k: "cover", title: headline(u), sub: `${u.project} | ${areaText(u)}` },
+    { k: "cover", title: headline(u), sub: `${en(u.project)} | ${areaText(u)}` },
     spec,
     ...(front ? [{ k: "photo", photo: front, mark: false } as Page] : []),
     ...insides,
@@ -113,22 +114,23 @@ function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: s
   const types = new Set(units.map(({ u }) => forWhat(u)));
   const title = types.size === 1 ? `List of Options ${[...types][0]}` : "List of Options";
   return [
-    { k: "cover", title, ...(logo ? { logo } : client ? { sub: `Prepared for ${client}` } : {}) },
+    { k: "cover", title, ...(logo ? { logo } : client ? { sub: `Prepared for ${en(client)}` } : {}) },
     ...units.flatMap(({ u, photos, hide = new Set() }, i): Page[] => {
       const [front = null, ...inside] = photos;
       return [
-        { k: "divider", num: i + 1, place: `${u.project} | ${u.area}`, photo: front },
+        // client 14/12: the area (the unit's location) only when «Show the location» is ticked, and in English
+        { k: "divider", num: i + 1, place: location && u.area ? `${en(u.project)} | ${en(u.area)}` : en(u.project), photo: front },
         ...(kind === "pdf" ? inside.map((photo): Page => ({ k: "photo", photo, mark: true })) : []),
         { k: "spec", big: two(i + 1), label: `OPTION ${letter(i + 1)}`, ...tables(u, location, hide) },
       ];
     }),
-    { k: "thanks", ...(by ? { by } : {}) },
+    { k: "thanks", ...(by ? { by: en(by) } : {}) },
   ];
 }
-export const listName = (n: number, client?: string) => (client ? `List of options - ${client}` : `List of options (${n} ${n === 1 ? "unit" : "units"})`);
+export const listName = (n: number, client?: string) => (client ? `List of options - ${en(client)}` : `List of options (${n} ${n === 1 ? "unit" : "units"})`);
 
 /** The client's file name: «(P1901) Gate Way El Rehab 20M Up TO 690M»; the slide «P1901 slide». */
-export const deckName = (u: UnitDetail, kind: "pdf" | "slide") => (kind === "pdf" ? `(${u.code}) ${u.project} ${areaText(u).replace(/ Sqm/g, "M")}` : `${u.code} slide`);
+export const deckName = (u: UnitDetail, kind: "pdf" | "slide") => (kind === "pdf" ? `(${u.code}) ${en(u.project)} ${areaText(u).replace(/ Sqm/g, "M")}` : `${u.code} slide`);
 
 /* ---------- the PDF (Chromium, 1280 × 720 pages: 1pt of the template = 4/3 px) ---------- */
 const pt = (v: number) => `${(v * 4) / 3}px`;

@@ -72,3 +72,4 @@ export * from "./money-input.ts";
 export * from "./chart-path.ts";
 export * from "./company-files.ts";
 export * from "./rented-tabs.ts";
+export * from "./pdf-english.ts";
