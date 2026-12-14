@@ -6,7 +6,7 @@ import {
   type InventoryAgentInput, type InventoryAgentView, type DealNewUnit,
 } from "@places/contracts";
 import {
-  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
+  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, marksSold, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
   type ClientNeed, type NarrowingAnswers, type UnitType,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -517,6 +517,32 @@ export class InventoryService {
       await tx.unit.update({ where: { id }, data: { ...sideStatus(u.side, "available"), ...RENT_CLEARED } });
       await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: "rent-free", userId: me.id,
         before: { [u.side === "type" ? "status" : "alsoStatus"]: "rented", rentedUntil: u.rentedUntil, rentAlertOn: u.rentAlertOn }, after: { [u.side === "type" ? "status" : "alsoStatus"]: "available" } }, tx);
+    });
+    return this.get(me, id);
+  }
+
+  /**
+   * client 14/12 «اوديه سولد لو كان ريسيل»: a Resale unit sold outside us goes to «Rented / Sold» from the sheet, by
+   * Manar, or whoever confirms a Resale close (Randa; the Super Admin), as «اتأجرت» does for a Rent. Audited.
+   */
+  async markSold(me: CurrentUser, id: string, sold: boolean): Promise<UnitDetail> {
+    if (!marksSold(me.roles)) throw new ForbiddenException("البيع بتاع منار");
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      await this.repo.lockRow(id, tx);
+      const u = await this.repo.detail(this.scope(me), id, tx);
+      if (!u || u.archivedAt) throw new NotFoundException(NO_UNIT);
+      const side = sideFor(u, "Resale");
+      if (!side) throw new BadRequestException(`${u.code} مش Resale`);
+      const was = side === "type" ? u.status : u.alsoStatus;
+      if (sold && was === "sold") throw new BadRequestException(`${u.code} اتباعت قبل كده`);
+      if (!sold && was !== "sold") throw new BadRequestException(`${u.code} مش متباعة`);
+      const deal = (await this.repo.locks(id, tx)).find((l) => l.type === "Resale");
+      if (deal) throw new BadRequestException(`${u.code} عليها Done Deal Resale · بتتقفل من تأكيد القفل`);
+      await tx.unit.update({ where: { id }, data: { ...sideStatus(side, sold ? "sold" : "available"), ...(sold ? { lastOwnerUpdateAt: now } : {}) } });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: sold ? "sold-outside" : "sold-undone", userId: me.id,
+        before: { [side === "type" ? "status" : "alsoStatus"]: was }, after: { [side === "type" ? "status" : "alsoStatus"]: sold ? "sold" : "available" } }, tx);
+      if (sold) await this.closeFollowups(tx, me, id, now);
     });
     return this.get(me, id);
   }

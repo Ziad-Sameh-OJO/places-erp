@@ -1,6 +1,6 @@
 {
   "units": {
-    "button": "Import Excel",
+    "button": "Upload sheet (Excel)",
     "title": "Import Excel (the unified template)",
     "template": "Units template.xlsx",
     "columns": {

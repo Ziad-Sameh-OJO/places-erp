@@ -159,6 +159,12 @@ export const closeConfirmer = (type: UnitType): "inventory" | "resale" => (type 
 export const confirmsClose = (roles: readonly string[], type: UnitType): boolean => roles.includes("admin") || roles.includes(closeConfirmer(type));
 
 /**
+ * client 14/12 «اوديه سولد لو كان ريسيل» (asked from Manar's account): a Resale sold outside us is marked from the sheet
+ * by Manar, who keeps the inventory, or by whoever confirms a Resale close (Randa; the Super Admin).
+ */
+export const marksSold = (roles: readonly string[]): boolean => roles.includes(closeConfirmer("Rent")) || confirmsClose(roles, "Resale");
+
+/**
  * Client 29/11 (M-03): a rented Rent unit carries the day it falls free («مؤجرة لحد»), and Manar gets an alarm before
  * it — 6 months before by default, or as many months before as she sets («الألارم قبلها بـ 6 شهور»). Days are Cairo
  * calendar days ("YYYY-MM-DD").

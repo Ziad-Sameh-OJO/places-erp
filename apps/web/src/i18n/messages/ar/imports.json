@@ -1,6 +1,6 @@
 {
   "units": {
-    "button": "استيراد Excel",
+    "button": "Upload Sheet (Excel)",
     "title": "استيراد Excel (القالب الموحّد)",
     "template": "قالب الوحدات.xlsx",
     "columns": {

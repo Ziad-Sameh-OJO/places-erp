@@ -19,11 +19,11 @@ import { OwnerUpdateButton } from "./owner-update";
 import { UnitImport } from "../imports/unit-import";
 import { AreaTabsBar } from "./area-tabs";
 import { TeamTaskModal } from "./team-tasks";
-import { DailyReportModal } from "./daily-report";
 import { InventoryKpis } from "@/features/kpis/kpis-page";
 import { ListOfOptionsBar } from "./list-of-options";
 import { ListRequestsModal, useListRequests } from "./list-requests";
 import { OwnerDataAccess } from "./owner-data-access";
+import { PickedClose } from "./rent-dates";
 import { type UnitQuery, toParams, useAreaTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
 import { serverText } from "@/lib/server-text";
 import { SavedFilters } from "@/components/saved-filters";
@@ -58,7 +58,6 @@ export function InventoryList() {
     const q = new URLSearchParams(window.location.search);
     if (q.get("unit")) setOpen(q.get("unit"));
     if (q.get("forLead")) setForLeadId(q.get("forLead")); // the lead drawer's «اعمل List of options» (client 10/12)
-    if (q.get("report")) setReport(true); // «التقرير اليومي جاهز» (2.18)
     if (q.get("lists")) setLists(true); // «طلب List من …» (2.32)
     if (q.get("missing")) setF({ missing: "true" }); // «مهامي النهارده»: «N وحدة تانية ناقصها بيانات» (2.20)
     const added = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(q.get(k) ?? "") ? q.get(k)! : undefined; // the dashboard's «وحدات اتضافت»
@@ -73,7 +72,6 @@ export function InventoryList() {
   // 11.19 «KPIs الفريق»: the Inventory Manager only (demo inventory.js invView)
   const [kpis, setKpis] = useState(false);
   const invManager = !!me.me?.roles.includes(INVENTORY_MANAGER);
-  const [report, setReport] = useState(false);
   // 2.32 · the inventory team's «طلبات الـ Lists» (who prepares them is the API's answer)
   const [lists, setLists] = useState(false);
   const prepares = useListRequests(me.can("tickets", "view")).data?.canSend;
@@ -149,14 +147,14 @@ export function InventoryList() {
         {/* the secondary actions under «⋯ أكتر», so «وحدة جديدة» stands alone on one line with the tabs */}
         <More>
         {invManager && <button className="btn ghost" onClick={() => setKpis(true)}><Icon name="chart" />{t("list.teamKpis")}</button>}
-        {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
-        {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setReport(true)}><Icon name="file" />{t("list.dailyReport")}</button>}
         {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setTeamTask(true)}><Icon name="check" />{t("list.teamTask")}</button>}
-        {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
         {prepares && <button className="btn ghost" onClick={() => setLists(true)}><Icon name="list" />{t("list.listRequests")}</button>}
         {/* 2.28: the sheet as filtered now, every page (the API drops what the reader may not see) */}
         <ExportButton module="inventory" path="/inventory/units/export" query={toParams(sorted, 1, PAGE)} filename={t("list.exportFile")} label={t("list.export")} />
         </More>
+        {/* client 14/12: who sees Contact · Number · Agent, and «Upload sheet», out in front next to «وحدة جديدة» */}
+        {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
+        {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
         {me.can("inventory", "create") && <button className="btn" onClick={() => setForm("new")}><Icon name="plus" />{t("list.newUnit")}</button>}
       </div>
       <SavedFilters page="inventory" value={savedValue} onPick={pickSaved} />
@@ -216,7 +214,7 @@ export function InventoryList() {
           pick={{ ids: list.map((u) => u.id), picked, onChange: setPicked, all: t("listOfOptions.pickAll"), one: (i) => t("listOfOptions.pickOne", { code: list[i]!.code }) }} />}
       {/* client 14/12: Manar sends the picked units' owners to a salesperson's Calls */}
       {picked.length > 0 && !forLead.data && me.can("inventory", "approve") && <SendToCalls kind="units" ids={picked} onDone={() => setPicked([])} />}
-      {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null} />}
+      {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null}  extra={picked.length === 1 && !forLead.data && list.some((u) => u.id === picked[0]) ? <PickedClose u={list.find((u) => u.id === picked[0])!} onDone={() => setPicked([])} /> : null}/>}
       {fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
       {!failed && pages > 1 && (
         <div className="row end">
@@ -237,7 +235,6 @@ export function InventoryList() {
         )} />}
       {form && <UnitForm unit={form === "edit" ? unit.data : undefined} options={options} tabs={areaTabs} onClose={() => setForm(null)}
         onSaved={(id) => { setForm(null); setOpen(id); }} />}
-      {report && <DailyReportModal onClose={() => setReport(false)} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {teamTask && <TeamTaskModal units={list} onClose={() => setTeamTask(false)} />}
       {me.can("inventory", "create") && !picked.length && <Fab onClick={() => setForm("new")} label={t("list.newUnit")} />}

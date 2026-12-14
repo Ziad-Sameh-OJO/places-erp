@@ -1,8 +1,8 @@
 {
   "ownerData": {
-    "button": "مين يشوف بيانات الملاك ({n})",
-    "title": "مين يشوف بيانات الملاك",
-    "note": "بيانات الملاك (الاسم والرقم والـ Agent) ليكي بس. افتحيها لأي حد من هنا، والتغيير بيتطبّق على طول وبيتسجّل في الـ Audit Log.",
+    "button": "Contact · Number · Agent: مين يشوفهم ({n})",
+    "title": "Contact · Number · Agent: مين يشوفهم",
+    "note": "الـ Contact والـ Number والـ Agent ليكي بس. افتحيهم لأي حد من هنا، والتغيير بيتطبّق على طول وبيتسجّل في الـ Audit Log.",
     "search": "دوّر بالاسم",
     "on": "{name} بقى يشوف بيانات الملاك",
     "off": "{name} مبقاش يشوف بيانات الملاك"
@@ -536,7 +536,10 @@
     "edit": "عدّل",
     "free": "اتفضت",
     "freeConfirm": "الـ Rent في {code} يرجع متاح؟",
-    "freeToast": "{code} رجعت متاحة Rent"
+    "freeToast": "{code} رجعت متاحة Rent",
+    "sold": "اتباعت",
+    "soldConfirm": "{code} اتباعت من بره؟ هتروح على Rented / Sold.",
+    "soldToast": "{code} راحت على Rented / Sold"
   },
   "outsideAgents": {
     "title": "الـ Agents من برة",

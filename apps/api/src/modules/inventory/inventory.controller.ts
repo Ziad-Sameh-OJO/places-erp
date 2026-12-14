@@ -98,6 +98,20 @@ export class InventoryController {
     return this.inventory.markRented(me, id, body);
   }
 
+  /** client 14/12 · a Resale sold outside us → «Rented / Sold» (Manar, checked by the service); DELETE undoes it */
+  @Post(":id/sold")
+  @HttpCode(200)
+  @Requires("inventory", "edit")
+  markSold(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.markSold(me, id, true);
+  }
+
+  @Delete(":id/sold")
+  @Requires("inventory", "edit")
+  markUnsold(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.markSold(me, id, false);
+  }
+
   /** Client 29/11 · «اتفضت»: the rent Manar marked herself is over */
   @Delete(":id/rented")
   @Requires("inventory", "edit")

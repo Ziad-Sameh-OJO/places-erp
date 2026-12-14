@@ -1,8 +1,8 @@
 {
   "ownerData": {
-    "button": "Who sees the owners' data ({n})",
-    "title": "Who sees the owners' data",
-    "note": "The owners' data (name, number and Agent) is yours only. Open it to anyone here; the change applies at once and is recorded in the Audit Log.",
+    "button": "Contact · Number · Agent: who sees them ({n})",
+    "title": "Contact · Number · Agent: who sees them",
+    "note": "Contact, Number and Agent are yours only. Open them to anyone here; it applies at once and is kept in the Audit Log.",
     "search": "Search by name",
     "on": "{name} now sees the owners' data",
     "off": "{name} no longer sees the owners' data"
@@ -536,7 +536,10 @@
     "edit": "Edit",
     "free": "Fell free",
     "freeConfirm": "Make the Rent on {code} available again?",
-    "freeToast": "{code} is available for Rent again"
+    "freeToast": "{code} is available for Rent again",
+    "sold": "Sold",
+    "soldConfirm": "Was {code} sold outside us? It moves to Rented / Sold.",
+    "soldToast": "{code} moved to Rented / Sold"
   },
   "outsideAgents": {
     "title": "Agents from outside",

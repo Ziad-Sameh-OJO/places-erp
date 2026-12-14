@@ -14,8 +14,8 @@ const P = `E2E owner data ${START.getTime()}`;
 let manar: string, sara: string, sales: string, saraId: string, unitId: string;
 
 before(async () => {
-  [manar, sara, sales] = await Promise.all(["manar.ahmed@places.com", "sara.abdelhalim@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  saraId = (await prisma.user.findUniqueOrThrow({ where: { email: "sara.abdelhalim@places.com" } })).id;
+  [manar, sara, sales] = await Promise.all(["manar.ahmed@places.com", "ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  saraId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" } })).id;
   await prisma.ownerDataAccess.deleteMany({ where: { userId: saraId } });
   const r = await call("/inventory/units", { method: "POST", cookie: manar, body: { type: "Rent", project: `${P} Mivida`, area: "التجمع الخامس", space: 95,
     condition: "متشطب", pricePerSqm: "1100", ownerName: `${P} المالك`, ownerPhone: "01000000777" } });
@@ -40,18 +40,22 @@ const unitAs = async (cookie: string) => {
   return r.body as { ownerName?: string | null; ownerPhone?: string | null };
 };
 
-test("sales and the inventory staff can't see or change who sees the owners' data", async () => {
-  for (const cookie of [sales, sara]) {
+test("a salesperson can't see or change who sees the owners' data", async () => {
+  for (const cookie of [sales]) {
     assert.equal((await call("/inventory/owner-data-access", { cookie })).status, 403);
     assert.equal((await call(`/inventory/owner-data-access/${saraId}`, { method: "PUT", cookie, body: { on: true } })).status, 403);
   }
 });
 
-test("Manar opens the owners' data to Sara, then closes it", async () => {
-  assert.ok(!(await unitAs(sara)).ownerName, "hidden from inventory_staff by default (2.36)");
+test("Manar opens the owners' data to Ahmed Islam (client 14/12: only the Office Manager and the Super Admins are offered), then closes it", async () => {
+  assert.ok(!(await unitAs(sara)).ownerName, "hidden from everyone but the Inventory Manager by default (2.36)");
 
   const list = (await call("/inventory/owner-data-access", { cookie: manar })).body as OwnerDataAccessView;
   assert.ok(list.people.some((p) => p.userId === saraId));
+  // client 14/12 «سيب بس نانسي واحمد اسلام ومحمد صفوت»: an Inventory Specialist or a salesperson isn't offered, nor can be given it
+  const others = await prisma.user.findMany({ where: { email: { in: ["sara.abdelhalim@places.com", "m.mohsen@places.com"] } }, select: { id: true } });
+  assert.ok(others.length === 2 && others.every((o) => !list.people.some((p) => p.userId === o.id)));
+  assert.equal((await call(`/inventory/owner-data-access/${others[0]!.id}`, { method: "PUT", cookie: manar, body: { on: true } })).status, 404);
   assert.ok(!list.on.includes(saraId));
 
   assert.equal((await call(`/inventory/owner-data-access/${saraId}`, { method: "PUT", cookie: manar, body: { on: true } })).status, 204);

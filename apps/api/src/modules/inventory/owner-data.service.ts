@@ -1,7 +1,7 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type { OwnerDataAccessView } from "@places/contracts";
-import { UNIT_PRIVATE_ROLE, grantsOwnerData } from "@places/domain";
+import { OWNER_DATA_ELIGIBLE, UNIT_PRIVATE_ROLE, grantsOwnerData } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -19,10 +19,14 @@ export class OwnerDataService {
     if (!grantsOwnerData(me.roles)) throw new ForbiddenException("ده لمنار بس");
   }
 
-  /** Everyone active with a name but the Inventory Manager (she always sees it) and the one asking. */
+  /**
+   * Who it may be opened to: the Office Manager and the Super Admins (client 14/12), active, but never the Inventory
+   * Manager (she always sees it) or the one asking.
+   */
   private people(me: CurrentUser) {
     return this.db.user.findMany({
-      where: { status: "ACTIVE", employee: { isNot: null }, id: { not: me.id }, roles: { none: { role: { key: UNIT_PRIVATE_ROLE } } } },
+      where: { status: "ACTIVE", employee: { isNot: null }, id: { not: me.id },
+        AND: [{ roles: { none: { role: { key: UNIT_PRIVATE_ROLE } } } }, { roles: { some: { role: { key: { in: [...OWNER_DATA_ELIGIBLE] } } } } }] },
       select: { id: true, employee: { select: { name: true } }, roles: { select: { primary: true, role: { select: { label: true } } } } },
       orderBy: { employee: { name: "asc" } },
     });
