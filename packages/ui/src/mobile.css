@@ -138,3 +138,38 @@
 }
 @keyframes sheet { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { .drawer, .modal { transition: none !important; animation: none !important; } }
+
+/* client 14/12: the inventory and companies sheets stay a sheet on the phone, not cards: one line per row, under each
+   other, swiped sideways for the other columns, with the first column (the unit / the company) pinned; a tap opens it */
+@media (max-width: 760px) {
+  .tbl-wrap.sheet-lines { overflow-x: auto !important; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line) !important; background: var(--surface) !important; border-radius: var(--r) !important; }
+  .tbl-wrap.sheet-lines table.cardable { display: table; width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+  .tbl-wrap.sheet-lines table.cardable thead { display: table-header-group; }
+  .tbl-wrap.sheet-lines table.cardable tbody { display: table-row-group; }
+  .tbl-wrap.sheet-lines table.cardable tbody tr { display: table-row; position: static; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; box-shadow: none; }
+  .tbl-wrap.sheet-lines table.cardable th, .tbl-wrap.sheet-lines table.cardable td {
+    display: table-cell; margin: 0; padding: 10px 10px !important; border: 0 !important; border-bottom: 1px solid var(--line) !important;
+    white-space: nowrap !important; max-width: 200px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; text-align: start; font-size: 12.5px; line-height: 1.35;
+  }
+  .tbl-wrap.sheet-lines table.cardable th { background: var(--surface-2); color: var(--ink-3); font-size: 11px; font-weight: 600; }
+  .tbl-wrap.sheet-lines table.cardable td::before { display: none; }
+  .tbl-wrap.sheet-lines table.cardable td > .row, .tbl-wrap.sheet-lines table.cardable td > div { justify-content: flex-start; flex-wrap: nowrap; }
+  .tbl-wrap.sheet-lines table.cardable th:first-child, .tbl-wrap.sheet-lines table.cardable td:first-child {
+    position: sticky; inset-inline-start: 0; z-index: 1; max-width: 140px; font-weight: 600; font-size: 12.5px;
+    background: var(--surface); border-inline-end: 1px solid var(--line) !important;
+  }
+  .tbl-wrap.sheet-lines table.cardable th:first-child { background: var(--surface-2); z-index: 2; }
+  .tbl-wrap.sheet-lines table.cardable tbody tr:nth-child(even) td { background: var(--sunken); }
+  .tbl-wrap.sheet-lines table.cardable tbody tr.click { cursor: pointer; }
+  .tbl-wrap.sheet-lines table.cardable tbody tr.click:active td { background: var(--accent-soft); }
+  .tbl-wrap.sheet-lines table.cardable tbody tr:last-child td { border-bottom: 0 !important; }
+  .tbl-wrap.sheet-lines table.cardable td[colspan] { white-space: normal !important; max-width: none; position: static; }
+  .tbl-wrap.sheet-lines .chip { white-space: nowrap; }
+  /* the units sheet: its pick box (for the List of options) and the Project both stay pinned */
+  .tbl-wrap.sheet-lines table.cardable th.pick, .tbl-wrap.sheet-lines table.cardable td.pick { position: sticky; top: auto; inset-inline-start: 0; width: 38px; min-width: 38px; max-width: 38px; padding: 0 8px !important; border-inline-end: 0 !important; }
+  .tbl-wrap.sheet-lines table.cardable th.pick + th, .tbl-wrap.sheet-lines table.cardable td.pick + td {
+    position: sticky; inset-inline-start: 38px; z-index: 1; max-width: 130px; font-weight: 600; background: var(--surface); border-inline-end: 1px solid var(--line) !important;
+  }
+  .tbl-wrap.sheet-lines table.cardable th.pick + th { background: var(--surface-2); z-index: 2; }
+  .tbl-wrap.sheet-lines table.cardable tbody tr:nth-child(even) td.pick + td { background: var(--sunken); }
+}
