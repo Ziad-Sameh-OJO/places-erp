@@ -147,7 +147,7 @@ test("4.19 · «Page name» from «أسماء الصفحات»: add, a campaign 
   const made = await call("/marketing/campaigns", { method: "POST", cookie: rahma, body: body({ name: `E2E صفحة ${stamp}`, page: `Bayut ${stamp}` }) });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   campaigns.push(made.body.id);
-  const page = async () => (await call("/marketing/campaigns", { cookie: rahma })).body.find((c: { id: string }) => c.id === made.body.id).page;
+  const page = async () => (await call("/marketing/campaigns", { cookie: rahma })).body.find((c: { id: string }) => c.id === made.body.id).pages[0];
   assert.equal(await page(), `Bayut ${stamp}`);
   assert.equal((await call(`/marketing/campaigns/pages/${pageId}`, { method: "PUT", cookie: rahma, body: { name: "Dubizzle" } })).status, 400);
   assert.equal((await call(`/marketing/campaigns/pages/${pageId}`, { method: "PUT", cookie: rahma, body: { name: `Bayut Egypt ${stamp}` } })).status, 204);
@@ -160,6 +160,12 @@ test("4.19 · «Page name» from «أسماء الصفحات»: add, a campaign 
   const kept = await call(`/marketing/campaigns/${made.body.id}`, { method: "PUT", cookie: rahma, body: body({ name: `E2E صفحة ${stamp}`, page: `Bayut Egypt ${stamp}` }) });
   assert.equal(kept.status, 200, JSON.stringify(kept.body));
   assert.deepEqual((await prisma.auditLog.findMany({ where: { entity: "CampaignPage", entityId: pageId }, orderBy: { at: "asc" } })).map((a) => a.action), ["create", "update", "delete"]);
+  // client 14/12: one campaign on two pages, with a link for each running ad («+1 +2»)
+  const two = await call(`/marketing/campaigns/${made.body.id}`, { method: "PUT", cookie: rahma, body: body({ name: `E2E صفحة ${stamp}`, pages: [`Bayut Egypt ${stamp}`, "Website"], adUrls: ["https://facebook.com/ads/1", "https://facebook.com/ads/2"] }) });
+  assert.equal(two.status, 200, JSON.stringify(two.body));
+  const row = (await call("/marketing/campaigns", { cookie: rahma })).body.find((c: { id: string }) => c.id === made.body.id);
+  assert.deepEqual([row.pages, row.adUrls], [[`Bayut Egypt ${stamp}`, "Website"], ["https://facebook.com/ads/1", "https://facebook.com/ads/2"]]);
+  assert.equal((await call(`/marketing/campaigns/${made.body.id}`, { method: "PUT", cookie: rahma, body: body({ name: `E2E صفحة ${stamp}`, adUrls: ["https://x.com/1", "javascript:alert(1)"] }) })).status, 400);
   await prisma.auditLog.deleteMany({ where: { entity: "CampaignPage", entityId: pageId } });
 });
 

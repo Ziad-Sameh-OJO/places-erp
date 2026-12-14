@@ -434,4 +434,6 @@ export default [
   ["اسم التاب قصير", "The tab name is too short"],
   ["اسم التاب طويل", "The tab name is too long"],
   ["الساعة مش مظبوطة", "The time isn't right"],
+  ["عشر صفحات بالكتير", "Ten pages at most"],
+  ["عشر لينكات بالكتير", "Ten links at most"],
 ] satisfies Pair[];

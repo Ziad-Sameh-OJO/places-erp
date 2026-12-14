@@ -90,9 +90,10 @@ export class CampaignsRepository {
   async pages() {
     const [rows, used] = await Promise.all([
       this.db.campaignPage.findMany({ orderBy: { createdAt: "asc" } }),
-      this.db.campaign.groupBy({ by: ["page"], where: { archivedAt: null, page: { not: null } }, _count: { _all: true } }),
+      this.db.campaign.findMany({ where: { archivedAt: null, NOT: { pages: { isEmpty: true } } }, select: { pages: true } }),
     ]);
-    const n = new Map(used.map((u) => [u.page, u._count._all]));
+    const n = new Map<string, number>();
+    for (const c of used) for (const p of new Set(c.pages)) n.set(p, (n.get(p) ?? 0) + 1);
     return rows.map((p) => ({ id: p.id, name: p.name, campaigns: n.get(p.name) ?? 0 }));
   }
 
@@ -107,7 +108,7 @@ export class CampaignsRepository {
   /** A rename moves every campaign on the old name to the new one (archived ones too: same page). */
   async renamePage(tx: Prisma.TransactionClient, id: string, from: string, to: string) {
     await tx.campaignPage.update({ where: { id }, data: { name: to } });
-    return (await tx.campaign.updateMany({ where: { page: from }, data: { page: to } })).count;
+    return tx.$executeRaw`UPDATE "marketing"."Campaign" SET "pages" = array_replace("pages", ${from}, ${to}) WHERE ${from} = ANY("pages")`;
   }
 
   removePage(tx: Prisma.TransactionClient, id: string) {

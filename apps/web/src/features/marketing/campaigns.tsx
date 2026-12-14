@@ -24,7 +24,7 @@ export function Campaigns() {
   const fields = useFields("marketing");
   const cols: [string, (c: CampaignRow) => ReactNode, string?][] = [
     [t("head.campaign"), (c) => <span key="n"><b>{c.name}</b>{c.units.length ? <span className="sub">{c.units.map((u) => <span key={u.id}><span className="mono">{u.code}</span> {u.project} </span>)}</span> : c.target && <span className="sub">{c.target}</span>}</span>],
-    [t("head.source"), (c) => <span key="ch">{serverText(c.channel)}{c.page && <span className="sub">{c.page}</span>}</span>],
+    [t("head.source"), (c) => <span key="ch">{serverText(c.channel)}{c.pages.length > 0 && <span className="sub">{c.pages.join(" · ")}</span>}</span>],
     [t("head.period"), (c) => <span key="p">{day(c.startsOn)} → {c.endsOn ? day(c.endsOn) : t("ongoing")}<span className="sub"><LiveChip c={c} /></span></span>],
     // 4.20 · per day, and under it what that adds up to so far (per day × the days); a campaign from before shows its total
     [t("head.budget"), (c) => c.dailyBudget ? (
@@ -36,7 +36,7 @@ export function Campaigns() {
     [t("head.costPerLead"), (c) => <span key="c" className="n">{money(c.costPerLead)}</span>, "costPerLead"],
     ["", (c) => (
       <span key="a" className="row">
-        {c.adUrl && <a className="lnk mono" href={c.adUrl} target="_blank" rel="noreferrer">{t("adLink")}</a>}
+        {c.adUrls.map((u, i) => <a key={u} className="lnk mono" href={u} target="_blank" rel="noreferrer">{c.adUrls.length > 1 ? `${t("adLink")} ${i + 1}` : t("adLink")}</a>)}
         {can("marketing", "edit") && <button className="btn ghost sm" onClick={() => setEditing(c)}>{t("edit")}</button>}
       </span>
     )],
@@ -154,7 +154,9 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
   const channels = useChannels().data ?? [];
   const { save, archive, addPage } = useCampaignActions();
   const pages = (usePages().data ?? []).map((p) => p.name);
-  const [page, setPage] = useState(c?.page ?? "");
+  // client 14/12: a campaign on several pages («+ Page name») with a link for each running ad («+»)
+  const [picked, setPicked] = useState<string[]>(c?.pages.length ? c.pages : [""]);
+  const [links, setLinks] = useState<string[]>(c?.adUrls.length ? c.adUrls : [""]);
   const [units, setUnits] = useState<string[]>(c?.units.map((u) => u.id) ?? []);
   const today = cairoToday();
   const stopped = !!c?.endsOn && c.endsOn <= today;
@@ -168,16 +170,21 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
       <form className="grid" onSubmit={onFormSubmit((f) => run(async () => {
         const text = (k: string) => String(f.get(k) ?? "").trim();
         // «+ اسم جديد…»: the name joins «أسماء الصفحات» first (demo pickedPage)
-        const pageName = page === NEW_PAGE ? text("pageNew") : page;
-        if (page === NEW_PAGE && pageName && !pages.includes(pageName)) await addPage(pageName);
+        const pageNames: string[] = [];
+        for (const [i, p] of picked.entries()) {
+          const name = p === NEW_PAGE ? text(`pageNew${i}`) : p;
+          if (!name) continue;
+          if (p === NEW_PAGE && !pages.includes(name)) await addPage(name);
+          if (!pageNames.includes(name)) pageNames.push(name);
+        }
         // 4.20 · no end date: «مستمرة» until «وقّفها النهارده» (an end already passed stays as it was), or back on (demo campEdit)
         const endsOn = text("state") === "off" ? (stopped ? c!.endsOn : today) : null;
         const body: CampaignInput = {
-          name: text("name"), channel: text("channel"), startsOn: text("startsOn"), endsOn, ...(pageName ? { page: pageName } : {}),
+          name: text("name"), channel: text("channel"), startsOn: text("startsOn"), endsOn, pages: pageNames,
           budget: c && !c.dailyBudget ? c.budget || "0" : "0", ...(text("daily") ? { dailyBudget: text("daily") } : {}), spent: text("spent") || (c ? c.spent || "0" : "0"),
           // a campaign from before the unit picker keeps its typed target; one whose units were all taken off has none left
           unitIds: units, ...(!units.length && !c?.units.length && c?.target ? { target: c.target } : {}),
-          ...(text("adUrl") ? { adUrl: text("adUrl") } : {}), ...(text("note") ? { note: text("note") } : {}),
+          adUrls: [...new Set(links.map((l) => l.trim()).filter(Boolean))], ...(text("note") ? { note: text("note") } : {}),
         };
         await save(c?.id ?? null, body);
         onClose();
@@ -187,13 +194,19 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
           <select name="channel" required defaultValue={c?.channel ?? ""}>{options.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select>
         </Field>
         <Field label={t("page")}>
-          <select name="page" value={page} onChange={(e) => setPage(e.target.value)}>
-            <option value="">—</option>
-            {pages.map((p) => <option key={p} value={p}>{p}</option>)}
-            {c?.page && !pages.includes(c.page) && <option value={c.page}>{c.page}</option>}
-            <option value={NEW_PAGE}>{t("pageNew")}</option>
-          </select>
-          {page === NEW_PAGE && <input name="pageNew" required autoFocus placeholder={t("pageNewPh")} aria-label={t("pageNewPh")} />}
+          {picked.map((page, i) => (
+            <span key={i} className="row" style={{ gap: 6, marginBottom: 6 }}>
+              <select value={page} aria-label={`${t("page")} ${i + 1}`} onChange={(e) => setPicked(picked.map((x, j) => (j === i ? e.target.value : x)))}>
+                <option value="">—</option>
+                {pages.filter((p) => p === page || !picked.includes(p)).map((p) => <option key={p} value={p}>{p}</option>)}
+                {page && page !== NEW_PAGE && !pages.includes(page) && <option value={page}>{page}</option>}
+                <option value={NEW_PAGE}>{t("pageNew")}</option>
+              </select>
+              {page === NEW_PAGE && <input name={`pageNew${i}`} required autoFocus placeholder={t("pageNewPh")} aria-label={t("pageNewPh")} />}
+              {picked.length > 1 && <button type="button" className="icon-btn" aria-label={t("removeOne")} onClick={() => setPicked(picked.filter((_, j) => j !== i))}><Icon name="x" /></button>}
+            </span>
+          ))}
+          {picked.length < 10 && <button type="button" className="btn ghost sm" onClick={() => setPicked([...picked, ""])}><Icon name="plus" />{t("addPage")}</button>}
         </Field>
         <Field label={t("start")} req><DateInput name="startsOn" required defaultValue={c?.startsOn ?? today} /></Field>
         {only("budget", <Field label={t("daily")} req={!c}><MoneyInput name="daily" required={!c} defaultValue={c?.dailyBudget ?? ""} placeholder={c && !c.dailyBudget && c.budget ? t("before", { total: money(c.budget) }) : ""} /></Field>)}
@@ -207,7 +220,16 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
           </Field>
         )}
         {only("target", <UnitPicker campaignId={c?.id ?? null} picked={units} onChange={setUnits} />)}
-        {only("adUrl", <Field label={t("adUrl")}><input name="adUrl" type="url" dir="ltr" defaultValue={c?.adUrl ?? ""} /></Field>)}
+        {only("adUrl", <Field label={t("adUrl")} wide>
+          {links.map((link, i) => (
+            <span key={i} className="row" style={{ gap: 6, marginBottom: 6 }}>
+              <span className="chip">+{i + 1}</span>
+              <input type="url" dir="ltr" value={link} placeholder="https://…" aria-label={`${t("adUrl")} ${i + 1}`} onChange={(e) => setLinks(links.map((x, j) => (j === i ? e.target.value : x)))} />
+              {links.length > 1 && <button type="button" className="icon-btn" aria-label={t("removeOne")} onClick={() => setLinks(links.filter((_, j) => j !== i))}><Icon name="x" /></button>}
+            </span>
+          ))}
+          {links.length < 10 && <button type="button" className="btn ghost sm" onClick={() => setLinks([...links, ""])}><Icon name="plus" />{t("addLink")}</button>}
+        </Field>)}
         {only("note", <Field label={t("note")} wide><textarea name="note" defaultValue={c?.note ?? ""} /></Field>)}
         <div className="row end wide">
           {c && can("marketing", "delete") && (
