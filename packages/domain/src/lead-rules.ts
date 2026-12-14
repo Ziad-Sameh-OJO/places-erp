@@ -40,8 +40,9 @@ export const DEFAULT_LEAD_RULES: LeadRules = {
   noAnswer: { hours: 24, remindH: 4, toTelesalesAt: 3, telesales: null, notify: { to: ["telesales"], ch: ["app", "push"] } },
   visit: { postpone: { to: [OWNER_TL], ch: ["app", "push"] }, postponeInfo: { to: ["ops"], ch: ["app"] }, notDone: { to: ["hr"], ch: ["app", "email"] } },
   close: { alarmH: 24, notify: { to: ["officemgr", "admin"], ch: ["app", "push", "email"] } },
-  draft: { on: true, days: 7, holdDays: 14, see: { to: ["ops"], ch: [] }, notify: { to: ["ops", OWNER], ch: ["app", "push"] } },
-  draftAdmin: { on: true, see: { to: ["ops"], ch: [] }, notify: { to: ["ops"], ch: ["app"] } },
+  // client 14/12: the Office Manager (Nancy) sees the «Archive» tabs too, and opens them to whoever she wants from here
+  draft: { on: true, days: 7, holdDays: 14, see: { to: ["ops", "officemgr"], ch: [] }, notify: { to: ["ops", OWNER], ch: ["app", "push"] } },
+  draftAdmin: { on: true, see: { to: ["ops", "officemgr"], ch: [] }, notify: { to: ["ops"], ch: ["app"] } },
 };
 
 /** Why the rules can't be saved like that (Arabic, shown as is), or null. Like the demo's ruleSave checks. */
