@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import {
   type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, type UnitFilters, type UnitInput, type UnitOptions,
   type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
+  type InventoryAgentInput, type InventoryAgentView,
 } from "@places/contracts";
 import {
   FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
@@ -245,9 +246,40 @@ export class InventoryService {
     return { all, ...(Object.fromEntries(UNIT_TYPES.map((t, i) => [t, rest[i]!])) as Record<(typeof UNIT_TYPES)[number], number>), closed };
   }
 
+  /**
+   * Client 14/12 · Manar's outside agents: she adds one (name, optional number), renames it — every unit that names it
+   * reads the new name — or removes it from the list (the units keep it). Audited. The employees stay HR's.
+   */
+  async outsideAgents(): Promise<InventoryAgentView[]> {
+    return (await this.repo.outsideAgents()).map((a) => ({ id: a.id, name: a.name, phone: a.phone, units: a._count.units }));
+  }
+
+  async saveOutsideAgent(me: CurrentUser, id: string | null, input: InventoryAgentInput): Promise<InventoryAgentView[]> {
+    if (await this.repo.outsideAgentNamed(input.name, id ?? undefined)) throw new ConflictException("فيه Agent بنفس الاسم");
+    await this.db.$transaction(async (tx) => {
+      const before = id ? await tx.inventoryAgent.findUnique({ where: { id } }) : null;
+      if (id && (!before || before.archivedAt)) throw new NotFoundException("الـ Agent ده مش في القايمة");
+      const a = await this.repo.saveOutsideAgent(tx, id, { name: input.name, phone: input.phone ?? null, ...(id ? {} : { createdById: me.id }) });
+      await this.audit.record({ module: "inventory", entity: "InventoryAgent", entityId: a.id, action: id ? "update" : "create", userId: me.id,
+        ...(before ? { before: { name: before.name, phone: before.phone } } : {}), after: { name: a.name, phone: a.phone } }, tx);
+    });
+    return this.outsideAgents();
+  }
+
+  async removeOutsideAgent(me: CurrentUser, id: string): Promise<InventoryAgentView[]> {
+    await this.db.$transaction(async (tx) => {
+      const a = await tx.inventoryAgent.findUnique({ where: { id } });
+      if (!a || a.archivedAt) throw new NotFoundException("الـ Agent ده مش في القايمة");
+      await this.repo.removeOutsideAgent(tx, id);
+      await this.audit.record({ module: "inventory", entity: "InventoryAgent", entityId: id, action: "delete", userId: me.id, before: { name: a.name, phone: a.phone } }, tx);
+    });
+    return this.outsideAgents();
+  }
+
   async options(): Promise<UnitOptions> {
-    const [settings, agents] = await Promise.all([this.settings.all(), this.repo.agents()]);
-    return { areas: settings.areas, conditions: settings.finishings, agents, paymentMethods: settings.paymentPlans };
+    const [settings, agents, outside] = await Promise.all([this.settings.all(), this.repo.agents(), this.repo.outsideAgents()]);
+    return { areas: settings.areas, conditions: settings.finishings, agents, paymentMethods: settings.paymentPlans,
+      outsideAgents: outside.map((a) => ({ id: a.id, name: a.name, phone: a.phone, units: a._count.units })) };
   }
 
   async get(me: CurrentUser, id: string): Promise<UnitDetail> {
@@ -289,10 +321,13 @@ export class InventoryService {
     if (opts.dupBy.some((c) => hidden.has(c))) throw new BadRequestException("مينفعش تدوّر على التكرار بخانة مش ظاهرة لك");
     const errors = [...sheet.errors];
     const agents = new Map((await this.repo.agents()).map((a) => [a.name.trim().toLowerCase(), a.id]));
+    // client 14/12: the sheet's agent may be one of Manar's outside agents, by name
+    const outside = new Map((await this.repo.outsideAgents()).map((a) => [a.name.trim().toLowerCase(), a.id]));
     const valid: { line: number; input: UnitInput }[] = [];
     for (const { line, data } of sheet.rows) {
       const name = data.agentId?.trim().toLowerCase();
-      const input = keepFixed({ ...data, agentId: name ? agents.get(name) ?? "" : undefined }, null, me.fields.fixed("inventory")); // the sheet has the agent's name (may be empty, 2.21)
+      const out = name && !agents.has(name) ? outside.get(name) : undefined;
+      const input = keepFixed({ ...data, agentId: name ? (out ? undefined : agents.get(name) ?? "") : undefined, ...(out ? { outsideAgentId: out } : {}) }, null, me.fields.fixed("inventory")); // the sheet has the agent's name (may be empty, 2.21)
       if (input.agentId === "") { errors.push({ line, column: "الـ Agent", message: "الـ Agent ده مش موجود" }); continue; }
       try { await this.check(input, null); } catch (e) { errors.push({ line, column: "", message: (e as Error).message }); continue; }
       valid.push({ line, input });
@@ -524,6 +559,11 @@ export class InventoryService {
    */
   private async check(input: UnitInput, before: UnitRecord | null) {
     if (input.agentId && before?.agentId !== input.agentId && !(await this.repo.agents([input.agentId])).length) throw new BadRequestException("الـ Agent ده مش موجود");
+    // client 14/12: a new outside agent must be on Manar's list; a unit keeps one she removed since
+    if (input.outsideAgentId && before?.outsideAgentId !== input.outsideAgentId) {
+      const a = await this.repo.outsideAgent(input.outsideAgentId);
+      if (!a || a.archivedAt) throw new BadRequestException("الـ Agent ده مش في القايمة");
+    }
     if (input.lastOwnerUpdateAt && input.lastOwnerUpdateAt > localDate(new Date())) throw new BadRequestException("الـ Last update مايبقاش في المستقبل");
     if (input.areaTabId && !(await this.repo.areaTabs()).some((t) => t.id === input.areaTabId)) throw new BadRequestException("تاب المساحة ده اتشال · اختار تاب تاني");
     // the lists (12.7): a new value must be an active one; a unit keeps the value it has even if it was switched off since
@@ -555,7 +595,8 @@ export class InventoryService {
       pricePerSqm: money(u.pricePerSqm), totalPrice: money(u.totalPrice), leasePerSqm: money(u.leasePerSqm),
       maintenance: u.maintenance, commission: u.commission, paymentMethod: u.paymentMethod, layout: u._count.layouts > 0, layoutCount: u._count.layouts, comment: u.comment,
       divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId,
-      agent: u.agentId ? { id: u.agentId, name: agents.get(u.agentId) ?? "" } : null,
+      // an employee, or an outside agent from Manar's list (client 14/12)
+      agent: u.agentId ? { id: u.agentId, name: agents.get(u.agentId) ?? "" } : u.outsideAgent ? { id: u.outsideAgent.id, name: u.outsideAgent.name, outside: true } : null,
       rentedUntil: u.rentedUntil ? isoDay(u.rentedUntil) : null, rentAlertOn: u.rentAlertOn ? isoDay(u.rentAlertOn) : null,
       alertMonthsBefore: u.rentedUntil && u.rentAlertOn ? rentAlertMonths(isoDay(u.rentedUntil), isoDay(u.rentAlertOn)) : null,
       lastOwnerUpdateAt: u.lastOwnerUpdateAt.toISOString(), stale: isStale(u.lastOwnerUpdateAt, new Date()),
@@ -612,7 +653,7 @@ export function shownFilters(f: UnitFilters, hidden: ReadonlySet<string>): UnitF
 
 /** A field the person may not set: its value as stored (an edit), or empty (a new unit). Keys a type doesn't have are ignored by toData. */
 const EMPTY: Record<string, unknown> = { area: "", space: 0, condition: "", parking: 0, divisible: false };
-const INPUT_KEYS = ["area", "space", "areaTabId", "condition", "floor", "building", "parking", "agentId", "maintenance", "commission", "location", "comment",
+const INPUT_KEYS = ["area", "space", "areaTabId", "condition", "floor", "building", "parking", "agentId", "outsideAgentId", "maintenance", "commission", "location", "comment",
   "lastOwnerUpdateAt", "divisible", "minSplit", "splitNote", "ownerName", "ownerPhone", "pricePerSqm", "leasePerSqm", "paymentMethod", "delivery", "operationDate", "upfront",
   "security", "payment", "term", "grace", "escalationPct", "link", "contractDuration", "startsOn", "endsOn", "serviceChargeUsd", "tenant", "note"] as const;
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((f) => f.writeOnCreate).flatMap((f) => [f.key, ...(f.covers ?? [])]));
@@ -672,7 +713,8 @@ function toData(u: UnitInput) {
   }
   return {
     type: u.type, alsoType: u.alsoType ?? null, project: u.project, area: u.area, space: u.space, condition: u.condition, floor: u.floor ?? null, building: u.building ?? null,
-    parking: u.parking, agentId: u.agentId ?? null, ownerName: u.ownerName ?? null, ownerPhone: u.ownerPhone ?? null,
+    // one or the other: an employee, or an outside agent (client 14/12)
+    parking: u.parking, agentId: u.agentId ?? null, outsideAgentId: u.agentId ? null : (u.outsideAgentId ?? null), ownerName: u.ownerName ?? null, ownerPhone: u.ownerPhone ?? null,
     pricePerSqm: price ? toDecimal(fromDecimal(price)) : null, totalPrice: price && u.space ? toDecimal(unitTotal(fromDecimal(price), u.space)) : null,
     leasePerSqm: u.type === "Income" && u.leasePerSqm ? toDecimal(fromDecimal(u.leasePerSqm)) : null,
     maintenance: u.maintenance ?? null, commission: u.commission ?? null, comment: u.comment ?? null,

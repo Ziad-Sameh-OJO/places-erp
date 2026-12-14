@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { OwnerUpdateInput, RentDatesInput, RentedInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow } from "@places/contracts";
+import { InventoryAgentInput, OwnerUpdateInput, RentDatesInput, RentedInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow } from "@places/contracts";
 import { localDate } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -133,5 +133,38 @@ export class InventoryController {
   @Requires("inventory", "delete")
   archive(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.inventory.archive(me, id);
+  }
+}
+
+/**
+ * Client 14/12 · Manar's outside agents for the unit's «Agent»: whoever sees units reads the list; adding, renaming and
+ * removing are hers («inventory: approve», the Inventory Manager's).
+ */
+@Controller("inventory/agents")
+export class InventoryAgentsController {
+  constructor(private readonly inventory: InventoryService) {}
+
+  @Get()
+  @Requires("inventory", "view")
+  list() {
+    return this.inventory.outsideAgents();
+  }
+
+  @Post()
+  @Requires("inventory", "approve")
+  add(@Me() me: CurrentUser, @Body(new ZodPipe(InventoryAgentInput)) body: InventoryAgentInput) {
+    return this.inventory.saveOutsideAgent(me, null, body);
+  }
+
+  @Put(":id")
+  @Requires("inventory", "approve")
+  rename(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(InventoryAgentInput)) body: InventoryAgentInput) {
+    return this.inventory.saveOutsideAgent(me, id, body);
+  }
+
+  @Delete(":id")
+  @Requires("inventory", "approve")
+  remove(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.removeOutsideAgent(me, id);
   }
 }

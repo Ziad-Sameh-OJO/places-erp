@@ -9,7 +9,7 @@ export const UNIT_ROW = {
   id: true, code: true, type: true, alsoType: true, status: true, alsoStatus: true, project: true, area: true, space: true,
   condition: true, floor: true, building: true, parking: true, ownerName: true, ownerPhone: true, pricePerSqm: true,
   totalPrice: true, leasePerSqm: true, maintenance: true, commission: true, paymentMethod: true, comment: true, details: true,
-  divisible: true, minSplit: true, location: true, agreementFileId: true, areaTabId: true, agentId: true, lastOwnerUpdateAt: true, pdfStatus: true, createdAt: true,
+  divisible: true, minSplit: true, location: true, agreementFileId: true, areaTabId: true, agentId: true, outsideAgentId: true, outsideAgent: { select: { id: true, name: true } }, lastOwnerUpdateAt: true, pdfStatus: true, createdAt: true,
   websiteAdAt: true, websiteAdById: true, // 4.13, sent to marketing only
   rentedUntil: true, rentAlertOn: true, // client 29/11
   // the confirmed Done Deals: the rented / sold sheet's date and deal (2.10)
@@ -219,6 +219,24 @@ export class InventoryRepository {
   }
 
   /** Active people who can be a unit's agent: «اسامي كل السيلز و كذا حد تاني» (M-03 3.1), so anyone still working here. */
+  /** Client 14/12 · Manar's outside agents: the ones on the list (`all` with the removed ones too), with their units. */
+  outsideAgents(all = false) {
+    return this.db.inventoryAgent.findMany({ where: all ? {} : { archivedAt: null }, orderBy: { name: "asc" },
+      select: { id: true, name: true, phone: true, archivedAt: true, _count: { select: { units: true } } } });
+  }
+  outsideAgent(id: string) {
+    return this.db.inventoryAgent.findUnique({ where: { id } });
+  }
+  outsideAgentNamed(name: string, except?: string) {
+    return this.db.inventoryAgent.findFirst({ where: { name: { equals: name, mode: "insensitive" }, archivedAt: null, ...(except ? { id: { not: except } } : {}) }, select: { id: true } });
+  }
+  saveOutsideAgent(tx: Prisma.TransactionClient, id: string | null, data: { name: string; phone: string | null; createdById?: string }) {
+    return id ? tx.inventoryAgent.update({ where: { id }, data: { name: data.name, phone: data.phone } }) : tx.inventoryAgent.create({ data });
+  }
+  removeOutsideAgent(tx: Prisma.TransactionClient, id: string) {
+    return tx.inventoryAgent.update({ where: { id }, data: { archivedAt: new Date() } });
+  }
+
   agents(ids?: string[]) {
     return this.db.employee.findMany({
       where: { user: { status: { not: "DISABLED" } }, ...(ids ? { id: { in: ids } } : {}) },

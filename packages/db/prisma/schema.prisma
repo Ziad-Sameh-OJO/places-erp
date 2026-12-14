@@ -1087,6 +1087,21 @@ enum UnitStatus {
   @@schema("inventory")
 }
 
+/** Client 14/12: the outside agents who bring units, a list Manar keeps (add, rename, remove); employees stay in hr.Employee. */
+model InventoryAgent {
+  id          String    @id @default(cuid())
+  name        String
+  phone       String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime? // removed from the list: the units that have it keep its name
+  units       Unit[]
+
+  @@index([archivedAt])
+  @@schema("inventory")
+}
+
 model Unit {
   id                String      @id @default(cuid())
   code              String      @unique // U-101… from inventory.unit_code_seq (M-03 3.2: serial codes)
@@ -1115,6 +1130,8 @@ model Unit {
   comment           String?     // «Comment» (Book7, 2.21)
   details           Json        @default("{}") // the columns only one type has (Resale delivery, Income contract…), checked by @places/contracts
   agentId           String?     // hr.Employee: who brought the unit → Seller on a deal (M-02), counted in their activity
+  outsideAgentId    String?     // client 14/12: an agent from outside (Manar's list) — not a Seller on a deal, no KPI
+  outsideAgent      InventoryAgent? @relation(fields: [outsideAgentId], references: [id], onDelete: SetNull)
   divisible         Boolean     @default(false)
   minSplit          Int?        // the smallest part it can be split into (M-03 3.1)
   splitNote         String?     // what the split is (Q20: Manar writes it)
