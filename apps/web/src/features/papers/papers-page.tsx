@@ -12,10 +12,11 @@ import { useMe } from "@/lib/me";
 import { Card, Chip, DateInput, Empty, Field, Icon, Modal, Note, Table, Tabs, onFormSubmit, useAction, useConfirm, useToast, MoneyInput } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { MultiPick } from "@/features/leads/multi-pick";
+import { CompanyFiles } from "./company-files";
 import { ContractForm, Preview } from "@/features/contracts/contract-form";
 
-type Tab = "request" | "mine" | "assigned" | "approvals" | "types";
-const TABS: readonly Tab[] = ["request", "mine", "assigned", "approvals", "types"];
+type Tab = "files" | "request" | "mine" | "assigned" | "approvals" | "types";
+const TABS: readonly Tab[] = ["files", "request", "mine", "assigned", "approvals", "types"];
 const KEY = ["papers"] as const;
 const TONE = { pending: "warn", preparing: "info", approved: "ok", ready: "ok", rejected: "bad" } as const;
 
@@ -55,6 +56,7 @@ export function PapersPage() {
     router.replace("/papers", { scroll: false });
   }, [linked, router]);
   const items: [Tab, string, number?][] = [
+    ["files", t("tabs.files")], // client 14/12 «ملفات الشركة»: everyone signed in, each file says who sees it
     ...(can("papers", "create") ? [["request", t("tabs.request")] as [Tab, string]] : []),
     ...(can("papers", "view") ? [["mine", t("tabs.mine")] as [Tab, string]] : []),
     ...(can("papers", "edit") ? [["assigned", t("tabs.assigned"), toPrepare || undefined] as [Tab, string, number?]] : []),
@@ -66,6 +68,7 @@ export function PapersPage() {
   return (
     <>
       <div className="row"><Tabs<Tab> items={items} value={current} onChange={setTab} /></div>
+      {current === "files" && <CompanyFiles />}
       {current === "request" && <Request onSent={() => setTab("mine")} onNewType={can("papers", "import") ? () => { setTab("types"); setAdding(true); } : undefined} />}
       {current === "mine" && <Mine />}
       {current === "assigned" && <Assigned rows={assigned.data} />}
