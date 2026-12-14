@@ -7,17 +7,17 @@ import type { UnitJourney as Journey, VisitUnit } from "@places/contracts";
 import { Card, Chip, Empty, Field, Icon, useAction } from "@/components/ui";
 import { useMe } from "@/lib/me";
 import { api } from "@/lib/api";
-import { day, num } from "@/lib/format";
+import { num } from "@/lib/format";
 import { RecommendedUnits } from "./recommendations";
 
 const key = (id: string) => ["lead", id, "journey"];
 
-/** The drawer's «الوحدات» tab: the units log (14.8), the recommendations (2.12 · 14.11) and the manual pick (14.11). */
+/** The drawer's «الوحدات» tab: a new List of options, the recommendations (2.12 · 14.11) and the manual pick (14.11). */
 export function LeadUnitsTab({ id, name }: { id: string; name: string }) {
   const { can } = useMe();
   return (
     <>
-      <UnitJourney id={id} />
+      <NewOptionsList id={id} />
       <RecommendedUnits id={id} name={name} />
       {can("leads", "edit") && <ManualPick id={id} />}
       <OptionLists id={id} />
@@ -26,37 +26,15 @@ export function LeadUnitsTab({ id, name }: { id: string; name: string }) {
 }
 
 /**
- * 14.8 · «سجل الوحدات»: List of options → Visits → Short list → Meeting, each step with its date and units; a unit
- * opens its page in the inventory (for whoever sees it). The PDF isn't kept: it is made again when asked for.
+ * Client 14/12: no «سجل الوحدات» box on the lead (the admin's Logs keep every step); its «List of options جديدة» stays —
+ * from the lead, open the inventory sheet to tick the units of a new List of options for it (client 10/12, Nancy).
  */
-function UnitJourney({ id }: { id: string }) {
+function NewOptionsList({ id }: { id: string }) {
   const t = useTranslations("leads.journey");
   const { can } = useMe();
-  const q = useQuery({ queryKey: key(id), queryFn: () => api.get<Journey>(`/leads/${id}/unit-journey`) });
-  if (q.error) return <Empty text={q.error.message} />;
-  if (!q.data) return <p className="hint">{t("loading")}</p>;
-  const link = can("inventory", "view");
+  if (!can("inventory", "view") || !can("leads", "edit")) return null;
   return (
-    // client 10/12 (Nancy): from the lead, open the inventory sheet to tick the units of a new List of options for it
-    <Card title={t("title")} icon="layers" sub={t("sub")} extra={link && can("leads", "edit") ? <Link className="btn ghost sm" href={`/inventory?forLead=${id}`}><Icon name="plus" />{t("newList")}</Link> : undefined}>
-      <div className="timeline">
-        {q.data.stages.map((s) => (
-          <div key={s.stage}>
-            <b>{t(`stage.${s.stage}`)}</b>
-            {s.steps.length ? s.steps.map((x, i) => (
-              <div key={x.id} className="uj-step">
-                <small>{s.steps.length > 1 ? `${num(i + 1)}. ` : ""}{day(x.at)}{x.by ? ` · ${x.by}` : ""}</small>
-                {x.outcome === "done" ? <Chip tone="ok">{t("done")}</Chip> : x.outcome === "not_done" ? <Chip tone="bad">{t("notDone")}</Chip> : null}
-                {x.units.map((u) => link
-                  ? <Link key={u.id} className="chip info" href={`/inventory?unit=${u.id}`} title={u.code}>{unitName(u)}</Link>
-                  : <Chip key={u.id} tone="info">{unitName(u)}</Chip>)}
-                {x.extra && <small>{t("extra", { extra: x.extra })}</small>}
-              </div>
-            )) : <small>{t("none")}</small>}
-          </div>
-        ))}
-      </div>
-    </Card>
+    <div className="row end"><Link className="btn ghost sm" href={`/inventory?forLead=${id}`}><Icon name="plus" />{t("newList")}</Link></div>
   );
 }
 
