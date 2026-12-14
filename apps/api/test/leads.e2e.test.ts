@@ -395,7 +395,7 @@ test("filter choices: sales get no salespeople, a TL his team only, operations e
   assert.ok(!team.includes(otherTeamMember));
   const all = await names(ops);
   assert.ok(all.includes("Mohamed Mohsen") && all.includes(otherTeamMember) && all.includes("Hadeer Tarek (Telesales)")); // demo: Telesales by name with «(Telesales)»
-  assert.ok(!all.includes("Basant Elsawy")); // HR doesn't hold leads
+  assert.ok(!all.includes("HR Manager")); // HR doesn't hold leads
   assert.ok(Array.isArray((await call("/leads/options", { cookie: ops })).body.campaigns));
   assert.equal((await call("/leads/options", { cookie: hr })).status, 403);
 });

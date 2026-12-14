@@ -232,7 +232,7 @@ export default [
   ["إصدار وإرسال ملف التارجت الفصلي (مع بنود المكافآت)", "Quarterly target file issued and sent (with reward terms)"],
   ["دقة أوراق الصفقات (عقود، تفويضات، تسجيل)", "Deal paperwork accuracy (contracts, mandates, registration)"],
   ["تنفيذ خطة الـ 90 يوم", "90-day plan delivered"],
-  ["متوسط KPIs فريقها (هبة، منار، مختار، بسنت)", "Her team's average KPIs (Heba, Manar, Mokhtar, Basant)"],
+  ["متوسط KPIs فريقها (هبة، منار، مختار، الـ HR Manager)", "Her team's average KPIs (Heba, Manar, Mokhtar, the HR Manager)"],
   ["أول اتصال بالليد خلال 30 دقيقة", "First call to the lead within 30 minutes"],
   ["عدد المكالمات اليومية", "Daily calls"],
   ["ليدز مؤهلة متسلّمة", "Qualified leads handed over"],
