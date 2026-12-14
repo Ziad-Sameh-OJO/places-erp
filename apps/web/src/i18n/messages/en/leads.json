@@ -489,7 +489,8 @@
     "holiday": "(today is an official holiday)",
     "slaNote": ": alert after {warn} with no action, and the lead is pulled automatically after {pull} to the salesperson next in line.",
     "archive": "Archive",
-    "trash": "Trash"
+    "trash": "Trash",
+    "addDoneDeal": "Done Deal"
   },
   "units": {
     "loading": "Loading…",

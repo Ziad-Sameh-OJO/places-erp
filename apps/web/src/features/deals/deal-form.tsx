@@ -59,8 +59,12 @@ export function DealForm({ onClose, onSaved, leadId }: { onClose: () => void; on
   return (
     <Modal title={picked ? t("titleFor", { lead: withCo(picked, t("noCompany")) }) : t("title")} onClose={onClose}>
       <form className="grid" onSubmit={save}>
-        <Field label={t("client")} req wide>
-          <select key={form ? "ready" : "loading"} name="leadId" required defaultValue={picked?.id ?? ""}>
+        {/* client 14/12: opened from a lead (its Done Deal) — that lead is the client, not a list to pick from */}
+        {leadId ? <Field label={t("client")} req wide>
+          <input type="hidden" name="leadId" value={leadId} />
+          <div className="deal-client">{picked ? <><b>{withCo(picked, t("noCompany"))}</b><span className="hint">{picked.code}</span></> : <span className="hint">{form ? t("noLeads") : t("loading")}</span>}</div>
+        </Field> : <Field label={t("client")} req wide>
+          <select key={form ? "ready" : "loading"} name="leadId" required defaultValue="">
             <option value="" disabled>{form ? (form.leads.length ? t("pick") : t("noLeads")) : t("loading")}</option>
             {drafted.length ? (
               <>
@@ -69,7 +73,7 @@ export function DealForm({ onClose, onSaved, leadId }: { onClose: () => void; on
               </>
             ) : held.map(leadOption)}
           </select>
-        </Field>
+        </Field>}
         {!outside && <Field label={t("unit")} req wide>
           <select name="unitId" required value={unit?.id ?? ""} onChange={(e) => setUnitId(e.target.value)}>
             {!units.length && <option value="" disabled>{t("noUnits")}</option>}

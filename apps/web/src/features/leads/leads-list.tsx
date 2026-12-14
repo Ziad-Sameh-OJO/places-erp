@@ -1,4 +1,6 @@
 "use client";
+import { useQueryClient } from "@tanstack/react-query";
+import { DealForm } from "../deals/deal-form";
 import { useNewParam } from "@/lib/new-param";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -56,6 +58,8 @@ export function LeadsList() {
   const [open, setOpen] = useState<string | null>(null);
   const [visit, setVisit] = useState<"Visit" | "Meeting" | undefined>(); // the drawer opened by a Kanban drop on Visit / Meeting (1.32)
   const [creating, setCreating] = useState(false);
+  const qc = useQueryClient();
+  const [dealing, setDealing] = useState(false); // client 14/12: «Done Deal» shortcut — register a deal on any of his leads
   const [bulk, setBulk] = useState(false);
   // 2.32 · demo leads.js: a Team Leader's «اطلب List من الانفنتوري» (who may ask is the API's answer)
   const [lists, setLists] = useState(false);
@@ -161,6 +165,7 @@ export function LeadsList() {
         <span className="spacer" />
         {can("leads", "import") && <button className="btn ghost" onClick={() => setBulk(true)}><Icon name="upload" />{t("bulk")}</button>}
         <ExportButton module="leads" path="/leads/export" query={toParams({ ...f, ...tab, ...sort }, 1, 100)} filename={t("exportFile")} label={t("export")} />
+        {can("deals", "create") && <button className="btn ghost" onClick={() => setDealing(true)}><Icon name="handshake" />{t("addDoneDeal")}</button>}
         {can("leads", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("newLead")}</button>}
       </div>
       {failed ? <Note kind="warn">{failed}</Note> : mode === "board"
@@ -168,6 +173,7 @@ export function LeadsList() {
         : <LeadsTable leads={leads.data?.items ?? []} onOpen={setOpen} sort={sort} onSort={(by, dir) => { setSort({ sort: by, dir }); setPage(1); }} {...(canPick ? { picked, onPick: setPicked } : {})} />}
       {mode === "list" && picked.length > 0 && <BulkBar ids={picked} onDone={() => setPicked([])} />}
       {creating && <NewLead kind={kind === "safwat" || kind === "doneDeal" ? "client" : kind} onClose={() => setCreating(false)} onOpenLead={(id) => { setCreating(false); setOpen(id); }} />}
+      {dealing && <DealForm onClose={() => setDealing(false)} onSaved={() => { setDealing(false); void qc.invalidateQueries({ queryKey: ["leads"] }); }} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {bulk && <BulkNew settings={settings.data} onClose={() => setBulk(false)} />}
       {can("leads", "create") && <Fab onClick={() => setCreating(true)} label={t("newLead")} />}

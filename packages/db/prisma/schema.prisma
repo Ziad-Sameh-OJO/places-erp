@@ -846,7 +846,8 @@ model Deal {
   targetBase       Decimal?          @db.Decimal(14, 2) // «note» override, target only
   externalCommission Decimal?        @db.Decimal(14, 2) // 9.6: written on the review; null = the external % setting
   note             String?
-  offTarget        Boolean           @default(false)    // created and closed within a day (Q13)
+  offTarget        Boolean           @default(false)    // created and closed within a day (Q13), or closed from the Taken back; the Office Manager decides on the review (client 14/12)
+  fromTakenBack    Boolean           @default(false)    // client 14/12: closed while the lead was in the Taken back — Alarm to the Office Manager
   closedAt         DateTime
   execDueAt        DateTime?         @db.Date
   executedAt       DateTime?         @db.Date

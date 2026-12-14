@@ -525,3 +525,6 @@ a.meter-a:hover { background: var(--surface-2); }
 /* Nancy 14/12: a deal on a unit not in the inventory — the optional details fold away */
 .deal-nu-more summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
 .deal-nu-more .grid { margin-top: 8px; }
+
+/* client 14/12: the deal opened from a lead shows its client, fixed */
+.deal-client { display: flex; gap: 8px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft, transparent); }

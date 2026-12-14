@@ -81,3 +81,30 @@ test("the deal brings the lead back to him, out of the Draft, audited, with Oper
   // out of the Draft tab now: a second deal on it is an ordinary one of his leads
   assert.equal(((await call("/deals/form", { cookie: omar })).body.leads as FormLead[]).find((x) => x.id === leadId)?.draft, null);
 });
+
+test("client 14/12 · closed from the Taken back: Alarm, out of the target; the Office Manager decides it counts", async () => {
+  const d = await prisma.deal.findFirstOrThrow({ where: { company: { startsWith: C } }, select: { id: true, fromTakenBack: true, offTarget: true } });
+  assert.equal(d.fromTakenBack, true);
+  assert.equal(d.offTarget, true);
+  const nancy = await session("nancy.islam@places.com");
+  const view = await call(`/deals/${d.id}`, { cookie: nancy });
+  assert.equal(view.body.fromTakenBack, true);
+  const r = await call(`/deals/${d.id}/review`, { method: "POST", cookie: nancy, body: { decision: "approve", inTarget: true } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await prisma.deal.findUniqueOrThrow({ where: { id: d.id } })).offTarget, false);
+  const log = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Deal", entityId: d.id, action: "approve" } });
+  assert.deepEqual((log.after as { offTarget?: boolean }).offTarget, false); // her decision, audited old → new
+});
+
+test("client 14/12 · «سجّل صفقة» lists every lead of his but not a Draft Admin one", async () => {
+  const mk = (n: number, data: object) => prisma.lead.create({ data: { code: `L-DDL${stamp}${n}`, name: `${C} ${n}`, phones: [`0106${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", createdById: "e2e", stage: "INTERESTED", ...data } });
+  const plain = await mk(1, { assignedToId: omarId, qualified: false });
+  const admin = await mk(2, { assignedToId: null, draft: "admin", stage: "NOT_INTERESTED" });
+  try {
+    const ids = ((await call("/deals/form", { cookie: omar })).body.leads as FormLead[]).map((x) => x.id);
+    assert.ok(ids.includes(plain.id));
+    assert.ok(!ids.includes(admin.id));
+  } finally {
+    await prisma.lead.deleteMany({ where: { id: { in: [plain.id, admin.id] } } });
+  }
+});

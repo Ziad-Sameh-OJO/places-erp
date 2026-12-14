@@ -45,6 +45,8 @@ export const ReviewDeal = z.object({
   commissionOwner: Money.optional(),
   commissionClient: Money.optional(),
   buyers: z.array(Id).min(1, "اختار سيلز الـ Buyer").max(10).optional(),
+  /** client 14/12: the Office Manager decides whether it counts in the target (an Alarm deal starts «no») */
+  inTarget: z.boolean().optional(),
 });
 export type ReviewDeal = z.infer<typeof ReviewDeal>;
 
@@ -188,6 +190,8 @@ export interface DealRow {
   status: DealStatus; commissionOwner: string; commissionClient: string;
   buyers: DealPerson[]; sellers: Array<DealPerson & { approved: boolean }>;
   closedAt: string; offTarget: boolean; note: string | null; targetBase: string | null;
+  /** client 14/12: closed while the lead was in the Taken back */
+  fromTakenBack: boolean;
   /** M-02 3.2 «Date»: the month of the deal's first collection (YYYY-MM), and its TCR codes («tcr»). */
   month: string | null; tcrs: string[];
   /** M-02 3.1 · KPI 2202: execution due / done (YYYY-MM-DD), and Finance's check of the papers (null = not reviewed yet). */

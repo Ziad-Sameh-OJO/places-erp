@@ -155,7 +155,8 @@
     "noPct": "No commission % is set for {names} · the TCR will say 0% · set it in HR ← Employees ← «Commission %»",
     "restNote": "{amount} still expected, due on {date}",
     "closedHere": "Collection closed here · no more money from this deal",
-    "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}"
+    "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}",
+    "alarmTakenBack": "<b>Alarm for the Office Manager:</b> the deal was closed while the lead was in the Taken back. It shouldn't count in the salesperson's target; you decide on the review."
   },
   "review": {
     "rejected": "Deal sent back to sales with the reason",
@@ -173,7 +174,12 @@
     "reasonPh": "Rejection reason (if rejecting)",
     "reason": "Rejection reason",
     "reject": "Reject",
-    "approve": "Approve and add to the sheet"
+    "approve": "Approve and add to the sheet",
+    "inTarget": "Counts in the sales target?",
+    "inTargetYes": "Yes, count it",
+    "inTargetNo": "No · off target",
+    "inTargetTakenBack": "Closed while in the Taken back · off target by default",
+    "inTargetSoon": "Recorded at closing · off target by default"
   },
   "collect": {
     "saved": "Collection logged · the receipt voucher and journal entry were created",

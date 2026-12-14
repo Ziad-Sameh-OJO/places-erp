@@ -55,7 +55,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   return (
     <Drawer title={d.company} sub={`${d.code} · Done Deal`} onClose={onClose}
       chips={<><Chip tone={ST_TONE[d.status]}>{d.status}</Chip>{d.offTarget && <Chip tone="warn">{td("offTarget")}</Chip>}</>}>
-      {d.offTarget && <Note kind="warn">{t.rich("alarm", { b: bold })}</Note>}
+      {d.fromTakenBack ? <Note kind="warn">{t.rich("alarmTakenBack", { b: bold })}</Note> : d.offTarget && <Note kind="warn">{t.rich("alarm", { b: bold })}</Note>}
       {d.status === "Cancelled" && <Note kind="warn">{t.rich("cancelledNote", { b: bold })}</Note>}
       {sellerWait && <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: 0 }) })} {can("inventory", "approve") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>}</Note>}
       <Stepper stages={LANES} current={d.status === "Rejected" ? "Pending Review" : d.status} />
@@ -137,6 +137,8 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
   const ref = useRef<HTMLFormElement>(null);
   const ask = useConfirm();
   const [buyers, setBuyers] = useState(d.buyers.map((b) => b.id));
+  // client 14/12: she decides whether it counts in the target — an Alarm deal (Taken back, or closed too soon) starts «no»
+  const [inTarget, setInTarget] = useState(!d.offTarget);
   const people = new Map([...d.buyers.map((b) => [b.id, b.name] as const), ...sales.map((s) => [s.employeeId, s.name] as const)]);
   const send = async (v: "approve" | "reject") => {
     if (!(await ask({ verb: v, what: d.code }))) return;
@@ -145,7 +147,7 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
     // a field she may not change has no (or a locked) input: it isn't sent, and the API keeps it
     const sent = (k: string) => (f.get(k) == null ? {} : { [k]: k === "space" ? Number(f.get(k)) : f.get(k) });
     return post("review", {
-      decision: "approve", ...sent("space"), ...sent("type"), ...sent("location"), ...sent("commissionOwner"), ...sent("commissionClient"), ...(buyers.length ? { buyers } : {}),
+      decision: "approve", inTarget, ...sent("space"), ...sent("type"), ...sent("location"), ...sent("commissionOwner"), ...sent("commissionClient"), ...(buyers.length ? { buyers } : {}),
     }, t("approved"));
   };
   return (
@@ -157,6 +159,13 @@ function Review({ d, post, busy }: { d: DealSheetRow; post: (path: string, body:
         {only("location", <Field label={t("location")}><input name="location" defaultValue={d.location} /></Field>)}
         {only("commissionOwner", <Field label={t("commOwner")}><MoneyInput name="commissionOwner" defaultValue={d.commissionOwner} /></Field>)}
         {only("commissionClient", <Field label={t("commClient")}><MoneyInput name="commissionClient" defaultValue={d.commissionClient} /></Field>)}
+        <Field label={t("inTarget")} wide>
+          <div className="seg" role="group">
+            <button type="button" aria-pressed={inTarget} onClick={() => setInTarget(true)}>{t("inTargetYes")}</button>
+            <button type="button" aria-pressed={!inTarget} onClick={() => setInTarget(false)}>{t("inTargetNo")}</button>
+          </div>
+          {(d.offTarget || d.fromTakenBack) && <small className="hint">{d.fromTakenBack ? t("inTargetTakenBack") : t("inTargetSoon")}</small>}
+        </Field>
         <Field label={t("buyers")} wide>
           <div className="tag-picker">
             <select value="" onChange={(e) => e.target.value && setBuyers([...buyers, e.target.value])} aria-label={t("buyersPick")}>
