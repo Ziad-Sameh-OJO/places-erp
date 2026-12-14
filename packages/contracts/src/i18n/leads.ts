@@ -46,6 +46,8 @@ export default [
   // a visit / meeting line in the Activity (visitText)
   ["اتعدّل الـ {kind} {at} على: {units} · {extra}", "{kind} edited · {at} on: {units} · {extra}"],
   ["اتعدّل الـ {kind} {at} على: {units}", "{kind} edited · {at} on: {units}"],
+  ["{kind} pending · {at} على: {units} · {extra}", "{kind} pending · {at} on: {units} · {extra}"],
+  ["{kind} pending · {at} على: {units}", "{kind} pending · {at} on: {units}"],
   ["{kind} {at} على: {units} · {extra}", "{kind} {at} on: {units} · {extra}"],
   ["{kind} {at} على: {units}", "{kind} {at} on: {units}"],
   // who entered the lead (createdText)

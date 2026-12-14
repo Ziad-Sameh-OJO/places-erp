@@ -276,8 +276,12 @@ function NewLeadAction({ l }: { l: LeadDetail }) {
 }
 
 /** Demo «Activity»: a comment (or a call's result) on top, then the timeline, newest first. */
-/** People's comments only; what the system records goes to «Logs» (client meeting, 4 Nov · 1.25). */
-const comments = (l: LeadDetail) => l.activities.filter((a) => a.kind === "comment");
+/**
+ * People's comments; what the system records goes to «Logs» (client meeting, 4 Nov · 1.25) — except a Showing / Meeting
+ * (client 14/12): booked («Showing pending · when · on: units»), changed, done or not, each shows here as a comment too.
+ */
+const COMMENT_KINDS = new Set(["comment", "visit", "meeting"]);
+const comments = (l: LeadDetail) => l.activities.filter((a) => COMMENT_KINDS.has(a.kind));
 
 function Activity({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k: "Visit" | "Meeting") => void; onDeal: (id: string) => void; onGone: () => void }) {
   const t = useTranslations("leads.drawer");
