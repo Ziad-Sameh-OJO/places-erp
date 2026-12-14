@@ -169,5 +169,6 @@
       "send": "You will send {what} — it can’t be taken back.",
       "leave": "Leave without saving? What you typed will be lost."
     }
-  }
+  },
+  "selectAll": "Select all"
 }

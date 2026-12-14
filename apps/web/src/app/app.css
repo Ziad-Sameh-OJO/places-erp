@@ -514,3 +514,6 @@ a.meter-a:hover { background: var(--surface-2); }
 .chip-e .chip-edit { font-size: 12px; line-height: 1; }
 .chip-e .chip-edit:hover { background: var(--surface); color: var(--ink); }
 .chip-e input { border: 0; background: transparent; font: inherit; padding: 0; outline: none; min-width: 6ch; }
+
+/* Nancy 14/12: «اختار الكل» on top of every multi-select */
+.multi-pick-all { border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 2px; }
