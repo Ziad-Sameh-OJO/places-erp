@@ -127,7 +127,7 @@ function TaskCard({ t, onMove }: { t: TaskRow; onMove: (status: string) => void 
     <>
       <div className="row">
         <Chip tone={look.tone}>{serverText(t.kindLabel)}</Chip><span className="spacer" />
-        <span className={`hint ${t.late ? "bad-t" : ""}`}><Icon name="calendar" />{day(t.dueOn)}</span>
+        <span className={`hint ${t.late ? "bad-t" : ""}`}><Icon name="calendar" />{day(t.dueOn)}{t.dueTime ? ` · ${t.dueTime}` : ""}</span>
       </div>
       {/* 4.16 (demo `card`): nothing about the unit is sent with the task — its code and the sender's notes only */}
       <b>{t.title ?? (u ? unitName(u) : "—")}</b>

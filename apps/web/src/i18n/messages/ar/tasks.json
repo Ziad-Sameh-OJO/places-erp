@@ -89,7 +89,9 @@
     "department": "القسم",
     "inTeamTask": "اكتب المهمة",
     "unitOptional": "الوحدة (اختياري)",
-    "noUnit": "من غير وحدة"
+    "noUnit": "من غير وحدة",
+    "shootTime": "ساعة التصوير",
+    "dueTime": "الساعة (اختياري)"
   },
   "sides": {
     "team": "مهام الفريق ({count})",

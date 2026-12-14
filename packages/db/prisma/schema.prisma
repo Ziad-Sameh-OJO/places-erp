@@ -1508,6 +1508,7 @@ model Task {
   byUserId  String?   // null = the system (the month job's follow-up, M-03 2.4)
   toUserId  String
   dueOn     DateTime  @db.Date
+  dueTime   String?   // client 14/12: the hour it's due, Cairo «HH:MM» (when the photographer goes to shoot); null = any time that day
   status    String    @default("todo") // todo · progress · uploaded · done
   returned  Int       @default(0)      // sent back for changes (KPI: accepted first time)
   note      String?

@@ -33,6 +33,7 @@ export default [
   ["اختار الوحدة", "Pick the unit"],
   ["الوحدة مش موجودة", "The unit doesn't exist"],
   ["اختار المهمة من «أنواع تاسكات التسويق»", "Pick the task from «Marketing task types»"],
+  ["مهمة {label} جديدة: {title} الساعة {time} من {name}", "New {label} task: {title} at {time} from {name}"], // client 14/12: a shoot's hour
   ["مهمة {label} جديدة: {title} من {name}", "New {label} task: {title} from {name}"],
   ["{name}: مهمة {task} رجّعها للمهام (Undo)", "{name}: {task} task moved back to tasks (Undo)"],
   ["{name}: مهمة {task} رجّعها للتعديل", "{name}: {task} task sent back for changes"],

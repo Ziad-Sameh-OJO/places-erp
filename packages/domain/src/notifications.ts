@@ -201,3 +201,15 @@ export function isPublicPushUrl(raw: string): boolean {
   const host = url.hostname.toLowerCase();
   return [...PUSH_SERVICES, "invalid"].some((s) => host === s || host.endsWith(`.${s}`));
 }
+
+/**
+ * client 14/12 «أي تاسك يجيلي … يظهر لي خانة كده»: the notifications that are someone asking this person for
+ * something (a task, a design for a Done Deal, a document to prepare, a ticket…). The home page shows them in their
+ * own box beside the day's work, apart from the bell; they also ring.
+ */
+export const REQUEST_EVENTS: readonly string[] = [
+  "task.new", "task.changed", "task.review", "inventory.team_task", "notactive.task", "deal.marketing", "deal.done", "unit.close",
+  "paper.request", "paper.prepare", "contract.request", "contract.value", "ticket.new", "procurement.request", "marketing.broadcast",
+  "lead.tag_request", "lead.bulk", "calls.approval", "calls.review", "hr.leave_request", "hr.excuse", "hr.penalty", "finance.claim",
+];
+export const isRequestEvent = (event: string | null | undefined): boolean => !!event && REQUEST_EVENTS.includes(event);

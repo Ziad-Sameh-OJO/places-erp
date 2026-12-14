@@ -433,4 +433,5 @@ export default [
   ["اكتب اسم التاب", "Enter the tab name"],
   ["اسم التاب قصير", "The tab name is too short"],
   ["اسم التاب طويل", "The tab name is too long"],
+  ["الساعة مش مظبوطة", "The time isn't right"],
 ] satisfies Pair[];

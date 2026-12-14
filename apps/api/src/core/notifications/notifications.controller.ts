@@ -21,6 +21,12 @@ export class NotificationsController {
     return this.n.mine(me.id, q);
   }
 
+  /** client 14/12 · what people asked me for (tasks, designs, documents…): the home page's own box, apart from the bell */
+  @SignedIn() @Get("asked")
+  asked(@Me() me: CurrentUser) {
+    return this.n.asked(me.id, new Date());
+  }
+
   /** 12.11 · M-14 5.1: my new notifications as they're written (Server-Sent Events), so the bell needs no refresh. */
   @SignedIn() @Sse("stream")
   live(@Me() me: CurrentUser): Observable<MessageEvent> {
