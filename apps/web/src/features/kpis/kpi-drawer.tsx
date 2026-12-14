@@ -112,6 +112,19 @@ function CardAdmin({ c }: { c: KpiCardView }) {
     if (!p || (has.has(to) && !(await ask({ verb: "apply", text: t("admin.replaceConfirm", { name: p.name, from: c.employee.name }) })))) return;
     void run(async () => { await api.post(`/kpis/cards/${c.id}/copy`, { toEmployeeId: to }); await refresh(); }, t("admin.copiedOk", { name: p.name }));
   };
+  // client 14/12: the same items to a whole role, department, or everyone at once
+  const roles = c.options?.roles ?? [], departments = c.options?.departments ?? [];
+  const copyMany = async (v: string) => {
+    if (!v) return;
+    const [to, key = ""] = v.split(":", 2) as ["role" | "department" | "all", string?];
+    const label = to === "all" ? t("admin.everyone") : to === "role" ? serverText(roles.find((r) => r.key === key)?.label ?? key) : key;
+    if (!(await ask({ verb: "apply", text: t("admin.copyManyConfirm", { from: c.employee.name, to: label }) }))) return;
+    void run(async () => {
+      const r = await api.post<{ created: number; replaced: number }>(`/kpis/cards/${c.id}/copy-many`, { to, ...(key ? { key } : {}) });
+      await refresh();
+      return r;
+    }, t("admin.copiedMany", { to: label }));
+  };
   return (
     <section className="card flat">
       <div className="card-head"><h3><span>{t("admin.title")}</span></h3></div>
@@ -126,6 +139,14 @@ function CardAdmin({ c }: { c: KpiCardView }) {
           <select value="" onChange={(e) => copy(e.target.value)}>
             <option value="">{t("admin.pickEmployee")}</option>
             {people.filter((p) => p.id !== c.employee.id).map((p) => <option key={p.id} value={p.id}>{p.name}{has.has(p.id) ? ` ${t("admin.hasCard")}` : ""}</option>)}
+          </select>
+        </Field>
+        <Field label={t("admin.copyToMany")}>
+          <select value="" onChange={(e) => void copyMany(e.target.value)}>
+            <option value="">{t("admin.pickGroup")}</option>
+            <option value="all">{t("admin.everyone")}</option>
+            <optgroup label={t("admin.byRole")}>{roles.map((r) => <option key={r.key} value={`role:${r.key}`}>{serverText(r.label)}</option>)}</optgroup>
+            {departments.length > 0 && <optgroup label={t("admin.byDept")}>{departments.map((d) => <option key={d} value={`department:${d}`}>{serverText(d)}</option>)}</optgroup>}
           </select>
         </Field>
       </div>

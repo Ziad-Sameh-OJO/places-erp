@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@places/db";
 import {
   KpiWatch, type ActivityInput, type ActivityResultInput, type ActivityView, type KpiBandsInput, type KpiBoard, type KpiCardSummary, type KpiCardView,
   type KpiCompany, type KpiDeliveryInput, type KpiItemsInput, type KpiLogEntry, type KpiPayInput, type KpiQuarterView, type KpiToday, type MyActivities, type TaskKpiEffect,
-  type KpiBonusInput, type KpiSheetSetup, type KpiMonthScore,
+  type KpiBonusInput, type KpiSheetSetup, type KpiMonthScore, type KpiCopyManyInput,
 } from "@places/contracts";
 import {
   INVENTORY_DEPARTMENT, INVENTORY_MANAGER, canManageCard, invManagerMakesCard,
@@ -235,7 +235,7 @@ export class KpisService {
   }
 
   private async view(w: Who, c: CardRecord, q: Quarter): Promise<KpiCardView> {
-    const [bands, people, roles, reports, first] = await Promise.all([this.repo.bands(), this.repo.people(), this.repo.roles(), this.repo.reportNames(), this.firstQuarter(q.id)]);
+    const [bands, people, roles, reports, first, departments] = await Promise.all([this.repo.bands(), this.repo.people(), this.repo.roles(), this.repo.reportNames(), this.firstQuarter(q.id), this.repo.departments()]);
     const b = bandsOf(bands), s = this.score(c), open = q.status === "open", month = thisMonth();
     const names = new Map<string, string>([...people.map((p) => [p.userId, p.name] as const), ...roles.map((r) => [r.key, r.label] as const)]);
     const follower = this.isFollower(w, c), mine = c.employeeId === w.me.employeeId, manage = open && this.canManage(w, c);
@@ -269,7 +269,7 @@ export class KpisService {
         };
       }),
       can: { manage, approve: open && follower && !c.approvedAt, plan: open && follower && !w.fixedPlan, pay: open && w.edit && !w.fixedMoney && !w.noMoney, admin: open && (w.edit || w.watcher), sheet: this.canSheet(w, q) },
-      options: manage ? { people: people.map((p) => ({ id: p.id, userId: p.userId, name: p.name })), roles } : null,
+      options: manage ? { people: people.map((p) => ({ id: p.id, userId: p.userId, name: p.name })), roles, departments } : null,
     });
   }
 
@@ -530,6 +530,39 @@ export class KpisService {
     });
     await this.tell(me, `بنود ${c.employee.name} اتنسخت لـ ${target.employee.name}`);
     return { id: target.id };
+  }
+
+  /**
+   * client 14/12 «انسخ الكارت لـ رول / قسم / الكل»: every active person there gets this card's items at once — a new
+   * card for whoever has none, the items replaced for whoever has one (as «انسخ» does for one person). One transaction.
+   */
+  async copyMany(me: CurrentUser, id: string, input: KpiCopyManyInput) {
+    const w = await this.who(me);
+    if (!w.edit && !w.watcher) throw new ForbiddenException("النسخ للأدمن أو مسؤول الـ KPIs");
+    const { c, q } = await this.openCard(w, id);
+    const to = (await this.repo.peopleIn(input.to, input.key)).filter((p) => p.id !== c.employeeId);
+    if (!to.length) throw new BadRequestException("مفيش موظفين هنا");
+    const items = c.items.map((it) => this.copyItem(it));
+    const where = input.to === "all" ? "كل الموظفين" : input.key; // ar-only: a summary line in the audit
+    const r = await this.db.$transaction(async (tx) => {
+      let created = 0, replaced = 0;
+      for (const p of to) {
+        const target = await tx.kpiCard.findFirst({ where: { quarter: q.id, employeeId: p.id }, select: { id: true } });
+        if (target) {
+          await tx.kpiItem.deleteMany({ where: { cardId: target.id } });
+          await tx.kpiItem.createMany({ data: items.map((it) => ({ ...it, cardId: target.id })) });
+          replaced++;
+        } else {
+          await tx.kpiCard.create({ data: { quarter: q.id, employeeId: p.id, followerId: c.followerId, items: { create: items } } });
+          created++;
+        }
+      }
+      await this.audit.record({ module: MODULE, entity: "KpiCard", entityId: c.id, action: "update", userId: me.id,
+        after: { to: input.to, key: input.key ?? null, people: to.map((p) => p.name), created, replaced, summary: `بنود ${c.employee.name} اتنسخت لـ ${where} (${to.length})` } }, tx);
+      return { created, replaced };
+    }, { timeout: 60_000 });
+    await this.tell(me, `بنود ${c.employee.name} اتنسخت لـ ${where} · ${to.length} موظف`);
+    return r;
   }
 
   /** The same item with nothing achieved yet; `key` is kept so a new quarter's item stays the same item (11.12). */
