@@ -86,7 +86,7 @@ test("only Manar and Randa add and edit (Q18): sales and marketing read, HR has 
 test("serial codes U-n from the sequence (M-03 3.2): one after the other, and never shared when saved at once", async () => {
   const a = await create(manar, rent());
   const b = await create(manar, rent());
-  const n = (c: string) => Number(c.replace("U-", ""));
+  const n = (c: string) => Number(c.replace("P-", ""));
   assert.match(a.code, /^P-\d+$/); // client 14/12: «P» in place of «U»
   assert.ok(n(a.code) >= 101);
   assert.equal(n(b.code), n(a.code) + 1);
