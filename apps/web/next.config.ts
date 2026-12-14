@@ -3,6 +3,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const config: NextConfig = {
   transpilePackages: ["@places/domain", "@places/contracts", "@places/ui"],
+  // the storage's uploads pass through the web locally (/files-store): no 10 MB cap on them (client 14/12: no size
+  // limit); 2 GB is as big as one file can be recorded
+  experimental: { middlewareClientMaxBodySize: 2 * 1024 * 1024 * 1024 },
   // the API is reached through the same origin, so the session cookie is first-party
   async rewrites() {
     return [
