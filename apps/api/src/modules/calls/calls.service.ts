@@ -215,6 +215,15 @@ export class CallsService {
    * Client 14/12 «From inventory»: Manar picks units (their owner's number) or Not Active rows and sends them to one
    * salesperson; they land in his Calls at once, and every row remembers where it came from for his result.
    */
+  /** Client 14/12 · the salespeople Manar may send numbers to (her picker on the inventory and the Not Active). */
+  sellers(me: CurrentUser) {
+    if (!me.grants.can("inventory", "approve") && !me.grants.can("notactive", "approve")) throw new ForbiddenException("مش مسموحلك تبعت أرقام للكولز");
+    return this.db.employee.findMany({
+      where: { user: { status: "ACTIVE", roles: { some: { role: { key: { in: SELLERS } } } } } },
+      select: { id: true, name: true }, orderBy: { name: "asc" },
+    });
+  }
+
   async send(me: CurrentUser, kind: "units" | "notactive", input: CallSendInput): Promise<{ id: string }> {
     const owner = await this.db.employee.findFirst({ where: { id: input.to, user: { status: { not: "DISABLED" }, roles: { some: { role: { key: { in: SELLERS } } } } } }, select: { id: true, userId: true } });
     if (!owner) throw new BadRequestException("اختار سيلز من القايمة");

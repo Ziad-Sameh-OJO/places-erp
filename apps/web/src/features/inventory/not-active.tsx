@@ -1,4 +1,5 @@
 "use client";
+import { CallResultsReview, SendToCalls } from "../calls/send-to-calls";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -38,6 +39,8 @@ export function NotActivePage() {
   if (!sheets.data) return <p className="hint">{t("common.loading")}</p>;
   return (
     <>
+      {/* client 14/12: what the salespeople answered on the numbers she sent, waiting for her */}
+      {manager && !open && <CallResultsReview />}
       {open ? <FileView key={open.id} sheet={open} sheets={all} manager={manager} canFile={canFile} first={first} onBack={() => setOpenId(null)} onUploaded={(id) => { setFirst(null); if (id) setOpenId(id); }} />
         : <FilesView files={all} manager={manager} canFile={canFile} onOpen={setOpenId} onNew={() => setMaking(true)} onUpload={() => setUploading(true)} />}
       {uploading && <UploadSheet sheets={all} onClose={() => setUploading(false)} onDone={(id) => { setUploading(false); setOpenId(id); }} />}
@@ -216,6 +219,7 @@ function SheetView({ sheet, manager, canFile }: { sheet: NotActiveSheetView; man
         {canFile && <button className="btn ghost sm" onClick={() => setDedupe(true)}>{t("notActive.dupChange")}</button>}
       </div>
       {manager && pick.length > 0 && <AssignBar sheetId={sheet.id} rowIds={pick} onDone={() => { setPick([]); void refresh(); }} />}
+      {manager && pick.length > 0 && <SendToCalls kind="notactive" ids={pick} onDone={() => setPick([])} />}
       {rows.error ? <Note kind="warn">{rows.error.message}</Note> : (
         <Table head={head} empty={rows.data ? t("notActive.noRows") : t("common.loading")} rows={list.map((r) => [
           ...(manager ? [<input key="p" type="checkbox" aria-label={t("notActive.pickOne")} disabled={r.status === "Done"} checked={pick.includes(r.id)}

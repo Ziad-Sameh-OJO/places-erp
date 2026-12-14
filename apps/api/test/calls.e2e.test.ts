@@ -254,3 +254,10 @@ test("client 14/12 · the date filter: calls in the period for the salesperson p
   assert.ok((p.periodCalls ?? 0) >= 2, String(p.periodCalls));
   assert.equal((await page(tlA, `?tab=own&from=2099-01-01&to=2099-01-02&ownerId=${me.id}`)).periodCalls, 0);
 });
+
+test("client 14/12 · Manar's picker: the salespeople, for her only", async () => {
+  const r = await call("/calls/sellers", { cookie: manar });
+  assert.equal(r.status, 200);
+  assert.ok((r.body as { id: string }[]).some((s) => s.id === me.id));
+  assert.equal((await call("/calls/sellers", { cookie: sales })).status, 403);
+});

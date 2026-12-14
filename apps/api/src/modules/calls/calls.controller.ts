@@ -3,7 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { CallActionInput, CallResultInput, CallReviewInput, CallSendInput, CallSheetDecision, CallSheetInput, CallsQuery, CreateLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { IMPORT_MAX_BYTES, type UploadedSheet } from "../../core/http/import";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { CallsService } from "./calls.service";
 
@@ -60,6 +60,13 @@ export class CallsController {
   @Requires("calls", "edit")
   addQuick(@Me() me: CurrentUser, @Body(new ZodPipe(QuickCallInput)) body: QuickCallInput) {
     return this.calls.addQuick(me, body);
+  }
+
+  /** Her picker: the salespeople (the service checks «inventory: approve» or «Not Active: approve»). */
+  @Get("sellers")
+  @SignedIn()
+  sellers(@Me() me: CurrentUser) {
+    return this.calls.sellers(me);
   }
 
   /** Client 14/12 «From inventory»: Manar sends units (their owners' numbers) to a salesperson. */

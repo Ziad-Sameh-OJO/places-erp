@@ -1,4 +1,5 @@
 "use client";
+import { SendToCalls } from "../calls/send-to-calls";
 import { useNewParam } from "@/lib/new-param";
 import { useEffect, useState, useRef } from "react";
 import { useTranslations } from "next-intl";
@@ -213,6 +214,8 @@ export function InventoryList() {
         : <Table className="has-sheets" head={cols.map(([, l]) => l)} rows={list.map((u) => cols.map(([k]) => (k === "webAd" ? <WebsiteAdCell u={u} /> : cell(u, k, t))))} empty={t("list.empty")} onRow={(i) => setOpen(list[i]!.id)}
           sort={{ keys: cols.map(([k]) => (SORTABLE.has(k) ? k : null)), by: sort.sort, dir: sort.dir, onChange: (by, dir) => { setSort({ sort: by, dir }); setPage(1); } }}
           pick={{ ids: list.map((u) => u.id), picked, onChange: setPicked, all: t("listOfOptions.pickAll"), one: (i) => t("listOfOptions.pickOne", { code: list[i]!.code }) }} />}
+      {/* client 14/12: Manar sends the picked units' owners to a salesperson's Calls */}
+      {picked.length > 0 && !forLead.data && me.can("inventory", "approve") && <SendToCalls kind="units" ids={picked} onDone={() => setPicked([])} />}
       {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null} />}
       {fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
       {!failed && pages > 1 && (
