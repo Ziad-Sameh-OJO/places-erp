@@ -351,9 +351,10 @@ export class LeadsRepository {
   }
 
   /** A Draft tab: every open stay with its lead, the newest first (demo), and the lead's last touch by a person. */
-  drafts(kind: string) {
+  /** A Draft tab's open rows; `f` = the leads list's filters on their leads (client 14/12). */
+  drafts(kind: string, f?: LeadQuery) {
     return this.db.leadDraft.findMany({
-      where: { kind, decidedAt: null, lead: { archivedAt: null } }, orderBy: { at: "desc" },
+      where: { kind, decidedAt: null, lead: f ? leadWhere({}, { ...f, inDraft: true }) : { archivedAt: null } }, orderBy: { at: "desc" },
       select: { id: true, at: true, fromId: true, days: true, keptAt: true, lead: { select: {
         id: true, code: true, name: true, stage: true, kind: true, area: true, assignedAt: true, createdAt: true, company: { select: { name: true } },
         activities: { where: { byUserId: { not: null } }, select: { at: true }, orderBy: { at: "desc" }, take: 1 },
@@ -439,7 +440,7 @@ export type DuplicateRecord = Prisma.LeadDuplicateGetPayload<{ select: typeof DU
  * The list's filters; `phoneSearch` / `companySearch` false (M-09: the field is hidden from the caller): the search
  * doesn't look at it. `team`: the «التيم» filter's people (the service reads them from `teamLeaderId`).
  */
-export type LeadQuery = LeadFilters & { phoneSearch?: boolean; companySearch?: boolean; team?: string[]; movedFrom?: string[]; wentTo?: string[]; companyIds?: string[] };
+export type LeadQuery = LeadFilters & { inDraft?: boolean; phoneSearch?: boolean; companySearch?: boolean; team?: string[]; movedFrom?: string[]; wentTo?: string[]; companyIds?: string[] };
 
 /** 0.15: the column clicked, across every page (empty budgets last either way); then newest first, the id keeps pages stable. */
 function leadOrder(f: LeadQuery): Prisma.LeadOrderByWithRelationInput[] {
@@ -460,7 +461,8 @@ function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhere
     // a lead in a Draft tab shows only there (1.26, demo): not in the list, the board or the counts
     // the cancel reason also finds the cancelled leads still waiting in the Draft Admin for Operations' decision
     // client 10/12: the «Done Deal» tab is the leads at Done Deal (they leave the list for it, client 2/12)
-    AND: [scope, f.doneDeal ? { stage: "DONE_DEAL" } : OPEN_LEAD, f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
+    // `inDraft` (client 14/12): the archive tabs filter their own leads — in a Draft, whatever their stage
+    AND: [scope, f.inDraft ? { archivedAt: null } : f.doneDeal ? { stage: "DONE_DEAL" } : OPEN_LEAD, f.inDraft || f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
       f.stage ? { stage: f.stage.toUpperCase().replace(/ /g, "_") as Prisma.LeadWhereInput["stage"] } : {},
       f.kind ? { kind: f.kind === "broker" ? "BROKER" : "CLIENT" } : {},
       // 14.6: the area typed or picked, any part of its name

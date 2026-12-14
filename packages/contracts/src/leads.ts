@@ -465,6 +465,7 @@ export const LeadBatchIds = z.object({ ids: LeadBatch.innerType().shape.ids });
 export type LeadBatchIds = z.infer<typeof LeadBatchIds>;
 /** A lead in the Trash: what it was, and when it was deleted. */
 export interface TrashLeadView { id: string; code: string; name: string; stage: string; area: string; type: string; assignedTo: string | null; deletedAt: string }
+/** Which archive tab; client 14/12: with the leads list's filters too (LeadFilters, the rest of the query), its own set. */
 export const DraftQuery = z.object({ kind: DraftKind.default("draft") });
 /** The drawer's «أرشفة» (client 2/12): which tab the lead goes to — there's no default, the person picks. */
 export const ArchiveLead = z.object({ to: DraftKind });

@@ -247,3 +247,11 @@ test("1.34: back to Telesales on the 3rd rotation (the rules' number), until she
   assert.equal(backToTelesales({ ...l, newLeadRequestedAt: new Date() }, R), false); // waiting for Operations
   assert.equal(backToTelesales({ ...l, rotation: 2 }, { ...R, noAnswer: { ...R.noAnswer, toTelesalesAt: 2 } }), true);
 });
+
+test("client 14/12: the Office Manager sees the Archive tabs (Taken back, Draft Admin) with Operations", async () => {
+  const { isNamedIn } = await import("../src/lead-rules.ts");
+  const nancy = { userId: "u-nancy", roles: ["officemgr", "approver"] }, sales = { userId: "u-s", roles: ["sales"] };
+  assert.equal(isNamedIn(R.draft.see, nancy), true);
+  assert.equal(isNamedIn(R.draftAdmin.see, nancy), true);
+  assert.equal(isNamedIn(R.draftAdmin.see, sales), false);
+});
