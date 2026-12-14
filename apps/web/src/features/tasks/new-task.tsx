@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { TaskKpiEffect, TaskOptions } from "@places/contracts";
-import { IN_TEAM_KIND, taskKind } from "@places/domain";
+import { IN_TEAM_KIND, taskKind, unitName } from "@places/domain";
 import { DateInput, Field, Icon, Modal, onFormSubmit, useAction, useToast } from "@/components/ui";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
@@ -60,7 +60,7 @@ export function NewTask({ kind, options, unit, onClose }: {
               <input type="search" placeholder={t("searchUnit")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchUnitLabel")} />
               <select name="unitId" aria-label={t("unitOptional")} defaultValue="">
                 <option value="">{t("noUnit")}</option>
-                {units.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.project}</option>)}
+                {units.map((u) => <option key={u.id} value={u.id}>{unitName(u)}</option>)}
               </select>
             </Field>
           </>
@@ -68,7 +68,7 @@ export function NewTask({ kind, options, unit, onClose }: {
           <Field label={t("unit")} req wide>
             <input type="search" placeholder={t("searchUnit")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchUnitLabel")} />
             <select name="unitId" required aria-label={t("unit")} defaultValue={unit?.id}>
-              {(unit ? [unit, ...units.filter((u) => u.id !== unit.id)] : units).map((u) => <option key={u.id} value={u.id}>{u.code} · {u.project}</option>)}
+              {(unit ? [unit, ...units.filter((u) => u.id !== unit.id)] : units).map((u) => <option key={u.id} value={u.id}>{unitName(u)}</option>)}
             </select>
           </Field>
         ) : (

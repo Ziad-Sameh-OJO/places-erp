@@ -1,4 +1,5 @@
 "use client";
+import { unitName } from "@places/domain";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,10 +129,5 @@ function OptionLists({ id }: { id: string }) {
   );
 }
 
-/**
- * client 10/12 · a unit as the salespeople know it: «Mivida · 180 م²» — the sheet's code means nothing to them (it's
- * only the fallback when the unit has no project, or the project is hidden from the reader, M-09).
- */
-export function unitName(u: { code: string; project: string; space: number }) {
-  return [u.project.trim() || u.code, u.space ? `${new Intl.NumberFormat("en").format(u.space)} m²` : ""].filter(Boolean).join(" · ");
-}
+/** client 10/12 · a unit as the salespeople know it («Mivida · 180 m²»): one rule for the whole system, in the domain. */
+export { unitName };

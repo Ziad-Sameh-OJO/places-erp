@@ -54,7 +54,7 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
         <Card className="flat" title={t("unitsTitle")} icon="building">
           {p.units.map((u) => (
             <div key={u.id} className="line-item">
-              <span><b className="mono">{u.code}</b> · {u.project}{space && <> · {t("space", { space: num(u.space) })}</>}</span>
+              <span><b>{u.project || u.code}</b>{space && <> · {t("space", { space: num(u.space) })}</>}</span>
               {lastUpdate && (u.stale ? <Chip tone="bad">{t("needsUpdate")}</Chip> : <Chip tone="ok">{day(u.lastOwnerUpdateAt)}</Chip>)}
               {can("inventory", "view") && <button className="btn ghost sm" onClick={() => router.push(`/inventory?unit=${u.id}`)}>{t("open")}</button>}
             </div>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { TaskRow } from "@places/contracts";
-import { TASK_SIDES, TASK_STATUSES, TASK_STATUS_LABEL, type TaskSide } from "@places/domain";
+import { TASK_SIDES, TASK_STATUSES, TASK_STATUS_LABEL, type TaskSide, unitName } from "@places/domain";
 import { TeamTaskModal } from "@/features/inventory/team-tasks";
 import { Kanban } from "@/components/blocks";
 import { Avatar, Chip, Icon, Note, Tabs, useAction, useToast } from "@/components/ui";
@@ -130,9 +130,9 @@ function TaskCard({ t, onMove }: { t: TaskRow; onMove: (status: string) => void 
         <span className={`hint ${t.late ? "bad-t" : ""}`}><Icon name="calendar" />{day(t.dueOn)}</span>
       </div>
       {/* 4.16 (demo `card`): nothing about the unit is sent with the task — its code and the sender's notes only */}
-      <b>{t.title ?? u?.code ?? "—"}</b>
+      <b>{t.title ?? (u ? unitName(u) : "—")}</b>
       {/* 14.15: an in-team task about a unit shows its code under the text */}
-      {t.title && u && <span className="hint">{u.code}</span>}
+      {t.title && u && <span className="hint">{unitName(u)}</span>}
       {t.countsInKpi && <span className="row"><Chip tone="info">{tr("kpi")}</Chip></span>}
       {u && t.can.folder.open && <TaskFolder task={{ ...t, unit: u }} />}
       {t.sla && <SlaLine sla={t.sla} kind={t.kind} />}

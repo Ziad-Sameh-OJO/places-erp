@@ -2,7 +2,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { DealCollected, DealCollection, DealSheetRow, DealTcr } from "@places/contracts";
-import { DEAL_TYPES, NO_DEDUCTIONS, collectionSplit, fromDecimal, localDate, toDecimal } from "@places/domain";
+import { DEAL_TYPES, NO_DEDUCTIONS, collectionSplit, fromDecimal, localDate, toDecimal, unitName } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
 import { NewClaim } from "@/components/new-claim";
 import { DateInput, Chip, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm, MoneyInput } from "@/components/ui";
@@ -46,7 +46,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   const lastRest = detail?.collections.at(-1)?.rest ? detail.collections.at(-1) : undefined;
   // [label, value, field (none = always shown)]: a hidden field's row is left out (M-09)
   const kv = ([
-    [t("kv.company"), d.company], [t("kv.unit"), <span key="u"><span className="mono">{d.unitCode}</span>{fields.shows("location") && ` · ${d.location}`}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
+    [t("kv.company"), d.company], [t("kv.unit"), <span key="u">{unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: fields.shows("space") ? d.space : 0 })}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
     [t("kv.type"), d.type, "type"], ["Buyer", names(d.buyers)], ["Seller", names(d.sellers)], [t("kv.source"), serverText(d.source), "source"],
     [t("kv.commOwner"), money(d.commissionOwner), "commissionOwner"], [t("kv.commClient"), money(d.commissionClient), "commissionClient"],
     [t("kv.collected"), `${money(d.collectedOwner)} / ${money(d.collectedClient)}`, "collected"], [t("kv.net"), money(d.collected), "collected"],
@@ -57,7 +57,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
       chips={<><Chip tone={ST_TONE[d.status]}>{d.status}</Chip>{d.offTarget && <Chip tone="warn">{td("offTarget")}</Chip>}</>}>
       {d.offTarget && <Note kind="warn">{t.rich("alarm", { b: bold })}</Note>}
       {d.status === "Cancelled" && <Note kind="warn">{t.rich("cancelledNote", { b: bold })}</Note>}
-      {sellerWait && <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: d.unitCode })} {can("inventory", "approve") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>}</Note>}
+      {sellerWait && <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: 0 }) })} {can("inventory", "approve") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>}</Note>}
       <Stepper stages={LANES} current={d.status === "Rejected" ? "Pending Review" : d.status} />
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {fields.shows("note") && d.note && <Note><b>note:</b> {d.note}</Note>}

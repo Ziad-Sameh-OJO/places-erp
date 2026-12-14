@@ -57,7 +57,7 @@ export class DealsRepository {
     const waiting = { side: "SELLER", approved: false } as const;
     return this.db.deal.findMany({
       where: { AND: [scope, { participants: { some: waiting } }, { status: { notIn: ["REJECTED", "CANCELLED"] } }] },
-      select: { id: true, code: true, unit: { select: { code: true } }, participants: { where: waiting, select: { employee: PERSON }, take: 1 } }, orderBy: { closedAt: "asc" }, take: 100,
+      select: { id: true, code: true, location: true, space: true, unit: { select: { code: true } }, participants: { where: waiting, select: { employee: PERSON }, take: 1 } }, orderBy: { closedAt: "asc" }, take: 100,
     });
   }
 

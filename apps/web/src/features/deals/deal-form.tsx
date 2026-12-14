@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import type { DealDetail, DealForm as DealFormData } from "@places/contracts";
-import { DEAL_TYPES } from "@places/domain";
+import { DEAL_TYPES, unitName } from "@places/domain";
 import { Field, Icon, Modal, onFormSubmit, useAction, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -62,7 +62,7 @@ export function DealForm({ onClose, onSaved, leadId }: { onClose: () => void; on
         <Field label={t("unit")} req wide>
           <select name="unitId" required value={unit?.id ?? ""} onChange={(e) => setUnitId(e.target.value)}>
             {!units.length && <option value="" disabled>{t("noUnits")}</option>}
-            {units.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.project}</option>)}
+            {units.map((u) => <option key={u.id} value={u.id}>{unitName(u)}</option>)}
           </select>
           {unit?.agent && <small className="hint">{t("seller", { name: unit.agent.name })}</small>}
         </Field>

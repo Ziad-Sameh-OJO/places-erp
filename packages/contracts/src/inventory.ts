@@ -315,7 +315,7 @@ export type TeamTaskInput = z.infer<typeof TeamTaskInput>;
 /** Someone on Manar's team with how many tasks she gave them today, and how many more she can. */
 export interface TeamMember { id: string; name: string; today: number; room: number }
 export interface TeamTaskView {
-  id: string; title: string; unit: { id: string; code: string } | null; to: Person; by: Person;
+  id: string; title: string; unit: { id: string; code: string; project: string; space: number } | null; to: Person; by: Person;
   dueOn: string; status: "todo" | "done"; doneAt: string | null; createdAt: string;
 }
 

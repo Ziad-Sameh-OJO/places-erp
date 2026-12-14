@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
 import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, type Piasters } from "@places/domain";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -111,7 +111,7 @@ export class DealsService {
     ]);
     return [
       ...review.map((d): TodayLine => ({ kind: "dealReview", tone: "warn", id: d.id, values: { code: d.code, company: d.company, unit: d.unitCode } })),
-      ...sellers.map((d): TodayLine => ({ kind: "dealSeller", tone: "warn", id: d.id, values: { code: d.code, seller: d.participants[0]?.employee.name ?? "—", unit: d.unit.code } })),
+      ...sellers.map((d): TodayLine => ({ kind: "dealSeller", tone: "warn", id: d.id, values: { code: d.code, seller: d.participants[0]?.employee.name ?? "—", unit: unitName({ code: d.unit.code, project: d.location, space: d.space }) } })),
       ...tcrs.map((t): TodayLine => ({ kind: "tcrSign", tone: "warn", id: t.deal.id, values: { tcr: tcrCode(t.code), code: t.deal.code, amount: hidden.has("payments") ? "" : t.payment.amount.toFixed(2) } })),
     ];
   }
@@ -206,7 +206,7 @@ export class DealsService {
       });
       await this.audit.record({ module: "deals", entity: "Deal", entityId: deal.id, action: "create", userId: me.id, after: { ...data, buyers, sellers } }, tx);
       const back = stay ? await this.leads.backFromDraft(tx, me, lead, code) : null;
-      await this.leads.markDoneDeal(tx, me, lead, `اتسجّلت صفقة ${code} على ${unit.code}`);
+      await this.leads.markDoneDeal(tx, me, lead, `اتسجّلت صفقة ${code} على ${unitName({ code: unit.code, project: unit.project, space: input.space })}`);
       await this.clientAccount(tx, me, { id: deal.id, company }); // client 2/12: the client's own account under 113 opens with the Done Deal
       return { id: deal.id, code, back };
     });

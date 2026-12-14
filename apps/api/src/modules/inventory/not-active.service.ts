@@ -4,7 +4,7 @@ import type {
   CreatedUnit, NotActiveAssign, NotActiveAssignFiles, NotActiveClassify, NotActiveCounts, NotActiveFileInput, NotActiveImport, NotActiveImportDone, NotActivePerson, NotActivePreview,
   NotActiveRowFilters, NotActiveRowView, NotActiveSheetView, Paged, UnitInput, UnitOptions,
 } from "@places/contracts";
-import { normalizePhone, classifyProblem, defaultDedupe, duplicateCounts, guessNumberColumn, inventoryMatches, mergeColumns, mergeSheetRows, type SheetRow } from "@places/domain";
+import { unitName, normalizePhone, classifyProblem, defaultDedupe, duplicateCounts, guessNumberColumn, inventoryMatches, mergeColumns, mergeSheetRows, type SheetRow } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -347,11 +347,11 @@ export class NotActiveService {
 
   /** The units Manar picked, as their owners' numbers to call (a unit without an owner's number is refused). */
   async unitsForCalls(ids: string[]): Promise<Array<{ id: string; phone: string; name: string | null; company: string | null }>> {
-    const units = await this.db.unit.findMany({ where: { id: { in: ids }, archivedAt: null }, select: { id: true, code: true, project: true, ownerName: true, ownerPhone: true } });
+    const units = await this.db.unit.findMany({ where: { id: { in: ids }, archivedAt: null }, select: { id: true, code: true, project: true, space: true, ownerName: true, ownerPhone: true } });
     if (units.length !== new Set(ids).size) throw new NotFoundException("فيه وحدة مش موجودة");
     const none = units.filter((u) => !u.ownerPhone?.trim());
     if (none.length) throw new BadRequestException(`الوحدات دي ملهاش رقم مالك: ${none.map((u) => u.code).join("، ")}`);
-    return units.map((u) => ({ id: u.id, phone: normalizePhone(u.ownerPhone!) || u.ownerPhone!.replace(/\D/g, ""), name: u.ownerName, company: [u.code, u.project].filter(Boolean).join(" · ") }));
+    return units.map((u) => ({ id: u.id, phone: normalizePhone(u.ownerPhone!) || u.ownerPhone!.replace(/\D/g, ""), name: u.ownerName, company: unitName(u) }));
   }
 
   /** The units' codes, for the «من الكولز» row's «Unit». */

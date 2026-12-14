@@ -7,7 +7,7 @@ import {
 } from "@places/contracts";
 import {
   type DocField, type PaperKind, type DocStatus, type TemplateMode, addImagePart, approvedStatus, checkDocValues, docField, docIsReady, fillWordTemplate,
-  hasPreparers, imageMarks, imageRun, imageSize, preparesDoc, requestStatus, seesTemplate,
+  hasPreparers, imageMarks, imageRun, imageSize, preparesDoc, requestStatus, seesTemplate, unitName,
 } from "@places/domain";
 import { assertSmallZip } from "../../core/http/import";
 import { AuditService } from "../../core/audit/audit.service";
@@ -163,7 +163,7 @@ export class PapersService {
 
   /** A contract's link: the requester's approved deals with no contract yet (#640's list). */
   async deals(me: CurrentUser): Promise<PaperLink[]> {
-    return (await this.contracts.form(me)).deals.map((d) => ({ kind: "deal", id: d.id, label: `${d.code} · ${d.company}`, sub: d.unitCode }));
+    return (await this.contracts.form(me)).deals.map((d) => ({ kind: "deal", id: d.id, label: `${d.code} · ${d.company}`, sub: unitName({ code: d.unitCode, project: d.location, space: d.space }) }));
   }
 
   /** The link checked in the requester's own scope (404 when it isn't his), with what it reads. */

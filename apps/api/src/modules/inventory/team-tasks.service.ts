@@ -98,7 +98,7 @@ export class TeamTasksService {
     const unitIds = [...new Set(tasks.map((t) => t.unitId).filter((x): x is string => !!x))];
     const [people, units] = await Promise.all([
       this.db.employee.findMany({ where: { userId: { in: userIds } }, select: { userId: true, name: true } }),
-      this.db.unit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true } }),
+      this.db.unit.findMany({ where: { id: { in: unitIds } }, select: { id: true, code: true, project: true, space: true } }),
     ]);
     const name = (id: string) => ({ id, name: people.find((p) => p.userId === id)?.name ?? "" });
     return tasks.map((t) => ({

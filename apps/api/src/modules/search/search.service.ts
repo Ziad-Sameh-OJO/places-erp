@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import type { SearchHit, SearchResult } from "@places/contracts";
+import { unitName } from "@places/domain";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { LeadsService } from "../leads/leads.service";
 import { InventoryService } from "../inventory/inventory.service";
@@ -29,7 +30,7 @@ export class SearchService {
     const none = Promise.resolve([] as SearchHit[]);
     const found = await Promise.all([
       may("leads") ? this.leads.list(me, page).then((r) => r.items.map((l): SearchHit => ({ kind: "lead", id: l.id, label: l.name, sub: some(l.code, l.phones.join(" / "), l.area) }))) : none,
-      may("inventory") ? this.units.list(me, { ...page, view: "available" }).then((r) => r.items.map((u): SearchHit => ({ kind: "unit", id: u.id, label: some(u.code, u.project).join(" · "), sub: some(u.type, u.area), ...(u.space ? { meters: u.space } : {}) }))) : none,
+      may("inventory") ? this.units.list(me, { ...page, view: "available" }).then((r) => r.items.map((u): SearchHit => ({ kind: "unit", id: u.id, label: unitName(u), sub: some(u.type, u.area, u.code), ...(u.space ? { meters: u.space } : {}) }))) : none,
       may("clients") ? this.clients.list(me, page).then((r) => r.items.map((c): SearchHit => ({ kind: "client", id: c.id, label: c.name, sub: some(c.company, c.phones?.join(" / ")) }))) : none,
       may("deals") ? this.deals.list(me, page).then((r) => r.items.map((d): SearchHit => ({ kind: "deal", id: d.id, label: some(d.code, d.company).join(" · "), sub: some(d.unitCode, d.tcrs.join(" ")) }))) : none,
       may("tickets") ? this.tickets.list(me, { ...page, view: "all" }).then((r) => r.items.map((t): SearchHit => ({ kind: "ticket", id: t.id, label: t.title, sub: some(t.code, t.department) }))) : none,
