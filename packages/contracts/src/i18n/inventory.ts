@@ -106,4 +106,13 @@ export default [
   ["{name} بقى يشوف بيانات الملاك", "{name} now sees the owners' data"],
   ["{name} مبقاش يشوف بيانات الملاك", "{name} no longer sees the owners' data"],
   ["{name} سمحتلك تشوف بيانات الملاك", "{name} let you see the owners' data"],
-  ["{name} قفلت عليك بيانات الملاك", "{name} closed the owners' data to you"],] satisfies Pair[];
+  ["{name} قفلت عليك بيانات الملاك", "{name} closed the owners' data to you"],
+  // client 14/12
+  ["من صفقة: {comment}", "From a deal: {comment}"],
+  ["اتضافت من صفقة · كمّلي بياناتها", "Added from a deal · complete its details"],
+  ["{name} سجّل صفقة على وحدة مش في الانفنتوري: {project} ({code}) · اتضافت ومحتاجة تكمّلي بياناتها", "{name} registered a deal on a unit not in the inventory: {project} ({code}) · it was added and needs its details completed"],
+  ["من الكولز · {name}", "From Calls · {name}"],
+  ["من الكولز", "From Calls"],
+  ["فيه وحدة مش موجودة", "A unit doesn't exist"],
+  ["الوحدات دي ملهاش رقم مالك: {codes}", "These units have no owner number: {codes}"],
+] satisfies Pair[];

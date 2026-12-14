@@ -116,4 +116,7 @@ export default [
   ["تحصيل {code} · {company}", "Collection on {code} · {company}"],
   ["تعديل تحصيل {code} · {tcr}", "Collection correction on {code} · {tcr}"],
   ["الصافي اللي بتتحاسب عليه", "The net you're paid on"],
+  // client 14/12
+  ["اكتب اسم البروجكت", "Write the project name"],
+  ["اختار الوحدة من الانفنتوري أو اكتب بياناتها", "Pick the unit from the inventory or write its details"],
 ] satisfies Pair[];

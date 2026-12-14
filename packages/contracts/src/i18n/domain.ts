@@ -717,4 +717,11 @@ export default [
   ["الخصومات أكبر من المبلغ المتحصّل", "The deductions are more than the amount collected"],
   ["باقي تحصيل صفقة جه ميعاده", "A deal's remainder is due to collect"],
   ["شراء فواتير مستحقة", "Invoice purchases due"],
+  // client 14/12
+  ["إجازة رسمية جاية (قبلها بأسبوع وبيوم)", "An official holiday is coming (a week and a day before)"],
+  ["اللي معاه الـ HR", "Whoever has HR"],
+  ["أرقام من الانفنتوري وصلتك في الكولز", "Inventory numbers reached you in Calls"],
+  ["السيلز اللي اتبعتله", "The salesperson they were sent to"],
+  ["نتيجة مكالمة على رقم من الانفنتوري مستنية مراجعتك", "A call result on an inventory number is waiting for your review"],
+  ["مراجعة منار لنتيجة مكالمتك", "Manar's review of your call result"],
 ] satisfies Pair[];

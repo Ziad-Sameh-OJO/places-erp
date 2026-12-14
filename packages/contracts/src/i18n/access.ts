@@ -92,4 +92,6 @@ export default [
   ["آخر يوم شغل", "Last working day"],
   ["المدير المباشر", "Direct manager"],
   ["اكتب الإيميل والقسم", "Enter the email and the department"],
+  // client 14/12
+  ["حقول {name} في {module} اتعدّلت", "{name}'s fields in {module} were changed"],
 ] satisfies Pair[];

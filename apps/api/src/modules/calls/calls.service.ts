@@ -148,7 +148,7 @@ export class CallsService {
       .filter((v) => (q.status === "history" ? !!v.movedAt : !v.movedAt))
       .filter((v) => (q.status === "done" ? v.done : q.status === "todo" ? !v.done : true))
       .filter((v) => !range || q.dateBy === "sent" || v.acted)
-      .map(({ acted: _acted, ...v }) => v);
+      .map((v) => { const { acted, ...view } = v; void acted; return view; });
   }
 
   /** Client 14/12 · an action on a Draft lead from the Calls page: how the call went and his feedback, one call a day. */
