@@ -48,6 +48,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "hr.leave_decided", label: "رد على طلب إجازتك", to: "صاحب الطلب", toRoles: [], channels: ["app", "push"], important: false },
   { key: "hr.leave_escalated", label: "طلب إجازة متأخر الرد عليه (48 ساعة)", to: "الـ HR · الإدارة", toRoles: ["hr", "admin"], channels: ["app", "email"], important: true },
   { key: "hr.penalty", label: "جزاء مقترح من Team Leader", to: "الـ HR", toRoles: ["hr"], channels: ["app"], important: false }, // M-05 7.7
+  { key: "hr.holiday_soon", label: "إجازة رسمية جاية (قبلها بأسبوع وبيوم)", to: "اللي معاه الـ HR", toRoles: ["hr"], channels: ["app", "email"], important: true }, // Nancy 14/12
   { key: "hr.action_due", label: "ميعاد «حل الـ HR» من الـ 1-to-1", to: "الـ HR", toRoles: ["hr"], channels: ["app", "email"], important: true }, // M-05 7.8
   { key: "hr.deductions_approved", label: "الـ HR اعتمدت خصومات الشهر", to: "المحاسب", toRoles: ["accountant"], channels: ["app"], important: false }, // M-05 7.9
   { key: "hr.improvement_plan", label: "خطة تحسين: طلب من الـ HR · الـ TL بعتها", to: "الـ Team Leader · الـ HR", toRoles: ["hr"], channels: ["app", "push"], important: false }, // M-05 · HR 15 Nov

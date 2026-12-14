@@ -19,6 +19,7 @@ import { recurringBillsTick } from "./processors/recurring-bills.ts";
 import { payrollDueTick } from "./processors/payroll-due.ts";
 import { leaveChaseTick } from "./processors/leave-chase.ts";
 import { hrActionAlarmTick } from "./processors/hr-action-alarm.ts";
+import { holidayAlarmTick } from "./processors/holiday-alarm.ts";
 import { ticketSlaTick } from "./processors/ticket-sla.ts";
 import { procurementReminderTick } from "./processors/procurement-reminder.ts";
 import { mailOutboxTick, mailSender } from "./processors/mail-outbox.ts";
@@ -58,6 +59,7 @@ const JOBS: Array<{ name: string; pattern: string; processor: Processor }> = [
   { name: "procurement-reminder", pattern: "*/15 * * * *", processor: () => procurementReminderTick() }, // M-08 2.4
   { name: "leave-chase", pattern: "15 * * * *", processor: leaveChaseTick }, // hourly: remind at 24h, escalate at 48h (M-05 7.5)
   { name: "hr-action-alarm", pattern: "0 11 * * *", processor: () => hrActionAlarmTick() }, // daily: «حل الـ HR» due today (M-05 7.8)
+  { name: "holiday-alarm", pattern: "0 10 * * *", processor: () => holidayAlarmTick() }, // daily: an official holiday a week / a day away (Nancy 14/12)
   { name: "scheduled-reports", pattern: "*/5 * * * *", processor: () => scheduledReportsTick() }, // 11.10: auto reports at their time, reminders, late notices
   { name: "target-pace", pattern: "0 12 * * *", processor: () => targetPaceTick() }, // 11.8: the TL hears who is under the month's pace
   { name: "kpi-mid-quarter", pattern: "0 11 * * *", processor: () => kpiMidQuarterTick() }, // daily at the start of work: once per card mid-quarter (M-12 2.1 · 11.6)
