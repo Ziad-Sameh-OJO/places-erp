@@ -39,4 +39,8 @@ export default [
   ["الإجازة دي مش موجودة", "This holiday doesn't exist"],
   ["طرق دفع المرتبات", "Salary payment methods"],
   ["الشركة دي موجودة في القايمة", "This company is already in the list"],
+  ["اختار مين يشوف الملف", "Choose who sees the file"],
+  ["ملفات الشركة بترفعها منار ورحمة", "Company files are uploaded by Manar and Rahma"],
+  ["الملف ده مش موجود", "This file doesn't exist"],
+  ["ملف جديد في ملفات الشركة: «{title}»", "A new company file: «{title}»"],
 ] satisfies Pair[];

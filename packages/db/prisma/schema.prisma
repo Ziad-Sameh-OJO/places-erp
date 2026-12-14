@@ -2746,3 +2746,21 @@ model ChecklistEntry {
   @@unique([itemId, periodKey])
   @@schema("system")
 }
+
+/// client 14/12 «ملفات الشركة»: the Company Profile, the Market Survey, the Seller / Buyer agreements… Manar and Rahma
+/// upload them (the File holds the bytes, entity "CompanyFile") and choose who sees each: everyone, roles, people.
+model CompanyFile {
+  id          String    @id @default(cuid())
+  title       String
+  fileId      String    @unique
+  everyone    Boolean   @default(false)
+  roles       String[]  // role keys
+  userIds     String[]  // user ids
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime? // removed: gone from the page, kept for the Audit Log
+
+  @@index([archivedAt, createdAt])
+  @@schema("ops")
+}

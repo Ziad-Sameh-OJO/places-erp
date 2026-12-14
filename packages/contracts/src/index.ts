@@ -42,3 +42,4 @@ export * from "./papers.ts";
 export * from "./sheets.ts";
 export * from "./checklists.ts";
 export * from "./calls.ts";
+export * from "./company-files.ts";

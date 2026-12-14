@@ -391,6 +391,8 @@ export default [
   ["التسويق · السيلز", "Marketing · Sales"],
   ["مهمة من منار", "Task from Manar"],
   ["منار فتحتلك / قفلت عليك بيانات الملاك", "Manar opened / closed the owners' data to you"],
+  ["ملف جديد في ملفات الشركة", "A new company file"],
+  ["اللي اختارتهم منار / رحمة", "Whoever Manar / Rahma chose"],
   ["الشخص نفسه", "The person"],
   ["اللي المهمة ليه", "Whoever the task is for"],
   ["التقرير اليومي للانفنتوري", "Inventory daily report"],
