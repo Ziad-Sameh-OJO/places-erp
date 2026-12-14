@@ -88,7 +88,8 @@
     "bigAmount": "Amount over 50,000 EGP: only Ahmed or Safwat can approve.",
     "rejectReason": "Reason for rejection: {reason}",
     "settledOn": "Settled on {day} · waiting for finance to pay it from the safe and post the entry",
-    "postedOn": "Posted by finance · {no} on {day}"
+    "postedOn": "Posted by finance · {no} on {day}",
+    "waitsMokhtar": "Waiting for Mokhtar (procurement) to pick the safe and settle it; then finance pays it"
   },
   "decide": {
     "approved": "Approved · Mokhtar can pay",

@@ -3,7 +3,7 @@ import type { PrismaClient } from "@places/db";
 import type {
   CustodyCap, NewPurchase, PostPurchase, ProcurementOverview, PurchaseDecision, PurchaseFilters, PurchaseStatusKey, PurchasesView, PurchaseView, SettlePurchase, TodayLine,
 } from "@places/contracts";
-import { type Approver, type Piasters, approvalProblem, attachmentProblem, formatEGP, fromDecimal, overBudget, toDecimal } from "@places/domain";
+import { type Approver, type Piasters, approvalProblem, attachmentProblem, formatEGP, fromDecimal, overBudget, toDecimal, settlesPurchases } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -208,6 +208,7 @@ export class PurchasesService {
    * A different amount than the approved one goes back to Pending for a new approval (2.3).
    */
   async settle(me: CurrentUser, id: string, given: SettlePurchase): Promise<PurchaseView> {
+    if (!settlesPurchases(me.roles)) throw new ForbiddenException("مسؤول المشتريات بس هو اللي يختار الخزنة ويسوّي الطلب");
     const p = await this.repo.find(id, this.scope(me));
     if (!p) throw new NotFoundException(NOT_FOUND);
     // no amount, or a read-only «المبلغ»: settled at the approved amount

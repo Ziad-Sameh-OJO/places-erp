@@ -48,3 +48,9 @@ export const attachmentProblem = (amount: Piasters, files: number): string | nul
 /** 2.4: a pending request waited a full working day for its approver. */
 export const approvalOverdue = (createdAt: Date, now: Date, cal: WorkCalendar = PLACES_CALENDAR): boolean =>
   workingMinutesBetween(createdAt, now, cal) >= APPROVAL_REMINDER_MINUTES;
+
+/**
+ * Client 14/12: whoever approves a request (Nancy, Ahmed Ashraf, the Super Admin) doesn't say which safe it left from —
+ * only the procurement officer (Mokhtar, role «procurement») settles it and picks the safe; finance then pays it.
+ */
+export const settlesPurchases = (roles: readonly string[]): boolean => roles.includes("procurement");

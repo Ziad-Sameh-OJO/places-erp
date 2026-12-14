@@ -134,6 +134,8 @@ test("2.3 · a different amount when paying sends the request back for approval"
   const r = await ask({ amount: "5000" });
   await decide(r.body.id, nancy);
   await prisma.purchase.update({ where: { id: r.body.id }, data: { createdAt: new Date(Date.now() - 7 * 86_400_000), pendingSince: new Date(Date.now() - 7 * 86_400_000) } });
+  // client 14/12: the approvers don't pick the safe — Mokhtar does
+  for (const cookie of [nancy, ashraf, admin]) assert.equal((await call(`/procurement/purchases/${r.body.id}/settle`, { method: "POST", cookie, body: { paidFromId: await id("11103"), amount: "6000" } })).status, 403);
   const s = await settle(r.body.id, "6000");
   assert.equal(s.status, 200, JSON.stringify(s.body));
   assert.equal(s.body.status, "Pending");

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { CustodyBox, PurchaseView, StoredFile } from "@places/contracts";
-import { fromDecimal, toDecimal } from "@places/domain";
+import { fromDecimal, settlesPurchases, toDecimal } from "@places/domain";
 import { Chip, Empty, Field, Icon, Note, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
 import { Drawer, Stepper } from "@/components/blocks";
 import { api } from "@/lib/api";
@@ -21,7 +21,7 @@ const STAGE: Record<PurchaseView["status"], number> = { Pending: 0, Rejected: 0,
 /** The demo's request drawer: the stepper, the budget warning, the details, then the approver's or the buyer's form. */
 export function PurchaseDrawer({ id, cash, onClose }: { id: string; cash: CustodyBox[]; onClose: () => void }) {
   const t = useTranslations("procurement");
-  const { can } = useMe();
+  const { can, me } = useMe();
   const q = usePurchase(id);
   const run = useAction();
   const fields = useFields("procurement");
@@ -48,7 +48,9 @@ export function PurchaseDrawer({ id, cash, onClose }: { id: string; cash: Custod
       {p.rejectReason && fields.shows("rejectReason") && <Note kind="warn">{t("drawer.rejectReason", { reason: p.rejectReason })}</Note>}
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       {can("procurement", "approve") && p.status === "Pending" && (p.blocker ? <Note kind="warn">{serverText(p.blocker)}</Note> : <Decide p={p} />)}
-      {can("procurement", "edit") && p.status === "Approved" && <Settle p={p} cash={cash} />}
+      {/* client 14/12: the safe is Mokhtar's to pick (the procurement role), not the approvers' */}
+      {can("procurement", "edit") && settlesPurchases(me?.roles ?? []) && p.status === "Approved" && <Settle p={p} cash={cash} />}
+      {p.status === "Approved" && !settlesPurchases(me?.roles ?? []) && <Note>{t("drawer.waitsMokhtar")}</Note>}
       {p.status === "Settled" && <Note kind="warn">{t("drawer.settledOn", { day: day(p.settledAt) })}</Note>}
       {p.status === "Posted" && <Note kind="ok">{t("drawer.postedOn", { no: p.move?.no ?? "", day: day(p.postedAt) })}</Note>}
     </Drawer>
