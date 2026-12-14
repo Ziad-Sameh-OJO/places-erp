@@ -52,6 +52,7 @@ model User {
   employee      Employee?
   roles         UserRole[]
   overrides     PermissionOverride[]
+  fieldOverrides FieldOverride[] // client 14/12: a column shown / read only / hidden for this person only
   reportsAccess ReportsAccess?
   ownerDataAccess OwnerDataAccess?
   sessions      Session[]
@@ -172,6 +173,18 @@ model PermissionOverride {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, module])
+  @@schema("access")
+}
+
+/// Client 14/12 · a per-person exception for one field (column) of a module: replaces what the person's roles give it.
+model FieldOverride {
+  userId String
+  module String // see FIELDS in @places/domain
+  field  String
+  mode   String // show · read · hide
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, module, field])
   @@schema("access")
 }
 

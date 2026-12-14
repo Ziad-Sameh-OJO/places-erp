@@ -36,11 +36,23 @@ test("2.36 · the unit's owner and agent are Manar's (Inventory Manager) only: e
   assert.deepEqual(defaultFieldRules("inventory"), []);
   for (const role of ["admin", "resale", "sales", "marketing", "custom-abc"]) {
     const a = fieldAccess(mergeFieldRules([{ inventory: Object.fromEntries(defaultFieldRules(role).map((r) => [r.field, r.mode])) }]));
-    assert.deepEqual([...a.hidden("inventory")].sort(), ["agent", "agentId", "ownerName", "ownerPhone"], role);
+    assert.deepEqual([...a.hidden("inventory")].sort(), ["agent", "agentId", "outsideAgentId", "ownerName", "ownerPhone"], role); // client 14/12: an outside agent too
   }
   // Manar's role with another one: the most permissive wins, she still sees them
   assert.equal(mergeFieldRules([{ inventory: { ownerName: "hide" } }, {}]).inventory, undefined);
   // they are entered on a new unit by whoever adds it (write, not read)
   assert.deepEqual(FIELDS.inventory!.filter((f) => f.writeOnCreate).map((f) => f.key), ["ownerName", "ownerPhone", "agent"]);
   assert.equal(fieldRuleProblem("inventory", "ownerPhone", "hide", true), null);
+});
+
+test("client 14/12: a person's own field exception wins over their roles, both ways; the unit's identity stays shown", async () => {
+  const { withPersonFields } = await import("../src/fields.ts");
+  const roles = { inventory: { ownerPhone: "hide", commission: "read" } } as const;
+  const person = { inventory: { ownerPhone: "show", space: "hide", code: "hide" } } as const;
+  const out = withPersonFields(roles, person);
+  assert.equal(out.inventory?.ownerPhone, undefined); // opened for her though the role hides it
+  assert.equal(out.inventory?.space, "hide"); // hidden from her only
+  assert.equal(out.inventory?.commission, "read"); // not named: the role's
+  assert.equal(out.inventory?.code, undefined); // locked
+  assert.deepEqual(withPersonFields(roles, {}), roles);
 });

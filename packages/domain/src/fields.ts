@@ -97,6 +97,22 @@ export function mergeFieldRules(roles: readonly FieldRules[]): FieldRules {
   return out;
 }
 
+/**
+ * Client 14/12 · a person's own field exceptions over what their roles give (picked on «الصلاحيات» for one person):
+ * each field they name takes that mode — «show» too, opening a field the roles hide — the rest stay the roles'. The
+ * unit's identity stays shown whatever is saved.
+ */
+export function withPersonFields(fromRoles: FieldRules, person: FieldRules): FieldRules {
+  const out: Partial<Record<ModuleKey, Record<string, FieldMode>>> = {};
+  for (const m of Object.keys(FIELDS) as ModuleKey[]) {
+    for (const f of FIELDS[m]!) {
+      const mode = f.locked ? "show" : person[m]?.[f.key] ?? fromRoles[m]?.[f.key] ?? "show";
+      if (mode !== "show") (out[m] ??= {})[f.key] = mode;
+    }
+  }
+  return out;
+}
+
 export interface FieldAccess {
   mode(module: ModuleKey, key: string): FieldMode;
   /** every key hidden in the module, with what each hidden field covers */

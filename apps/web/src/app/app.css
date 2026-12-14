@@ -451,3 +451,43 @@ a.meter-a:hover { background: var(--surface-2); }
 .ucard .u-img.na-file { position: relative; }
 .ucard.picked { box-shadow: 0 0 0 2px var(--ink); }
 .note:has(.person-search) { position: relative; z-index: 40; overflow: visible; } /* the names list over the file cards under it */
+
+/* client 14/12: «الصلاحيات» the way the pages look — the sidebar's pages, the page with a switch on each button and column */
+.page-perms { display: flex; flex-direction: column; gap: 14px; }
+.pm-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+.pm-side { display: flex; flex-direction: column; gap: 2px; background: var(--ink); color: var(--surface); border-radius: var(--r-sm); padding: 10px; max-height: 70vh; overflow: auto; position: sticky; top: 12px; }
+.pm-sec { font-size: 11px; opacity: .6; padding: 10px 8px 4px; }
+.pm-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; text-align: start; }
+.pm-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-item small { font-size: 10px; opacity: .7; }
+.pm-item.off span, .pm-item.off svg { opacity: .45; }
+.pm-item.on { background: var(--surface); color: var(--ink); }
+.pm-page { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pm-head { display: flex; align-items: center; gap: 10px; }
+.pm-head h3 { margin: 0; font-size: 18px; }
+.pm-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; }
+.pm-toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-btn { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
+.pm-btn .btn { pointer-events: none; }
+.pm-btn.off .btn { opacity: .35; text-decoration: line-through; }
+.pm-btn.ov, .pm-col.ov { outline: 2px solid var(--warn, #d9a400); outline-offset: -2px; }
+.pm-switch { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 3px 10px 3px 3px; font: inherit; font-size: 12px; cursor: pointer; }
+.pm-switch .knob { width: 18px; height: 18px; border-radius: 50%; background: var(--line); transition: background .15s; }
+.pm-switch.on { border-color: var(--ok, #1f9d55); }
+.pm-switch.on .knob { background: var(--ok, #1f9d55); }
+.pm-switch.sm { font-size: 11px; }
+.pm-switch.sm .knob { width: 14px; height: 14px; }
+.pm-switch:disabled { cursor: default; opacity: .6; }
+.pm-switch.ov { outline: 2px solid var(--warn, #d9a400); }
+.pm-table th.pm-col { vertical-align: top; min-width: 150px; }
+.pm-col-name { display: block; margin-bottom: 6px; }
+.pm-table .seg button { padding: 2px 7px; font-size: 11px; }
+.pm-table td.pm-col.hide { opacity: .4; background: repeating-linear-gradient(45deg, transparent 0 6px, var(--line) 6px 7px); }
+.pm-table td.pm-col.read svg { width: 12px; height: 12px; margin-inline-start: 4px; opacity: .6; }
+@media (max-width: 760px) {
+  .pm-layout { grid-template-columns: 1fr; }
+  .pm-side { position: static; max-height: none; flex-direction: row; overflow-x: auto; gap: 4px; }
+  .pm-side > div { display: contents; }
+  .pm-sec { display: none; }
+  .pm-item { width: auto; flex: 0 0 auto; }
+}

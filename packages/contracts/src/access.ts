@@ -19,6 +19,19 @@ export const RoleFieldsInput = z.object({
   rules: z.record(z.string().max(60), z.enum(FIELD_MODES, { errorMap: () => ({ message: "اختار ظاهر أو قراية بس أو مخفي" }) })),
 });
 export type RoleFieldsInput = z.infer<typeof RoleFieldsInput>;
+/** Client 14/12 · one person's field exceptions in a module: a mode, or null = back to what their roles give. */
+export const PersonFieldsInput = z.object({
+  module: RoleFieldsInput.shape.module,
+  rules: z.record(z.string().max(60), z.enum(FIELD_MODES, { errorMap: () => ({ message: "اختار ظاهر أو قراية بس أو مخفي" }) }).nullable()),
+});
+export type PersonFieldsInput = z.infer<typeof PersonFieldsInput>;
+/** A person's fields: what their roles give, their own exceptions, the result, and whether the reader may change them. */
+export interface PersonFieldsView {
+  fromRoles: Partial<Record<string, Record<string, "show" | "read" | "hide">>>;
+  own: Partial<Record<string, Record<string, "show" | "read" | "hide">>>;
+  effective: Partial<Record<string, Record<string, "show" | "read" | "hide">>>;
+  editable: boolean;
+}
 
 export const UserInput = z.object({
   name: z.string().trim().min(2).max(120),

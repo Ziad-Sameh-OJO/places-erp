@@ -82,7 +82,7 @@
     "presetNone": "Nothing",
     "adminOnly": "The Super Admin role can only be changed by a Super Admin.",
     "viewOnly": "View only · editing needs «Roles & permissions: edit».",
-    "partPerms": "Permissions",
+    "partPerms": "Permissions table",
     "partFields": "Fields",
     "members": "Who has this role ({count})",
     "membersNone": "No one has this role yet",
@@ -94,7 +94,8 @@
     "sectionMain": "Main",
     "sectionOpen": "{open} of {total} open",
     "savedPeople": "Saved for {count} people · applies now",
-    "legend": "A coloured box differs from the role. A tick shows when everyone picked has it."
+    "legend": "A coloured box differs from the role. A tick shows when everyone picked has it.",
+    "partPages": "Pages"
   },
   "roleForm": {
     "editTitle": "Edit {label}",
@@ -242,5 +243,42 @@
     "cancel": "Cancel",
     "save": "Save",
     "saved": "Dashboard changed"
+  },
+  "pageMap": {
+    "who": "Who:",
+    "everyone": "Everyone in the role ({count})",
+    "loading": "Loading…",
+    "pages": "Sidebar pages",
+    "roleNote": "Changes here apply to everyone in this role.",
+    "personNote": "Changes here are for {name} only, as an exception to the role.",
+    "openShort": "open",
+    "closedShort": "closed",
+    "asSeenBy": "As {name} will see it",
+    "asSeenByRole": "As the «{role}» role will see it",
+    "openPage": "Opens the page",
+    "closedFor": "This page is closed for {name} · open it with the switch above.",
+    "closedForRole": "This page is closed for this role · open it with the switch above.",
+    "noColumns": "This page has no columns that close on their own · the buttons above control it.",
+    "columnOf": "Column «{field}»",
+    "hiddenCell": "hidden",
+    "legendRole": "A closed button won't show for them. Column: hidden = not shown at all, view only = seen not changed, edit = seen and changed.",
+    "legendPerson": "Highlighted = an exception for this person over the role. Pick the role's own choice to bring it back.",
+    "savedFor": "Saved for {name} · applies at once",
+    "savedRole": "Saved for the role · applies at once",
+    "on": "On",
+    "off": "Off",
+    "button": {
+      "create": "+ New",
+      "edit": "Edit",
+      "approve": "Approve",
+      "delete": "Delete / archive",
+      "import": "Import sheet",
+      "export": "Export Excel"
+    },
+    "mode": {
+      "hide": "Hidden",
+      "read": "View only",
+      "show": "Edit"
+    }
   }
 }

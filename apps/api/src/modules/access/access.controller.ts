@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserUpdate } from "@places/contracts";
+import { AuditFilters, Matrix, Overrides, PersonFieldsInput, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserUpdate } from "@places/contracts";
 import { AUDIT_ACTION_LABEL, MODULES, MODULE_LABEL, type ModuleKey } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -80,6 +80,14 @@ export class AccessController {
   // team within his own permissions (M-09 2.2 · 4.1), anyone else → 403
   @Patch("users/:id/permissions") @Requires("access", "view")
   setOverrides(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(Overrides)) b: Overrides) { return this.access.setOverrides(me, id, b); }
+
+  /** Client 14/12 · one person's fields (columns): their roles', their own exceptions, the result. */
+  @Get("users/:id/fields") @Requires("access", "view")
+  personFields(@Me() me: CurrentUser, @Param("id") id: string) { return this.access.personFields(me, id); }
+
+  // like the buttons' exceptions: «view» lets the call in, the service decides how far it reaches
+  @Put("users/:id/fields") @Requires("access", "view")
+  setPersonFields(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PersonFieldsInput)) b: PersonFieldsInput) { return this.access.setPersonFields(me, id, b); }
 
   @Get("roles") @Requires("access", "view")
   roles() { return this.access.listRoles(); }
