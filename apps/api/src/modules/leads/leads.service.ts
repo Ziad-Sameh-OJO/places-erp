@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
-import type { DraftKind, VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import type { DraftKind, LeadBulkFields, TrashLeadView, VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
 import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel, callOnceKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
@@ -650,6 +650,64 @@ export class LeadsService {
     return this.eachLead(ids, (id) => this.toDraft(me, id, to));
   }
 
+  /**
+   * Client 14/12 «Bulk Edit»: the fields picked go to every ticked lead; the rest of each lead stays its own. Each one
+   * goes through «تعديل البيانات» itself (scope, M-09 fixed fields, a duplicate mobile, the company sheet, audit).
+   */
+  batchEdit(me: CurrentUser, ids: string[], fields: LeadBulkFields): Promise<LeadBatchResult> {
+    const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as LeadBulkFields;
+    return this.eachLead(ids, async (id) => {
+      const l = await this.db.$transaction((tx) => this.repo.editable(leadScope(me) as never, id, tx));
+      if (!l) throw new NotFoundException(NO_LEAD);
+      const own: UpdateLead = {
+        name: l.name, kind: l.kind === "BROKER" ? "broker" : "client", phones: l.phones, area: l.area, type: l.type as UpdateLead["type"],
+        ...(l.company ? { company: l.company.name } : {}), ...(l.email ? { email: l.email } : {}), ...(l.whatsappUsername ? { whatsappUsername: l.whatsappUsername } : {}),
+        ...(l.propertyType ? { propertyType: l.propertyType as NonNullable<UpdateLead["propertyType"]> } : {}), ...(l.space != null ? { space: l.space } : {}),
+        ...(l.condition ? { condition: l.condition } : {}), ...(l.budget ? { budget: l.budget.toFixed(2) } : {}), ...(l.note ? { note: l.note } : {}),
+      };
+      await this.update(me, id, { ...own, ...set });
+    });
+  }
+
+  /**
+   * Client 14/12 «امسح»: the lead goes to the Trash (archivedAt) — off every list, tab, count and search, nothing lost —
+   * until «رجّع». A lead with a Done Deal stays (its deal and client file hang on it). Audited, a Logs line.
+   */
+  batchDelete(me: CurrentUser, ids: string[]): Promise<LeadBatchResult> {
+    return this.eachLead(ids, (id) => this.db.$transaction(async (tx) => {
+      const l = await tx.lead.findFirst({ where: { AND: [leadScope(me) as never, { id, archivedAt: null }] }, select: { id: true, code: true, stage: true } });
+      if (!l) throw new NotFoundException(NO_LEAD);
+      if (l.stage === "DONE_DEAL") throw new BadRequestException("الليد ده عليه Done Deal · مايتمسحش");
+      const at = new Date();
+      await tx.lead.update({ where: { id }, data: { archivedAt: at } });
+      await this.repo.addActivity(tx, id, "edit", "الليد اتمسح (في الـ Trash)", me.id);
+      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "delete", userId: me.id, before: { archivedAt: null }, after: { archivedAt: at.toISOString() } }, tx);
+    }));
+  }
+
+  /** Client 14/12 · the Trash: the deleted leads the person may see, the last deleted first. */
+  async trash(me: CurrentUser): Promise<TrashLeadView[]> {
+    const rows = await this.db.lead.findMany({ where: { AND: [leadScope(me) as never, { archivedAt: { not: null } }] }, orderBy: { archivedAt: "desc" }, take: 500,
+      select: { id: true, code: true, name: true, stage: true, area: true, type: true, assignedToId: true, archivedAt: true } });
+    const names = new Map((await this.db.employee.findMany({ where: { id: { in: rows.map((r) => r.assignedToId).filter((x): x is string => !!x) } }, select: { id: true, name: true } })).map((e) => [e.id, e.name]));
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, stage: stageLabel(stageOf(r.stage)), area: r.area, type: r.type,
+      assignedTo: r.assignedToId ? names.get(r.assignedToId) ?? null : null, deletedAt: r.archivedAt!.toISOString() }));
+  }
+
+  /** Client 14/12 «رجّع»: back where it was (its salesperson, stage, history); not when a live lead took its number meanwhile (Q7). */
+  restore(me: CurrentUser, ids: string[]): Promise<LeadBatchResult> {
+    return this.eachLead(ids, (id) => this.db.$transaction(async (tx) => {
+      const l = await tx.lead.findFirst({ where: { AND: [leadScope(me) as never, { id, archivedAt: { not: null } }] }, select: { id: true, phones: true, archivedAt: true } });
+      if (!l) throw new NotFoundException("الليد مش في الـ Trash");
+      await this.repo.lockRouting(tx);
+      const dup = l.phones.length ? await this.repo.findByPhone(l.phones, id, tx) : null;
+      if (dup) throw new ConflictException(`فيه ليد تاني شغال بنفس الرقم (${dup.code}) · مايرجعش`);
+      await tx.lead.update({ where: { id }, data: { archivedAt: null } });
+      await this.repo.addActivity(tx, id, "edit", "الليد رجع من الـ Trash", me.id);
+      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "restore", userId: me.id, before: { archivedAt: l.archivedAt!.toISOString() }, after: { archivedAt: null } }, tx);
+    }));
+  }
+
   private async eachLead(ids: string[], fn: (id: string) => Promise<unknown>): Promise<LeadBatchResult> {
     const failed: LeadBatchResult["failed"] = [];
     for (const id of [...new Set(ids)]) {
@@ -893,6 +951,8 @@ function auditText(a: { entity: string; action: string; before: unknown; after: 
   const field = (v: unknown, k: string) => (v && typeof v === "object" && k in v ? String((v as Record<string, unknown>)[k]) : "");
   const stage = (v: unknown) => stageLabel(STAGE_LABEL.get(field(v, "stage")) ?? field(v, "stage"));
   switch (`${a.entity}:${a.action}`) {
+    case "Lead:delete": return "الليد اتمسح (راح الـ Trash)"; // client 14/12
+    case "Lead:restore": return "الليد رجع من الـ Trash";
     case "Lead:create": return "اتعمل الليد";
     case "Lead:update": return "اتعدّلت بيانات الليد";
     case "Lead:archive": return "الليد اتأرشف";

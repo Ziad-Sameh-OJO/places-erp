@@ -1017,3 +1017,12 @@ table.je { width: 100%; border-collapse: collapse; } table.je td, table.je th { 
 .pdf-rows summary{cursor:pointer;font-weight:600}
 .pdf-rows h4{margin:14px 0 4px;font-size:14px}
 .pdf-rows-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 12px;margin-top:6px}
+
+/* client 14/12: every action of the bulk bar framed — «Apply» white (the bar's main action), the rest outlined */
+.bulk .btn { min-height: 34px; border-radius: 10px; white-space: nowrap; }
+.bulk .btn:not(.ghost):not(.danger) { background: #fff; color: var(--navy); border: 1px solid #fff; box-shadow: none; }
+.bulk .btn.ghost { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.28); }
+.bulk .btn.ghost:hover, .bulk select:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.45); }
+.bulk .btn.danger { border: 1px solid transparent; }
+/* one line wherever the screen has room for it (it wraps on a phone) */
+@media (min-width: 1000px) { .bulk { flex-wrap: nowrap; width: max-content; max-width: calc(100% - 32px); } }

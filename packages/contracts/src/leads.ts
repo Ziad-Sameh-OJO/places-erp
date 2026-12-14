@@ -451,6 +451,20 @@ export type DraftKind = z.infer<typeof DraftKind>;
 /** The bulk bar's «أرشفة»: the picked leads go to one Draft tab, like the drawer's (client 2/12). */
 export const LeadBatchArchive = z.object({ ids: LeadBatch.innerType().shape.ids, to: DraftKind });
 export type LeadBatchArchive = z.infer<typeof LeadBatchArchive>;
+/**
+ * Client 14/12 «Bulk Edit»: the fields picked in the bulk bar's form go to every lead ticked; a field left out keeps
+ * each lead's own value. Each lead goes through the same checks as its own «تعديل البيانات» (scope, M-09, audit).
+ */
+export const LeadBulkFields = UpdateLead.pick({ kind: true, company: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true }).partial();
+export type LeadBulkFields = z.infer<typeof LeadBulkFields>;
+export const LeadBatchEdit = z.object({ ids: LeadBatch.innerType().shape.ids, fields: LeadBulkFields })
+  .refine((b) => Object.values(b.fields).some((v) => v !== undefined), { path: ["fields"], message: "اختار حاجة تتعدل" });
+export type LeadBatchEdit = z.infer<typeof LeadBatchEdit>;
+/** Client 14/12: «امسح» sends leads to the Trash; «رجّع» brings them back. */
+export const LeadBatchIds = z.object({ ids: LeadBatch.innerType().shape.ids });
+export type LeadBatchIds = z.infer<typeof LeadBatchIds>;
+/** A lead in the Trash: what it was, and when it was deleted. */
+export interface TrashLeadView { id: string; code: string; name: string; stage: string; area: string; type: string; assignedTo: string | null; deletedAt: string }
 export const DraftQuery = z.object({ kind: DraftKind.default("draft") });
 /** The drawer's «أرشفة» (client 2/12): which tab the lead goes to — there's no default, the person picks. */
 export const ArchiveLead = z.object({ to: DraftKind });

@@ -108,7 +108,7 @@ export function Table({ head, rows, empty, onRow, className = "", pick, sort }: 
       <table className="cardable">
         <thead><tr>
           {pick && <th className="pick"><input type="checkbox" checked={all} aria-label={pick.all} onChange={(e) => flip(pick.ids, e.target.checked)} /></th>}
-          {head.map((h, j) => <SortTh key={h} label={h} dir={rows.length > 1 || sort ? dirOf(j) : false} onSort={() => onSort(j)} />)}
+          {head.map((h, j) => <SortTh key={`${j}:${h}`} label={h} dir={rows.length > 1 || sort ? dirOf(j) : false} onSort={() => onSort(j)} />)}
         </tr></thead>
         <tbody ref={body}>
           {rows.length ? shown.map((i) => {

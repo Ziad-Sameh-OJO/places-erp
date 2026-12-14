@@ -21,6 +21,7 @@ import { LeadDrawer } from "./lead-drawer";
 import { NewLead } from "./new-lead";
 import { OperationsQueue } from "./duplicates";
 import { BulkNew } from "./bulk";
+import { LeadsTrash } from "./bulk-edit";
 import Link from "next/link";
 import { usePendingCompanies } from "./companies";
 import { SentView, useSentCounts } from "./sent";
@@ -74,7 +75,7 @@ export function LeadsList() {
   // «جديد» from any page (0.16): «?new=1» the form, «?new=bulk» the bulk entry
   useNewParam("1", () => setCreating(true), canCreate);
   useNewParam("bulk", () => setBulk(true), can("leads", "import"));
-  const [draftTab, setDraftTab] = useState<DraftKind | "sent" | "tags" | null>(null);
+  const [draftTab, setDraftTab] = useState<DraftKind | "sent" | "tags" | "trash" | null>(null);
   const tagsTab = useTags().decides; // «Tags» next to «البروكرز» (client, 11 Nov)
   const tagCounts = useLeadTags(tagsTab).data;
   const isTelesales = !!me?.roles.includes("telesales");
@@ -116,18 +117,20 @@ export function LeadsList() {
   const tabRow = (
     <>
       <div className="row">
-        <Tabs<LeadKind | "safwat" | "doneDeal" | "archive" | "sent" | "tags"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
-          const d = k === "archive" || k === "sent" || k === "tags";
+        <Tabs<LeadKind | "safwat" | "doneDeal" | "archive" | "sent" | "tags" | "trash"> value={inArchive ? "archive" : draftTab ?? kind} onChange={(k) => {
+          const d = k === "archive" || k === "sent" || k === "tags" || k === "trash";
           setDraftTab(k === "archive" ? draftTabs[0]![0] : d ? k : null); if (!d) setKind(k); setPage(1);
         }}
-          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
+          items={[["client", t("leads"), tabs?.client], ["broker", t("brokers"), tabs?.broker], ["safwat", "Safwat Deals", tabs?.safwat], ["doneDeal", "Done Deal", tabs?.doneDeal], ...(tagsTab ? [["tags", "Tags", (tagCounts?.toDecide || tagCounts?.pending) || undefined] as ["tags", string, number | undefined]] : []), ...(can("leads", "delete") ? [["trash", t("trash"), undefined] as ["trash", string, number | undefined]] : []), ...(draftTabs.length ? [["archive", t("archive"), archiveCount || undefined] as ["archive", string, number | undefined]] : []), ...(isTelesales ? [["sent", t("sentTab"), sentCounts?.noAnswer || undefined] as ["sent", string, number | undefined]] : [])]} />
       </div>
       {inArchive && draftTabs.length > 0 && <div className="row"><Tabs<DraftKind> value={draftTab} onChange={setDraftTab} items={draftTabs} /></div>}
     </>
   );
   if (draftTab === "sent" && isTelesales) return <>{tabRow}<SentView /></>;
+  // client 14/12: the Trash beside «Tags»
+  if (draftTab === "trash" && can("leads", "delete")) return <>{tabRow}<LeadsTrash /></>;
   if (draftTab === "tags" && tagsTab) return <>{tabRow}<TagsView />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
-  if (draftTab && draftTab !== "sent" && draftTab !== "tags" && draftTabs.some(([k]) => k === draftTab)) {
+  if (draftTab && draftTab !== "sent" && draftTab !== "tags" && draftTab !== "trash" && draftTabs.some(([k]) => k === draftTab)) {
     return <>{tabRow}<DraftView kind={draftTab} onOpen={setOpen} />{open && <LeadDrawer ids={[]} id={open} onGo={setOpen} onClose={() => setOpen(null)} />}</>;
   }
 

@@ -52,7 +52,12 @@
     "archive": "Archive to…",
     "clear": "Clear selection",
     "confirmApply": "You will apply this change to {count} leads at once.",
-    "confirmArchive": "You will move {count} leads to {tab}"
+    "confirmArchive": "You will move {count} leads to {tab}",
+    "edited": "Edited {count, plural, one {# lead} other {# leads}}",
+    "deleted": "Moved {count, plural, one {# lead} other {# leads}} to the Trash",
+    "bulkEdit": "Bulk edit",
+    "delete": "Delete",
+    "confirmDelete": "{count, plural, one {# lead goes} other {# leads go}} to the Trash · you can bring them back from there"
   },
   "bulk": {
     "read": "Read {count, plural, one {# number} other {# numbers}} from the file",
@@ -304,9 +309,9 @@
     "propertyType": "Type of space"
   },
   "drawer": {
-      "whatsappUsername": "WhatsApp username",
-      "missingPhone": "Alarm: the mobile is missing",
-      "missingPhoneSub": "Added with the WhatsApp username @{user} only · write the number from «Edit»",
+    "whatsappUsername": "WhatsApp username",
+    "missingPhone": "Alarm: the mobile is missing",
+    "missingPhoneSub": "Added with the WhatsApp username @{user} only · write the number from «Edit»",
     "notFound": "Lead not found",
     "loading": "Loading…",
     "withTelesales": "With Telesales",
@@ -385,7 +390,7 @@
     "sqm": "<s>{n}</s> m²"
   },
   "table": {
-      "missingPhone": "Missing number",
+    "missingPhone": "Missing number",
     "lead": "Lead",
     "sqm": "<s>{n}</s> m²",
     "withTelesales": "With Telesales",
@@ -483,7 +488,8 @@
     "slaTitle": "SLA",
     "holiday": "(today is an official holiday)",
     "slaNote": ": alert after {warn} with no action, and the lead is pulled automatically after {pull} to the salesperson next in line.",
-    "archive": "Archive"
+    "archive": "Archive",
+    "trash": "Trash"
   },
   "units": {
     "loading": "Loading…",
@@ -650,5 +656,27 @@
     "didYouMeanLabel": "Companies with a name close to your search",
     "close": "The sheet has a company with a name close to «{name}» — is it this one?",
     "useIt": "Yes, {name}"
+  },
+  "bulkEdit": {
+    "title": "Bulk edit · {count, plural, one {# lead} other {# leads}}",
+    "note": "Fill only what you want to change: it goes to every selected lead. A field left empty stays as each lead has it.",
+    "keep": "No change",
+    "pickOne": "Fill at least one field to change",
+    "confirm": "You will change {fields, plural, one {# field} other {# fields}} on {count} leads at once.",
+    "cancel": "Cancel",
+    "save": "Apply to {count, plural, one {# lead} other {# leads}}"
+  },
+  "trash": {
+    "title": "Trash · deleted leads",
+    "note": "A deleted lead is off every list. Bring it back and it returns to its salesperson, stage and history as it was.",
+    "all": "Select all",
+    "restore": "Restore {count, plural, =0 {} one {# lead} other {# leads}}",
+    "restoreOne": "Restore",
+    "restored": "{count, plural, one {# lead is} other {# leads are}} back",
+    "someFailed": "{what} · {failed} not restored: {error}",
+    "lead": "Lead",
+    "sales": "Salesperson",
+    "deleted": "Deleted",
+    "empty": "The Trash is empty"
   }
 }
