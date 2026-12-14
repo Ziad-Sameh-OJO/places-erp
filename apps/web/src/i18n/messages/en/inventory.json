@@ -262,7 +262,7 @@
     "uploading": "Uploading {at}/{of} · {pct}%",
     "broken": "The file is damaged",
     "failed": "Upload failed",
-    "limits": "Photos up to {image} · PDFs up to {pdf}",
+    "limits": "Photos or PDFs · no size limit",
     "upload": "Upload photos / PDF"
   },
   "upload": {
@@ -502,7 +502,7 @@
     "emptyUp": "Upload the Layout here: a PDF, a DWG (AutoCAD) or an image, several files at once.",
     "emptyView": "Nobody has uploaded a Layout for this unit yet.",
     "note": "Layout files are seen from the Layout file column in the sheet and from the unit's page. PDFs and images show here directly; the DWG file downloads and opens with AutoCAD or any DWG viewer.",
-    "limits": "Images up to {image} · PDF up to {pdf} · DWG up to {dwg}",
+    "limits": "Images, PDF or DWG · no size limit",
     "formLabel": "Layout file (PDF · DWG · image · goes in the Layout folder)",
     "formAdd": "Add a Layout file (PDF · DWG · image)",
     "picked": "{count, plural, one {# file} other {# files}} will upload after saving"

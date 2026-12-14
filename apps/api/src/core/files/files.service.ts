@@ -16,7 +16,6 @@ const LINK_TTL = 300;
  * (a form with several photos), and 2 GB a day (10 of the biggest Content plan videos, 200 MB each).
  */
 const MAX_PENDING = 20;
-const DAILY_BYTES = 2 * 1024 * 1024 * 1024;
 const DAY_MS = 24 * 3_600_000;
 /** Where a file lives once it's checked; the upload link writes to `incoming/`, so it can't touch a READY file (S12). */
 const finalKey = (id: string, ext: string, at: Date) => `${at.getUTCFullYear()}/${String(at.getUTCMonth() + 1).padStart(2, "0")}/${id}.${ext}`;
@@ -73,12 +72,9 @@ export class FilesService implements OnModuleInit {
 
   async requestUpload(me: CurrentUser, f: UploadRequest): Promise<UploadTicket> {
     const since = new Date(Date.now() - DAY_MS);
-    const [pending, today] = await Promise.all([
-      this.db.file.count({ where: { uploadedById: me.id, status: "PENDING", createdAt: { gte: since } } }),
-      this.db.file.aggregate({ where: { uploadedById: me.id, createdAt: { gte: since } }, _sum: { size: true } }),
-    ]);
+    // no size limit, per file or per day (client 14/12); only many unfinished uploads at once are stopped
+    const pending = await this.db.file.count({ where: { uploadedById: me.id, status: "PENDING", createdAt: { gte: since } } });
     if (pending >= MAX_PENDING) throw new HttpException("عندك ملفات كتير لسه بتترفع · كمّلها الأول", HttpStatus.TOO_MANY_REQUESTS);
-    if ((today._sum.size ?? 0) + f.size > DAILY_BYTES) throw new HttpException("وصلت لحد الرفع النهارده (2 جيجا) · جرّب بكره", HttpStatus.TOO_MANY_REQUESTS);
     const file = await this.db.$transaction(async (tx) => {
       const row = await tx.file.create({ data: { key: "", name: f.name, mime: f.mime, size: f.size, uploadedById: me.id } });
       // the key never comes from the uploaded name, so no path tricks and no clashes
@@ -164,9 +160,7 @@ export class FilesService implements OnModuleInit {
     const unique = [...new Set(ids)];
     if (!unique.length) return;
     const kind = entity === "Post" ? { mime: { notIn: WORD } } : entity === "WordTemplate" ? { mime: { in: WORD } } : SHEETS.includes(entity) ? { mime: { in: SHEET_MIMES } } : { mime: { notIn: [...VIDEO, ...WORD] } };
-    // M-04: a PDF past the usual 20 MB (purpose "profile") is a Company Profile's file and nothing else's
-    const size = entity === "CompanyProfileBase" || entity === "SheetProfile" ? {} :{ NOT: { mime: "application/pdf", size: { gt: FILE_KINDS.pdf.maxBytes } } };
-    const n = await tx.file.updateMany({ where: { id: { in: unique }, uploadedById: me.id, status: "READY", entity: null, ...kind, ...size }, data: { entity, entityId } });
+    const n = await tx.file.updateMany({ where: { id: { in: unique }, uploadedById: me.id, status: "READY", entity: null, ...kind }, data: { entity, entityId } });
     if (n.count !== unique.length) throw new BadRequestException("فيه مرفق مش موجود أو لسه مترفعش");
   }
 

@@ -210,4 +210,5 @@ export default [
   ["اكتب اسم الليستة", "Write the list's name"],
   ["اكتب البند", "Write the item"],
   ["العدد لازم يبقى له هدف", "A count needs a target"],
+  ["الملف أكبر من 2 جيجا", "The file is bigger than 2 GB"],
 ] satisfies Pair[];
