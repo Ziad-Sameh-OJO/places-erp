@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { CallActionInput, CallSheetDecision, CallSheetInput, CallsQuery, CreateLead } from "@places/contracts";
+import { CallActionInput, CallResultInput, CallReviewInput, CallSendInput, CallSheetDecision, CallSheetInput, CallsQuery, CreateLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { IMPORT_MAX_BYTES, type UploadedSheet } from "../../core/http/import";
 import { Requires } from "../../core/authz/requires.decorator";
@@ -53,6 +53,67 @@ export class CallsController {
   @Requires("calls", "edit")
   toLead(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CreateLead)) body: CreateLead) {
     return this.calls.toLead(me, id, body);
+  }
+
+  /** Client 14/12 «+ رقم»: one line by hand, shown at once. */
+  @Post("quick")
+  @Requires("calls", "edit")
+  addQuick(@Me() me: CurrentUser, @Body(new ZodPipe(QuickCallInput)) body: QuickCallInput) {
+    return this.calls.addQuick(me, body);
+  }
+
+  /** Client 14/12 «From inventory»: Manar sends units (their owners' numbers) to a salesperson. */
+  @Post("send/units")
+  @Requires("inventory", "approve")
+  sendUnits(@Me() me: CurrentUser, @Body(new ZodPipe(CallSendInput)) body: CallSendInput) {
+    return this.calls.send(me, "units", body);
+  }
+
+  /** … or Not Active rows. */
+  @Post("send/notactive")
+  @Requires("notactive", "approve")
+  sendNotActive(@Me() me: CurrentUser, @Body(new ZodPipe(CallSendInput)) body: CallSendInput) {
+    return this.calls.send(me, "notactive", body);
+  }
+
+  /** His answer on a number from the inventory: No Answer · Not True · Done (+ feedback); waits for Manar. */
+  @Post("rows/:id/result")
+  @HttpCode(200)
+  @Requires("calls", "edit")
+  result(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CallResultInput)) body: CallResultInput) {
+    return this.calls.result(me, id, body);
+  }
+
+  /** Manar's list of answers waiting for her (shown on her Not Active page: she has no Calls page). */
+  @Get("reviews")
+  @Requires("notactive", "approve")
+  reviews(@Me() me: CurrentUser) {
+    return this.calls.reviewsList(me);
+  }
+
+  /** Manar's review of that answer. */
+  @Post("rows/:id/review")
+  @HttpCode(204)
+  @Requires("notactive", "approve")
+  review(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CallReviewInput)) body: CallReviewInput) {
+    return this.calls.review(me, id, body);
+  }
+
+  /** A call / feedback on a Draft lead from the Calls page. */
+  @Post("drafts/:leadId/action")
+  @HttpCode(204)
+  @Requires("calls", "edit")
+  draftAct(@Me() me: CurrentUser, @Param("leadId") leadId: string, @Body(new ZodPipe(DraftCallInput)) body: DraftCallInput) {
+    return this.calls.draftAct(me, leadId, body);
+  }
+
+  /** «حوّلها لليدز بتاعتي»: his edits (optional), then the lead joins his own leads. */
+  @Post("drafts/:leadId/move")
+  @HttpCode(200)
+  @Requires("calls", "edit")
+  moveDraft(@Me() me: CurrentUser, @Param("leadId") leadId: string, @Body() body: unknown) {
+    const edits = body && typeof body === "object" && "edits" in body && (body as { edits?: unknown }).edits ? UpdateLead.parse((body as { edits: unknown }).edits) : undefined;
+    return this.calls.moveDraft(me, leadId, edits);
   }
 }
 

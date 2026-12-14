@@ -499,3 +499,8 @@ a.meter-a:hover { background: var(--surface-2); }
 [dir="rtl"] .area-routing tbody td:first-child, [dir="rtl"] .area-routing thead th:first-child { box-shadow: inset 1px 0 0 var(--line); }
 .area-routing thead th:first-child { z-index: 3; }
 .area-routing tbody tr:hover td:first-child { background: var(--surface-2, var(--surface)); }
+
+/* client 14/12: the Calls filters — salesperson, «من … لـ …» and what the dates mean */
+.calls-filters { flex-wrap: wrap; gap: 8px; align-items: center; }
+.calls-date { display: inline-flex; align-items: center; gap: 6px; }
+.calls-date input { width: 150px; }

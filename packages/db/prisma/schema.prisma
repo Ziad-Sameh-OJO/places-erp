@@ -447,7 +447,7 @@ model Lead {
   naMarkedById   String?       // the employee who marked it No Answer: only the salesperson's own mark moves it (1.17)
   naMarkedAt     DateTime?     // the No Answer 24 hours count from here (4 Nov meeting)
   naRemindedAt   DateTime?     // the last «كلّم …» Alarm while in No Answer: the next one 4 working hours later (1.18)
-  draft          String?       // in a Draft tab (1.26 · 1.27): "draft" · "admin"; null = with its salesperson. The open LeadDraft says more
+  draft          String?       // in a Draft tab (1.26 · 1.27): "draft" · "admin"; "calls" = sent from the Taken back, in his «Draft leads» until he moves it to his leads (client 14/12); null = with its salesperson. The open LeadDraft says more
   newLeadRequestedAt   DateTime? // Telesales sent it as a New Lead (1.17): Operations' queue · KPI 11.15 «توزيع الـ New Lead في ميعاده»
   newLeadRequestedById String?
   newLeadRoutedAt      DateTime? // Operations sent it on; null while the request waits
@@ -504,6 +504,7 @@ model LeadDraft {
   decidedById String?
   decision    String?   // rotation · hand · back (to the same salesperson) · telesales
   toId        String?   // the employee it went to
+  movedAt     DateTime? // client 14/12: he moved it from «Draft leads» into his own leads (it stays there as history)
 
   @@index([kind, decidedAt])
   @@index([leadId])
@@ -732,9 +733,19 @@ model CallRow {
   actedAt DateTime?  // the last action
   leadId  String?    // «حوّله ليد»
   line    Int        // the order in the sheet
+  // client 14/12 «From inventory»: Manar sends units (their owner's number) or Not Active rows straight to a salesperson;
+  // he answers like Marwa (No Answer · Not True · Done + feedback) and it reaches the Not Active after Manar reviews it
+  unitId         String?
+  notActiveRowId String?
+  result         String?   // No Answer · Not True · Done
+  review         String?   // pending · approved · rejected (Manar's)
+  reviewReason   String?
+  reviewedById   String?
+  reviewedAt     DateTime?
   calls   LeadCall[]
 
   @@index([sheetId, line])
+  @@index([review])
   @@schema("sales")
 }
 

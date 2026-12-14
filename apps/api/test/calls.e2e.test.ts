@@ -195,3 +195,62 @@ test("client 2/12 · Draft leads: Heba sends him a lead from the Taken back; a c
   assert.equal((await page(other, "?tab=drafts")).drafts!.some((x) => x.leadId === draftLeadId), false, "another salesperson");
   assert.equal((await page(tlA, "?tab=drafts")).drafts!.some((x) => x.leadId === draftLeadId), true, "his TL");
 });
+
+test("client 14/12 · Draft leads: a call / feedback from the Calls page counts; «حوّلها لليدز بتاعتي» moves it to his leads, kept as history", async () => {
+  const leadsTab = async () => ((await call(`/leads?pageSize=100&q=${encodeURIComponent(T)}`, { cookie: sales })).body as { items: { id: string }[] }).items.some((l) => l.id === draftLeadId);
+  assert.equal(await leadsTab(), false, "waits in the Draft leads, not in his leads");
+  assert.equal((await call(`/calls/drafts/${draftLeadId}/action`, { method: "POST", cookie: sales, body: { outcome: "no_answer", feedback: `${T} مردش` } })).status, 204);
+  assert.ok(await prisma.leadActivity.findFirst({ where: { leadId: draftLeadId, text: { contains: "مردش" } } }));
+  assert.equal((await call(`/calls/drafts/${draftLeadId}/move`, { method: "POST", cookie: other, body: {} })).status, 404, "not his");
+  assert.equal((await call(`/calls/drafts/${draftLeadId}/move`, { method: "POST", cookie: sales, body: {} })).status, 200);
+  assert.equal(await leadsTab(), true, "now in his leads");
+  assert.equal((await page(sales, "?tab=drafts")).drafts!.some((x) => x.leadId === draftLeadId), false);
+  assert.ok((await page(sales, "?tab=drafts&status=history")).drafts!.find((x) => x.leadId === draftLeadId)?.movedAt);
+  assert.equal((await call(`/calls/drafts/${draftLeadId}/move`, { method: "POST", cookie: sales, body: {} })).status, 404, "once");
+});
+
+test("client 14/12 · «+ رقم»: any of number / name / company, shown at once; a whole sheet still waits for «الكولز: يوافق»", async () => {
+  assert.equal((await call("/calls/quick", { method: "POST", cookie: sales, body: {} })).status, 400);
+  assert.equal((await call("/calls/quick", { method: "POST", cookie: sales, body: { company: `${T} شركة` } })).status, 201);
+  const own = await page(sales, "?tab=own");
+  const row = own.rows!.items.find((r) => r.company === `${T} شركة`)!;
+  assert.ok(row, "shows at once");
+  assert.equal(row.phone, "");
+  const sheet = await prisma.callRow.findUniqueOrThrow({ where: { id: row.id }, select: { sheetId: true } });
+  sheetIds.push(sheet.sheetId);
+});
+
+test("client 14/12 · From inventory: Manar sends Not Active rows; he answers like Marwa; after her review the row takes it", async () => {
+  const sheet = await prisma.notActiveSheet.create({ data: { name: `${T} NA`, columns: ["Number", "Name"], numberBy: "Number", dedupeBy: ["Number"],
+    rows: { create: [{ data: { Number: "01001112223", Name: `${T} مالك` }, dedupeKey: "01001112223" }] } }, select: { id: true, rows: { select: { id: true } } } });
+  const naRow = sheet.rows[0]!.id;
+  try {
+    assert.equal((await call("/calls/send/notactive", { method: "POST", cookie: sales, body: { to: me.id, title: `${T} inv`, ids: [naRow] } })).status, 403);
+    const sent = await call("/calls/send/notactive", { method: "POST", cookie: manar, body: { to: me.id, title: `${T} inv`, ids: [naRow] } });
+    assert.equal(sent.status, 201, JSON.stringify(sent.body));
+    sheetIds.push((sent.body as { id: string }).id);
+    const row = (await page(sales, `?tab=inventory&sheetId=${(sent.body as { id: string }).id}`)).rows!.items[0]!;
+    assert.deepEqual([row.fromInventory, row.phone, row.name], [true, "01001112223", `${T} مالك`]);
+    assert.equal((await call(`/calls/rows/${row.id}/result`, { method: "POST", cookie: sales, body: { result: "Not True" } })).status, 400, "Not True needs its feedback");
+    const logged = await callsLogged();
+    assert.equal((await call(`/calls/rows/${row.id}/result`, { method: "POST", cookie: sales, body: { result: "Not True", feedback: `${T} اتباعت` } })).status, 200);
+    assert.equal(await callsLogged(), logged + 1, "a call");
+    assert.equal((await call("/calls/reviews", { cookie: sales })).status, 403, "the review is Manar's");
+    assert.equal(((await call("/calls/reviews", { cookie: manar })).body as { id: string; result: string }[]).find((r) => r.id === row.id)?.result, "Not True");
+    assert.equal((await prisma.notActiveRow.findUniqueOrThrow({ where: { id: naRow } })).status, null, "nothing before her review");
+    assert.equal((await call(`/calls/rows/${row.id}/review`, { method: "POST", cookie: manar, body: { approve: true } })).status, 204);
+    const after = await prisma.notActiveRow.findUniqueOrThrow({ where: { id: naRow } });
+    assert.equal(after.status, "Not True");
+    assert.match(after.feedback ?? "", /اتباعت/);
+    assert.equal((await call(`/calls/rows/${row.id}/review`, { method: "POST", cookie: manar, body: { approve: true } })).status, 404, "once");
+  } finally {
+    await prisma.notActiveSheet.delete({ where: { id: sheet.id } });
+  }
+});
+
+test("client 14/12 · the date filter: calls in the period for the salesperson picked", async () => {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const p = await page(tlA, `?tab=own&ownerId=${me.id}&from=${today}&to=${today}`);
+  assert.ok((p.periodCalls ?? 0) >= 2, String(p.periodCalls));
+  assert.equal((await page(tlA, `?tab=own&from=2099-01-01&to=2099-01-02&ownerId=${me.id}`)).periodCalls, 0);
+});

@@ -107,6 +107,10 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   // client 2/12 «الكولز»: a salesperson's own sheet of numbers waits for Operations; he hears the decision
   { key: "calls.approval", label: "شيت أرقام مستني موافقة", to: "الأوبريشن", toRoles: ["ops"], channels: ["app", "push"], important: false },
   { key: "calls.decided", label: "الموافقة على شيت الأرقام / رفضه", to: "السيلز اللي زوّده", toRoles: [], channels: ["app", "push"], important: false },
+  // client 14/12 «From inventory»: Manar sends numbers straight to a salesperson; his result waits for her review
+  { key: "calls.sent", label: "أرقام من الانفنتوري وصلتك في الكولز", to: "السيلز اللي اتبعتله", toRoles: [], channels: ["app", "push"], important: false },
+  { key: "calls.review", label: "نتيجة مكالمة على رقم من الانفنتوري مستنية مراجعتك", to: "مدير الانفنتوري", toRoles: ["inventory"], channels: ["app"], important: false },
+  { key: "calls.reviewed", label: "مراجعة منار لنتيجة مكالمتك", to: "السيلز", toRoles: [], channels: ["app"], important: false },
   { key: "kpi.changed", label: "تغيير في الـ KPIs", to: "مسؤول الـ KPIs", toRoles: [], channels: ["app"], important: false }, // 11.14: never about money
   { key: "report.sent", label: "تقرير متجدول اتبعت", to: "مستلمين التقرير", toRoles: [], channels: ["app"], important: false }, // 11.10
   { key: "report.remind", label: "تذكير بتسليم تقرير", to: "اللي بيسلّمه", toRoles: [], channels: ["app"], important: false }, // 11.10
