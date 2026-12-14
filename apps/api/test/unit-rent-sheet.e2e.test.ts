@@ -34,7 +34,7 @@ test("a Rent unit saves with the project only, and with nothing at all", async (
   const u = (await call(`/inventory/units/${(r.body as { id: string }).id}`, { cookie: manar })).body as Unit;
   assert.equal(u.space, 0);
   assert.equal(u.agent, null);
-  assert.deepEqual(u.missing, ["Pic & Info", "Area", "Conditions", "Price/Sqm", "Maintenance", "Commission", "Building Number", "Location", "Contact", "Number"]);
+  assert.deepEqual(u.missing, ["Pic & Info", "Area", "Conditions", "Price/Sqm", "Maintenance", "Commission", "Building Number", "Location", "Contact"]);
   const bare = await call("/inventory/units", { method: "POST", cookie: manar, body: { type: "Rent" } });
   assert.equal(bare.status, 201, JSON.stringify(bare.body));
   mark(`وحدة جديدة ${(bare.body as { code: string }).code} (`); // its Live Alert has no project to find it by

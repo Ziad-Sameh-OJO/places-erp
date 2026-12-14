@@ -297,18 +297,19 @@ export function carrySides(before: UnitSides, after: { type: UnitType; alsoType:
 /**
  * 2.20 · the columns a unit of each type counts as missing while empty (demo inventory.js `A.missingOf`): every column
  * of its sheet except the computed ones (Total · rent · Yield · PIC · Resale), the optional ones (Comment · Layout ·
- * Floor · Parking · Escalation · Note) and the system's (Code · Agent · Last update). Labels are the sheet's own,
+ * Floor · Parking · Escalation · Note) and the system's (Code · Agent · Last update). Client 14/12: the owner's number
+ * isn't missing data either — a unit without it isn't flagged. Labels are the sheet's own,
  * Rent's in the client's order (Book7, 2.21). Primary has no sheet of its own yet, so it is checked as Rent (the demo's fallback; needs-client).
  */
 const RENT_MISSING: readonly (readonly [key: string, label: string])[] = [
   ["project", "Project"], ["photos", "Pic & Info"], ["space", "Area"], ["condition", "Conditions"], ["pricePerSqm", "Price/Sqm"], ["maintenance", "Maintenance"],
-  ["commission", "Commission"], ["building", "Building Number"], ["location", "Location"], ["ownerName", "Contact"], ["ownerPhone", "Number"],
+  ["commission", "Commission"], ["building", "Building Number"], ["location", "Location"], ["ownerName", "Contact"],
 ];
 export const MISSING_COLUMNS: Record<UnitType, readonly (readonly [key: string, label: string])[]> = {
   Rent: RENT_MISSING,
-  Resale: [["project", "اسم المبنى"], ["ownerName", "اسم الأونر"], ["ownerPhone", "الرقم"], ["space", "المساحة"], ["condition", "التشطيب"], ["pricePerSqm", "السعر للمتر"],
+  Resale: [["project", "اسم المبنى"], ["ownerName", "اسم الأونر"], ["space", "المساحة"], ["condition", "التشطيب"], ["pricePerSqm", "السعر للمتر"],
     ["paymentMethod", "طريقة الدفع"], ["maintenance", "صيانة"], ["building", "رقم المبنى"], ["commission", "Commission"], ["delivery", "Delivery date"], ["photos", "Pictures"]],
-  Income: [["project", "اسم المبنى"], ["ownerName", "الاسم"], ["ownerPhone", "الرقم"], ["link", "اللينك"], ["space", "Area"], ["pricePerSqm", "Sale / m"], ["leasePerSqm", "Lease / m"],
+  Income: [["project", "اسم المبنى"], ["ownerName", "الاسم"], ["link", "اللينك"], ["space", "Area"], ["pricePerSqm", "Sale / m"], ["leasePerSqm", "Lease / m"],
     ["contractDuration", "Contract"], ["startsOn", "Start"], ["endsOn", "End"], ["paymentMethod", "Payment"], ["building", "Building"], ["serviceChargeUsd", "Service $/m"],
     ["tenant", "Tenant"], ["commission", "Commission"]],
   Primary: RENT_MISSING,
