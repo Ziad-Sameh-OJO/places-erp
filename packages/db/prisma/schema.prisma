@@ -944,7 +944,26 @@ model Payment {
   @@index([restDueOn])
 
   @@schema("sales")
+  /// client 14/12: each Team Leader's cut of this collection, at their own tier
+  tlCuts           TlCut[]
 }
+/// Client 14/12 (Ahmed Ashraf): one Team Leader's part of one collection — the NET their % was taken on, the tier %
+/// the team had reached for the year by then, and the amount. On 31/12 the year is settled at the final tier.
+model TlCut {
+  id        String   @id @default(cuid())
+  paymentId String
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  tlId      String
+  base      Decimal  @db.Decimal(14, 2)
+  pct       Decimal  @db.Decimal(5, 2)
+  amount    Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+
+  @@unique([paymentId, tlId])
+  @@index([tlId])
+  @@schema("sales")
+}
+
 
 model Tcr {
   id         String         @id @default(cuid())

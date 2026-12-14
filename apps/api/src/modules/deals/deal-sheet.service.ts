@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import type { Prisma } from "@places/db";
 import type { DealExportQuery, DealSheet, DealSheetRow, DealsToCollect } from "@places/contracts";
-import { TL_PCTS, awaitsCollection, collected, collectedFrom, countsAsRevenue, countsInTarget, dealRowOf, localDate, placesCommission, remaining, revenueBoard, splitDeal, toDecimal } from "@places/domain";
+import { awaitsCollection, collected, collectedFrom, countsAsRevenue, countsInTarget, dealRowOf, localDate, placesCommission, remaining, revenueBoard, splitDeal, toDecimal } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { ownedBy } from "../../core/authz/scope";
@@ -100,9 +100,14 @@ export class DealSheetService {
   }
 
   /** client 2/12: the revenue lines, and the % lists Ahmed picks from on a collection. */
+  /** Client 14/12: the TLs' year-end settlement (TargetsService works it out from the tiers and each collection's cuts). */
+  tlYearEnd(year: number) {
+    return this.targets.tlYearEnd(year);
+  }
+
   async collectForm() {
     const [incomes, s] = await Promise.all([this.vouchers.commissionLines(), this.settings.all()]);
-    return { incomes, charityPcts: s.charityPcts, tlPcts: [...TL_PCTS], officeManagerPct: s.officeManagerPct };
+    return { incomes, charityPcts: s.charityPcts, officeManagerPct: s.officeManagerPct };
   }
 
   /**

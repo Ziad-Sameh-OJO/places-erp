@@ -1,6 +1,6 @@
 import { Controller, Get, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AchievementsQuery, DealExportQuery, DealSheetQuery, periodOf, type DealSheetRow } from "@places/contracts";
+import { AchievementsQuery, DealExportQuery, DealSheetQuery, TlYearQuery, periodOf, type DealSheetRow } from "@places/contracts";
 import { fromDecimal, localDate, quarterBounds } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -34,6 +34,13 @@ export class DealSheetController {
   @Requires("finance", "create")
   collectForm() {
     return this.sheet.collectForm();
+  }
+
+  /** Client 14/12: on 31/12, what each Team Leader is still owed at the tier the team reached for the whole year. */
+  @Get("tl-year")
+  @Requires("finance", "view")
+  tlYear(@Query(new ZodPipe(TlYearQuery)) q: TlYearQuery) {
+    return this.sheet.tlYearEnd(q.year ?? Number(localDate(new Date()).slice(0, 4)));
   }
 
   /** «تصدير الصفقات» (M-12: any table to Excel, demo U.exportBtn on deals): the list as filtered, its sheet's columns. */

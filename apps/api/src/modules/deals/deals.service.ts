@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
-import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters } from "@places/domain";
+import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealTlTiers, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters, tlCuts, effectiveTlPct, type TlCut } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -48,7 +48,8 @@ const mayOpenTcr = (me: CurrentUser, t: { employeeId: string | null; signatures:
 /** client 2/12: what Ahmed typed on the collection (none = 0). */
 const deductionsOf = (i: CollectDeal): Deductions => ({
   vat: i.vat ? fromDecimal(i.vat) : 0, incomeTax: i.incomeTax ? fromDecimal(i.incomeTax) : 0, invoicePurchase: i.invoicePurchase ? fromDecimal(i.invoicePurchase) : 0,
-  external: i.externalCommission ? fromDecimal(i.externalCommission) : 0, charityPct: i.charityPct ?? 0, tlPct: i.tlPct ?? 0,
+  external: i.externalCommission ? fromDecimal(i.externalCommission) : 0, charityPct: i.charityPct ?? 0,
+  tlPct: 0, // client 14/12: worked out from each TL's tier (partsOf), not typed
 });
 type PaymentRecord = DealRecord["payments"][number];
 const storedDeductions = (p: PaymentRecord): Deductions => ({
@@ -368,13 +369,15 @@ export class DealsService {
       const from = input.side === "owner" ? "من الـ Owner" : "من الـ Client";
       const saved = await this.vouchers.recordDealCollection(me, { toId: input.toId, clientAccountId: client.id, amount: input.amount, party: d.company, ref: d.code, memo: `تحصيل عمولة ${d.code} ${from}`, date }, tx);
       const shares = await this.sharesOf(tx, money, input.side, amount, split.net);
-      const parts = await this.partsOf(tx, split, shares);
-      split = parts.split;
       const ops = percentOf(split.net, s.opsCommissionPct);
       const payment = await this.repo.addPayment(tx, {
         dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id,
         revenueId: input.revenueId, ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
       });
+      // client 14/12: each TL's % from the tier their team reached this year — with this collection in, so it's read after it's saved
+      const parts = await this.partsOf(tx, split, shares, date);
+      split = parts.split;
+      await this.saveTlCuts(tx, payment.id, parts.cuts, split, ops);
       // a deal collected before 2/12 had Places' whole commission booked as revenue at its first collection
       const booked = money.payments.some((p) => p.net == null);
       const entry = await this.postCollection(tx, me, d, { paymentId: payment.id, split, ops, cashId: input.toId, revenueId: input.revenueId, clientId: client.id, booked, date, parts });
@@ -409,12 +412,33 @@ export class DealsService {
    * client 2/12: who Nancy's % and the TL's % are owed to — the Office Manager, and the Team Leaders of the people sharing
    * the NET (tlParts). Nobody to owe it to (no Office Manager, nobody with a TL) → that part is 0, so nothing is booked.
    */
-  private async partsOf(tx: Prisma.TransactionClient, split: CollectionSplit, shares: SalesShare[]) {
+  private async partsOf(tx: Prisma.TransactionClient, split: CollectionSplit, shares: SalesShare[], date: string) {
     const om = split.officeManager ? await this.repo.officeManager(tx) : null;
-    const tlOf = split.tl ? await this.repo.teamLeadersOf(shares.map((x) => x.salesId), tx) : new Map<string, { id: string; name: string } | null>();
+    // client 14/12 (Ahmed Ashraf): no % picked — each TL's own tier for the year so far (TargetsService.tlYearTiers)
+    const tlOf = await this.repo.teamLeadersOf(shares.map((x) => x.salesId), tx);
     const names = new Map([...tlOf.values()].flatMap((t) => (t ? [[t.id, t.name] as const] : [])));
-    const tls = [...tlParts(split.tl, shares, (sid) => tlOf.get(sid)?.id ?? null)].map(([id, amount]) => ({ id, name: names.get(id)!, amount }));
-    return { om, tls, split: { ...split, officeManager: om ? split.officeManager : 0, tl: tls.reduce((t, x) => t + x.amount, 0) } };
+    const tiers = await this.targets.tlYearTiers([...names.keys()], date, tx);
+    const cuts = tlCuts(split.net, shares, (sid) => tlOf.get(sid)?.id ?? null, (id) => tiers.get(id)?.pct ?? 0).filter((c) => c.amount > 0);
+    const tls = cuts.map((c) => ({ id: c.tlId, name: names.get(c.tlId)!, amount: c.amount }));
+    return { om, tls, cuts, split: { ...split, officeManager: om ? split.officeManager : 0, tlPct: effectiveTlPct(split.net, cuts), tl: tls.reduce((t, x) => t + x.amount, 0) } };
+  }
+
+  /** client 14/12: the collection's TL money as worked out, and each TL's cut of it (what 31/12 settles from). */
+  private async saveTlCuts(tx: Prisma.TransactionClient, paymentId: string, cuts: TlCut[], split: CollectionSplit, ops: Piasters) {
+    await this.repo.updatePayment(tx, paymentId, paymentMoney(split, ops));
+    await tx.tlCut.deleteMany({ where: { paymentId } });
+    if (cuts.length) await tx.tlCut.createMany({ data: cuts.map((c) => ({ paymentId, tlId: c.tlId, base: toDecimal(c.base), pct: c.pct, amount: toDecimal(c.amount) })) });
+  }
+
+  /** client 14/12: the deal's TLs and the tier % each has reached this year — shown on «سجّل تحصيل» before it's saved. */
+  async tlTiers(me: CurrentUser, id: string): Promise<DealTlTiers> {
+    const d = await this.repo.detail(this.scope(me), id);
+    if (!d) throw new NotFoundException(NO_DEAL);
+    const money = toMoney(d, d.payments);
+    const tlOf = await this.db.$transaction((tx) => this.repo.teamLeadersOf([...money.buyers, ...money.sellers], tx));
+    const tls = [...new Map([...tlOf.values()].flatMap((t) => (t ? [[t.id, t.name] as const] : [])))];
+    const tiers = await this.targets.tlYearTiers(tls.map(([tlId]) => tlId), localDate(new Date()));
+    return { tls: tls.map(([tlId, name]) => ({ name, pct: tiers.get(tlId)?.pct ?? 0, achievedPercent: Math.round((tiers.get(tlId)?.achievedPercent ?? 0) * 10) / 10 })) };
   }
 
   /** client 2/12: the collection's own entry (source «deal-collection»), its revenue and deductions; null when there's nothing to book. */
@@ -489,9 +513,10 @@ export class DealsService {
       if (!legacy) {
         const reversed = await this.ledger.reverse(me, "deal-collection", p.id, `تعديل تحصيل ${d.code} · ${code}`, tx);
         const shares = await this.sharesOf(tx, money, p.side as "owner" | "client", amount, split.net);
-        const parts = await this.partsOf(tx, split, shares);
+        const parts = await this.partsOf(tx, split, shares, localDate(p.receivedAt));
         split = parts.split;
         const ops = percentOf(split.net, s.opsCommissionPct);
+        await this.saveTlCuts(tx, p.id, parts.cuts, split, ops);
         const booked = money.payments.some((x) => x.net == null);
         const client = await this.clientAccount(tx, me, d);
         entry = (await this.postCollection(tx, me, d, { paymentId: p.id, split, ops, cashId: p.accountId, revenueId: p.revenueId!, clientId: client.id, booked, date: localDate(new Date()), parts }))?.no ?? reversed.join(" · ");

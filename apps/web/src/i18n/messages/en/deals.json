@@ -234,7 +234,9 @@
       "none": "No invoice",
       "places": "Invoice from Places",
       "other": "Invoice from another company"
-    }
+    },
+    "tlAuto": "{name}: {pct}% (the team reached {achieved}% of the year's target so far) · worked out on save",
+    "tlNone": "No Team Leader over the salespeople on this deal"
   },
   "claims": {
     "title": "Claims and receipts",

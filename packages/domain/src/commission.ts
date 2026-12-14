@@ -232,7 +232,7 @@ export const campaignShare = (spent: Piasters, qualified: number): Piasters => (
 
 /* ---- client 2/12: what's taken off a collection, and where each part goes ---- */
 
-/** «نسبة التيم ليدر»: Ahmed picks one of these on the collection (0 = none). */
+/** «نسبة التيم ليدر»: the %s the tiers use (client 14/12: worked out from the team's tier, not picked any more). */
 export const TL_PCTS = [4, 6, 8, 10] as const;
 /** «فلوس لله»: the client's examples until finance edits the list (setting charityPcts). */
 export const DEFAULT_CHARITY_PCTS = [3, 3.5];
@@ -277,7 +277,6 @@ export function collectionSplit(gross: Piasters, d: Deductions, officeManagerPct
 export function deductionsProblem(gross: Piasters, d: Deductions, charityPcts: readonly number[]): string | null {
   const amounts = [d.vat, d.incomeTax, d.invoicePurchase, d.external];
   if (amounts.some((a) => !Number.isInteger(a) || a < 0)) return "المبالغ مابتبقاش بالسالب";
-  if (d.tlPct && !(TL_PCTS as readonly number[]).includes(d.tlPct)) return `نسبة التيم ليدر: ${TL_PCTS.join(" / ")}%`;
   if (d.charityPct && !charityPcts.includes(d.charityPct)) return "اختار نسبة «فلوس لله» من القايمة";
   return gross - amounts.reduce((s, a) => s + a, 0) < 0 ? "الخصومات أكبر من المبلغ المتحصّل" : null;
 }
@@ -303,6 +302,33 @@ export function tlParts(tl: Piasters, shares: ReadonlyArray<{ salesId: string; s
   const out = new Map<string, Piasters>();
   withTl.forEach((s, i) => { const id = tlOf(s.salesId)!; out.set(id, (out.get(id) ?? 0) + parts[i]!); });
   return out;
+}
+
+/**
+ * Client 14/12 (Ahmed Ashraf): the TL's % isn't picked any more — each Team Leader gets their own tier's % (the team's
+ * achievement of its yearly target so far, this collection included) on their people's part of the collection's NET.
+ * The NET is spread over the shares of the people who have a TL (as tlParts did); `base` is what each TL's % is taken on.
+ */
+export interface TlCut { readonly tlId: string; readonly base: Piasters; readonly pct: number; readonly amount: Piasters }
+export function tlCuts(net: Piasters, shares: ReadonlyArray<{ salesId: string; share: Piasters }>, tlOf: (salesId: string) => string | null, pctOf: (tlId: string) => number): TlCut[] {
+  const withTl = shares.filter((s) => tlOf(s.salesId) && s.share > 0);
+  if (net <= 0 || !withTl.length) return [];
+  const parts = allocateBy(net, withTl.map((s) => s.share));
+  const base = new Map<string, Piasters>();
+  withTl.forEach((s, i) => { const id = tlOf(s.salesId)!; base.set(id, (base.get(id) ?? 0) + parts[i]!); });
+  return [...base].map(([tlId, b]) => { const pct = pctOf(tlId); return { tlId, base: b, pct, amount: percentOf(b, pct) }; });
+}
+/** The % a collection shows when its TLs got different ones: the TL money over the NET (one TL → their own %). */
+export const effectiveTlPct = (net: Piasters, cuts: readonly TlCut[]): number =>
+  cuts.length === 1 ? cuts[0]!.pct : net > 0 ? Math.round((cuts.reduce((s, c) => s + c.amount, 0) / net) * 10_000) / 100 : 0;
+
+/**
+ * Client 14/12: on 31/12 the TL's year is settled — the tier the team reached for the whole year, on everything their
+ * % was taken on during the year, less what they already got collection by collection (at the lower tiers on the way).
+ */
+export function tlYearEnd(cuts: ReadonlyArray<{ base: Piasters; amount: Piasters }>, finalPct: number): { base: Piasters; paid: Piasters; owed: Piasters; due: Piasters } {
+  const base = cuts.reduce((s, c) => s + c.base, 0), paid = cuts.reduce((s, c) => s + c.amount, 0), owed = percentOf(base, finalPct);
+  return { base, paid, owed, due: Math.max(0, owed - paid) };
 }
 
 export interface CollectionAccounts {

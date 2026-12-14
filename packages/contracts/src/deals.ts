@@ -100,7 +100,6 @@ export const CollectDeal = z.object({
   invoicePurchase: Amount.optional(),
   externalCommission: Amount.optional(),
   charityPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
-  tlPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
   /** client 14/12 «الصفقة مقفولة بفاتورة؟»: no invoice, Places' own, or one from a company outside */
   invoice: z.enum(["none", "places", "other"], { errorMap: () => ({ message: "اختار الصفقة مقفولة بفاتورة ولا لأ" }) }).optional(),
   /** «فاضل فلوس من الصفقة؟» — asked when a side brought less than expected: لأ (false) or أيوه with the rest and its day */

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, formatEGP } from "../src/money.ts";
-import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, tcrPaid, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, tlParts, transactionsOf } from "../src/commission.ts";
+import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, tcrPaid, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, effectiveTlPct, tlCuts, tlParts, tlYearEnd, transactionsOf } from "../src/commission.ts";
 import { teamResult, tlAdjustment } from "../src/team-leader.ts";
 import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, sellerSideOf, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
 
@@ -185,7 +185,6 @@ test("client 2/12: the NET — the client's own example, 1,000,000 collected", (
   // the invoice bought comes off the NET too; Nancy / TL / charity never do
   assert.equal(collectionSplit(egp(100_000), { ...NO_DEDUCTIONS, invoicePurchase: egp(10_000), tlPct: 10 }, 0.5).net, egp(90_000));
   assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, vat: egp(60_000), external: egp(40_001) }, [3]), "الخصومات أكبر من المبلغ المتحصّل");
-  assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, tlPct: 5 }, [3]), "نسبة التيم ليدر: 4 / 6 / 8 / 10%");
   assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, charityPct: 4 }, [3, 3.5]), "اختار نسبة «فلوس لله» من القايمة");
   assert.equal(deductionsProblem(egp(100_000), { ...NO_DEDUCTIONS, charityPct: 3.5, tlPct: 8 }, [3, 3.5]), null);
 });
@@ -320,4 +319,15 @@ test("client 14/12: Seller side «Company» / «Not in inventory sheet» → the
   assert.deepEqual(splitDeal({ ...d, buyers: ["ahmed", "ziad"], sellerSide: "outside" }, () => 10).map((x) => x.share), [7_700_000, 7_700_000]);
   // a normal deal with no Seller keeps half on the Buyer side
   assert.equal(splitDeal({ ...d, sellerSide: null }, () => 10)[0]!.share, 7_700_000);
+});
+
+test("client 14/12: each TL gets their own tier's % on their people's part of the NET; on 31/12 the year is settled at the final tier", () => {
+  const tlOf = (sid: string) => ({ a: "tl1", b: "tl2", c: null } as Record<string, string | null>)[sid] ?? null;
+  // NET 100,000 over two salespeople with a TL (equal shares): 50,000 each; tl1 at 4%, tl2 at 6%
+  const cuts = tlCuts(100_000_00, [{ salesId: "a", share: 77_000_00 }, { salesId: "b", share: 77_000_00 }], tlOf, (id) => (id === "tl1" ? 4 : 6));
+  assert.deepEqual(cuts.map((c) => [c.tlId, c.base, c.pct, c.amount]), [["tl1", 50_000_00, 4, 2_000_00], ["tl2", 50_000_00, 6, 3_000_00]]);
+  assert.equal(effectiveTlPct(100_000_00, cuts), 5);
+  assert.deepEqual(tlCuts(100_000_00, [{ salesId: "c", share: 1 }], tlOf, () => 4), []); // nobody with a TL
+  // the year: 1,000,000 taken at 4% along the way (40,000); the team reached the 8% tier → 80,000 owed, 40,000 still due
+  assert.deepEqual(tlYearEnd([{ base: 600_000_00, amount: 24_000_00 }, { base: 400_000_00, amount: 16_000_00 }], 8), { base: 1_000_000_00, paid: 40_000_00, owed: 80_000_00, due: 40_000_00 });
 });

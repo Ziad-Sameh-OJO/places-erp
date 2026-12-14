@@ -12,6 +12,7 @@ import { serverText } from "@/lib/server-text";
 import { useCash, usePayroll, useRefreshFinance } from "./use-finance";
 import { VoucherById } from "./voucher";
 import { LedgerModal } from "./ledger-modal";
+import { TlYearEndCard } from "./tl-year-end";
 import { Commissions } from "./commissions";
 import { FinanceInsurance } from "./insurance";
 
@@ -97,6 +98,7 @@ export function Payroll() {
       <FinanceInsurance />
       <Note>{t("payroll.commissionsNote")}</Note>
       <Commissions />
+      <TlYearEndCard />
       {paying && (
         <Modal title={t("payroll.payTitle", { label })} onClose={() => setPaying(false)}>
           <form className="grid" onSubmit={pay}>

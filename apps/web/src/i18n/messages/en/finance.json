@@ -639,5 +639,21 @@
     "signedBy": "{name} signed {date}",
     "waitingFor": "Waiting for {name}",
     "perSales": "{count, plural, one {1 TCR} other {# TCRs}}"
+  },
+  "tlYear": {
+    "title": "Team Leaders' year-end difference",
+    "sub": "On each collection a TL gets the tier their team had reached by then; on 31/12 the year is settled at the final tier",
+    "year": "Year",
+    "loading": "Loading…",
+    "notYet": "This difference shows on 31/12/{year}",
+    "tl": "Team Leader",
+    "goal": "Team's yearly target",
+    "achieved": "Team achieved",
+    "pct": "Final tier",
+    "base": "Their % was taken on",
+    "paid": "Got during the year",
+    "owed": "Should get",
+    "due": "Still owed",
+    "empty": "No Team Leaders got a cut of this year's collections"
   }
 }
