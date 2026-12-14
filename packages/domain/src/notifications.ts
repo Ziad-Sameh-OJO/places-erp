@@ -53,7 +53,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "hr.deductions_approved", label: "الـ HR اعتمدت خصومات الشهر", to: "المحاسب", toRoles: ["accountant"], channels: ["app"], important: false }, // M-05 7.9
   { key: "hr.improvement_plan", label: "خطة تحسين: طلب من الـ HR · الـ TL بعتها", to: "الـ Team Leader · الـ HR", toRoles: ["hr"], channels: ["app", "push"], important: false }, // M-05 · HR 15 Nov
   { key: "hr.insurance", label: "تأمين موظف اتضاف أو اتعدّل", to: "المحاسب", toRoles: ["accountant"], channels: ["app"], important: false }, // M-05 (HR, 15 Nov)
-  { key: "procurement.request", label: "طلب شراء", to: "المعتمدين", toRoles: ["approver"], channels: ["app", "push", "email"], important: false },
+  { key: "procurement.request", label: "طلب شراء", to: "المعتمدين والمشتريات", toRoles: ["approver", "procurement"], channels: ["app", "push", "email"], important: false },
   { key: "procurement.reminder", label: "تذكير بطلب شراء مستني موافقة", to: "المعتمدين", toRoles: ["approver"], channels: ["app", "push"], important: false }, // M-08 2.4
   { key: "procurement.decided", label: "طلب شراء اتوافق / اترفض / اترحّل", to: "صاحب الطلب", toRoles: [], channels: ["app", "push"], important: false },
   { key: "procurement.settled", label: "طلب شراء اتسوّى · مستني الصرف", to: "المحاسب", toRoles: ["accountant"], channels: ["app", "email"], important: false },
