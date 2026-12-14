@@ -120,8 +120,7 @@ export function FolderUpload({ left, onDone, layout, label, className = "btn" }:
     setBusy(null);
     if (ids.length) await onDone(ids);
   };
-  const limits = { image: serverText(FILE_KINDS.image.max), pdf: serverText(FILE_KINDS.pdf.max), dwg: serverText(FILE_KINDS.drawing.max) };
-  return <label className={`${className}${busy ? " disabled" : ""}`} title={layout ? tl("limits", limits) : t("limits", limits)}>
+  return <label className={`${className}${busy ? " disabled" : ""}`} title={layout ? tl("limits") : t("limits")}>
     {busy ? <><Icon name="upload" />{busy}</> : label ?? <><Icon name="upload" />{t("upload")}</>}
     <input type="file" multiple={left > 1} hidden accept={[...FILE_KINDS.image.mimes, ...FILE_KINDS.pdf.mimes, ...(layout ? [".dwg", ".dxf"] : [])].join(",")} disabled={!!busy}
       onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void pick(fs); }} />

@@ -75,9 +75,8 @@ test("who may: sales get the newest version but can't see the card, upload, or U
   assert.equal((await call("/marketing/company-profile/publish", { method: "POST", cookie: editor })).status, 403);
 });
 
-test("a brochure past 20 MB only with purpose «profile»; the file must be a PDF and the logo an image", async () => {
+test("a big brochure goes up (no size limit, client 14/12); the file must be a PDF and the logo an image", async () => {
   const big = { name: "profile.pdf", mime: "application/pdf", size: 40 * 1024 * 1024 };
-  assert.equal((await call("/files/uploads", { method: "POST", cookie: rahma, body: big })).status, 400);
   const ok = await call("/files/uploads", { method: "POST", cookie: rahma, body: { ...big, purpose: "profile" } });
   assert.equal(ok.status, 201);
   files.push(ok.body.id);

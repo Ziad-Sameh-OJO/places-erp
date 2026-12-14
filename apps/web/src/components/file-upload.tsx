@@ -5,7 +5,6 @@ import { createTranslator, useTranslations } from "next-intl";
 import { api } from "@/lib/api";
 import { messages } from "@/i18n/messages";
 import { currentLocale } from "@/lib/locale";
-import { serverText } from "@/lib/server-text";
 import { Icon, useToast } from "@/components/ui";
 
 /** `put` is a plain function (no hooks): its error texts come from the messages in the page's language. */
@@ -69,7 +68,6 @@ export function FileUpload({ kind, label, onUploaded, sheets }: { kind: FileKind
         <Icon name={kind === "image" ? "camera" : "file"} />{label ?? (kind === "image" ? t("image") : kind === "word" ? t("word") : t("pdf"))}
         <input type="file" hidden accept={[...kinds.flatMap((k) => FILE_KINDS[k].mimes), ...(kinds.includes("word") ? [".docx"] : [])].join(",")} disabled={pct !== null} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
-      <span className="hint">{t("max", { max: serverText(FILE_KINDS[kind].max) })}</span>
       {preview && <img src={preview} alt="" style={{ display: "block", maxWidth: 220, maxHeight: 160, borderRadius: 10, marginTop: 10, objectFit: "cover" }} />}
       {pct !== null && <div className="bar" role="progressbar" aria-valuenow={pct} aria-label={t("progress")} style={{ marginTop: 10 }}><i style={{ width: `${pct}%` }} /></div>}
       {done && <p className="hint"><Icon name="check" /> {t("done", { name: done.name })}</p>}

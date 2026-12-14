@@ -262,7 +262,7 @@
     "uploading": "بيترفع {at}/{of} · {pct}%",
     "broken": "الملف مش سليم",
     "failed": "الرفع فشل",
-    "limits": "الصورة لحد {image} · الـ PDF لحد {pdf}",
+    "limits": "صور أو PDF · من غير حد للحجم",
     "upload": "ارفع صور / PDF"
   },
   "upload": {
@@ -502,7 +502,7 @@
     "emptyUp": "ارفع ملف الـ Layout هنا: PDF أو DWG (AutoCAD) أو صورة، وتقدر ترفع أكتر من ملف.",
     "emptyView": "لسه محدش رفع Layout للوحدة دي.",
     "note": "ملفات الـ Layout بتتشاف من خانة Layout file في الشيت ومن صفحة الوحدة. الـ PDF والصور بيتعرضوا هنا على طول، وملف الـ DWG بيتحمّل ويتفتح ببرنامج AutoCAD أو أي DWG viewer.",
-    "limits": "صور لحد {image} · PDF لحد {pdf} · DWG لحد {dwg}",
+    "limits": "صور أو PDF أو DWG · من غير حد للحجم",
     "formLabel": "Layout file (PDF · DWG · صورة · بيتحط في فولدر الـ Layout)",
     "formAdd": "ضيف Layout file (PDF · DWG · صورة)",
     "picked": "{count} ملف هيترفع بعد الحفظ"

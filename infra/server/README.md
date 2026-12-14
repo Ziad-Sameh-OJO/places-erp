@@ -67,7 +67,7 @@ server {
   listen 443 ssl;
   server_name files.<الدومين>;
   # ssl_certificate ... (نفس شهادة الدومين)
-  client_max_body_size 25m;          # أكبر ملف: PDF لحد 20 ميجا
+  client_max_body_size 0;            # من غير حد للحجم (العميل 14/12): الصور والملفات بتترفع بحجمها
   location / {
     proxy_pass http://127.0.0.1:9000;
     proxy_set_header Host $host;     # لازم: الرابط الموقّع متوقّع على اسم الدومين ده

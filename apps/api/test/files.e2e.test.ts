@@ -54,13 +54,13 @@ test("an image goes up with a short link, is checked, and comes back from storag
   assert.deepEqual(log.map((l) => l.action), ["create", "update"]);
 });
 
-test("wrong type or too big is refused before any link is made", async () => {
+test("a wrong type is refused before any link is made; any size goes (client 14/12)", async () => {
   const exe = await ask({ name: "virus.exe", mime: "application/x-msdownload", size: 100 });
   assert.equal(exe.status, 400);
   assert.match(exe.body.issues[0].message, /نوع الملف مش مسموح/);
-  const big = await ask({ name: "big.jpg", mime: "image/jpeg", size: 11 * 1024 * 1024 });
-  assert.equal(big.status, 400);
-  assert.match(big.body.issues[0].message, /أكبر من 10 ميجا/);
+  // no size limit: a 60 MB photo and a 300 MB PDF get their links
+  assert.equal((await ask({ name: "big.jpg", mime: "image/jpeg", size: 60 * 1024 * 1024 })).status, 201);
+  assert.equal((await ask({ name: "big.pdf", mime: "application/pdf", size: 300 * 1024 * 1024 })).status, 201);
   assert.match((await ask({ name: "x.png", mime: "image/png", size: 0 })).body.issues[0].message, /الملف فاضي/);
   assert.equal((await ask({ name: "contract.pdf", mime: "application/pdf", size: 15 * 1024 * 1024 })).status, 201);
 });
@@ -103,7 +103,7 @@ test("a READY file can't be swapped through its upload link, still valid for a f
   assert.doesNotMatch(key, /^incoming\//);
 });
 
-test("each account has an upload budget: 20 unfinished uploads at a time and 2 GB a day (S12)", async () => {
+test("each account may have 20 unfinished uploads at a time (S12); no daily size cap (client 14/12)", async () => {
   // rows made straight in the DB for someone no other test signs in as, removed right after
   const mamdouh = await session("m.mamdouh@places.com");
   const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { email: "m.mamdouh@places.com" } });
@@ -117,11 +117,9 @@ test("each account has an upload budget: 20 unfinished uploads at a time and 2 G
 
   const big = await fill(2, 1100 * 1024 * 1024, "READY"); // size is an Int: two of 1.1 GB
   ids.push(...big.map((f) => f.id));
-  const over = await ask({ name: "x.png", mime: "image/png", size: 10 }, mamdouh);
+  const after = await ask({ name: "x.png", mime: "image/png", size: 10 }, mamdouh);
   await prisma.file.deleteMany({ where: { id: { in: big.map((f) => f.id) } } });
-  assert.equal(over.status, 429);
-  assert.match(over.body.error, /حد الرفع النهارده/);
-  assert.equal((await ask({ name: "x.png", mime: "image/png", size: 10 }, mamdouh)).status, 201);
+  assert.equal(after.status, 201, "2.2 GB today and still going");
 });
 
 test("an upload never completed is removed from storage and rejected after 24 hours, once (#209)", { skip }, async () => {
