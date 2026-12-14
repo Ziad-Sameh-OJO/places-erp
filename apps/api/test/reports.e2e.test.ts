@@ -174,49 +174,12 @@ test("11.17 · «ابعته دلوقتي»: whoever sees the page sends an auto 
   assert.equal((await call(`/reports/runs/${sent.body.id}/file`, { cookie: amr })).status, 403);
 });
 
-test("11.12 · extra fields: the admin adds one, it shows in the form and in the day's report; the TL of another team can't look", async () => {
-  assert.equal((await call("/reports/daily/fields", { method: "POST", cookie: amr, body: { userId: ids.hosnyUser, label: `${RUN} x`, type: "number" } })).status, 403);
-  const f = await call("/reports/daily/fields", { method: "POST", cookie: admin, body: { userId: ids.hosnyUser, label: `${RUN} عدد الشركات`, type: "number" } });
-  assert.equal(f.status, 201, JSON.stringify(f.body));
-  const form = await call("/reports/daily/me", { cookie: hosny });
-  assert.equal(form.status, 200, JSON.stringify(form.body));
-  assert.ok(form.body.fields.some((x: { id: string }) => x.id === f.body.id));
-  assert.ok(form.body.items.some((x: { key: string; auto: boolean }) => x.key === ids.sumKey && !x.auto));
-  assert.equal((await call(`/reports/daily/day?userId=${ids.hosnyUser}`, { cookie: tlB })).status, 404);
-  const day = await call(`/reports/daily/day?userId=${ids.hosnyUser}`, { cookie: tlC });
-  assert.equal(day.status, 200, JSON.stringify(day.body));
-  assert.ok(day.body.shape.some((x: { fieldId: string | null }) => x.fieldId === f.body.id));
-  assert.ok(day.body.team.some((x: { userId: string }) => x.userId === ids.hosnyUser));
-  assert.equal(day.body.can.fields, false);
-
-  if (!isWorkingDay(today)) {
-    assert.equal((await call("/reports/daily", { method: "POST", cookie: hosny, body: { values: {}, note: "" } })).status, 409);
-    return;
-  }
-  // two earlier days in this quarter, then today's report: the item's value is their sum, and it adds up by period
-  const earlier = today.endsWith("-01") ? [] : [`${month}-01`];
-  for (const d of earlier) await prisma.dailyReport.create({ data: { userId: ids.hosnyUser, day: new Date(`${d}T00:00:00Z`), values: { [ids.sumKey]: 3, [ids.adsKey]: 20 } } });
-  assert.equal((await call("/reports/daily", { method: "POST", cookie: hosny, body: { values: { nope: 1 } } })).status, 400);
-  // 11.9 · the website ads count is typed by whoever has the item: not by someone else
-  assert.equal((await call("/reports/daily", { method: "POST", cookie: amr, body: { values: { [ids.adsKey]: 30 } } })).status, 400);
-  const sent = await call("/reports/daily", { method: "POST", cookie: hosny, body: { values: { [ids.sumKey]: 4, [ids.adsKey]: 30, [f.body.id]: 2 }, note: `${RUN} زرت 3 ملاك` } });
-  assert.equal(sent.status, 201, JSON.stringify(sent.body));
-  // the typed totals drive the KPI reward / deduction in payroll: each change is audited with its old and new value (Q50)
-  const trail = await prisma.auditLog.findFirstOrThrow({ where: { entity: "KpiItem", entityId: ids.sumItem, action: "update", userId: ids.hosnyUser } });
-  assert.deepEqual([(trail.before as { value: unknown }).value, (trail.after as { value: unknown }).value], [null, 4 + 3 * earlier.length]);
-  assert.equal(await prisma.auditLog.count({ where: { entity: "KpiItem", entityId: ids.adsItem, userId: ids.hosnyUser } }), 1);
-  // handed after the daily report's time (CI late in the Cairo day): late, so nothing counts in the KPI and the rest needs on time
-  if (!sent.body.onTime) return;
-  assert.equal((await call("/reports/daily", { method: "POST", cookie: hosny, body: { values: {} } })).status, 409);
-  assert.equal(Number((await prisma.kpiItem.findUniqueOrThrow({ where: { id: ids.sumItem } })).value), 4 + 3 * earlier.length);
-  // the average a day of the last 7 days that have a number: today's 30, and the 1st's 20 if it is in the week
-  const inWeek = earlier.filter((d) => Date.parse(today) - Date.parse(d) <= 6 * 86_400_000).length;
-  assert.equal(Number((await prisma.kpiItem.findUniqueOrThrow({ where: { id: ids.adsItem } })).value), (30 + 20 * inWeek) / (1 + inWeek));
-  const after = (await call(`/reports/daily/day?userId=${ids.hosnyUser}&day=${today}`, { cookie: tlC })).body;
-  assert.equal(after.form.status, "onTime");
-  assert.equal(after.form.saved.values[f.body.id], 2);
-  const row = after.rows.find((x: { title: string }) => x.title === `${RUN} عدد الملاك`);
-  assert.deepEqual([row.day, row.month, row.quarter], [4, 4 + 3 * earlier.length, 4 + 3 * earlier.length]);
+// client 14/12: the Daily Report is taken out of the system (switched off, migration daily_report_off)
+test("client 14/12 · the Daily Report is gone: no form to write, nothing to hand in on the home", async () => {
+  assert.equal((await call("/reports/daily/me", { cookie: amr })).status, 404);
+  const mine = (await call("/reports/mine", { cookie: amr })).body as { daily: boolean }[];
+  assert.ok(mine.every((h) => !h.daily));
+  assert.equal(await prisma.scheduledReport.count({ where: { daily: true, on: true } }), 0);
 });
 
 test("11.8 · targets: the TL sees his team only, 1.5M of 3M is 50%, a mid-month change waits for approval", async () => {

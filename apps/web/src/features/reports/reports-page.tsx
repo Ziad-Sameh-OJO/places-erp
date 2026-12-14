@@ -204,7 +204,8 @@ function Schedules() {
     <>
       <Note>{tr("sched.note")}</Note>
       {/* keyed by what the server recomputes too, so a saved card shows the new «next» and its runs */}
-      {q.data.reports.map((r) => <ReportCard key={`${r.id}:${r.next}:${r.runs.length}`} r={r} d={q.data} />)}
+      {/* client 14/12: the Daily Report is gone from the system */}
+      {q.data.reports.filter((r) => !r.daily).map((r) => <ReportCard key={`${r.id}:${r.next}:${r.runs.length}`} r={r} d={q.data} />)}
       {draft && <ReportCard r={draft} d={q.data} onDone={() => setDraft(null)} />}
       {q.data.can.edit && !draft && <div className="row end"><button className="btn ghost" onClick={() => setDraft(blank(tr("sched.newReport")))}><Icon name="plus" />{tr("sched.newReport")}</button></div>}
     </>

@@ -27,7 +27,8 @@ async function followerOf(employeeId: string | null, quarter: string | undefined
 }
 
 export async function scheduledReportsTick(now = new Date()): Promise<void> {
-  const reports = await prisma.scheduledReport.findMany({ where: { on: true } });
+  // client 14/12: the Daily Report is gone from the system — no reminder, no late notice for it
+  const reports = await prisma.scheduledReport.findMany({ where: { on: true, daily: false } });
   if (!reports.length) return;
   const [cal, users, watch, q] = await Promise.all([
     workCalendar(), activeUsers(), prisma.setting.findUnique({ where: { key: "kpiWatch" } }), prisma.kpiQuarter.findFirst({ orderBy: { id: "desc" } }),

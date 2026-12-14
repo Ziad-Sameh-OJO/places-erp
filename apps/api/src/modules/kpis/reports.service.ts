@@ -185,7 +185,8 @@ export class ReportsService {
   async mine(me: CurrentUser): Promise<MyHandIn[]> {
     const [rows, users, cal, q] = await Promise.all([this.repo.reports(), this.repo.users(), this.time.calendar(), this.quarter()]);
     const now = new Date(), today = localDate(now, cal);
-    const due = rows.filter((r) => r.on && r.kind === "handin" && pickPeople(r.preparedBy, users).includes(me.id))
+    // client 14/12: the Daily Report is gone — never on the home's «سلّم»
+    const due = rows.filter((r) => r.on && !r.daily && r.kind === "handin" && pickPeople(r.preparedBy, users).includes(me.id))
       .map((r) => ({ r, ...dueOf(schedule(r), now, cal) })).filter((x) => x.period === today && !isOffPeriod(schedule(x.r), x.period, cal));
     const done = new Set((await this.repo.handInsOf(me.id, [today])).map((h) => h.reportId));
     return Promise.all(due.filter((x) => !done.has(x.r.id)).map(async (x) => ({
