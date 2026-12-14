@@ -509,3 +509,8 @@ a.meter-a:hover { background: var(--surface-2); }
 .paper-card-wrap { display: grid; gap: 6px; align-content: start; }
 .paper-card-wrap .paper-card { height: 100%; }
 .paper-draft { justify-self: start; }
+
+/* Nancy 14/12: «✎» edits a list value in place */
+.chip-e .chip-edit { font-size: 12px; line-height: 1; }
+.chip-e .chip-edit:hover { background: var(--surface); color: var(--ink); }
+.chip-e input { border: 0; background: transparent; font: inherit; padding: 0; outline: none; min-width: 6ch; }

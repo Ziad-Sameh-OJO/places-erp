@@ -1,5 +1,8 @@
 {
-  "image": { "notImage": "Upload a PNG or JPG image", "broken": "The image is damaged" },
+  "image": {
+    "notImage": "Upload a PNG or JPG image",
+    "broken": "The image is damaged"
+  },
   "stamp": {
     "uploaded": "Uploaded · it will show on every file",
     "removed": "Removed",
@@ -40,7 +43,11 @@
     "rename": "Rename"
   },
   "template": {
-    "kinds": { "claim": "Claim template", "receipt": "Cash receipt template", "installment": "Contract installment receipt template" },
+    "kinds": {
+      "claim": "Claim template",
+      "receipt": "Cash receipt template",
+      "installment": "Contract installment receipt template"
+    },
     "custom": "Edited",
     "saved": "Template saved",
     "titleField": "Title",
@@ -53,7 +60,10 @@
   },
   "lists": {
     "note": "Every list the screens show is edited here: what you add shows in the forms right away; what you remove disappears from new records only and old data stays as it is. Items with a lock are used in the system's calculations, so they can't be removed.",
-    "unitTypes": { "title": "Unit purpose", "sub": "Each type has its own fields · changed in code" },
+    "unitTypes": {
+      "title": "Unit purpose",
+      "sub": "Each type has its own fields · changed in code"
+    },
     "sources": {
       "title": "Cash receipt sources",
       "sub": "Commission from a client + «Other revenue» (42) accounts in the chart",
@@ -88,7 +98,10 @@
       "addTo": "Add to {label}",
       "add": "Add",
       "offList": "Switched off ({count})",
-      "restore": "Restore"
+      "restore": "Restore",
+      "rename": "Edit",
+      "renameOf": "Edit «{value}»",
+      "renamed": "«{from}» is now «{value}» · old records keep the old name"
     },
     "who": {
       "loading": "Loading…",
@@ -124,9 +137,18 @@
       "yes": "Yes · automatic",
       "no": "No"
     },
-    "leave": { "title": "Leave types", "type": "Type", "balance": "Annual balance", "balanceOf": "{name} balance" },
+    "leave": {
+      "title": "Leave types",
+      "type": "Type",
+      "balance": "Annual balance",
+      "balanceOf": "{name} balance"
+    },
     "save": "Save",
-    "whatsapp": { "title": "Daily WhatsApp limit", "limit": "Daily limit", "perDay": "messages a day" },
+    "whatsapp": {
+      "title": "Daily WhatsApp limit",
+      "limit": "Daily limit",
+      "perDay": "messages a day"
+    },
     "recommend": {
       "title": "Recommending units to the client",
       "sub": "Units «close to» the client's area and budget · proposed ±20% until the client confirms",

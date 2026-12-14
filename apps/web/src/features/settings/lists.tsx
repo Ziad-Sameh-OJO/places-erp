@@ -59,6 +59,7 @@ function ListCard({ listKey, label, items, canAdd, canOff, editors, channelTypes
   const [showOff, setShowOff] = useState(false);
   const [showWho, setShowWho] = useState(false);
   const [openChannel, setOpenChannel] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const locked = new Set(LOCKED_VALUES[listKey] ?? []);
   const active = items.filter((i) => i.active), off = items.filter((i) => !i.active);
   const save = (next: ListItem[], ok: string) => run(async () => {
@@ -67,6 +68,19 @@ function ListCard({ listKey, label, items, canAdd, canOff, editors, channelTypes
   }, ok);
   const toggle = (value: string, on: boolean) =>
     save(items.map((i) => (i.value === value ? { ...i, active: on } : i)), on ? t("back", { value }) : t("off", { value }));
+  /**
+   * Nancy 14/12 · «✎» edits a value in place. Old records keep the name they were saved with, so the old one is switched
+   * off (under «موقوفة») and the new one takes its place in the list; typing a switched-off name brings it back there.
+   */
+  const rename = (from: string, raw: string) => {
+    const value = raw.trim();
+    setEditing(null);
+    if (!value || value === from) return;
+    if (items.some((i) => i.active && i.value === value)) { void run(async () => { throw new Error(t("exists")); }); return; }
+    const rest = items.filter((i) => i.value !== value).map((i) => (i.value === from ? { ...i, active: false } : i));
+    const at = rest.findIndex((i) => i.value === from);
+    void save([...rest.slice(0, at), { value, active: true }, ...rest.slice(at)], t("renamed", { from, value }));
+  };
   const add = (form: HTMLFormElement, raw: string) => {
     const value = raw.trim();
     if (!value) return;
@@ -84,13 +98,18 @@ function ListCard({ listKey, label, items, canAdd, canOff, editors, channelTypes
     </>}>
       {editors && showWho && <WhoEdits listKey={listKey} editors={editors} />}
       <div className="chips-edit">
-        {active.map((i) => (
+        {active.map((i) => editing === i.value ? (
+          <form key={i.value} className="chip-e" onSubmit={onFormSubmit((d) => rename(i.value, String(d.get("v") ?? "")))}>
+            <input name="v" defaultValue={i.value} autoFocus required maxLength={80} aria-label={t("renameOf", { value: serverText(i.value) })} onBlur={(e) => rename(i.value, e.currentTarget.value)} onKeyDown={(e) => e.key === "Escape" && setEditing(null)} style={{ width: `${Math.max(8, i.value.length + 2)}ch` }} />
+          </form>
+        ) : (
           <span className={`chip-e${openChannel === i.value ? " on" : ""}`} key={i.value}>
             {channelTypes
               ? <button type="button" className="chip-open" aria-expanded={openChannel === i.value} onClick={() => setOpenChannel(openChannel === i.value ? null : i.value)}>
                 {serverText(i.value)}{!!channelTypes[i.value]?.filter((x) => x.active).length && <small className="num">{channelTypes[i.value]!.filter((x) => x.active).length}</small>}
               </button>
               : serverText(i.value)}
+            {!locked.has(i.value) && canAdd && canOff && <button className="chip-edit" aria-label={t("renameOf", { value: serverText(i.value) })} title={t("rename")} onClick={() => setEditing(i.value)}>✎</button>}
             {locked.has(i.value) ? <span title={t("locked")}><Icon name="lock" /></span>
               : canOff && <button aria-label={t("switchOff", { value: serverText(i.value) })} onClick={() => void toggle(i.value, false)}><Icon name="x" /></button>}
           </span>
