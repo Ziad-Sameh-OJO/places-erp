@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 /** The toolbar's filters as the API's query names (UnitFilters in @places/contracts). Empty = not filtered. */
 export interface UnitQuery {
   q?: string; area?: string; condition?: string; agentId?: string; stale?: "true"; divisible?: "true"; missing?: "true"; tabId?: string | undefined;
-  type?: "Rent" | "Resale" | "Income" | "Primary" | undefined; view?: "available" | "closed" | undefined;
+  type?: "Rent" | "Resale" | "Income" | "Primary" | undefined; view?: "available" | "closed" | "rented" | "sold" | undefined;
   closedFrom?: string; closedTo?: string; // the rented / sold sheet (M-03 5.2)
   addedFrom?: string; addedTo?: string; // the dashboard's «وحدات اتضافت» (a chip, cleared by ×)
   sort?: string; dir?: "asc" | "desc"; // 0.15: the column the API sorts by, across every page

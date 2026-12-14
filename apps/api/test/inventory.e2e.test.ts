@@ -247,10 +247,10 @@ test("tabs and tiles count what the person can see", async () => {
   await create(manar, income({ project: F }));
   await confirm(a.id);
   const tabs = (await call(`/inventory/units/tabs?q=${encodeURIComponent(F)}`, { cookie: manar })).body;
-  assert.deepEqual(tabs, { all: 2, Rent: 1, Resale: 0, Income: 1, Primary: 0, closed: 0 });
+  assert.deepEqual(tabs, { all: 2, Rent: 1, Resale: 0, Income: 1, Primary: 0, closed: 0, rented: 0, sold: 0 });
   // sales only count the confirmed one
   const salesTabs = (await call(`/inventory/units/tabs?q=${encodeURIComponent(F)}`, { cookie: sales })).body;
-  assert.deepEqual(salesTabs, { all: 1, Rent: 1, Resale: 0, Income: 0, Primary: 0, closed: 0 });
+  assert.deepEqual(salesTabs, { all: 1, Rent: 1, Resale: 0, Income: 0, Primary: 0, closed: 0, rented: 0, sold: 0 });
   const tiles = (await call("/inventory/units/summary", { cookie: manar })).body;
   for (const k of ["available", "pdfDraft", "stale", "divisible"]) assert.equal(typeof tiles[k], "number", k);
   assert.ok(tiles.pdfDraft >= 1);

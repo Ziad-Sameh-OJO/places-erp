@@ -12,7 +12,7 @@ import { api } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFields, useMe } from "@/lib/me";
 import { num, short } from "@/lib/format";
-import { TypeChip, cell, columnsFor } from "./unit-bits";
+import { TypeChip, cell, columnsFor, type UnitTypeName } from "./unit-bits";
 import { UnitDrawer } from "./unit-drawer";
 import { UnitForm } from "./unit-form";
 import { OwnerUpdateButton } from "./owner-update";
@@ -31,7 +31,9 @@ import { activeCount } from "@/lib/saved-filters";
 
 const PAGE = 50;
 const SORTABLE: ReadonlySet<string> = new Set(UNIT_SORTS);
-type TypeTab = "all" | "Rent" | "Resale" | "Income" | "Primary" | "closed";
+type TypeTab = "all" | "Rent" | "Resale" | "Income" | "Primary" | "closed" | "rented" | "sold";
+// client 14/12: «Rented» and «Sold» are tabs of their own («closed» = both, from an older saved filter)
+const CLOSED_TABS: readonly TypeTab[] = ["closed", "rented", "sold"];
 
 /**
  * M-03 · مخزون الوحدات (demo inventory.js): the tiles, Rent · Resale · Income in one list with a type tab, the
@@ -82,7 +84,8 @@ export function InventoryList() {
   const [closedBy, setClosedBy] = useState<Pick<UnitQuery, "type" | "closedFrom" | "closedTo">>({});
   // 0.15: a header click sorts every page in the API (back to page 1)
   const [sort, setSort] = useState<Pick<UnitQuery, "sort" | "dir">>({});
-  const query: UnitQuery = { ...f, ...(tab === "closed" ? { view: "closed", ...closedBy } : tab !== "all" ? { type: tab } : {}) };
+  const closedTab = CLOSED_TABS.includes(tab);
+  const query: UnitQuery = { ...f, ...(closedTab ? { view: tab as "closed" | "rented" | "sold", ...closedBy } : tab !== "all" ? { type: tab as UnitTypeName } : {}) };
   const sorted: UnitQuery = { ...query, ...sort };
   const units = useUnits(sorted, page, PAGE);
   const tabs = useUnitTabs(f).data;
@@ -112,15 +115,15 @@ export function InventoryList() {
   const fields = useFields("inventory");
   // 4.13 · marketing's «Website Ads» right after the code, in view without scrolling (demo pub())
   const marketing = seesWebsiteAds(me.me?.roles ?? []);
-  const base = columnsFor(tab === "all" ? "all" : tab, insider, t, fields.hidden, !!me.me?.ownerData);
+  const base = columnsFor(tab === "all" ? "all" : closedTab ? "closed" : (tab as UnitTypeName), insider, t, fields.hidden, !!me.me?.ownerData);
   const at = base.findIndex(([k]) => k === "code") + 1;
-  const cols: [string, string][] = marketing && tab !== "closed" ? [...base.slice(0, at), ["webAd", "Website Ads"], ...base.slice(at)] : base;
+  const cols: [string, string][] = marketing && !closedTab ? [...base.slice(0, at), ["webAd", "Website Ads"], ...base.slice(at)] : base;
   const onClosed = (k: keyof typeof closedBy) => (e: { target: { value: string } }) => { setClosedBy({ ...closedBy, [k]: e.target.value || undefined }); setPage(1); };
   // Primary isn't confirmed by the client as a sheet yet: its tab shows once there are Primary units
   const types: [TypeTab, string, number | undefined][] = [
     ["all", t("list.all"), tabs?.all], ["Rent", "Rent", tabs?.Rent], ["Resale", "Resale", tabs?.Resale], ["Income", "Income", tabs?.Income],
     ...(tabs?.Primary || tab === "Primary" ? [["Primary", "Primary", tabs?.Primary] as [TypeTab, string, number | undefined]] : []),
-    ["closed", "Rented / Sold", tabs?.closed],
+    ["rented", "Rented", tabs?.rented], ["sold", "Sold", tabs?.sold],
   ];
 
   // «فلاتري»: the sheet's tab and the closed units' filters are saved with the rest, so one click brings all of them back
@@ -172,10 +175,10 @@ export function InventoryList() {
         {marketing && <select value={f.websiteAd ?? ""} onChange={on("websiteAd")} aria-label="Website Ads">
           <option value="">{t("webAd.all")}</option><option value="yes">Website Ads: Yes</option><option value="no">Website Ads: No</option>
         </select>}
-        {tab === "closed" && <>
-          <select value={closedBy.type ?? ""} onChange={onClosed("type")} aria-label={t("list.closedAs")}>
-            <option value="">{t("list.allClosedTypes")}</option>{UNIT_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+        {closedTab && <>
+          {tab !== "rented" && <select value={closedBy.type ?? ""} onChange={onClosed("type")} aria-label={t("list.closedAs")}>
+            <option value="">{t("list.allClosedTypes")}</option>{UNIT_TYPES.filter((x) => tab !== "sold" || x !== "Rent").map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>}
           <label className="date-f"><span>{t("list.from")}</span><DateInput value={closedBy.closedFrom ?? ""} max={closedBy.closedTo} onChange={onClosed("closedFrom")} aria-label={t("list.closedFrom")} /></label>
           <label className="date-f"><span>{t("list.to")}</span><DateInput value={closedBy.closedTo ?? ""} min={closedBy.closedFrom} onChange={onClosed("closedTo")} aria-label={t("list.closedTo")} /></label>
         </>}

@@ -37,6 +37,13 @@ test("client 14/12: Manar marks a Resale unit sold (audited), not twice, and und
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, "sold");
   assert.equal(await prisma.auditLog.count({ where: { entityId: ids[0], action: "sold-outside" } }), 1);
+  // client 14/12 «افصل الرينتد والسولد»: it's on the Sold tab, not the Rented one
+  const q = encodeURIComponent(P);
+  const tabs = (await call(`/inventory/units/tabs?q=${q}`, { cookie: manar })).body;
+  assert.deepEqual([tabs.sold, tabs.rented, tabs.closed], [1, 0, 1]);
+  const soldList = (await call(`/inventory/units?q=${q}&view=sold`, { cookie: manar })).body.items.map((u: { id: string }) => u.id);
+  const rentedList = (await call(`/inventory/units?q=${q}&view=rented`, { cookie: manar })).body.items.map((u: { id: string }) => u.id);
+  assert.deepEqual([soldList, rentedList], [[ids[0]], []]);
   assert.equal((await call(`/inventory/units/${ids[0]}/sold`, { method: "POST", cookie: manar, body: {} })).status, 400);
   const back = await call(`/inventory/units/${ids[0]}/sold`, { method: "DELETE", cookie: manar });
   assert.equal(back.status, 200, JSON.stringify(back.body));

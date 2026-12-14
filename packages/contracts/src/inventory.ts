@@ -146,7 +146,8 @@ export type WebsiteAdInput = z.infer<typeof WebsiteAdInput>;
 const QueryBool = z.enum(["true", "false"]).transform((v) => v === "true");
 const QueryInt = z.coerce.number().int().min(0).max(1_000_000);
 /** «closed» = the rented / sold sheet (M-03 5.2): rented or sold, or one side of a dual unit closed. */
-export const UnitView = z.enum(["available", "closed"]);
+// client 14/12 «افصل الرينتد والسولد عن بعض»: «rented» and «sold» are each a tab of their own («closed» = both, kept for saved filters)
+export const UnitView = z.enum(["available", "closed", "rented", "sold"]);
 
 /** The sheet's columns the API sorts by (0.15), as the screens name them: «total» = Total Price, «lastUpdate» = Last update. */
 export const UNIT_SORTS = ["project", "code", "type", "area", "space", "condition", "floor", "building", "parking", "pricePerSqm", "total", "leasePerSqm", "lastUpdate"] as const;
@@ -248,7 +249,7 @@ export interface UnitOverview {
 /** 2.20 · «مهامي النهارده»: the first units missing data for this person (Manar Rent, Randa the rest), and how many in all. */
 export interface MissingUnitsToday { units: { id: string; code: string; missing: string[] }[]; total: number }
 /** The type tabs' counts (الكل · Rent · Resale · Income · Primary · Rented / Sold) under the current filters. */
-export interface UnitTabCounts { all: number; Rent: number; Resale: number; Income: number; Primary: number; closed: number }
+export interface UnitTabCounts { all: number; Rent: number; Resale: number; Income: number; Primary: number; closed: number; rented: number; sold: number }
 /** The lists from the settings (12.7): a form offers the active values, a filter all of them (old records keep switched-off ones). */
 export interface UnitOptions { areas: ListItem[]; conditions: ListItem[]; agents: Person[]; paymentMethods: ListItem[]; outsideAgents: InventoryAgentView[] }
 /** Client 14/12: an outside agent on Manar's list; `units` = how many units name them. */

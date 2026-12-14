@@ -257,8 +257,8 @@ export class InventoryService {
   async tabs(me: CurrentUser, filters: UnitFilters): Promise<UnitTabCounts> {
     const s = this.scope(me), f = webAdFilter(shownFilters(filters, me.fields.hidden("inventory")), me);
     const [all, ...rest] = await this.repo.tabCounts(s, await withMissing(this.repo, s, f), UNIT_TYPES, f.tabId ? await this.repo.areaTabs() : []);
-    const closed = rest.pop()!;
-    return { all, ...(Object.fromEntries(UNIT_TYPES.map((t, i) => [t, rest[i]!])) as Record<(typeof UNIT_TYPES)[number], number>), closed };
+    const sold = rest.pop()!, rented = rest.pop()!, closed = rest.pop()!;
+    return { all, ...(Object.fromEntries(UNIT_TYPES.map((t, i) => [t, rest[i]!])) as Record<(typeof UNIT_TYPES)[number], number>), closed, rented, sold };
   }
 
   /**

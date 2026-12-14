@@ -215,6 +215,8 @@ export class InventoryRepository {
       count(unitWhere(s, { ...rest, view: "available" }, tabs)),
       ...types.map((type) => count(unitWhere(s, { ...rest, view: "available", type }, tabs))),
       count(unitWhere(s, { ...rest, view: "closed" }, tabs)),
+      count(unitWhere(s, { ...rest, view: "rented" }, tabs)),
+      count(unitWhere(s, { ...rest, view: "sold" }, tabs)),
     ]);
   }
 
@@ -338,14 +340,18 @@ function inTab(tabId: string, tabs: Tab[]): Prisma.UnitWhereInput {
 }
 
 function unitWhere(s: UnitScope, f: Omit<ListFilters, "page" | "pageSize">, tabs: Tab[]): Prisma.UnitWhereInput {
-  const and: Prisma.UnitWhereInput[] = [visible(s), f.view === "closed" ? CLOSED : AVAILABLE];
+  const closed = f.view === "closed" || f.view === "rented" || f.view === "sold";
+  const gone = f.view === "rented" || f.view === "sold" ? [f.view] : ["rented", "sold"] as ("rented" | "sold")[];
+  // client 14/12: the Rented tab and the Sold tab apart; «closed» is either
+  const view: Prisma.UnitWhereInput = !closed ? AVAILABLE : f.view === "closed" ? CLOSED : { OR: [{ status: { in: gone } }, { alsoStatus: { in: gone } }] };
+  const and: Prisma.UnitWhereInput[] = [visible(s), view];
   // a unit is listed under a type when it's open as that type, or as its second type (Q17); on the rented / sold
   // sheet, when that type is the side that was closed
-  if (f.type) and.push(f.view === "closed"
-    ? { OR: [{ type: f.type, status: { not: "available" } }, { alsoType: f.type, alsoStatus: { in: ["rented", "sold"] } }] }
+  if (f.type) and.push(closed
+    ? { OR: [{ type: f.type, status: { in: gone } }, { alsoType: f.type, alsoStatus: { in: gone } }] }
     : { OR: [{ type: f.type, status: "available" }, { alsoType: f.type, alsoStatus: "available" }] });
   // M-03 5.2: closed between two Cairo days (the day Manar / Randa confirmed the close), on the chosen type's side
-  if (f.view === "closed" && (f.closedFrom || f.closedTo)) and.push({ locks: { some: {
+  if (closed && (f.closedFrom || f.closedTo)) and.push({ locks: { some: {
     status: "locked", ...(f.type ? { type: f.type } : {}),
     lockedAt: { ...(f.closedFrom ? { gte: dayStart(f.closedFrom) } : {}), ...(f.closedTo ? { lt: dayStart(nextDay(f.closedTo)) } : {}) },
   } } });
