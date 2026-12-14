@@ -16,6 +16,9 @@ const KEEPERS_ONLY = "شيت الشركات بتضيف فيه Telesales بس";
  * 1.20 · «شيت الشركات» (M-01 2.1, 6.1): the sheet by category, Telesales' Outbound companies (KPI: 15 a week), and the
  * companies written on leads that aren't in the sheet yet, which Telesales adds with their category.
  */
+/** A company added from a lead with no category picked (client 14/12): the settings list's own «others». */
+const DEFAULT_CATEGORY = "others";
+
 @Injectable()
 export class CompaniesService {
   constructor(
@@ -139,20 +142,16 @@ export class CompaniesService {
   }
 
   /**
-   * A lead was written with a company that isn't in the sheet (M-01 2.1, 6.1): Telesales adds it right there with its
-   * category; anyone else's goes to Telesales to add. Called by the leads module inside the lead's transaction.
+   * A lead was written with a company that isn't in the sheet (M-01 2.1, 6.1). Client 14/12: it goes into the
+   * Companies sheet right away, whoever entered the lead — with the category picked on the lead, or «others» until
+   * Telesales sets it in the sheet. No request waits for her any more. Called inside the lead's transaction.
    */
   async fromLead(tx: Prisma.TransactionClient, me: CurrentUser, lead: { id: string; code: string }, name: string, category: string | undefined) {
-    if (category && keepsCompaniesSheet(me.roles)) {
-      await this.checkCategory(category);
-      const c = await tx.company.create({ data: { name, category, createdById: me.id, ...(await contactOf(tx, lead.id)) } });
-      await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: { name, category, leadId: lead.id } }, tx);
-      return { companyId: c.id, notify: false };
-    }
-    // client 10/12: anyone may suggest its category (optional); Telesales confirms or changes it when adding it
     if (category) await this.checkCategory(category);
-    await tx.companyRequest.create({ data: { name, leadId: lead.id, byUserId: me.id, category: category ?? null } });
-    return { companyId: null, notify: true };
+    const kept = category ?? DEFAULT_CATEGORY;
+    const c = await tx.company.create({ data: { name, category: kept, createdById: me.id, ...(await contactOf(tx, lead.id)) } });
+    await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: { name, category: kept, leadId: lead.id } }, tx);
+    return { companyId: c.id, notify: false };
   }
 
   /**
