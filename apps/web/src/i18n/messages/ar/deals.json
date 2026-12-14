@@ -30,7 +30,16 @@
     "splitLabel": "تصدير تفاصيل الصفقات"
   },
   "board": {
-    "sellerWaiting": "Seller مستني منار"
+    "sellerWaiting": "Seller مستني منار",
+    "notCollected": "لسه متحصّلش حاجة",
+    "collectedPart": "اتحصّل {got} · فاضل {left}",
+    "collectedAll": "اتحصّل كله ({got})",
+    "closedOn": "اتقفلت {day}",
+    "last": {
+      "reviewed": "اتراجعت",
+      "paid": "آخر تحصيل",
+      "executed": "اتنفذت"
+    }
   },
   "sheet": {
     "search": "الشركة، الوحدة، السيلز",

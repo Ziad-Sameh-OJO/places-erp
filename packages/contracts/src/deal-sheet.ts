@@ -11,6 +11,9 @@ export interface DealPaymentRow { side: "owner" | "client"; amount: string; at: 
 export interface DealSheetRow extends DealRow {
   source: string; collectedOwner: string; collectedClient: string; collected: string; remaining: string;
   firstPaidAt: string | null; payments: DealPaymentRow[]; shares: DealShareRow[];
+  /** client 14/12 (the board card): the lead's name and company, and the deal's last step and when */
+  client: string | null; clientCompany: string | null;
+  lastAction: { kind: "closed" | "reviewed" | "paid" | "executed"; at: string };
 }
 /** 5.9 · 5.10: every deal in the caller's scope with its money, and «لوحة الإيرادات» over the ones that count. */
 export interface DealSheet {

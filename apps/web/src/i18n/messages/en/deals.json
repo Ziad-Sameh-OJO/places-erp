@@ -30,7 +30,16 @@
     "splitLabel": "Export deal details"
   },
   "board": {
-    "sellerWaiting": "Seller waiting for Manar"
+    "sellerWaiting": "Seller waiting for Manar",
+    "notCollected": "Nothing collected yet",
+    "collectedPart": "Collected {got} · {left} left",
+    "collectedAll": "Fully collected ({got})",
+    "closedOn": "Closed {day}",
+    "last": {
+      "reviewed": "Reviewed",
+      "paid": "Last collection",
+      "executed": "Executed"
+    }
   },
   "sheet": {
     "search": "Company, unit, salesperson",

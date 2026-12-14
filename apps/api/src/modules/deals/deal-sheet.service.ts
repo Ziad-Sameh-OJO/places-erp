@@ -24,6 +24,14 @@ const ON_SHEET = ["APPROVED", "PARTIALLY_COLLECTED", "FULLY_COLLECTED", "CANCELL
  * M-02 · what the deals screen reads (5.9–5.11): the sheet with each deal's collections and its split per salesperson,
  * «لوحة الإيرادات», the Achievements ranking and the split export. Nothing here writes a deal.
  */
+type Step = DealSheetRow["lastAction"]["kind"];
+/** client 14/12: the latest thing that happened to the deal (closed, reviewed, a collection — when it was recorded, its
+ *  day has no time — executed) and when. */
+function lastStep(steps: Array<[Step, Date | null]>): DealSheetRow["lastAction"] {
+  const [kind, at] = steps.filter((x): x is [Step, Date] => !!x[1]).reduce((a, b) => (b[1] >= a[1] ? b : a));
+  return { kind, at: at.toISOString() };
+}
+
 @Injectable()
 export class DealSheetService {
   constructor(
@@ -60,6 +68,8 @@ export class DealSheetService {
           salesId: s.salesId, name: people.get(s.salesId)?.name ?? "", tl: people.get(s.salesId)?.teamLeader?.name ?? null, side: s.side,
           share: toDecimal(s.share), targetShare: toDecimal(countsInTarget(m) ? s.targetShare : 0), schemePercent: s.schemePercent, commission: toDecimal(s.commission),
         })),
+        client: d.lead?.name ?? null, clientCompany: d.lead?.company?.name ?? null,
+        lastAction: lastStep([["closed", d.closedAt], ["reviewed", d.reviewedAt], ["paid", d.payments.at(-1)?.createdAt ?? null], ["executed", d.executedAt]]),
       };
     });
     const totals = { expected: toDecimal(t.expected), collected: toDecimal(t.collected), remaining: toDecimal(t.remaining), commission: toDecimal(t.commission), deals: t.deals };
