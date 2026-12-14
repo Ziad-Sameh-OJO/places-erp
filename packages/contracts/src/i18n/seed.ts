@@ -356,4 +356,19 @@ export default [
   ["سجل المكالمات", "Calls log"],
   ["مراجعة هبة", "Heba's review"],
   ["شيت الشركات والـ CRM", "Companies sheet and the CRM"],
+  // what the migrations and the seed wrote in Arabic, shown in English (client 14/12: «no Arabic word when it's English»)
+  // the documents hub's ready templates and their fields
+  ["LOI إنجليزي", "English LOI"], ["LOI عربي", "Arabic LOI"], ["عقد كوميشن باير", "Buyer commission contract"], ["عقد كوميشن سيلر", "Seller commission contract"],
+  ["عقد إيجار", "Lease contract"], ["عقد بيع", "Sale contract"],
+  ["استلمنا من", "Received from"], ["اسم العميل", "Client name"], ["اسم المالك", "Owner name"], ["السعر المطلوب", "Asking price"], ["الطرف الأول", "First party"],
+  ["الطرف التاني", "Second party"], ["القيمة المعروضة", "Offered value"], ["المساحة (م²)", "Area (m²)"], ["الوحدة / المشروع", "Unit / project"],
+  ["تاريخ البداية", "Start date"], ["تاريخ التوقيع", "Signing date"], ["قيمة الكوميشن", "Commission amount"], ["مدة الحصرية", "Exclusivity period"], ["وذلك عن", "For"],
+  // the seats buildings sheet's columns
+  ["المبنى", "Building"], ["نسبة الزيادة السنوية للإيجار %", "Yearly rent increase %"], ["تاريخ تطبيق زيادة الإيجار", "Rent increase date"],
+  ["تكلفة الإيجار الشهري", "Monthly rent cost"], ["طريقة السداد", "Payment method"], ["مبلغ السداد", "Payment amount"], ["تاريخ السداد القادم", "Next payment date"],
+  ["المؤجر", "Landlord"], ["الإيراد الشهري", "Monthly revenue"], ["نسبة الزيادة السنوية للإيراد %", "Yearly revenue increase %"],
+  ["تاريخ تطبيق زيادة الإيراد", "Revenue increase date"], ["طريقة التحصيل", "Collection method"], ["مبلغ التحصيل", "Collection amount"],
+  // the chart of accounts' own names (chart.json): the partners' accounts and the fixed ones
+  ["حساب لله", "Charity account"], ["عمولة Office Manager", "Office Manager commission"], ["احمد اسلام", "Ahmed Islam"], ["محمد صفوت", "Mohamed Safwat"],
+  ["عبدالله سليم", "Abdallah Sleem"], ["أحمد إسلام", "Ahmed Islam"], ["محمد محسن", "Mohamed Mohsen"], ["مصطفي لينكدان wolf egy", "Mostafa LinkedIn wolf egy"],
 ] satisfies Pair[];

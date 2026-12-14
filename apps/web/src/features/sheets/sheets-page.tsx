@@ -7,6 +7,7 @@ import { SEAT_DUE_KINDS, SEAT_PROFIT_ROLES, SEAT_PROFIT_ROLE_TYPE, SEAT_REPEATS,
 import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
+import { serverText } from "@/lib/server-text";
 import { amount, day, fullDay } from "@/lib/format";
 import { useMe } from "@/lib/me";
 import { ProfitCard } from "./profit-card";
@@ -77,13 +78,13 @@ function AccountsCard() {
             <table>
               <thead><tr>
                 {cols.map((c) => (
-                  <SortTh key={c.id} label={c.fixed ? t(`fixed.${c.fixed}`) : c.name} dir={sort?.col === c.id ? sort.dir : null} onSort={() => setSort(nextSort(sort, c.id))} />
+                  <SortTh key={c.id} label={c.fixed ? t(`fixed.${c.fixed}`) : serverText(c.name)} dir={sort?.col === c.id ? sort.dir : null} onSort={() => setSort(nextSort(sort, c.id))} />
                 ))}
                 {removes && <th />}
               </tr>
               {(edits || removes) && <tr>
                 {/* client 2/12: the two fixed columns can't be renamed, moved or deleted: no tools, just what they are */}
-                {cols.map((c) => c.fixed ? <th key={c.id}><small className="hint">{t("fixed.hint")}</small></th> : <th key={c.id}><button className="link" onClick={() => setTools(c)} aria-label={t("columnTools", { name: c.name })}>⋯ {t(`types.${c.type}`)}</button></th>)}
+                {cols.map((c) => c.fixed ? <th key={c.id}><small className="hint">{t("fixed.hint")}</small></th> : <th key={c.id}><button className="link" onClick={() => setTools(c)} aria-label={t("columnTools", { name: serverText(c.name) })}>⋯ {t(`types.${c.type}`)}</button></th>)}
                 {removes && <th />}
               </tr>}
               </thead>
@@ -94,7 +95,7 @@ function AccountsCard() {
                       const open = editing?.row === r.id && editing.col === c.id;
                       return (
                         <td key={c.id} className={edits ? "click" : ""} onClick={edits && !open ? () => setEditing({ row: r.id, col: c.id }) : undefined}>
-                          {open ? <CellInput column={c} value={r.cells[c.id] ?? ""} label={t("cell", { col: c.name, n: i + 1 })} onSave={(v) => save(r, c, v)} onCancel={() => setEditing(null)} />
+                          {open ? <CellInput column={c} value={r.cells[c.id] ?? ""} label={t("cell", { col: serverText(c.name), n: i + 1 })} onSave={(v) => save(r, c, v)} onCancel={() => setEditing(null)} />
                             : shown(c, r.cells[c.id]) || "—"}
                         </td>
                       );
@@ -236,7 +237,7 @@ function DueSettings({ column, numbers, onSaved }: { column: SheetColumnView; nu
         <Field label={t("amount")}>
           <select name="amount" defaultValue={column.due?.amountColumnId ?? ""}>
             <option value="">{t("noAmount")}</option>
-            {numbers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {numbers.map((c) => <option key={c.id} value={c.id}>{serverText(c.name)}</option>)}
           </select>
         </Field>
         <Field label={t("repeat")}>

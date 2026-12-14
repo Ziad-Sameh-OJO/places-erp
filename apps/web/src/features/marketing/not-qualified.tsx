@@ -43,7 +43,7 @@ export function NotQualified({ filter }: { filter: Record<string, string> }) {
               <span key="l"><b>{l.name}</b><span className="sub mono">{l.code}</span></span>,
               <span key="s">{serverText(l.channel) || "—"}{l.campaign && <span className="sub">{l.campaign}</span>}</span>,
               <Chip key="r" tone={TONE[l.reason] ?? ""}>{label(l.reason)}</Chip>,
-              <span key="c" className="wrap">{l.comment ? l.comment.text : <span className="hint">{t("noComment")}</span>}</span>,
+              <span key="c" className="wrap">{l.comment ? serverText(l.comment.text) : <span className="hint">{t("noComment")}</span>}</span>,
               l.comment?.by || "—",
               l.comment ? dayTime(l.comment.at) : "—",
             ])}

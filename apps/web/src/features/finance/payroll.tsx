@@ -80,7 +80,7 @@ export function Payroll() {
       {!p.rows.length ? <Note kind="warn">{t("payroll.empty")}</Note> : (
         <Table head={[t("common.employee"), t("payroll.salary"), t("payroll.deductions"), t("payroll.late"), t("payroll.kpi"), t("insurance.column"), t("payroll.owesAdvance"), t("payroll.advanceThisMonth"), t("payroll.manual"), t("payroll.net"), t("payroll.payMethod")]}
           rows={p.rows.map((r) => [
-            <span key="n"><b>{r.name}</b><span className="sub">{r.line === "sales" ? t("payroll.lineSales") : t("payroll.lineAdmin")}</span></span>, money(r.salary),
+            <span key="n"><b>{serverText(r.name)}</b><span className="sub">{r.line === "sales" ? t("payroll.lineSales") : t("payroll.lineAdmin")}</span></span>, money(r.salary),
             cell(r, "deductions", r.deductions, true), cell(r, "late", r.late, true), cell(r, "kpi", r.kpi, false), cell(r, "insurance", r.insurance, true),
             Number(r.advanceLeft) ? <a key="l" className="click" onClick={() => setLedger(r.advanceAccountId)}>{money(r.advanceLeft)}</a> : "—",
             Number(r.advanceLeft) && canPost && !p.run
