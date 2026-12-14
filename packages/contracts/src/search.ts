@@ -9,4 +9,5 @@ export type SearchKind = (typeof SEARCH_KINDS)[number];
 /** One result: what it is, its record, its name and the line under it (codes, mobile, area… as the lists show them); a unit's m² apart (the screen words it). */
 export interface SearchHit { kind: SearchKind; id: string; label: string; sub: string[]; meters?: number }
 /** At most 5 of each kind, in the order above; a kind the person may not see isn't there at all. */
-export interface SearchResult { hits: SearchHit[] }
+/** `elsewhere` (client 14/12): the number is in a file of a kind the person may not open — that it's there, nothing else */
+export interface SearchResult { hits: SearchHit[]; elsewhere?: "client" | "owner" | null }

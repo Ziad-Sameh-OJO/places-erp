@@ -21,7 +21,7 @@ let contractId: string, installmentId: string, paymentId: string, pdf: string;
 before(async () => {
   admin = await session("ahmed.islam@places.com");
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E fcc ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [
-    { module: "clients", actions: ["view", "create", "edit", "export"] }, { module: "contracts", actions: ["view", "create", "edit"] },
+    { module: "clients", actions: ["view", "create", "edit", "export"] }, { module: "owners", actions: ["view", "create", "edit", "export"] }, { module: "contracts", actions: ["view", "create", "edit"] }, // client 14/12: owners apart
   ] } } });
   roleId = role.id;
   const email = `fcc-${stamp}@places.test`;

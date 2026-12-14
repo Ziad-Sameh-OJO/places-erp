@@ -64,3 +64,26 @@ test("finance reads every file and its balance, read-only: no contact log, no me
   assert.equal((await call(`/clients/${clientFile}/merges`, { method: "POST", cookie: finance, body: { phone: phone(1) } })).status, 403);
   assert.equal((await call("/clients/merges", { cookie: finance })).status, 403);
 });
+
+test("client 14/12 · «العملاء» and «الملاك» apart: Manar (owners only) sees owners, never a client's data, and is told a number is in Clients", async () => {
+  const manar = await session("manar.ahmed@places.com");
+  const own = await prisma.client.create({ data: { name: `${P} مالك بس`, kind: "owner", phones: { create: [{ phone: phone(3) }] } } });
+  try {
+    const list = await call(`/clients?q=${encodeURIComponent(P)}`, { cookie: manar });
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    // the owner and the one that is both — not the client
+    assert.deepEqual(list.body.items.map((r: { id: string }) => r.id).sort(), [own.id, ownerFile].sort());
+    assert.equal((await call(`/clients/${clientFile}`, { cookie: manar })).status, 404);
+    assert.equal((await call(`/clients/${own.id}`, { cookie: manar })).status, 200);
+    // the client's number: that it's in Clients, nothing of it
+    const byNumber = await call(`/clients?q=${phone(2)}`, { cookie: manar });
+    assert.deepEqual([byNumber.body.total, byNumber.body.elsewhere], [0, "client"]);
+    assert.ok(!JSON.stringify(byNumber.body).includes(`${P} عميل`));
+    const search = await call(`/search?q=${phone(2)}`, { cookie: manar });
+    assert.equal(search.body.elsewhere, "client");
+    // sales (clients, no owner page for them beyond their own leads' files) aren't told about a number they may see
+    assert.equal((await call(`/clients?q=${phone(2)}`, { cookie: mohsen })).body.elsewhere, null);
+  } finally {
+    await prisma.client.delete({ where: { id: own.id } });
+  }
+});

@@ -472,6 +472,8 @@ export default [
   ["العملاء المحتملين", "Leads"],
   ["إعدادات التوزيع", "Distribution settings"],
   ["العملاء والملاك", "Clients & owners"],
+  ["العملاء", "Clients"],
+  ["الملاك", "Owners"],
   ["العقود والتحصيل", "Contracts & collection"],
   ["مخزون الوحدات", "Unit inventory"],
   ["المهام", "Tasks"],

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isInactive, mergedFile, mergedKind, normalizePhone, partyBalance, showsNumbers, whatsappNumber, withRole } from "../src/clients.ts";
+import { isInactive, mergedFile, mergedKind, normalizePhone, partyBalance, seenKinds, seesAllOwners, seesFile, showsNumbers, whatsappNumber, withRole } from "../src/clients.ts";
 
 test("Inactive after a year without dealing (M-10 3.3): a day under a year stays Active, a day over goes Inactive", () => {
   const now = new Date("2026-11-05T09:00:00Z");
@@ -100,4 +100,18 @@ test("merging two files keeps both roles (M-10 2.2)", () => {
   assert.equal(mergedKind("owner", "owner"), "owner");
   assert.equal(mergedKind("client", "owner"), "both");
   assert.equal(mergedKind("both", "client"), "both");
+});
+
+test("client 14/12: «العملاء» and «الملاك» apart — Manar sees owners only, a file that is both with either", () => {
+  const grants = (mods: Record<string, string[]>) => ({ can: (m: string, a: string) => !!mods[m]?.includes(a) });
+  const manar = grants({ inventory: ["view", "create", "edit"], owners: ["view"] });
+  assert.deepEqual(seenKinds(manar), ["owner"]);
+  assert.equal(seesFile("client", manar), false);
+  assert.equal(seesFile("owner", manar), true);
+  assert.equal(seesFile("both", manar), true);
+  assert.equal(seesAllOwners(manar), true);
+  const sales = grants({ clients: ["view", "create"] });
+  assert.deepEqual(seenKinds(sales), ["client"]);
+  assert.equal(seesFile("owner", sales), false);
+  assert.equal(seesAllOwners(sales), false);
 });

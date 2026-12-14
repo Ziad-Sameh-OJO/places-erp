@@ -12,11 +12,12 @@ export class PoliciesGuard implements CanActivate {
 
   canActivate(ctx: ExecutionContext) {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, [ctx.getHandler(), ctx.getClass()])) return true;
-    const need = this.reflector.getAllAndOverride<{ module: ModuleKey; action: Action } | "signed-in">(REQUIRES, [ctx.getHandler(), ctx.getClass()]);
+    const need = this.reflector.getAllAndOverride<{ module: ModuleKey | readonly ModuleKey[]; action: Action } | "signed-in">(REQUIRES, [ctx.getHandler(), ctx.getClass()]);
     if (!need) throw new ForbiddenException();
     if (need === "signed-in") return true;
     const user: CurrentUser = ctx.switchToHttp().getRequest().user;
-    if (!user.grants.can(need.module, need.action)) throw new ForbiddenException();
+    const modules: readonly ModuleKey[] = typeof need.module === "string" ? [need.module] : need.module;
+    if (!modules.some((m) => user.grants.can(m, need.action))) throw new ForbiddenException();
     return true;
   }
 }

@@ -1,5 +1,9 @@
 {
-  "kind": { "client": "Client", "owner": "Owner", "both": "Client + Owner" },
+  "kind": {
+    "client": "Client",
+    "owner": "Owner",
+    "both": "Client + Owner"
+  },
   "drawer": {
     "open": "Open",
     "notFound": "File not found",
@@ -21,7 +25,13 @@
     "system": "System",
     "nothing": "Nothing yet"
   },
-  "log": { "saved": "Logged", "title": "Log a contact", "kind": "Contact type", "details": "Details", "log": "Log" },
+  "log": {
+    "saved": "Logged",
+    "title": "Log a contact",
+    "kind": "Contact type",
+    "details": "Details",
+    "log": "Log"
+  },
   "list": {
     "all": "All",
     "clients": "Clients",
@@ -42,11 +52,21 @@
     "exportFile": "Clients and owners.xlsx",
     "export": "Export clients and owners",
     "files": "{count, plural, one {{n} file} other {{n} files}}",
-    "head": { "name": "Name", "phones": "Numbers", "units": "Units", "deals": "Deals", "lastContact": "Last contact" },
+    "head": {
+      "name": "Name",
+      "phones": "Numbers",
+      "units": "Units",
+      "deals": "Deals",
+      "lastContact": "Last contact"
+    },
     "empty": "No one matches this search",
     "prev": "Previous",
     "next": "Next",
-    "note": "A client is created automatically once a lead reaches Done Deal, and an owner with their first unit. The phone number stops the same person being registered twice."
+    "note": "A client is created automatically once a lead reaches Done Deal, and an owner with their first unit. The phone number stops the same person being registered twice.",
+    "elsewhere": {
+      "client": "This number is in Clients, but you may not see its data",
+      "owner": "This number is in Owners, but you may not see its data"
+    }
   },
   "merges": {
     "merged": "The two files were merged",

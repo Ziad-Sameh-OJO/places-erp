@@ -28,14 +28,16 @@ export class SearchService {
     const page = { page: 1, pageSize: EACH, q };
     const may = (m: Parameters<CurrentUser["grants"]["can"]>[0]) => me.grants.can(m, "view");
     const none = Promise.resolve([] as SearchHit[]);
+    let elsewhere: SearchResult["elsewhere"] = null;
     const found = await Promise.all([
       may("leads") ? this.leads.list(me, page).then((r) => r.items.map((l): SearchHit => ({ kind: "lead", id: l.id, label: l.name, sub: some(l.code, l.phones.join(" / "), l.area) }))) : none,
       may("inventory") ? this.units.list(me, { ...page, view: "available" }).then((r) => r.items.map((u): SearchHit => ({ kind: "unit", id: u.id, label: unitName(u), sub: some(u.type, u.area, u.code), ...(u.space ? { meters: u.space } : {}) }))) : none,
-      may("clients") ? this.clients.list(me, page).then((r) => r.items.map((c): SearchHit => ({ kind: "client", id: c.id, label: c.name, sub: some(c.company, c.phones?.join(" / ")) }))) : none,
+      // client 14/12: «العملاء» or «الملاك» — the list shows each file by its kind's permission
+      may("clients") || may("owners") ? this.clients.list(me, page).then((r) => { elsewhere = r.elsewhere; return r.items.map((c): SearchHit => ({ kind: "client", id: c.id, label: c.name, sub: some(c.company, c.phones?.join(" / ")) })); }) : none,
       may("deals") ? this.deals.list(me, page).then((r) => r.items.map((d): SearchHit => ({ kind: "deal", id: d.id, label: some(d.code, d.company).join(" · "), sub: some(d.unitCode, d.tcrs.join(" ")) }))) : none,
       may("tickets") ? this.tickets.list(me, { ...page, view: "all" }).then((r) => r.items.map((t): SearchHit => ({ kind: "ticket", id: t.id, label: t.title, sub: some(t.code, t.department) }))) : none,
       may("hr") ? this.hr.list(me, { q }).then((r) => r.items.slice(0, EACH).map((e): SearchHit => ({ kind: "employee", id: e.id, label: e.name, sub: some(e.jobTitle, e.department) }))) : none,
     ]);
-    return { hits: found.flat() };
+    return { hits: found.flat(), elsewhere };
   }
 }

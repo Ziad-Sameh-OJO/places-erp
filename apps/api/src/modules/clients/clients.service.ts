@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { AskDeletion, ClientDeal, ClientFile, ClientFilters, ClientRow, ClientSummary, LogInteraction, Paged, SetConsent, TimelineItem } from "@places/contracts";
-import { allowedValue, fromDecimal, isStale, keepsInventory, normalizePhone, partyBalance, seesOwnerNumbers, showsNumbers, staleBefore, toDecimal, withRole, type ClientRole, type DealStatus } from "@places/domain";
+import type { AskDeletion, ClientDeal, ClientFile, ClientFilters, ClientList, ClientRow, ClientSummary, LogInteraction, SetConsent, TimelineItem } from "@places/contracts";
+import { KIND_MODULE, allowedValue, fromDecimal, isStale, keepsInventory, normalizePhone, seenKinds, seesAllOwners, partyBalance, seesOwnerNumbers, showsNumbers, staleBefore, toDecimal, withRole, type ClientRole, type DealStatus } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -32,10 +32,11 @@ export class ClientsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async list(me: CurrentUser, f: ClientFilters): Promise<Paged<ClientRow>> {
+  async list(me: CurrentUser, f: ClientFilters): Promise<ClientList> {
     const [rows, total] = await this.repo.list(visibleTo(me), shownFilters(f, me), staleBefore(new Date()), searchable(me));
     const deals = await this.repo.dealsOf(rows.map((r) => r.id), dealScope(me));
-    return { items: rows.map((r) => toRow(r, deals.filter((d) => belongs(d, r.id)).length, me)), total, page: f.page, pageSize: f.pageSize };
+    const elsewhere = await elsewhereOf(this.db, me, f.q);
+    return { items: rows.map((r) => toRow(r, deals.filter((d) => belongs(d, r.id)).length, me)), total, page: f.page, pageSize: f.pageSize, elsewhere };
   }
 
   /**
@@ -43,7 +44,7 @@ export class ClientsService {
    * scope and the same owner-number rule as the screen (M-10 4.1), so the file never holds a number the reader can't see.
    */
   async exportRows(me: CurrentUser, f: ClientFilters): Promise<ClientRow[]> {
-    const [rows] = await this.repo.list(visibleTo(me), { ...shownFilters(f, me), page: 1, pageSize: EXPORT_LIMIT }, staleBefore(new Date()), searchable(me));
+    const [rows] = await this.repo.list(visibleTo(me, "export"), { ...shownFilters(f, me), page: 1, pageSize: EXPORT_LIMIT }, staleBefore(new Date()), searchable(me));
     const deals = await this.repo.dealsOf(rows.map((r) => r.id), dealScope(me));
     await this.audit.record({ module: "clients", entity: "Client", entityId: "export", action: "export", userId: me.id, after: { filters: f, rows: rows.length } });
     return rows.map((r) => toRow(r, deals.filter((d) => belongs(d, r.id)).length, me));
@@ -87,7 +88,7 @@ export class ClientsService {
     const kinds = (await this.settings.all()).interactionTypes;
     if (!allowedValue(kinds, input.kind)) throw new BadRequestException("اختار نوع التواصل من القايمة");
     return this.db.$transaction(async (tx) => {
-      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me), { id, archivedAt: null }] }, select: { id: true, status: true } });
+      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id, archivedAt: null }] }, select: { id: true, status: true } });
       if (!c) throw new NotFoundException(NO_CLIENT);
       const row = await this.repo.addInteraction(tx, { clientId: id, kind: input.kind, text: input.text, byId: me.id });
       await tx.client.update({ where: { id }, data: { lastContactAt: row.at, status: "active" } });
@@ -119,7 +120,7 @@ export class ClientsService {
   async setConsent(me: CurrentUser, id: string, input: SetConsent) {
     if (me.fields.fixed("clients").has("marketingConsent")) throw new ForbiddenException(LOCKED);
     await this.db.$transaction(async (tx) => {
-      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me), { id }] }, select: { marketingConsent: true } });
+      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id }] }, select: { marketingConsent: true } });
       if (!c) throw new NotFoundException(NO_CLIENT);
       if (c.marketingConsent === input.consent) return;
       await tx.client.update({ where: { id }, data: { marketingConsent: input.consent } });
@@ -134,7 +135,7 @@ export class ClientsService {
   async askDeletion(me: CurrentUser, id: string, input: AskDeletion) {
     if (me.fields.fixed("clients").has("deletionAsked")) throw new ForbiddenException(LOCKED);
     const c = await this.db.$transaction(async (tx) => {
-      const file = await tx.client.findFirst({ where: { AND: [visibleTo(me), { id }] }, select: { name: true, deletionAskedAt: true } });
+      const file = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id }] }, select: { name: true, deletionAskedAt: true } });
       if (!file) throw new NotFoundException(NO_CLIENT);
       if (file.deletionAskedAt) throw new BadRequestException("طلب مسح البيانات اتبعت للإدارة قبل كده");
       const at = new Date();
@@ -203,9 +204,30 @@ export class ClientsService {
  * Who sees which file (M-10 4.1): sales the clients of their own leads (their team's for a Team Leader); Inventory,
  * Operations, management and finance every file. The data scope is the role's, inside the query.
  */
-export function visibleTo(me: CurrentUser): Prisma.ClientWhereInput {
+export function visibleTo(me: CurrentUser, action: "view" | "create" | "edit" | "export" = "view"): Prisma.ClientWhereInput {
   const own = ownedBy(me);
-  return { archivedAt: null, ...(Object.keys(own).length ? { leads: { some: own } } : {}) };
+  const scoped: Prisma.ClientWhereInput = Object.keys(own).length ? { leads: { some: own } } : {};
+  // client 14/12: «العملاء» and «الملاك» apart — a client file by the first, an owner file by the second, one that is
+  // both by either; whoever keeps the inventory sees every owner, not only the owners of their own leads
+  const kinds = seenKinds(me.grants, action);
+  const or: Prisma.ClientWhereInput[] = [];
+  if (kinds.includes("client")) or.push({ kind: { in: ["client", "both"] }, ...scoped });
+  if (kinds.includes("owner")) or.push({ kind: { in: ["owner", "both"] }, ...(seesAllOwners(me.grants) ? {} : scoped) });
+  return { archivedAt: null, OR: or.length ? or : [{ id: { in: [] } }] };
+}
+
+/**
+ * Client 14/12: a number searched that belongs to a file of a kind the reader has no permission for at all — «الرقم ده
+ * موجود في العملاء» without any of its data. Another salesperson's client (a narrower scope) isn't told.
+ */
+async function elsewhereOf(db: Pick<PrismaClient, "client">, me: CurrentUser, q: string | undefined): Promise<ClientRole | null> {
+  const phone = q ? normalizePhone(q) : null;
+  const missing = (["client", "owner"] as const).filter((r) => !me.grants.can(KIND_MODULE[r], "view"));
+  if (!phone || !missing.length) return null;
+  const kinds: Array<"client" | "owner" | "both"> = missing.length === 2 ? ["client", "owner", "both"] : [missing[0]!, "both"];
+  const hit = await db.client.findFirst({ where: { archivedAt: null, kind: { in: kinds }, phones: { some: { phone } } }, select: { kind: true } });
+  if (!hit) return null;
+  return hit.kind === "both" ? missing[0]! : (hit.kind as ClientRole);
 }
 
 /**
