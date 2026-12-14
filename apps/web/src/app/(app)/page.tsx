@@ -25,6 +25,7 @@ import { useLanding } from "@/features/dashboard/use-dashboard";
 import { useTodayLines } from "@/features/home/today";
 import { ChecklistsCard } from "@/features/home/checklists";
 import { PushPrompt } from "@/features/notifications/push";
+import { CompanyFilesHome } from "@/features/papers/company-files";
 import { AskedCard, ShootsToday } from "@/features/home/asked";
 
 /**
@@ -63,7 +64,11 @@ export default function HomePage() {
       <MyHandIns />
       <HandoversCard />
       <MyBroadcasts />
-      <CompanyProfileLink />
+      {/* client 14/12: the company's files (Market Survey, Agreements, Business Agenda, Proposal…) beside the Company Profile */}
+      <div className="cols wide align-start">
+        <CompanyProfileLink />
+        <CompanyFilesHome />
+      </div>
       <UpcomingFunDays />
       <ActivitiesCard />
       <MyTeamTasks />

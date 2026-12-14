@@ -107,3 +107,31 @@ function FileForm({ file, manage, onClose }: { file: CompanyFileView | null; man
     </Modal>
   );
 }
+
+/**
+ * client 14/12 «جنب الـ Company Profile … الماركت سيرفي والأجريمنت والبيزنس أجندا والبروبوزل»: the company's files on the
+ * home page, beside the Company Profile — each opens or saves in one click; Manar and Rahma upload a new one from here.
+ */
+export function CompanyFilesHome() {
+  const t = useTranslations("papers.files");
+  const q = useQuery({ queryKey: KEY, queryFn: () => api.get<CompanyFilesView>("/company-files") });
+  const run = useAction();
+  const [adding, setAdding] = useState(false);
+  const d = q.data;
+  if (!d || (!d.items.length && !d.manage)) return null;
+  return (
+    <Card title={t("homeTitle")} icon="folder" sub={t("homeSub")} extra={d.manage ? <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="upload" />{t("upload")}</button> : undefined}>
+      {!d.items.length ? <Empty text={t("emptyKeeper")} icon="folder" />
+        : <div className="timeline" style={{ maxHeight: 320, overflowY: "auto" }}>{d.items.map((f) => (
+          <div key={f.id} className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <b>{f.title}</b>
+            <span className="row">
+              <button type="button" className="btn ghost sm" onClick={() => void run(() => openFile(`/company-files/${f.id}/link?open=1`))}><Icon name="file" />{t("open")}</button>
+              <button type="button" className="btn sm" onClick={() => void run(async () => { const { url } = await api.get<{ url: string }>(`/company-files/${f.id}/link`); window.location.href = url; })}><Icon name="download" />{t("saveFile")}</button>
+            </span>
+          </div>
+        ))}</div>}
+      {adding && d.manage && <FileForm file={null} manage={d.manage} onClose={() => setAdding(false)} />}
+    </Card>
+  );
+}
