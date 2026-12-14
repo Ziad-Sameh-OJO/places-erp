@@ -175,18 +175,19 @@ export class DealsService {
     if (!expectsCommission(owner, client)) throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
     const [lead] = await this.leads.dealLeads(me, sheet.leadId);
     if (!lead) throw new NotFoundException("الليد ده مش موجود أو مبقاش معاك");
-    const unit = await this.inventory.openForDeal(sheet.unitId);
-    if (!unit) throw new BadRequestException("الوحدة دي مش متاحة · اختار من القايمة");
+    // Nancy 14/12: a unit from the inventory, or one that isn't there yet (added below, in the deal's transaction)
+    const picked = sheet.unitId ? await this.inventory.openForDeal(sheet.unitId) : null;
+    if (sheet.unitId && !picked) throw new BadRequestException("الوحدة دي مش متاحة · اختار من القايمة");
     const input: CreateDeal = {
       ...sheet,
-      ...(fixed.has("type") ? { type: unit.type as DealType } : {}),
-      ...(fixed.has("space") ? { space: me.fields.hidden("inventory").has("space") ? 0 : unit.space } : {}),
+      ...(picked && fixed.has("type") ? { type: picked.type as DealType } : {}),
+      ...(picked && fixed.has("space") ? { space: me.fields.hidden("inventory").has("space") ? 0 : picked.space } : {}),
     };
     const stay = lead.draft === "draft" ? lead.drafts[0] : undefined;
     // a lead in the Draft is closed by the salesperson it was pulled from (demo: «me = l.draft.from»)
     const closer = stay?.fromId ?? lead.assignedToId ?? me.employeeId;
     if (!closer) throw new BadRequestException("الليد ده مش مع سيلز");
-    const { buyers, sellers } = dealSides(closer, input.withMe, unit.agentId);
+    const { buyers, sellers } = dealSides(closer, input.withMe, picked?.agentId ?? null);
     if ((await this.repo.salespeople(input.withMe)).length !== new Set(input.withMe).size) throw new BadRequestException(NOT_SALES);
     const company = lead.company?.name ?? lead.name;
     const closedAt = new Date();
@@ -196,6 +197,7 @@ export class DealsService {
     const created = await this.db.$transaction(async (tx) => {
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
       const code = dealCode(n);
+      const unit = picked ?? await this.inventory.fromDeal(tx, me, sheet.newUnit!, input.type);
       const data = {
         code, leadId: lead.id, unitId: unit.id, type: input.type, space: input.space, location: unit.project, company, source: lead.channel,
         commissionOwner: toDecimal(owner), commissionClient: toDecimal(client), closedAt, offTarget, createdById: me.id,
@@ -208,9 +210,10 @@ export class DealsService {
       const back = stay ? await this.leads.backFromDraft(tx, me, lead, code) : null;
       await this.leads.markDoneDeal(tx, me, lead, `اتسجّلت صفقة ${code} على ${unitName({ code: unit.code, project: unit.project, space: input.space })}`);
       await this.clientAccount(tx, me, { id: deal.id, company }); // client 2/12: the client's own account under 113 opens with the Done Deal
-      return { id: deal.id, code, back };
+      return { id: deal.id, code, back, added: picked ? null : unit };
     });
     if (created.back) await this.leads.notifyBackFromDraft(lead, created.back, created.code);
+    if (created.added) await this.inventory.notifyFromDeal(created.added.code, created.added.project, me.name);
     // who hears of a new Done Deal and on which channels is «قواعد الليدز ← الإقفال» (1.29), like the demo
     const holder = await this.repo.account(closer);
     const to = ruleRecipients(close.notify, { ownerUserId: holder?.userId ?? null, ownerTlUserId: holder?.teamLeader?.userId ?? null });

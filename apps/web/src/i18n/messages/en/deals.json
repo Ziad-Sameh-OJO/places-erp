@@ -87,7 +87,21 @@
     "withMePick": "Pick a salesperson (if someone's with you)",
     "withMeRemove": "Remove {name}",
     "hint": "The company and source come from the client's details. The deal goes to the Office Manager first, and Finance logs the collections.",
-    "submit": "Save deal"
+    "submit": "Save deal",
+    "outside": "The unit isn't in the inventory sheet · write it and it's added to the inventory",
+    "nu": {
+      "project": "Project",
+      "projectHint": "Write the project name",
+      "space": "Space (m²)",
+      "more": "More inventory details (optional)",
+      "area": "Area",
+      "condition": "Finishing / condition",
+      "floor": "Floor",
+      "owner": "Owner name",
+      "phone": "Owner number",
+      "comment": "Note",
+      "hint": "The unit is added to the inventory with the deal, and Manar completes the rest."
+    }
   },
   "drawer": {
     "kv": {

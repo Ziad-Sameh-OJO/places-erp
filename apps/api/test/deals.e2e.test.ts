@@ -55,6 +55,7 @@ after(async () => {
   await prisma.auditLog.deleteMany({ where: { entity: "Client", entityId: { in: empty } } });
   await prisma.client.deleteMany({ where: { id: { in: empty } } });
   await prisma.unit.deleteMany({ where: { code: { startsWith: `U-D${stamp}` } } });
+  await prisma.unit.deleteMany({ where: { project: { startsWith: `${C} برّه` } } });
   await prisma.company.deleteMany({ where: { id: companyId } });
   await prisma.$disconnect();
 });
@@ -227,4 +228,22 @@ test("5.5 · 5.7: cancelling the approved, closed deal frees its unit again", as
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "available");
   assert.equal(await prisma.unitLock.count({ where: { unitId } }), 0);
+});
+
+test("Nancy 14/12 · a deal on a unit not in the inventory: written in the form, added to the inventory with the deal", async () => {
+  const lead = await prisma.lead.create({ data: {
+    code: `L-D${stamp}3`, name: `${C} عميل برّه`, phones: [`0104${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent",
+    channel: "Facebook", assignedToId: emp.mohsen!.id, assignedAt: new Date(), createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true,
+    createdAt: new Date(Date.now() - 3 * 24 * 3_600_000),
+  } });
+  // neither a unit nor one written → refused
+  assert.equal((await register(mohsen, dealBody({ leadId: lead.id, unitId: undefined }))).status, 400);
+  const r = await register(mohsen, dealBody({ leadId: lead.id, unitId: undefined, withMe: [], space: 250, newUnit: { project: `${C} برّه مول`, space: 250, ownerName: "أونر", ownerPhone: `0109${stamp.slice(-8)}` } }));
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const deal = await prisma.deal.findUniqueOrThrow({ where: { id: (r.body as { id: string }).id }, include: { unit: true } });
+  assert.equal(deal.unit.project, `${C} برّه مول`);
+  assert.equal(deal.unit.space, 250);
+  assert.equal(deal.unit.type, "Rent");
+  assert.equal(deal.unit.pdfStatus, "draft"); // Manar completes it
+  assert.equal(deal.location, `${C} برّه مول`);
 });

@@ -521,3 +521,7 @@ a.meter-a:hover { background: var(--surface-2); }
 /* client 14/12: Manar's «ابعت للكولز» bar */
 .calls-send { flex-wrap: wrap; gap: 8px; align-items: center; }
 .calls-send input { min-width: 200px; }
+
+/* Nancy 14/12: a deal on a unit not in the inventory — the optional details fold away */
+.deal-nu-more summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.deal-nu-more .grid { margin-top: 8px; }
