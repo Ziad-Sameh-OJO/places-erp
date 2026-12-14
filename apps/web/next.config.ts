@@ -4,7 +4,14 @@ import createNextIntlPlugin from "next-intl/plugin";
 const config: NextConfig = {
   transpilePackages: ["@places/domain", "@places/contracts", "@places/ui"],
   // the API is reached through the same origin, so the session cookie is first-party
-  async rewrites() { return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/api/:path*` }]; },
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/api/:path*` },
+      // locally: the file storage through the web's own origin (the API's S3_PUBLIC_URL), so another device on the
+      // network can upload and see photos; on the server files.<domain> is reached directly
+      { source: "/files-store/:path*", destination: `${process.env.FILES_URL ?? "http://localhost:9000"}/:path*` },
+    ];
+  },
   async headers() {
     return [{ source: "/(.*)", headers: [
       { key: "X-Frame-Options", value: "DENY" },

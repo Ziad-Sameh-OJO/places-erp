@@ -52,6 +52,9 @@ const ROW = { id: true, name: true, mime: true, size: true, status: true, create
  * PUT link with the size and type signed in, checks the stored object afterwards, and hands out short GET links.
  * Modules decide who may read a file (by the record it belongs to) and call downloadUrl().
  */
+/** A signed link as the browser reaches the storage (S3_PUBLIC_URL), signed for S3_ENDPOINT all the same. */
+const publicLink = (url: string) => (env.S3_PUBLIC_URL && url.startsWith(env.S3_ENDPOINT) ? env.S3_PUBLIC_URL.replace(/\/$/, "") + url.slice(env.S3_ENDPOINT.replace(/\/$/, "").length) : url);
+
 @Injectable()
 export class FilesService implements OnModuleInit {
   private readonly log = new Logger("files");
@@ -89,7 +92,7 @@ export class FilesService implements OnModuleInit {
     const url = await getSignedUrl(this.s3, new PutObjectCommand({ Bucket: env.S3_BUCKET, Key: file.key, ContentType: f.mime, ContentLength: f.size }), {
       expiresIn: LINK_TTL, signableHeaders: new Set(["content-type", "content-length"]),
     });
-    return { id: file.id, url, headers: { "Content-Type": f.mime }, expiresIn: LINK_TTL };
+    return { id: file.id, url: publicLink(url), headers: { "Content-Type": f.mime }, expiresIn: LINK_TTL };
   }
 
   /** After the browser's PUT: the object must be there with the size and type that were asked for. */
@@ -137,7 +140,7 @@ export class FilesService implements OnModuleInit {
     if (!file || file.status !== "READY") throw new NotFoundException("الملف مش موجود");
     const disposition = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.name)}`;
     const url = await getSignedUrl(this.s3, new GetObjectCommand({ Bucket: env.S3_BUCKET, Key: file.key, ResponseContentDisposition: disposition }), { expiresIn: LINK_TTL });
-    return { url, expiresIn: LINK_TTL };
+    return { url: publicLink(url), expiresIn: LINK_TTL };
   }
 
   /** A READY image as a data: URL, for a PDF (it never fetches anything). Null when it's gone or storage is down. */

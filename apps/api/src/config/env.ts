@@ -25,6 +25,9 @@ const Env = z.object({
   S3_BUCKET: z.string().min(3),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(8),
+  // where the browser reaches the storage when it isn't S3_ENDPOINT itself: locally «/files-store», the web's own origin
+  // proxying to the storage (apps/web next.config), so the signed links work from another device on the network too
+  S3_PUBLIC_URL: z.string().optional(),
 });
 export type Env = z.infer<typeof Env>;
 export const env: Env = Env.parse(process.env);
