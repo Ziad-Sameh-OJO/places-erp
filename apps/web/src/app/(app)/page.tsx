@@ -26,6 +26,7 @@ import { useTodayLines } from "@/features/home/today";
 import { ChecklistsCard } from "@/features/home/checklists";
 import { PushPrompt } from "@/features/notifications/push";
 import { CompanyFilesHome } from "@/features/papers/company-files";
+import { DoneDealsHome } from "@/features/marketing/done-deals";
 import { AskedCard, ShootsToday } from "@/features/home/asked";
 
 /**
@@ -69,6 +70,7 @@ export default function HomePage() {
         <CompanyProfileLink />
         <CompanyFilesHome />
       </div>
+      {can("marketing") && <DoneDealsHome />}
       <UpcomingFunDays />
       <ActivitiesCard />
       <MyTeamTasks />

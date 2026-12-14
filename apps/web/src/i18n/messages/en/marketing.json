@@ -350,7 +350,9 @@
       "logo": "Logo"
     },
     "empty": "No deals yet",
-    "space": "{space} m²"
+    "space": "{space} m²",
+    "homeSub": "The latest approved deals · {count} deals",
+    "all": "All deals"
   },
   "profile": {
     "sub": "The company file sales send to clients · deal logos go on its «Our Clients» page at the end",

@@ -15,7 +15,7 @@ import { SUPER_ADMIN_ROLE } from "@places/domain";
 import { LanguageSwitch } from "./language-switch";
 import { Avatar, Icon, useToast } from "./ui";
 import { RECENT, toggleFav, useQuick } from "@/lib/quick";
-import { BellPanel, useBell } from "./bell";
+import { BellPanel, useBell, FlashNotice } from "./bell";
 import { CreateMenu } from "./create-menu";
 import { CommandPalette, openSearch } from "./command-palette";
 import { pushSubscription } from "@/features/notifications/push";
@@ -138,6 +138,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
 
       {bell.open && <BellPanel bell={bell} />}
+      <FlashNotice n={bell.flash} onClose={bell.closeFlash} />
       <CommandPalette />
       <Tour />
 
