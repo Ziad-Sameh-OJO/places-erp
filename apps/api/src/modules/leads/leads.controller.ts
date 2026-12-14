@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AddComment, ArchiveLead, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchArchive, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import { AddComment, ArchiveLead, AssignLead, TlNoteInput, RecommendAnswers, UnitListInput, ChangeStage, CreateLead, DuplicateCheck, LeadFilters, LogRoles, SummaryQuery, UpdateLead, LeadBatch, LeadBatchArchive, LeadBatchEdit, LeadBatchIds, VisitInput, VisitOutcome, VisitUnitQuery, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendPdf } from "../../core/documents/documents.service";
 import { sendXlsx, type ExcelColumn } from "../../core/http/excel";
@@ -121,6 +121,36 @@ export class LeadsController {
   @Requires("leads", "edit")
   batch(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatch)) body: LeadBatch) {
     return this.leads.batch(me, body);
+  }
+
+  /** Client 14/12 «Bulk Edit»: the fields picked go to every ticked lead (each as its own «تعديل البيانات»). */
+  @Post("batch/edit")
+  @HttpCode(200)
+  @Requires("leads", "edit")
+  batchEdit(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchEdit)) body: LeadBatchEdit) {
+    return this.leads.batchEdit(me, body.ids, body.fields);
+  }
+
+  /** Client 14/12 «امسح»: to the Trash («leads: delete», «يأرشف / يمسح» in the matrix). */
+  @Post("batch/delete")
+  @HttpCode(200)
+  @Requires("leads", "delete")
+  batchDelete(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchIds)) body: LeadBatchIds) {
+    return this.leads.batchDelete(me, body.ids);
+  }
+
+  /** Client 14/12 · the Trash and «رجّع»: whoever may delete. */
+  @Get("trash")
+  @Requires("leads", "delete")
+  trash(@Me() me: CurrentUser) {
+    return this.leads.trash(me);
+  }
+
+  @Post("trash/restore")
+  @HttpCode(200)
+  @Requires("leads", "delete")
+  restore(@Me() me: CurrentUser, @Body(new ZodPipe(LeadBatchIds)) body: LeadBatchIds) {
+    return this.leads.restore(me, body.ids);
   }
 
   /** The bulk bar's «أرشفة». */

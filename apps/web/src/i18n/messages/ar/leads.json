@@ -52,7 +52,12 @@
     "archive": "أرشفة لـ…",
     "clear": "إلغاء التحديد",
     "confirmApply": "هتطبّق التغيير ده على {count} ليد مرة واحدة.",
-    "confirmArchive": "هتنقل {count} ليد لـ {tab}"
+    "confirmArchive": "هتنقل {count} ليد لـ {tab}",
+    "edited": "اتعدّل {count, plural, one {ليد واحد} other {# ليد}}",
+    "deleted": "{count, plural, one {ليد واحد راح} other {# ليد راحوا}} الـ Trash",
+    "bulkEdit": "Bulk Edit",
+    "delete": "امسح",
+    "confirmDelete": "{count, plural, one {ليد واحد هيروح} other {# ليد هيروحوا}} الـ Trash · وتقدر ترجّعهم من هناك"
   },
   "bulk": {
     "read": "اتقرا {count} رقم من الملف",
@@ -304,9 +309,9 @@
     "propertyType": "النوع"
   },
   "drawer": {
-      "whatsappUsername": "يوزر نيم الواتساب",
-      "missingPhone": "Alarm: ناقصه رقم الموبايل",
-      "missingPhoneSub": "اتضاف بيوزر نيم الواتساب @{user} بس · اكتب رقمه من «تعديل البيانات»",
+    "whatsappUsername": "يوزر نيم الواتساب",
+    "missingPhone": "Alarm: ناقصه رقم الموبايل",
+    "missingPhoneSub": "اتضاف بيوزر نيم الواتساب @{user} بس · اكتب رقمه من «تعديل البيانات»",
     "notFound": "الليد مش موجود",
     "loading": "بيحمّل…",
     "withTelesales": "مع Telesales",
@@ -385,7 +390,7 @@
     "sqm": "<s>{n}</s> م"
   },
   "table": {
-      "missingPhone": "ناقصه الرقم",
+    "missingPhone": "ناقصه الرقم",
     "lead": "الليد",
     "sqm": "<s>{n}</s> م",
     "withTelesales": "مع Telesales",
@@ -483,7 +488,8 @@
     "slaTitle": "الـ SLA",
     "holiday": "(النهارده إجازة رسمية)",
     "slaNote": ": تنبيه بعد {warn} من غير أكشن، والليد بيتسحب أوتوماتيك بعد {pull} للسيلز اللي عليه الدور.",
-    "archive": "الأرشيف"
+    "archive": "الأرشيف",
+    "trash": "الـ Trash"
   },
   "units": {
     "loading": "بيحمّل…",
@@ -650,5 +656,27 @@
     "didYouMeanLabel": "شركات اسمها قريب من اللي بتدوّر عليه",
     "close": "فيه شركة في الشيت اسمها قريب من «{name}» — هي دي؟",
     "useIt": "أيوه، {name}"
+  },
+  "bulkEdit": {
+    "title": "Bulk Edit · {count, plural, one {ليد واحد} other {# ليد}}",
+    "note": "املا بس اللي عايز تغيّره: هيتطبق على كل الليدز المتحددة. أي خانة فاضية بتفضل زي ما هي في كل ليد.",
+    "keep": "من غير تغيير",
+    "pickOne": "املا خانة واحدة على الأقل",
+    "confirm": "هتغيّر {fields, plural, one {خانة واحدة} other {# خانات}} في {count} ليد مرة واحدة.",
+    "cancel": "إلغاء",
+    "save": "طبّق على {count, plural, one {ليد واحد} other {# ليد}}"
+  },
+  "trash": {
+    "title": "الـ Trash · الليدز الممسوحة",
+    "note": "الليد الممسوح بيختفي من كل القوايم. لما ترجّعه بيرجع لنفس السيلز ونفس المرحلة والتاريخ بتاعه زي ما كان.",
+    "all": "حدد الكل",
+    "restore": "رجّع {count, plural, =0 {} one {ليد واحد} other {# ليد}}",
+    "restoreOne": "رجّع",
+    "restored": "{count, plural, one {ليد واحد رجع} other {# ليد رجعوا}}",
+    "someFailed": "{what} · {failed} مارجعوش: {error}",
+    "lead": "الليد",
+    "sales": "السيلز",
+    "deleted": "اتمسح",
+    "empty": "الـ Trash فاضي"
   }
 }

@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { useLeadOptions } from "./use-leads";
+import { BulkEdit } from "./bulk-edit";
 
 /** Visit / Meeting need a time and units (1.9): from the lead's drawer, not in bulk (demo leaves Visit out). */
 // the stages picked by hand (client, 11 Nov); Cancellation needs a reason for each lead (22 Nov): from the lead itself
@@ -31,9 +32,10 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
   const people = useLeadOptions().data?.assignable ?? [];
   const [to, setTo] = useState("");
   const [stage, setStage] = useState("");
+  const [editing, setEditing] = useState(false);
   // the toasts move up while the bar is on screen (app.css .has-bulk)
   useEffect(() => { document.body.classList.add("has-bulk"); return () => document.body.classList.remove("has-bulk"); }, []);
-  const after = async (r: LeadBatchResult, what: "applied" | "archived", tab = "") => {
+  const after = async (r: LeadBatchResult, what: "applied" | "archived" | "edited" | "deleted", tab = "") => {
     await Promise.all([qc.invalidateQueries({ queryKey: ["leads"] }), qc.invalidateQueries({ queryKey: ["leads-summary"] }), qc.invalidateQueries({ queryKey: ["lead"] })]);
     onDone();
     const done = t(what, { count: r.done, tab });
@@ -50,6 +52,11 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
     if (!(await ask({ verb: "archive", text: t("confirmArchive", { count: ids.length, tab }) }))) return;
     void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/archive", { ids, to: k }), "archived", tab));
   };
+  // client 14/12 «امسح»: to the Trash (back from there in one click), after «متأكد؟»
+  const remove = async () => {
+    if (!(await ask({ verb: "delete", text: t("confirmDelete", { count: ids.length }) }))) return;
+    void run(async () => after(await api.post<LeadBatchResult>("/leads/batch/delete", { ids }), "deleted"));
+  };
   // on <body>, like the Modal: the page's entrance animation makes a fixed bar inside it scroll with the page
   return createPortal(
     <div className="bulk" role="toolbar" aria-label={t("label")}>
@@ -65,12 +72,15 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
         </select>
       )}
       <button className="btn sm" onClick={apply}>{t("apply")}</button>
+      {can("leads", "edit") && <button className="btn sm" onClick={() => setEditing(true)}>{t("bulkEdit")}</button>}
       {can("leads", "delete") && (
         <select value="" onChange={(e) => e.target.value && void archive(e.target.value as DraftKind)} aria-label={t("archive")}>
           <option value="">{t("archive")}</option>{(["admin", "draft"] as const).map((k) => <option key={k} value={k}>{td(`archiveTo.${k}`)}</option>)}
         </select>
       )}
+      {can("leads", "delete") && <button className="btn danger sm" onClick={remove}>{t("delete")}</button>}
       <button className="btn ghost sm" onClick={onDone}>{t("clear")}</button>
+      {editing && <BulkEdit ids={ids} onClose={() => setEditing(false)} onDone={(r) => { setEditing(false); void after(r, "edited"); }} />}
     </div>,
     document.body,
   );

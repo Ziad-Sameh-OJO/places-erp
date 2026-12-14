@@ -251,4 +251,11 @@ export default [
   ["اكتب اسم الشيت", "Enter the sheet name"],
   ["اسم الشيت طويل", "The sheet name is too long"],
   ["اكتب سبب الرفض", "Enter the reason for rejecting"],
+  // client 14/12: Bulk Edit and the Trash
+  ["اختار حاجة تتعدل", "Pick something to change"],
+  ["الليد ده عليه Done Deal · مايتمسحش", "This lead has a Done Deal · it can't be deleted"],
+  ["فيه ليد تاني شغال بنفس الرقم ({code}) · مايرجعش", "Another live lead has the same number ({code}) · it can't come back"],
+  ["الليد مش في الـ Trash", "The lead isn't in the Trash"],
+  ["الليد اتمسح (في الـ Trash)", "The lead was deleted (in the Trash)"],
+  ["الليد رجع من الـ Trash", "The lead came back from the Trash"],
 ] satisfies Pair[];

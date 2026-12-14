@@ -21,6 +21,7 @@ import { LeadDrawer } from "./lead-drawer";
 import { NewLead } from "./new-lead";
 import { OperationsQueue } from "./duplicates";
 import { BulkNew } from "./bulk";
+import { LeadsTrash } from "./bulk-edit";
 import Link from "next/link";
 import { usePendingCompanies } from "./companies";
 import { SentView, useSentCounts } from "./sent";
@@ -56,6 +57,7 @@ export function LeadsList() {
   const [visit, setVisit] = useState<"Visit" | "Meeting" | undefined>(); // the drawer opened by a Kanban drop on Visit / Meeting (1.32)
   const [creating, setCreating] = useState(false);
   const [bulk, setBulk] = useState(false);
+  const [trash, setTrash] = useState(false);
   // 2.32 · demo leads.js: a Team Leader's «اطلب List من الانفنتوري» (who may ask is the API's answer)
   const [lists, setLists] = useState(false);
   // links from the home board and the notifications: «/leads?open=<id>» opens the lead, «/leads?new=1» the form
@@ -157,6 +159,7 @@ export function LeadsList() {
         <PeriodPicker value={period} all onChange={(p) => filter(p ? { ...f, ...quarterDays(p) } : (Object.fromEntries(Object.entries(f).filter(([k]) => k !== "from" && k !== "to")) as LeadQuery))} />
         <span className="spacer" />
         {can("leads", "import") && <button className="btn ghost" onClick={() => setBulk(true)}><Icon name="upload" />{t("bulk")}</button>}
+        {can("leads", "delete") && <button className="btn ghost" onClick={() => setTrash(true)}><Icon name="undo" />{t("trash")}</button>}
         <ExportButton module="leads" path="/leads/export" query={toParams({ ...f, ...tab, ...sort }, 1, 100)} filename={t("exportFile")} label={t("export")} />
         {can("leads", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("newLead")}</button>}
       </div>
@@ -167,6 +170,7 @@ export function LeadsList() {
       {creating && <NewLead kind={kind === "safwat" || kind === "doneDeal" ? "client" : kind} onClose={() => setCreating(false)} onOpenLead={(id) => { setCreating(false); setOpen(id); }} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {bulk && <BulkNew settings={settings.data} onClose={() => setBulk(false)} />}
+      {trash && <LeadsTrash onClose={() => setTrash(false)} />}
       {can("leads", "create") && <Fab onClick={() => setCreating(true)} label={t("newLead")} />}
       {open && <LeadDrawer ids={ids} id={open} onGo={setOpen} onClose={() => { setOpen(null); setVisit(undefined); }} visit={visit} />}
       {!failed && mode === "list" && pages > 1 && (
