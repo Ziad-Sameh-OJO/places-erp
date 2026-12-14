@@ -64,7 +64,9 @@ test("14.9 · a List of options from the inventory recorded on his lead: the fil
     body: JSON.stringify({ unitIds: [unit.a, unit.b], kind: "slide", format: "pdf" }) });
   assert.equal(r.status, 200, await r.clone().text());
   assert.equal(r.headers.get("content-type"), "application/pdf");
-  assert.match(decodeURIComponent(r.headers.get("content-disposition") ?? ""), new RegExp(`E2E ${stamp} رحلة 1`)); // the lead's name on it
+  const file = decodeURIComponent(r.headers.get("content-disposition") ?? "");
+  assert.match(file, new RegExp(`List of options - E2E ${stamp} \\S+ 1\\.pdf`)); // the lead's name on it
+  assert.doesNotMatch(file, /[\u0600-\u06FF]/); // client 14/12: what's sent to a client is English only
   const line = await prisma.leadActivity.findFirst({ where: { leadId: lead, text: { startsWith: "اتبعتله List of options" } } });
   assert.ok(line?.text.includes(`رحلة ${stamp} · 95 م²، رحلة ${stamp} · 105 م²`), line?.text); // client 10/12: project · space
   const j = await journey(mohsen);
