@@ -185,7 +185,7 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
   const input = ([k, label, kind, req]: TypeField): ReactNode => only(k,
     <Field key={k} label={typeof label === "string" ? label : t(`cols.${label.w}`)} req={req} wide={k === "note" || k === "comment"}>
       {k === "paymentMethod"
-        ? <select name={k} required={req} value={f[k]} onChange={set(k)}><option value="">—</option>{choices(options?.paymentMethods, f[k]).map((p) => <option key={p}>{p}</option>)}</select>
+        ? <select name={k} required={req} value={f[k]} onChange={set(k)}><option value="">—</option>{choices(options?.paymentMethods, f[k]).map((p) => <option key={p} value={p}>{serverText(p)}</option>)}</select>
         : kind === "money"
         ? <MoneyInput name={k} required={req} value={f[k]} onChange={(x) => setF({ ...f, [k]: x })} />
         : k === "note" || k === "comment"
@@ -204,11 +204,11 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
     <Modal title={unit ? t("form.editTitle", { code: unit.code }) : fromSheet?.title ?? t("list.newUnit")} onClose={onClose}>
       <form className="grid" onSubmit={submit}>
         <Field label="Type" req>
-          <select name="type" value={f.type} onChange={set("type")}>{(["Rent", "Resale", "Income", "Primary"] as const).map((x) => <option key={x}>{x}</option>)}</select>
+          <select name="type" value={f.type} onChange={set("type")}>{(["Rent", "Resale", "Income", "Primary"] as const).map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select>
         </Field>
         <Field label={t("form.alsoAs")}>
           <select name="alsoType" value={f.alsoType === f.type ? "" : f.alsoType} onChange={set("alsoType")}>
-            <option value="">{t("form.noOther")}</option>{(["Rent", "Resale"] as const).filter((x) => x !== f.type).map((x) => <option key={x}>{x}</option>)}
+            <option value="">{t("form.noOther")}</option>{(["Rent", "Resale"] as const).filter((x) => x !== f.type).map((x) => <option key={x} value={x}>{serverText(x)}</option>)}
           </select>
         </Field>
         <Field label={t("form.project")}><input name="project" maxLength={160} value={f.project} onChange={set("project")} /></Field>

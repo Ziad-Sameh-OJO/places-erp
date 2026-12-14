@@ -119,7 +119,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           ? <Field label={t("companyCategory")} req>
             <select name="companyCategory" required defaultValue="">
               <option value="" disabled>{t("pickCategory")}</option>
-              {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c}>{c}</option>)}
+              {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
             </select>
             <small className="hint">{t("straightToSheet", { name: typedCompany })}</small>
           </Field>
@@ -127,7 +127,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           : <><Field label={t("companyCategory")}>
             <select name="companyCategory" defaultValue="">
               <option value="">{t("noCategory")}</option>
-              {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c}>{c}</option>)}
+              {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
             </select>
           </Field>
           <div className="wide"><Note>{t("newCompanyNote", { name: typedCompany })}</Note></div></>)}
@@ -147,23 +147,23 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           </div>
         )}
         {only("area", <Field label="Area" req>
-          <select name="area" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t("pick")}</option>{activeValues(settings.data?.areas ?? []).map((a) => <option key={a}>{a}</option>)}</select>
+          <select name="area" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t("pick")}</option>{activeValues(settings.data?.areas ?? []).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
           {route && <small className="hint">{route.length ? t("routesTo", { names: route.map((p) => p.name).join(t("nameSep")) }) : t("routesToOps")}</small>}
         </Field>, true)}
-        {only("type", <Field label="Type"><select name="type">{TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>, true)}
-        {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>)}
+        {only("type", <Field label="Type"><select name="type">{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>, true)}
+        {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
         {only("space", <Field label={t("spaceM")}><input name="space" type="number" min="1" step="1" /></Field>)}
-        {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c}>{c}</option>)}</select></Field>)}
+        {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>)}
         {only("budget", <Field label="Budget"><MoneyInput name="budget" /></Field>)}
         {only("channel", <Field label="Channel" req>
           <select name="channel" required value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="">{t("pick")}</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c}>{c}</option>)}
+            <option value="">{t("pick")}</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>, true)}
         {/* «نوع الـ Channel» (client, 22 Nov): only for a channel that has types in the settings */}
         {channelTypes.length > 0 && only("channel", <Field label={t("channelType")}>
           <select name="channelType" defaultValue="" key={channel}>
-            <option value="">—</option>{channelTypes.map((x) => <option key={x}>{x}</option>)}
+            <option value="">—</option>{channelTypes.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}
           </select>
         </Field>)}
         {only("campaign", <Field label="Campaign name">

@@ -13,6 +13,7 @@ import { useSettings } from "../leads/use-leads";
 import { NewLead } from "../leads/new-lead";
 import { LeadDrawer } from "../leads/lead-drawer";
 import { ListRequestsModal } from "../inventory/list-requests";
+import { serverText } from "@/lib/server-text";
 
 const KEY = ["calls"];
 const PAGE = 50;
@@ -217,7 +218,7 @@ export function NumbersModal({ title, parsePath, submitPath, done, note, default
         <Field label={t("sheetTitle")} req><input value={name} maxLength={120} placeholder={t("sheetTitleHint")} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Channel">
           <select value={channel} onChange={(e) => setChannel(e.target.value)}>
-            <option value="">—</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c}>{c}</option>)}
+            <option value="">—</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>
         <Field label={t("numbers")} wide>

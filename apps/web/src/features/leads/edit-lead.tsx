@@ -61,8 +61,8 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
         {only("area", <Field label="Area">
           <select name="area" defaultValue={l.area}>{withCurrent(activeValues(settings?.areas ?? []), l.area).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
         </Field>)}
-        {only("type", <Field label="Type"><select name="type" defaultValue={l.type}>{TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>)}
-        {only("propertyType", <Field label={t("propertyType")}><select name="propertyType" defaultValue={l.propertyType ?? ""}><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x}>{x}</option>)}</select></Field>)}
+        {only("type", <Field label="Type"><select name="type" defaultValue={l.type}>{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
+        {only("propertyType", <Field label={t("propertyType")}><select name="propertyType" defaultValue={l.propertyType ?? ""}><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
         {only("space", <Field label="Space"><input name="space" type="number" min="1" step="1" defaultValue={l.space ?? ""} /></Field>)}
         {only("condition", <Field label="Condition">
           <select name="condition" defaultValue={l.condition ?? ""}>
