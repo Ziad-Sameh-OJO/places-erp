@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { DraftKind, LeadBatchResult } from "@places/contracts";
 import { PICKABLE_STAGES, needsCancelReason } from "@places/domain";
-import { useAction, useToast, useConfirm } from "@/components/ui";
+import { Icon, useAction, useToast, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
@@ -71,14 +71,14 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
           <option value="">{t("changeStageAll")}</option>{STAGES.map((s) => <option key={s} value={s}>{serverText(s)}</option>)}
         </select>
       )}
-      <button className="btn sm" onClick={apply}>{t("apply")}</button>
-      {can("leads", "edit") && <button className="btn sm" onClick={() => setEditing(true)}>{t("bulkEdit")}</button>}
+      <button className="btn sm" onClick={apply}><Icon name="check" />{t("apply")}</button>
+      {can("leads", "edit") && <button className="btn ghost sm" onClick={() => setEditing(true)}><Icon name="layers" />{t("bulkEdit")}</button>}
       {can("leads", "delete") && (
         <select value="" onChange={(e) => e.target.value && void archive(e.target.value as DraftKind)} aria-label={t("archive")}>
           <option value="">{t("archive")}</option>{(["admin", "draft"] as const).map((k) => <option key={k} value={k}>{td(`archiveTo.${k}`)}</option>)}
         </select>
       )}
-      {can("leads", "delete") && <button className="btn danger sm" onClick={remove}>{t("delete")}</button>}
+      {can("leads", "delete") && <button className="btn danger sm" onClick={remove}><Icon name="x" />{t("delete")}</button>}
       <button className="btn ghost sm" onClick={onDone}>{t("clear")}</button>
       {editing && <BulkEdit ids={ids} onClose={() => setEditing(false)} onDone={(r) => { setEditing(false); void after(r, "edited"); }} />}
     </div>,
