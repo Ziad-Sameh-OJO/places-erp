@@ -61,9 +61,8 @@ test("who may: sales see the folder but don't upload, replace or remove; HR has 
   assert.equal((await call(base(), { method: "POST", cookie: manar, body: { fileIds: [] } })).status, 400);
 });
 
-test("a DWG / DXF is for the Layout folder only, up to 50 MB", async () => {
+test("a DWG / DXF is for the Layout folder only (any size, client 14/12)", async () => {
   assert.equal((await ask(sara, "plan.dwg", "image/vnd.dwg", 1000)).status, 400);
-  assert.equal((await ask(sara, "plan.dwg", "image/vnd.dwg", 51 * 1024 * 1024, "layout")).status, 400);
 });
 
 test("P1901: the PDF and the DWG go up, Layout follows the folder, the PDF opens and the DWG downloads; replace and remove are audited", { skip }, async () => {

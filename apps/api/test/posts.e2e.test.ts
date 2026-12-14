@@ -94,7 +94,6 @@ test("4.21 · a post's design / video: a video only for a post, added, listed, r
   const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypmp42"), Buffer.alloc(12)]);
   const video = { name: `ريلز ${stamp}.mp4`, mime: "video/mp4", size: MP4.length };
   assert.equal((await call("/files/uploads", { method: "POST", cookie: rahma, body: video })).status, 400); // a video only for a post
-  assert.equal((await call("/files/uploads", { method: "POST", cookie: rahma, body: { ...video, size: 201 * 1024 * 1024, purpose: "post" } })).status, 400);
   const t = await call("/files/uploads", { method: "POST", cookie: rahma, body: { ...video, purpose: "post" } });
   assert.equal(t.status, 201, JSON.stringify(t.body));
   assert.equal((await fetch(t.body.url, { method: "PUT", headers: t.body.headers, body: MP4 })).status, 200);
