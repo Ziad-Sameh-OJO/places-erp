@@ -9,7 +9,7 @@ import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { DealDrawer } from "./deal-drawer";
 import { PeriodPicker } from "@/components/period-picker";
-import { LANES, ST_TONE, monthOf, names, onSheet, useAchievements, useDealSheet, useDealSheetRow } from "./use-deals";
+import { LANES, ST_TONE, monthOf, names, sellerNames, onSheet, useAchievements, useDealSheet, useDealSheetRow } from "./use-deals";
 import { fromDecimal, localDate, toDecimal, unitName } from "@places/domain";
 
 type Tab = "me" | "board" | "sheet" | "split" | "achv";
@@ -90,7 +90,7 @@ export function DealsPage() {
               </>}
               <span className="hint">Buyer: {names(d.buyers)}</span>
               {/* client 2/12: the Seller on the card too, once Manar set him (a waiting one has no name for the others) */}
-              <span className="hint">Seller: {d.sellers.some((s) => s.name) ? names(d.sellers) : "—"}</span>
+              <span className="hint">Seller: {d.sellerSide || d.sellers.some((s) => s.name) ? sellerNames(d) : "—"}</span>
               <div className="row"><span className="hint spacer">{tr("board.closedOn", { day: day(d.closedAt) })}</span>
                 {d.lastAction.kind !== "closed" && <span className="hint">{tr(`board.last.${d.lastAction.kind}`)} · {day(d.lastAction.at)}</span>}</div>
             </>
@@ -108,14 +108,14 @@ export function DealsPage() {
 function Sheet({ rows, q, setQ, onOpen }: { rows: DealSheetRow[]; q: string; setQ: (v: string) => void; onOpen: (id: string) => void }) {
   const t = useTranslations("deals");
   const needle = q.trim().toLowerCase();
-  const shown = needle ? rows.filter((d) => [d.company, d.code, d.unitCode, d.location, names(d.buyers), names(d.sellers)].join(" ").toLowerCase().includes(needle)) : rows;
+  const shown = needle ? rows.filter((d) => [d.company, d.code, d.unitCode, d.location, names(d.buyers), sellerNames(d)].join(" ").toLowerCase().includes(needle)) : rows;
   const side = (d: DealSheetRow, s: "buyer" | "seller", f: (x: DealSheetRow["shares"][number]) => string) => d.shares.filter((x) => x.side === s).map(f).join(" / ") || "—";
   const fields = useFields("deals");
   // [field (none = always shown), head, cell]: a hidden field's column is left out (M-09)
   const cols: [string | null, string, (d: DealSheetRow) => ReactNode][] = [
     [null, "Date", (d) => monthOf(d.firstPaidAt)], [null, "company", (d) => <span key="c"><b>{d.company}</b><span className="sub mono">{d.code}</span></span>],
     ["space", "space", (d) => t("sqm", { space: num(d.space) })], ["type", "type", (d) => d.type], ["location", "location", (d) => d.location], [null, "buyer", (d) => names(d.buyers)],
-    [null, "seller", (d) => <span key="s">{names(d.sellers)}{d.sellers.some((s) => !s.approved) && <span className="sub"><Chip tone="warn">{t("sheet.waitingManar")}</Chip></span>}</span>],
+    [null, "seller", (d) => <span key="s">{sellerNames(d)}{d.sellers.some((s) => !s.approved) && <span className="sub"><Chip tone="warn">{t("sheet.waitingManar")}</Chip></span>}</span>],
     ["source", "source", (d) => serverText(d.source)],
     ["collectedOwner", "owner side", (d) => money(d.collectedOwner)], ["collectedClient", "client side", (d) => money(d.collectedClient)], ["collected", "net commission", (d) => <b key="n">{money(d.collected)}</b>],
     ["shares", "buyer %", (d) => side(d, "buyer", (x) => `${x.schemePercent}%`)], ["shares", "buyer commission", (d) => side(d, "buyer", (x) => short(x.commission))],

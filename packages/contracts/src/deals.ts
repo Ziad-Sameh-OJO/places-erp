@@ -191,6 +191,8 @@ export interface DealRow {
   id: string; code: string; company: string; unitCode: string; location: string; space: number; type: DealType;
   status: DealStatus; commissionOwner: string; commissionClient: string;
   buyers: DealPerson[]; sellers: Array<DealPerson & { approved: boolean }>;
+  /** client 14/12: «Company» or «Not in inventory sheet» on the Seller side (no Seller; the Buyers take the whole commission) */
+  sellerSide: "company" | "outside" | null;
   closedAt: string; offTarget: boolean; note: string | null; targetBase: string | null;
   /** client 14/12: closed while the lead was in the Taken back */
   fromTakenBack: boolean;

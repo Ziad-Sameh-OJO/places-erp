@@ -848,6 +848,9 @@ model Deal {
   note             String?
   offTarget        Boolean           @default(false)    // created and closed within a day (Q13), or closed from the Taken back; the Office Manager decides on the review (client 14/12)
   fromTakenBack    Boolean           @default(false)    // client 14/12: closed while the lead was in the Taken back — Alarm to the Office Manager
+  /// client 14/12: the Seller side when it is nobody's — "company" (the unit's agent is on Manar's «Company» list) or
+  /// "outside" (the unit wasn't in the inventory sheet); then the Buyer side takes the whole commission. null = as before
+  sellerSide       String?
   closedAt         DateTime
   execDueAt        DateTime?         @db.Date
   executedAt       DateTime?         @db.Date
@@ -1110,6 +1113,17 @@ enum UnitStatus {
   available
   rented
   sold
+
+  @@schema("inventory")
+}
+
+/// Client 14/12: the agents Manar marks «Company» — an employee (Randa, Manar, Marwa…) or one of her outside agents. A deal
+/// on a unit they brought has «Company» as its Seller, and the whole commission goes to the Buyer side.
+model CompanyAgent {
+  id             String   @id @default(cuid())
+  employeeId     String?  @unique
+  outsideAgentId String?  @unique
+  createdAt      DateTime @default(now())
 
   @@schema("inventory")
 }

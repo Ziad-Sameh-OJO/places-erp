@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { day, money, num } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
-import { LANES, ST_TONE, live, monthOf, names, onSheet, useAchievements, useCashAccounts, useClaimsAll, useCollectForm, useDeal, useRefreshDeals } from "./use-deals";
+import { LANES, ST_TONE, live, monthOf, names, sellerNames, onSheet, useAchievements, useCashAccounts, useClaimsAll, useCollectForm, useDeal, useRefreshDeals } from "./use-deals";
 import { useRecent } from "@/lib/quick";
 
 const Head = ({ icon, title, sub, extra }: { icon: "users" | "check" | "file" | "wallet" | "x"; title: string; sub?: string; extra?: ReactNode }) => (
@@ -47,7 +47,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   // [label, value, field (none = always shown)]: a hidden field's row is left out (M-09)
   const kv = ([
     [t("kv.company"), d.company], [t("kv.unit"), <span key="u">{unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: fields.shows("space") ? d.space : 0 })}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
-    [t("kv.type"), d.type, "type"], ["Buyer", names(d.buyers)], ["Seller", names(d.sellers)], [t("kv.source"), serverText(d.source), "source"],
+    [t("kv.type"), d.type, "type"], ["Buyer", names(d.buyers)], ["Seller", sellerNames(d)], [t("kv.source"), serverText(d.source), "source"],
     [t("kv.commOwner"), money(d.commissionOwner), "commissionOwner"], [t("kv.commClient"), money(d.commissionClient), "commissionClient"],
     [t("kv.collected"), `${money(d.collectedOwner)} / ${money(d.collectedClient)}`, "collected"], [t("kv.net"), money(d.collected), "collected"],
     [t("kv.remaining"), money(d.remaining), "remaining"], [t("kv.firstPaid"), monthOf(d.firstPaidAt)], ["deal date", day(d.closedAt)],

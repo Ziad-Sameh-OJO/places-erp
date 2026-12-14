@@ -19,10 +19,23 @@ export const dealCode = (n: number | bigint): string => `D-${n}`;
  * Buyer side («حد معاك في الديل Buyer؟»). The Seller is the unit's agent — waiting for Manar's approval — unless the
  * agent is already a Buyer, then the deal has no Seller (demo).
  */
-export function dealSides(closer: string, withMe: readonly string[], unitAgent: string | null): { buyers: string[]; sellers: string[] } {
+export function dealSides(closer: string, withMe: readonly string[], unitAgent: string | null, sellerSide: SellerSide | null = null): { buyers: string[]; sellers: string[] } {
   const buyers = [...new Set([closer, ...withMe])];
-  const sellers = unitAgent && !buyers.includes(unitAgent) ? [unitAgent] : [];
+  // «Company» / «Not in inventory sheet»: no salesperson on the Seller side (client 14/12)
+  const sellers = !sellerSide && unitAgent && !buyers.includes(unitAgent) ? [unitAgent] : [];
   return { buyers, sellers };
+}
+
+/**
+ * Client 14/12 (Nancy): the deal's Seller side when it is nobody's. A unit that isn't in the inventory sheet →
+ * «Not in inventory sheet»; one whose agent is on Manar's «Company» list (e.g. Randa, Manar, Marwa or «Company») →
+ * «Company». Either way the whole commission goes to the Buyer side (commission.ts splitDeal).
+ */
+export type SellerSide = "company" | "outside";
+export const SELLER_SIDES = ["company", "outside"] as const satisfies readonly SellerSide[];
+export function sellerSideOf(u: { inSheet: boolean; agentIsCompany: boolean }): SellerSide | null {
+  if (!u.inSheet) return "outside";
+  return u.agentIsCompany ? "company" : null;
 }
 
 /** A deal must expect some commission, from the Owner or the Client (demo: «اكتب العمولة المتوقعة من الـ Owner أو الـ Client»). */

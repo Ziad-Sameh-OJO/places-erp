@@ -246,4 +246,31 @@ test("Nancy 14/12 · a deal on a unit not in the inventory: written in the form,
   assert.equal(deal.unit.type, "Rent");
   assert.equal(deal.unit.pdfStatus, "draft"); // Manar completes it
   assert.equal(deal.location, `${C} برّه مول`);
+  // client 14/12: not in the inventory sheet → the Seller side says so, nobody on it
+  assert.equal(r.body.sellerSide, "outside");
+  assert.deepEqual(r.body.sellers, []);
+});
+
+test("client 14/12 · Manar's «Company» agents: a deal on a unit they brought has «Company» as Seller, nobody on it", async () => {
+  const manar = await session("manar.ahmed@places.com");
+  const before = (await call("/inventory/agents/company", { cookie: manar })).body;
+  try {
+    assert.equal((await call("/inventory/agents/company", { method: "PUT", cookie: mohsen, body: { employeeIds: [emp.ali!.id] } })).status, 403);
+    assert.equal((await call("/inventory/agents/company", { method: "PUT", cookie: manar, body: { employeeIds: ["nobody"] } })).status, 400);
+    const saved = await call("/inventory/agents/company", { method: "PUT", cookie: manar, body: { employeeIds: [emp.ali!.id], outsideAgentIds: [] } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    assert.deepEqual(saved.body.employeeIds, [emp.ali!.id]);
+    const lead = await prisma.lead.create({ data: {
+      code: `L-D${stamp}4`, name: `${C} عميل كومباني`, phones: [`0105${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent",
+      channel: "Facebook", assignedToId: emp.mohsen!.id, assignedAt: new Date(), createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true,
+      createdAt: new Date(Date.now() - 3 * 24 * 3_600_000),
+    } });
+    const r = await register(mohsen, dealBody({ leadId: lead.id, unitId: unit4Id, space: 404, withMe: [] }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.sellerSide, "company");
+    assert.deepEqual(r.body.sellers, []); // Ali brought the unit, but he's «Company»: no Seller waiting for Manar
+    assert.ok(await prisma.auditLog.findFirst({ where: { entity: "CompanyAgent", action: "update" } }));
+  } finally {
+    await call("/inventory/agents/company", { method: "PUT", cookie: manar, body: before });
+  }
 });

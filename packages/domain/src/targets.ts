@@ -67,7 +67,7 @@ const STATUS: Record<string, DealStatus> = {
 type Dec = string | { toFixed(n: number): string };
 /** A stored deal (sales.Deal, its participants and payments; decimals as strings) as the rules read it. */
 export function dealRowOf(d: {
-  status: string; commissionOwner: string; commissionClient: string; targetBase: string | null; offTarget: boolean;
+  status: string; commissionOwner: string; commissionClient: string; targetBase: string | null; offTarget: boolean; sellerSide?: string | null;
   participants: ReadonlyArray<{ employeeId: string; side: string; approved: boolean }>;
   /** `net` (client 2/12): what the salespeople are paid on; missing / null = recorded before, the whole amount */
   payments: ReadonlyArray<{ side: string; amount: string; receivedAt: Date; net?: Dec | null; closes?: boolean; rest?: Dec | null }>;
@@ -78,6 +78,7 @@ export function dealRowOf(d: {
     targetBase: d.targetBase == null ? null : fromDecimal(d.targetBase), offTarget: d.offTarget,
     buyers: d.participants.filter((p) => p.side === "BUYER").map((p) => p.employeeId), sellers: sellers.map((p) => p.employeeId),
     sellerApproved: sellers.every((p) => p.approved),
+    sellerSide: d.sellerSide === "company" || d.sellerSide === "outside" ? d.sellerSide : null,
     payments: d.payments.map((p) => ({
       side: p.side === "client" ? "client" : "owner", amount: fromDecimal(p.amount), at: p.receivedAt,
       net: p.net == null ? null : fromDecimal(typeof p.net === "string" ? p.net : p.net.toFixed(2)), closes: !!p.closes, rest: p.rest == null ? null : fromDecimal(typeof p.rest === "string" ? p.rest : p.rest.toFixed(2)),

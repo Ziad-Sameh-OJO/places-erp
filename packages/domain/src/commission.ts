@@ -23,6 +23,8 @@ export interface DealMoney {
   readonly buyers: readonly string[];
   readonly sellers: readonly string[];
   readonly sellerApproved: boolean;
+  /** client 14/12: «Company» / «Not in inventory sheet» on the Seller side → the Buyer side takes the whole commission */
+  readonly sellerSide?: "company" | "outside" | null;
   /** «note»: count a different amount in the targets (null = use what was collected) */
   readonly targetBase: Piasters | null;
   /** recorded only at closing (Q13): counts as a Done Deal but not in anyone's target */
@@ -142,12 +144,14 @@ export const sellersOf = (d: DealMoney): readonly string[] => (d.sellerApproved 
 export function splitDeal(d: DealMoney, schemeOf: (salesId: string) => number): SalesShare[] {
   const base = netCollected(d); // client 2/12: on the NET
   const targetBase = d.targetBase ?? base;
-  const [buyerHalf, sellerHalf] = allocate(base, 2) as [Piasters, Piasters];
-  const [buyerTarget, sellerTarget] = allocate(targetBase, 2) as [Piasters, Piasters];
+  // half to each side (client 27/10); a Seller side that is «Company» or «Not in inventory sheet» leaves it all to the Buyers (client 14/12)
+  const whole = !!d.sellerSide;
+  const [buyerHalf, sellerHalf] = whole ? [base, 0] : allocate(base, 2) as [Piasters, Piasters];
+  const [buyerTarget, sellerTarget] = whole ? [targetBase, 0] : allocate(targetBase, 2) as [Piasters, Piasters];
   const out: SalesShare[] = [];
   const sides: Array<[DealSide, readonly string[], Piasters, Piasters]> = [
     ["buyer", buyersOf(d), buyerHalf, buyerTarget],
-    ["seller", sellersOf(d), sellerHalf, sellerTarget],
+    ["seller", whole ? [] : sellersOf(d), sellerHalf, sellerTarget],
   ];
   for (const [side, ids, half, targetHalf] of sides) {
     if (ids.length === 0) continue;

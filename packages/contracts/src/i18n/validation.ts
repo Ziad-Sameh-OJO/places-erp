@@ -437,4 +437,6 @@ export default [
   ["عشر صفحات بالكتير", "Ten pages at most"],
   ["عشر لينكات بالكتير", "Ten links at most"],
   ["اختار الصفقة مقفولة بفاتورة ولا لأ", "Pick whether the deal is closed on an invoice"],
+  ["اختار من الـ Agents اللي في القايمة", "Pick from the agents on the list"],
+  ["الـ Agents اللي بيتسجّلوا Company", "Agents that count as Company"],
 ] satisfies Pair[];
