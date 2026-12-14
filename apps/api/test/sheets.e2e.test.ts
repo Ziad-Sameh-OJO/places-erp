@@ -177,6 +177,10 @@ test("«الفولدرز»: the Office Manager makes a folder, puts PDF / Word /
   const link = await call(`/sheets/folders/${f.body.id}/files/${ids[0]}`, { cookie: office });
   assert.equal(link.status, 200);
   assert.equal((await fetch(link.body.url)).status, 200);
+  assert.match((await fetch(link.body.url)).headers.get("content-disposition") ?? "", /^attachment/);
+  // client 14/12: «open» shows it in the browser instead of downloading it
+  const shown = await call(`/sheets/folders/${f.body.id}/files/${ids[0]}?open=1`, { cookie: office });
+  assert.match((await fetch(shown.body.url)).headers.get("content-disposition") ?? "", /^inline/);
   assert.equal((await call(`/sheets/folders/${f.body.id}/files/${ids[0]}`, { cookie: accountant })).status, 403);
 
   assert.equal((await call(`/sheets/folders/${f.body.id}`, { method: "DELETE", cookie: office })).status, 409); // not empty

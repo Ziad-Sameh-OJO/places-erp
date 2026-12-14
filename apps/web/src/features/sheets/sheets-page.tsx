@@ -14,6 +14,17 @@ import { ProfitCard } from "./profit-card";
 
 const GRID = ["sheets", "accounts"], FOLDERS = ["sheets", "folders"];
 const download = async (path: string) => { const { url } = await api.get<{ url: string }>(path); window.location.href = url; };
+/** client 14/12: a tab opened at once (a popup blocker lets it through), then pointed at the file once its link is back */
+const openFile = async (path: string) => {
+  const tab = window.open("", "_blank");
+  try {
+    const { url } = await api.get<{ url: string }>(path);
+    if (tab) tab.location.href = url; else window.open(url, "_blank", "noopener");
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+};
 const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
 /**
@@ -304,13 +315,17 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
   return (
     <Modal title={folder.name} onClose={onClose}>
       <Table head={[t("file"), t("size"), t("by"), t("at"), ""]} empty={q.isPending ? t("loading") : t("empty")}
-        rows={files.map((f) => [f.name, <span key="s" dir="ltr">{size(f.size)}</span>, f.by || "—", day(f.at),
+        rows={files.map((f) => [
+          // client 14/12: the name opens the file in the browser, no download
+          <button key="n" type="button" className="link-btn" title={t("open")} onClick={() => void run(() => openFile(`${base}/files/${f.id}?open=1`))}>{f.name}</button>,
+          <span key="s" dir="ltr">{size(f.size)}</span>, f.by || "—", day(f.at),
           <div key="a" className="row">
             <button className="btn ghost sm" onClick={() => void run(() => download(`${base}/files/${f.id}`))}><Icon name="download" />{t("download")}</button>
             {can("sheets_folders", "delete") && <button className="icon-btn" onClick={() => removeFile(f)} aria-label={t("deleteFile")} title={t("deleteFile")}>✕</button>}
           </div>])} />
       {can("sheets_folders", "create") && (
-        <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.post(`${base}/files`, { fileIds: [f.id] }); await refresh(); }, t("uploaded"))} />
+        // client 14/12: several files picked at once go in together
+        <FileUpload kind="pdf" sheets label={t("upload")} onUploadedAll={(all) => void run(async () => { await api.post(`${base}/files`, { fileIds: all.map((f) => f.id) }); await refresh(); }, t("uploadedMany", { count: all.length }))} />
       )}
       {can("sheets_folders", "edit") && (
         <form className="row" onSubmit={onFormSubmit(rename)}>
