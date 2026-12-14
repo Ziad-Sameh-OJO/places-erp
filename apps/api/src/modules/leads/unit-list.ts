@@ -9,7 +9,7 @@ const day = (d: Date) => d.toLocaleDateString("ar-EG-u-nu-latn", { timeZone: "Af
  * The client's «List of options» (2.13, M-01 6.1 · M-03 6.1), as the demo's PDF: Places, the client and the day, then
  * each unit's project, code, area, floor, space, finishing and price (a Rent's price is a month's rent).
  */
-export function unitListHtml(client: string, units: ClientListUnit[], now: Date, hidden: ReadonlySet<string> = new Set()): string {
+export function unitListHtml(client: string, units: ClientListUnit[], now: Date, hidden: ReadonlySet<string> = new Set(), by?: string): string {
   // M-09: a unit field hidden from the person who sends the list isn't on it (its value is already blank)
   const shown = (k: string, part: string) => (hidden.has(k) ? [] : [part]);
   const rows = units.map((u) => `<tr>
@@ -20,9 +20,10 @@ export function unitListHtml(client: string, units: ClientListUnit[], now: Date,
     <td>${u.totalPrice ? egp(u.totalPrice) : "—"}${u.totalPrice && u.type === "Rent" ? " / شهر" : ""}</td>
   </tr>`).join("");
   return layout(`List of options · ${client}`, `
-    <style>small { color: #808080; } .head { border-bottom: 2px solid #111111; padding-bottom: 8pt; margin-bottom: 8pt; } td:last-child { white-space: nowrap; }</style>
+    <style>small { color: #808080; } .head { border-bottom: 2px solid #111111; padding-bottom: 8pt; margin-bottom: 8pt; } td:last-child { white-space: nowrap; } .by { margin-top: 16pt; font-size: 8pt; color: #808080; text-align: left; }</style>
     <div class="head"><h1>Places · List of options</h1><div>لـ ${esc(client)} · ${esc(day(now))}</div></div>
-    <table><thead><tr><th>الوحدة</th><th>السعر</th></tr></thead><tbody>${rows}</tbody></table>`);
+    <table><thead><tr><th>الوحدة</th><th>السعر</th></tr></thead><tbody>${rows}</tbody></table>
+    ${by ? `<p class="by">نزّلها ${esc(by)}</p>` : ""}`); // client 14/12: who downloaded it, small at the end
 }
 
 /** The comment on the lead (M-03 6.1: «تم ارسال الوحدات التالية … المساحة و البروجكت لكل مساحة حددها»), the demo's words. */

@@ -22,7 +22,7 @@ type Page =
   | { k: "divider"; num: number; place: string; photo: Photo | null }
   | { k: "photo"; photo: Photo; mark: boolean }
   | { k: "spec"; big: string; label: string; space: Row[]; payment: Row[] }
-  | { k: "thanks" };
+  | { k: "thanks"; by?: string }; // client 14/12: a List of options names who downloaded it, small at the bottom
 
 // the template's colours (its theme: tx1 · bg2 · accent1) and its pictures, copied to the build by nest-cli.json
 const INK = "1F2228", PANEL = "C9CCD1", RED = "C00000", ROW = "F3F4F8", FONT = "Calibri";
@@ -109,7 +109,7 @@ function pages(u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location =
  * inside photos (the full list only) and its spec page; thank you once at the end.
  */
 export interface ListUnit { u: UnitDetail; photos: Photo[]; hide?: ReadonlySet<string> }
-function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false): Page[] {
+function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false, by?: string): Page[] {
   const types = new Set(units.map(({ u }) => forWhat(u)));
   const title = types.size === 1 ? `List of Options ${[...types][0]}` : "List of Options";
   return [
@@ -122,7 +122,7 @@ function listPages(units: readonly ListUnit[], kind: "pdf" | "slide", client?: s
         { k: "spec", big: two(i + 1), label: `OPTION ${letter(i + 1)}`, ...tables(u, location, hide) },
       ];
     }),
-    { k: "thanks" },
+    { k: "thanks", ...(by ? { by } : {}) },
   ];
 }
 export const listName = (n: number, client?: string) => (client ? `List of options - ${client}` : `List of options (${n} ${n === 1 ? "unit" : "units"})`);
@@ -148,7 +148,7 @@ const CSS = `@page{size:1280px 720px;margin:0}
   .b-tbl{border-collapse:collapse;table-layout:fixed;font-size:${pt(14)};font-weight:700}
   .b-tbl td{border:2px solid #fff;padding:0 ${pt(7)};overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.b-tbl tr:nth-child(odd) td{background:#${ROW}}
   .b-tbl a{color:#${RED}}
-  .b-thx{font-size:${pt(32)};font-weight:700}.b-ct{font-size:${pt(16)}}.b-vl{border-left:1.5px solid #d9d9d9}`;
+  .b-thx{font-size:${pt(32)};font-weight:700}.b-ct{font-size:${pt(16)}}.b-vl{border-left:1.5px solid #d9d9d9}.b-by{font-size:${pt(9)};color:#808080;text-align:right}`;
 
 const at = (x: number, y: number, w: number, h: number) => `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
 const img = (src: string, cls: string, [x, y, w, h]: readonly number[], opacity = 1) => `<img class="${cls}" src="${esc(src)}" alt="" style="${at(x!, y!, w!, h!)}${opacity < 1 ? `;opacity:${opacity}` : ""}">`;
@@ -192,6 +192,7 @@ function pageHtml(p: Page): string {
       txt("b-thx", "Thank you", [45, 34.3, 43.8, 9.3]),
       txt("b-ct", CONTACTS.phone, [45, 45.9, 43.8, 5.5]), txt("b-ct", CONTACTS.mail, [45, 51.8, 43.8, 5.5]), txt("b-ct", CONTACTS.web, [45, 57.6, 43.8, 5.5]),
       ...SOCIAL.map(([k, href], i) => `<a href="${esc(href)}" style="${at(45 + 4.5 * i, 63.3, 3.4, 6)}"><img src="${esc(asset(k))}" alt="" style="width:100%;height:100%"></a>`),
+      ...(p.by ? [txt("b-by", `Downloaded by ${p.by}`, [55, 93, 42, 4])] : []),
     ].join("");
   }
 }
@@ -199,7 +200,7 @@ const section = (p: Page) => `<section class="b-pg">${pageHtml(p)}</section>`;
 const deckHtml = (name: string, P: Page[]) => layout(name, `<style>${CSS}</style>${P.map(section).join("")}`);
 /** The deck as HTML for DocumentsService.pdf(…, { slide: true }). */
 export const unitDeckHtml = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide?: ReadonlySet<string>) => deckHtml(deckName(u, kind), pages(u, photos, kind, location, hide));
-export const listDeckHtml = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckHtml(listName(units.length, client), listPages(units, kind, client, logo, location));
+export const listDeckHtml = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false, by?: string) => deckHtml(listName(units.length, client), listPages(units, kind, client, logo, location, by));
 /** 2.25 · the small preview in the unit's PDF tab: the PDF's cover and spec page, each a page of its own. */
 export const unitPreviewPages = (u: UnitDetail, photos: Photo[], hide?: ReadonlySet<string>) =>
   pages(u, photos.slice(0, 1), "pdf", true, hide).slice(0, 2).map((p) => `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0}${CSS}</style></head><body>${section(p)}</body></html>`);
@@ -221,7 +222,7 @@ function pixels(src: Photo): { w: number; h: number } | null {
 
 /** The same pages as a .pptx (the demo's unitDeckPptx, server-side). */
 export const unitDeckPptx = (u: UnitDetail, photos: Photo[], kind: "pdf" | "slide", location = true, hide?: ReadonlySet<string>) => deckPptx(deckName(u, kind), pages(u, photos, kind, location, hide));
-export const listDeckPptx = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false) => deckPptx(listName(units.length, client), listPages(units, kind, client, logo, location));
+export const listDeckPptx = (units: readonly ListUnit[], kind: "pdf" | "slide", client?: string, logo?: Photo, location = false, by?: string) => deckPptx(listName(units.length, client), listPages(units, kind, client, logo, location, by));
 
 async function deckPptx(name: string, P: Page[]): Promise<Buffer> {
   const X = (v: number) => (v * 13.333) / 100, Y = (v: number) => (v * 7.5) / 100;
@@ -289,6 +290,7 @@ async function deckPptx(name: string, P: Page[]): Promise<Buffer> {
         text(s, "Thank you", [45, 34.3, 43.8, 9.3], { fontSize: 32, bold: true });
         for (const [t, y] of [[CONTACTS.phone, 45.9], [CONTACTS.mail, 51.8], [CONTACTS.web, 57.6]] as const) text(s, t, [45, y, 43.8, 5.5], { fontSize: 16 });
         SOCIAL.forEach(([k, url], i) => s.addImage({ data: asset(k), x: X(45 + 4.5 * i), y: Y(63.3), w: X(3.4), h: Y(6), hyperlink: { url } }));
+        if (p.by) text(s, `Downloaded by ${p.by}`, [55, 93, 42, 4], { fontSize: 9, color: "808080", align: "right" });
         break;
     }
   }
