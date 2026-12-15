@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { egp, formatEGP } from "../src/money.ts";
 import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, tcrPaid, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, tlParts, transactionsOf } from "../src/commission.ts";
 import { teamResult, tlAdjustment } from "../src/team-leader.ts";
-import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
+import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, sellerSideOf, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
 
 test("5.12: the TCR code comes from one sequence (T180…), and each salesperson on it signs once", () => {
   assert.equal(tcrCode(181n), "T181");
@@ -304,4 +304,20 @@ test("client 2/12 «الـ TCRs»: a TCR's commission is paid, not yet, or partl
   assert.equal(tcrPaid(egp(5_000), egp(2_000)), "partial");
   assert.equal(tcrPaid(egp(5_000), egp(5_000)), "paid");
   assert.equal(tcrPaid(0, 0), "none");
+});
+
+test("client 14/12: a unit outside the inventory sheet or with a «Company» agent → no Seller, the side says why", () => {
+  assert.equal(sellerSideOf({ inSheet: false, agentIsCompany: false }), "outside");
+  assert.equal(sellerSideOf({ inSheet: true, agentIsCompany: true }), "company");
+  assert.equal(sellerSideOf({ inSheet: true, agentIsCompany: false }), null);
+  assert.deepEqual(dealSides("ahmed", [], "randa", "company"), { buyers: ["ahmed"], sellers: [] });
+});
+
+test("client 14/12: Seller side «Company» / «Not in inventory sheet» → the Buyers split the whole commission", () => {
+  const d: DealMoney = { status: "Fully Collected", commissionOwner: 0, commissionClient: 15_400_000, payments: [{ side: "client", amount: 15_400_000 }],
+    buyers: ["ahmed"], sellers: [], sellerApproved: true, targetBase: null, offTarget: false, sellerSide: "company" };
+  assert.deepEqual(splitDeal(d, () => 10).map((x) => [x.salesId, x.share, x.commission]), [["ahmed", 15_400_000, 1_540_000]]);
+  assert.deepEqual(splitDeal({ ...d, buyers: ["ahmed", "ziad"], sellerSide: "outside" }, () => 10).map((x) => x.share), [7_700_000, 7_700_000]);
+  // a normal deal with no Seller keeps half on the Buyer side
+  assert.equal(splitDeal({ ...d, sellerSide: null }, () => 10)[0]!.share, 7_700_000);
 });

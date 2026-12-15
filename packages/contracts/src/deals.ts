@@ -101,6 +101,8 @@ export const CollectDeal = z.object({
   externalCommission: Amount.optional(),
   charityPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
   tlPct: z.number({ invalid_type_error: "النسبة رقم" }).min(0).max(100).optional(),
+  /** client 14/12 «الصفقة مقفولة بفاتورة؟»: no invoice, Places' own, or one from a company outside */
+  invoice: z.enum(["none", "places", "other"], { errorMap: () => ({ message: "اختار الصفقة مقفولة بفاتورة ولا لأ" }) }).optional(),
   /** «فاضل فلوس من الصفقة؟» — asked when a side brought less than expected: لأ (false) or أيوه with the rest and its day */
   more: z.boolean().optional(),
   rest: Amount.optional(),
@@ -189,6 +191,8 @@ export interface DealRow {
   id: string; code: string; company: string; unitCode: string; location: string; space: number; type: DealType;
   status: DealStatus; commissionOwner: string; commissionClient: string;
   buyers: DealPerson[]; sellers: Array<DealPerson & { approved: boolean }>;
+  /** client 14/12: «Company» or «Not in inventory sheet» on the Seller side (no Seller; the Buyers take the whole commission) */
+  sellerSide: "company" | "outside" | null;
   closedAt: string; offTarget: boolean; note: string | null; targetBase: string | null;
   /** client 14/12: closed while the lead was in the Taken back */
   fromTakenBack: boolean;
@@ -214,6 +218,8 @@ export interface DealTcr {
  */
 export interface DealCollection {
   id: string; date: string; side: "owner" | "client"; amount: string; closes: boolean; rest: string | null; restDueOn: string | null;
+  /** client 14/12: closed on an invoice? null = recorded before the question */
+  invoice: "none" | "places" | "other" | null;
   money: { net: string; vat: string; incomeTax: string; invoicePurchase: string; externalCommission: string; ops: string; officeManager: string; officeManagerPct: number; tl: string; tlPct: number; charity: string; charityPct: number } | null;
 }
 export interface DealDetail extends Omit<DealRow, "tcrs"> {

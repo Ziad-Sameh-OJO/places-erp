@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { InventoryAgentInput, OwnerUpdateInput, RentDatesInput, RentedInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow } from "@places/contracts";
+import { InventoryAgentInput, OwnerUpdateInput, RentDatesInput, RentedInput, UnitLocationInput, WebsiteAdInput, UnitFilters, UnitInput, type UnitRow, CompanyAgentsInput } from "@places/contracts";
 import { localDate } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
@@ -169,6 +169,19 @@ export class InventoryAgentsController {
   @Requires("inventory", "view")
   list() {
     return this.inventory.outsideAgents();
+  }
+
+  /** Client 14/12 · the agents that count as «Company» on a deal's Seller side: seen by whoever sees units, saved by Manar. */
+  @Get("company")
+  @Requires("inventory", "view")
+  company() {
+    return this.inventory.companyAgents();
+  }
+
+  @Put("company")
+  @Requires("inventory", "approve")
+  saveCompany(@Me() me: CurrentUser, @Body(new ZodPipe(CompanyAgentsInput)) body: CompanyAgentsInput) {
+    return this.inventory.saveCompanyAgents(me, body);
   }
 
   @Post()

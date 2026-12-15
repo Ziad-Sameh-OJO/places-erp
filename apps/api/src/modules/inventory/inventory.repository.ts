@@ -252,6 +252,18 @@ export class InventoryRepository {
     return this.db.inventoryAgent.findMany({ where: all ? {} : { archivedAt: null }, orderBy: { name: "asc" },
       select: { id: true, name: true, phone: true, archivedAt: true, _count: { select: { units: true } } } });
   }
+  /** Client 14/12 · Manar's «Company» agents. */
+  companyAgents() {
+    return this.db.companyAgent.findMany({ select: { employeeId: true, outsideAgentId: true } });
+  }
+  async setCompanyAgents(tx: Prisma.TransactionClient, employeeIds: string[], outsideAgentIds: string[]) {
+    await tx.companyAgent.deleteMany({});
+    await tx.companyAgent.createMany({ data: [...employeeIds.map((employeeId) => ({ employeeId })), ...outsideAgentIds.map((outsideAgentId) => ({ outsideAgentId }))] });
+  }
+  isCompanyAgent(u: { agentId: string | null; outsideAgentId: string | null }) {
+    const or = [...(u.agentId ? [{ employeeId: u.agentId }] : []), ...(u.outsideAgentId ? [{ outsideAgentId: u.outsideAgentId }] : [])];
+    return or.length ? this.db.companyAgent.count({ where: { OR: or } }).then((n) => n > 0) : Promise.resolve(false);
+  }
   outsideAgent(id: string) {
     return this.db.inventoryAgent.findUnique({ where: { id } });
   }
@@ -332,7 +344,7 @@ function openSearch(q: string | undefined, insider = false): Prisma.UnitWhereInp
   const search: Prisma.UnitWhereInput = q ? { OR: [{ code: { contains: q, mode: "insensitive" } }, { project: { contains: q, mode: "insensitive" } }, ...space] } : {};
   return { AND: [visible({ insider, staleBefore: new Date(0) }), AVAILABLE, search] };
 }
-const DEAL_UNIT = { id: true, code: true, project: true, space: true, type: true, agentId: true } satisfies Prisma.UnitSelect;
+const DEAL_UNIT = { id: true, code: true, project: true, space: true, type: true, agentId: true, outsideAgentId: true } satisfies Prisma.UnitSelect;
 const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 const range = (t: AreaRange): Prisma.UnitWhereInput => ({ space: { gte: t.min, ...(t.max != null ? { lte: t.max } : {}) } });

@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
 import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters } from "@places/domain";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, percentOf, remaining, restProblem, splitDeal, tlParts, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -187,7 +187,9 @@ export class DealsService {
     // a lead in the Draft is closed by the salesperson it was pulled from (demo: «me = l.draft.from»)
     const closer = stay?.fromId ?? lead.assignedToId ?? me.employeeId;
     if (!closer) throw new BadRequestException("الليد ده مش مع سيلز");
-    const { buyers, sellers } = dealSides(closer, input.withMe, picked?.agentId ?? null);
+    // client 14/12: a unit outside the inventory sheet, or one whose agent Manar marked «Company», has no Seller
+    const sellerSide = sellerSideOf({ inSheet: !!picked, agentIsCompany: !!picked && await this.inventory.isCompanyAgent(picked) });
+    const { buyers, sellers } = dealSides(closer, input.withMe, picked?.agentId ?? null, sellerSide);
     if ((await this.repo.salespeople(input.withMe)).length !== new Set(input.withMe).size) throw new BadRequestException(NOT_SALES);
     const company = lead.company?.name ?? lead.name;
     const closedAt = new Date();
@@ -203,7 +205,7 @@ export class DealsService {
       const unit = picked ?? await this.inventory.fromDeal(tx, me, sheet.newUnit!, input.type);
       const data = {
         code, leadId: lead.id, unitId: unit.id, type: input.type, space: input.space, location: unit.project, company, source: lead.channel,
-        commissionOwner: toDecimal(owner), commissionClient: toDecimal(client), closedAt, offTarget, fromTakenBack, createdById: me.id,
+        commissionOwner: toDecimal(owner), commissionClient: toDecimal(client), closedAt, offTarget, fromTakenBack, sellerSide, createdById: me.id,
       };
       const deal = await this.repo.create(tx, {
         ...data,
@@ -371,7 +373,7 @@ export class DealsService {
       const ops = percentOf(split.net, s.opsCommissionPct);
       const payment = await this.repo.addPayment(tx, {
         dealId: id, side: input.side, amount: toDecimal(amount), receivedAt: new Date(`${date}T00:00:00Z`), accountId: input.toId, recordedById: me.id, moveId: saved.move.id,
-        revenueId: input.revenueId, ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
+        revenueId: input.revenueId, ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : new Date(`${input.restDueOn}T00:00:00Z`),
       });
       // a deal collected before 2/12 had Places' whole commission booked as revenue at its first collection
       const booked = money.payments.some((p) => p.net == null);
@@ -384,7 +386,7 @@ export class DealsService {
       await this.audit.record({ module: "deals", entity: "Deal", entityId: id, action: "collect", userId: me.id,
         before: { status: d.status, collected: toDecimal(collected(money)) },
         after: { status: toDb(status), collected: toDecimal(collected(after)), side: input.side, amount: input.amount, payment: payment.id, move: saved.move.no, entry: entry?.no ?? null,
-          ...paymentMoney(split, ops), closes, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : input.restDueOn, tcrs: tcrs.map((t) => t.code) } }, tx);
+          ...paymentMoney(split, ops), closes, invoice: input.invoice ?? null, rest: rest == null ? null : toDecimal(rest), restDueOn: rest == null ? null : input.restDueOn, tcrs: tcrs.map((t) => t.code) } }, tx);
       if (status === "Fully Collected") await this.commissionsDue(tx, me, d, after, date);
       await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [date.slice(0, 7)], date); // 5.8: only a month the tiers already posted (before 2/12)
       return { signers: tcrs, result: { status, collected: toDecimal(collected(after)), remaining: toDecimal(remaining(after)), net: toDecimal(split.net), move: saved.move.no, entry: saved.move.entry.no, tcrs: tcrs.map((t) => t.code), code: d.code } };
@@ -720,17 +722,18 @@ export function toMoney(d: Omit<DealRowRecord, "payments">, payments: Array<{ si
   return {
     status: label(d.status), commissionOwner: fromDecimal(d.commissionOwner.toFixed(2)), commissionClient: fromDecimal(d.commissionClient.toFixed(2)),
     payments: payments.map((p): DealPayment => ({ side: p.side as "owner" | "client", amount: dec(p.amount), net: p.net == null ? null : dec(p.net), closes: !!p.closes, rest: p.rest == null ? null : dec(p.rest) })),
-    buyers: buyersOf(d).map((p) => p.id), sellers, sellerApproved: true, targetBase: d.targetBase ? fromDecimal(d.targetBase.toFixed(2)) : null, offTarget: d.offTarget,
+    buyers: buyersOf(d).map((p) => p.id), sellers, sellerApproved: true, sellerSide: sideOf(d.sellerSide), targetBase: d.targetBase ? fromDecimal(d.targetBase.toFixed(2)) : null, offTarget: d.offTarget,
   };
 }
 
+const sideOf = (s: string | null): SellerSide | null => (s === "company" || s === "outside" ? s : null);
 const buyersOf = (d: Pick<DealRowRecord, "participants">) => d.participants.filter((p) => p.side === "BUYER").map((p) => p.employee);
 
 export function toRow(d: DealRowRecord): DealRow {
   return {
     id: d.id, code: d.code, company: d.company, unitCode: d.unit.code, location: d.location, space: d.space, type: d.type as DealType,
     status: label(d.status), commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2),
-    buyers: buyersOf(d), sellers: d.participants.filter((p) => p.side === "SELLER").map((p) => ({ ...p.employee, approved: p.approved })),
+    buyers: buyersOf(d), sellers: d.participants.filter((p) => p.side === "SELLER").map((p) => ({ ...p.employee, approved: p.approved })), sellerSide: sideOf(d.sellerSide),
     closedAt: d.closedAt.toISOString(), offTarget: d.offTarget, fromTakenBack: d.fromTakenBack, note: d.note, targetBase: d.targetBase?.toFixed(2) ?? null,
     month: d.payments[0]?.receivedAt.toISOString().slice(0, 7) ?? null, tcrs: d.tcrs.map((t) => tcrCode(t.code)),
     execDueAt: day(d.execDueAt), executedAt: day(d.executedAt), papersOk: d.papersOk, papersNote: d.papersNote,
@@ -771,7 +774,7 @@ function toDetail(d: DealRecord, reviewedBy: string | null, who: { all: boolean;
       }),
     })),
     collections: d.payments.map((p): DealCollection => ({
-      id: p.id, date: p.receivedAt.toISOString().slice(0, 10), side: p.side as "owner" | "client", amount: p.amount.toFixed(2), closes: p.closes, rest: p.rest?.toFixed(2) ?? null, restDueOn: day(p.restDueOn),
+      id: p.id, date: p.receivedAt.toISOString().slice(0, 10), side: p.side as "owner" | "client", amount: p.amount.toFixed(2), closes: p.closes, invoice: (p.invoice as DealCollection["invoice"]) ?? null, rest: p.rest?.toFixed(2) ?? null, restDueOn: day(p.restDueOn),
       // client 2/12: the taxes and the other deductions are finance's; a salesperson sees only his TCR
       money: who.finance && p.net ? {
         net: p.net.toFixed(2), vat: p.vat.toFixed(2), incomeTax: p.incomeTax.toFixed(2), invoicePurchase: p.invoicePurchase.toFixed(2), externalCommission: p.externalCommission.toFixed(2),

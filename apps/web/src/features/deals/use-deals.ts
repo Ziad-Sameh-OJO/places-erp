@@ -34,3 +34,6 @@ export const onSheet = (s: DealStatus) => s !== "Pending Review" && s !== "Rejec
 export const live = (s: DealStatus) => onSheet(s) && s !== "Cancelled";
 export const monthOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { month: "long", year: "numeric", timeZone: "Africa/Cairo" }) : "—");
 export const names = (p: { name: string }[]) => p.map((x) => x.name).filter(Boolean).join(" · ") || "—"; // a Seller waiting for Manar has no name yet
+/** client 14/12: the Seller side as Nancy wrote it — «Company», «Not in inventory sheet», or the salespeople */
+export const sellerNames = (d: { sellers: { name: string }[]; sellerSide?: "company" | "outside" | null }) =>
+  d.sellerSide === "company" ? "Company" : d.sellerSide === "outside" ? "Not in inventory sheet" : names(d.sellers);

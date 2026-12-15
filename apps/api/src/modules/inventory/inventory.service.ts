@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import {
-  type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, UnitFilters, type UnitInput, type UnitOptions,
+  type CompanyAgentsInput, type CompanyAgentsView, type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, UnitFilters, type UnitInput, type UnitOptions,
   type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts, type UnitOverview,
   type InventoryAgentInput, type InventoryAgentView, type DealNewUnit,
 } from "@places/contracts";
@@ -289,6 +289,33 @@ export class InventoryService {
       await this.audit.record({ module: "inventory", entity: "InventoryAgent", entityId: id, action: "delete", userId: me.id, before: { name: a.name, phone: a.phone } }, tx);
     });
     return this.outsideAgents();
+  }
+
+  /** Client 14/12 · Manar's «Company» agents (employees and outside agents). */
+  async companyAgents(): Promise<CompanyAgentsView> {
+    const rows = await this.repo.companyAgents();
+    return { employeeIds: rows.flatMap((r) => (r.employeeId ? [r.employeeId] : [])), outsideAgentIds: rows.flatMap((r) => (r.outsideAgentId ? [r.outsideAgentId] : [])) };
+  }
+
+  /** Manar saves the whole list; only people who can be an agent and agents on her list; audited with what changed. */
+  async saveCompanyAgents(me: CurrentUser, input: CompanyAgentsInput): Promise<CompanyAgentsView> {
+    const employeeIds = [...new Set(input.employeeIds)], outsideAgentIds = [...new Set(input.outsideAgentIds)];
+    const [agents, outside, before] = await Promise.all([this.repo.agents(), this.repo.outsideAgents(), this.companyAgents()]);
+    const people = new Set(agents.map((a) => a.id)), theirs = new Set(outside.map((a) => a.id));
+    if (employeeIds.some((id) => !people.has(id)) || outsideAgentIds.some((id) => !theirs.has(id))) throw new BadRequestException("اختار من الـ Agents اللي في القايمة");
+    await this.db.$transaction(async (tx) => {
+      await this.repo.setCompanyAgents(tx, employeeIds, outsideAgentIds);
+      const names = new Map([...agents, ...outside].map((a) => [a.id, a.name]));
+      await this.audit.record({ module: "inventory", entity: "CompanyAgent", entityId: "company-agents", action: "update", userId: me.id,
+        before: { names: [...before.employeeIds, ...before.outsideAgentIds].map((id) => names.get(id) ?? id) },
+        after: { names: [...employeeIds, ...outsideAgentIds].map((id) => names.get(id) ?? id), summary: "الـ Agents اللي بيتسجّلوا Company" } }, tx);
+    });
+    return this.companyAgents();
+  }
+
+  /** A deal on this unit: is its agent «Company» (client 14/12)? */
+  isCompanyAgent(u: { agentId: string | null; outsideAgentId: string | null }): Promise<boolean> {
+    return this.repo.isCompanyAgent(u);
   }
 
   async options(): Promise<UnitOptions> {

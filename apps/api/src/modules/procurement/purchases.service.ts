@@ -51,9 +51,13 @@ export class PurchasesService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** 4.1: approvers, finance and management see every request; procurement its own. */
+  /**
+   * 4.1: approvers, finance and management see every request. Procurement (who settles, 2.1 step 3) sees every one too:
+   * client 14/12 «لما أحمد أشرف بعت طلب شراء، المفروض حساب مختار يظهر فيه» — a request from anyone is his to buy.
+   * Anyone else sees their own.
+   */
   private scope(me: CurrentUser): Scope {
-    return me.grants.scope === "all" ? {} : { createdById: me.id };
+    return me.grants.scope === "all" || me.grants.can("procurement", "edit") ? {} : { createdById: me.id };
   }
 
   private async approver(me: CurrentUser): Promise<Approver | null> {
@@ -194,7 +198,8 @@ export class PurchasesService {
         before: { status: "Pending" }, after: { status: d.decision, amount: p.amount.toFixed(2), reason: data.rejectReason } }, tx);
     });
     const text = d.decision === "Approved" ? `${p.item}: اتوافق عليه · جاهز للصرف` : `${p.item}: اترفض${noReason ? "" : ` · ${d.reason}`}`;
-    await this.notifications.notify({ event: "procurement.decided", text, link: LINK, userIds: [p.createdById] });
+    // approved: procurement buys it (2.1 step 3), so Mokhtar hears of it too when someone else asked (client 14/12)
+    await this.notifications.notify({ event: "procurement.decided", text, link: LINK, userIds: [p.createdById], ...(d.decision === "Approved" ? { to: ["procurement"] } : {}) });
     return this.get(me, id);
   }
 

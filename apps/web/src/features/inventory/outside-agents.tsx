@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import type { InventoryAgentView } from "@places/contracts";
+import type { CompanyAgentsView, InventoryAgentView } from "@places/contracts";
+import { useUnitOptions } from "./use-units";
 import { Empty, Field, Icon, Modal, Note, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -45,6 +46,7 @@ export function OutsideAgents({ onClose }: { onClose: () => void }) {
           {list.data.map((a) => <AgentRow key={a.id} a={a} onSaved={after} onRemove={() => void remove(a)} />)}
         </div>
       ) : list.isLoading ? null : <Empty text={t("empty")} />}
+      <CompanyAgents outside={list.data ?? []} />
     </Modal>
   );
 }
@@ -63,5 +65,41 @@ function AgentRow({ a, onSaved, onRemove }: { a: InventoryAgentView; onSaved: (r
       <button type="button" className="btn sm" disabled={!changed || name.trim().length < 2} onClick={save}>{t("save")}</button>
       <button type="button" className="btn ghost sm" onClick={onRemove}><Icon name="x" />{t("remove")}</button>
     </div>
+  );
+}
+
+/**
+ * Client 14/12 (Nancy): the agents that count as «Company» — a deal on a unit they brought has «Company» as its Seller,
+ * and the whole commission goes to the Buyer side. Manar ticks employees (Randa, Manar, Marwa…) and outside agents.
+ */
+function CompanyAgents({ outside }: { outside: InventoryAgentView[] }) {
+  const t = useTranslations("inventory.outsideAgents.company");
+  const run = useAction();
+  const qc = useQueryClient();
+  const people = useUnitOptions().data?.agents ?? [];
+  const saved = useQuery({ queryKey: ["inventory-agents", "company"], queryFn: () => api.get<CompanyAgentsView>("/inventory/agents/company") });
+  const [picked, setPicked] = useState<{ employeeIds: string[]; outsideAgentIds: string[] } | null>(null);
+  const now = picked ?? saved.data ?? { employeeIds: [], outsideAgentIds: [] };
+  const toggle = (k: "employeeIds" | "outsideAgentIds", id: string) =>
+    setPicked({ ...now, [k]: now[k].includes(id) ? now[k].filter((x) => x !== id) : [...now[k], id] });
+  const save = () => void run(async () => {
+    qc.setQueryData(["inventory-agents", "company"], await api.put<CompanyAgentsView>("/inventory/agents/company", now));
+    setPicked(null);
+  }, t("saved"));
+  const box = (k: "employeeIds" | "outsideAgentIds", a: { id: string; name: string }) => (
+    <label key={a.id} className="row" style={{ gap: 6 }}><input type="checkbox" checked={now[k].includes(a.id)} onChange={() => toggle(k, a.id)} />{a.name}</label>
+  );
+  return (
+    <section className="card flat" style={{ marginTop: 14 }}>
+      <b>{t("title")}</b>
+      <p className="hint">{t("note")}</p>
+      <p className="hint">{t("people")}</p>
+      <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>{people.map((a) => box("employeeIds", a))}</div>
+      {outside.length > 0 && <>
+        <p className="hint">{t("outside")}</p>
+        <div className="row" style={{ flexWrap: "wrap", gap: 12 }}>{outside.map((a) => box("outsideAgentIds", a))}</div>
+      </>}
+      <div className="row end"><button type="button" className="btn sm" disabled={!picked} onClick={save}>{t("save")}</button></div>
+    </section>
   );
 }

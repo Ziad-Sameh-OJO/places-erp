@@ -374,6 +374,7 @@ export default [
   ["المحاسب", "The accountant"],
   ["طلب شراء", "Purchase request"],
   ["المعتمدين", "The approvers"],
+  ["المعتمدين والمشتريات", "The approvers and procurement"],
   ["تذكير بطلب شراء مستني موافقة", "Reminder: purchase request awaiting approval"],
   ["طلب شراء اتوافق / اترفض / اترحّل", "Purchase request approved / rejected / deferred"],
   ["طلب شراء اتسوّى · مستني الصرف", "Purchase request settled · waiting for payout"],

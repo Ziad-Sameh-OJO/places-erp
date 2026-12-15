@@ -554,7 +554,15 @@
     "saved": "اتحفظ",
     "removed": "اتشال من القايمة",
     "confirmRemove": "تشيلي {name} من القايمة؟ الوحدات اللي عليه هتفضل بالاسم.",
-    "empty": "لسه مفيش Agents من برة"
+    "empty": "لسه مفيش Agents من برة",
+    "company": {
+      "title": "الـ Agents اللي بيتسجّلوا Company",
+      "note": "لو الوحدة الـ Agent بتاعها واحد من دول، الصفقة عليها الـ Seller بيبقى «Company» والعمولة كلها بتروح للـ Buyer. والوحدة اللي مش في الانفنتوري شيت بتتسجّل «Not in inventory sheet» بنفس الطريقة.",
+      "people": "من الموظفين",
+      "outside": "من الـ Agents اللي بره",
+      "save": "احفظ",
+      "saved": "اتحفظت قايمة الـ Company"
+    }
   },
   "rentedTabs": {
     "title": "تابات الـ Rented",

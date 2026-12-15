@@ -262,6 +262,16 @@ export const InventoryAgentInput = z.object({
   phone: z.preprocess((v) => (v === "" || v === null ? undefined : v), Phone.optional()),
 });
 export type InventoryAgentInput = z.infer<typeof InventoryAgentInput>;
+/**
+ * Client 14/12 · Manar's «Company» agents: employees (Randa, Manar, Marwa…) and outside agents whose units make a deal's
+ * Seller «Company» — the whole commission then goes to the Buyer side.
+ */
+export const CompanyAgentsInput = z.object({
+  employeeIds: z.array(z.string().min(1).max(40)).max(100).default([]),
+  outsideAgentIds: z.array(z.string().min(1).max(40)).max(200).default([]),
+});
+export type CompanyAgentsInput = z.infer<typeof CompanyAgentsInput>;
+export interface CompanyAgentsView { employeeIds: string[]; outsideAgentIds: string[] }
 export interface CreatedUnit { id: string; code: string }
 /** 2.25 · the PDF's cover and specs page, each a whole HTML page (1280 × 720), for the PDF tab's small preview */
 export interface UnitPdfPreview { pages: string[] }

@@ -554,7 +554,15 @@
     "saved": "Saved",
     "removed": "Removed from the list",
     "confirmRemove": "Remove {name} from the list? The units that have them keep the name.",
-    "empty": "No agents from outside yet"
+    "empty": "No agents from outside yet",
+    "company": {
+      "title": "Agents that count as Company",
+      "note": "If a unit's Agent is one of these, a deal on it has «Company» as its Seller and the whole commission goes to the Buyer. A unit not in the inventory sheet is «Not in inventory sheet» the same way.",
+      "people": "Employees",
+      "outside": "Outside agents",
+      "save": "Save",
+      "saved": "The Company list is saved"
+    }
   },
   "rentedTabs": {
     "title": "Rented tabs",

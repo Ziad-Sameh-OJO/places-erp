@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { day, money, num } from "@/lib/format";
 import { useFields, useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
-import { LANES, ST_TONE, live, monthOf, names, onSheet, useAchievements, useCashAccounts, useClaimsAll, useCollectForm, useDeal, useRefreshDeals } from "./use-deals";
+import { LANES, ST_TONE, live, monthOf, names, sellerNames, onSheet, useAchievements, useCashAccounts, useClaimsAll, useCollectForm, useDeal, useRefreshDeals } from "./use-deals";
 import { useRecent } from "@/lib/quick";
 
 const Head = ({ icon, title, sub, extra }: { icon: "users" | "check" | "file" | "wallet" | "x"; title: string; sub?: string; extra?: ReactNode }) => (
@@ -47,7 +47,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   // [label, value, field (none = always shown)]: a hidden field's row is left out (M-09)
   const kv = ([
     [t("kv.company"), d.company], [t("kv.unit"), <span key="u">{unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: fields.shows("space") ? d.space : 0 })}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
-    [t("kv.type"), d.type, "type"], ["Buyer", names(d.buyers)], ["Seller", names(d.sellers)], [t("kv.source"), serverText(d.source), "source"],
+    [t("kv.type"), d.type, "type"], ["Buyer", names(d.buyers)], ["Seller", sellerNames(d)], [t("kv.source"), serverText(d.source), "source"],
     [t("kv.commOwner"), money(d.commissionOwner), "commissionOwner"], [t("kv.commClient"), money(d.commissionClient), "commissionClient"],
     [t("kv.collected"), `${money(d.collectedOwner)} / ${money(d.collectedClient)}`, "collected"], [t("kv.net"), money(d.collected), "collected"],
     [t("kv.remaining"), money(d.remaining), "remaining"], [t("kv.firstPaid"), monthOf(d.firstPaidAt)], ["deal date", day(d.closedAt)],
@@ -89,6 +89,7 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
               <span>
                 {day(c.date)} · {fromSide(c.side)}{fields.shows("payments") && <> · <b className="num">{money(c.amount)}</b></>}
                 {c.money && <span className="sub"><DeductionsLine m={c.money} /></span>}
+                {c.invoice && <span className="sub">{t(`invoiceBy.${c.invoice}`)}</span>}
                 {c.closes && <span className="sub">{t("closedHere")}</span>}
               </span>
             </div>
@@ -257,7 +258,7 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
     const s = (k: string) => String(v.get(k) ?? "").trim() || undefined;
     const r = await api.post<DealCollected>(`/deals/${d.id}/collections`, {
       side: v.get("side"), toId: v.get("toId"), amount: s("amount"), date: v.get("date"), revenueId: v.get("revenueId"),
-      vat: s("vat"), incomeTax: s("incomeTax"), invoicePurchase: s("invoicePurchase"), externalCommission: s("externalCommission"),
+      invoice: v.get("invoice"), vat: s("vat"), incomeTax: s("incomeTax"), invoicePurchase: s("invoicePurchase"), externalCommission: s("externalCommission"),
       charityPct: Number(v.get("charityPct") || 0) || undefined, tlPct: Number(v.get("tlPct") || 0) || undefined,
       ...(asks && more ? { more: more === "yes", ...(more === "yes" ? { rest: s("rest"), restDueOn: s("restDueOn") } : {}) } : {}),
     });
@@ -276,6 +277,15 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
       <Field label={t("date")} req><DateInput name="date" defaultValue={localDate(new Date())} min={localDate(new Date(d.closedAt))} max={localDate(new Date())} required /></Field>
       <Field label={t("revenue")} req wide>
         <select name="revenueId" required defaultValue=""><option value="" disabled>{td("pick")}</option>{opts?.incomes.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select>
+      </Field>
+      {/* client 14/12: is the deal closed on an invoice, and whose — Places' own or a company outside */}
+      <Field label={t("invoiceQ")} req wide>
+        <select name="invoice" required defaultValue="">
+          <option value="" disabled>{td("pick")}</option>
+          <option value="none">{t("invoiceBy.none")}</option>
+          <option value="places">{t("invoiceBy.places")}</option>
+          <option value="other">{t("invoiceBy.other")}</option>
+        </select>
       </Field>
       <fieldset className="wide grid deductions">
         <legend>{t("deductions")}</legend>

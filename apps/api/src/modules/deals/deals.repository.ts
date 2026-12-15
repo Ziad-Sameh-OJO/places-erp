@@ -7,7 +7,7 @@ import { PRISMA } from "../../core/database/database.module";
 const PERSON = { select: { id: true, name: true } } as const;
 export const DEAL_ROW = {
   id: true, code: true, company: true, location: true, space: true, type: true, status: true, commissionOwner: true, commissionClient: true,
-  closedAt: true, offTarget: true, fromTakenBack: true, note: true, targetBase: true, execDueAt: true, executedAt: true, papersOk: true, papersNote: true,
+  closedAt: true, offTarget: true, fromTakenBack: true, sellerSide: true, note: true, targetBase: true, execDueAt: true, executedAt: true, papersOk: true, papersNote: true,
   unit: { select: { id: true, code: true } },
   participants: { select: { side: true, approved: true, employee: PERSON }, orderBy: { employee: { name: "asc" } } },
   payments: { select: { receivedAt: true }, orderBy: { receivedAt: "asc" }, take: 1 }, // 3.2 «Date» = the first collection's month
@@ -22,7 +22,7 @@ const TCR = {
 export const PAYMENT = {
   id: true, side: true, amount: true, receivedAt: true, accountId: true, moveId: true, revenueId: true, net: true, vat: true, incomeTax: true, invoicePurchase: true,
   externalCommission: true, opsCommission: true, officeManagerPct: true, officeManager: true, tlPct: true, tl: true, charityPct: true, charity: true,
-  closes: true, rest: true, restDueOn: true,
+  closes: true, rest: true, restDueOn: true, invoice: true,
 } satisfies Prisma.PaymentSelect;
 const ORDER = [{ receivedAt: "asc" }, { createdAt: "asc" }] satisfies Prisma.PaymentOrderByWithRelationInput[];
 const DEAL_DETAIL = {

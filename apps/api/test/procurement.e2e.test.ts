@@ -105,8 +105,10 @@ test("Q44 · above 50,000 Nancy can't approve, Ahmed Ashraf can; 4.1 · nobody a
   const own = await ask({ amount: "500" }, admin);
   assert.equal(own.status, 201);
   assert.match((await decide(own.body.id, admin)).body.error, /طلب انت اللي عامله/);
-  // Mokhtar sees his own requests only
-  assert.equal((await call(`/procurement/purchases/${own.body.id}`, { cookie: mokhtar })).status, 404);
+  // client 14/12: a request from anyone shows in Mokhtar's account (he buys it), and he's told of it
+  assert.equal((await call(`/procurement/purchases/${own.body.id}`, { cookie: mokhtar })).status, 200);
+  assert.ok((await call("/procurement/purchases?pageSize=100", { cookie: mokhtar })).body.items.some((x: { id: string }) => x.id === own.body.id));
+  assert.ok(await prisma.notification.findFirst({ where: { userId: mokhtarId, event: "procurement.request", createdAt: { gte: START } } }));
 });
 
 test("Q45 · over the line's budget left only management approves (the same numbers as finance's budget page)", async () => {
