@@ -7,7 +7,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import type { AhmedDashboard, DashboardLayoutView, MyDashLayout, OfficeDashboard } from "@places/contracts";
+import type { AhmedDashboard, DashboardLayoutView, MyDashLayout, OfficeDashboard, TodayLine } from "@places/contracts";
 import { DASH_CARDS, NANCY_CARDS } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 
@@ -103,6 +103,17 @@ test("client 10/12 · «Team tasks»: the tickets and requests a person sent and
   assert.match(sent.ref, new RegExp(`^TK-\\d+ · ${T} طلبها$`));
   // the ticket assigned to her stays with her tasks, it isn't one she sent
   assert.ok(!box.requests.some((x) => x.id === ticketId));
+});
+
+test("client 14/12 · «Team tasks»: what waits on a person is what their own «مهامي النهارده» lists (approvals by role too)", async () => {
+  const [o, manar] = await Promise.all([get<OfficeDashboard>("/dashboard/office", nancy), session(MANAR)]);
+  const box = o.team.find((p) => p.userId === manarId)!;
+  const [tasks, tickets] = await Promise.all([get<TodayLine[]>("/home/tasks", manar), get<TodayLine[]>("/home/tickets", manar)]);
+  const ids = (xs: TodayLine[]) => xs.map((x) => `${x.kind}:${x.id}`).sort();
+  assert.deepEqual(ids(box.waiting.today.filter((x) => x.kind === "task" || x.kind === "retouch")), ids(tasks));
+  assert.deepEqual(ids(box.waiting.today.filter((x) => x.kind === "ticket")), ids(tickets));
+  // a salesperson's box isn't there at all; every box carries the three parts
+  for (const p of o.team) assert.ok(Array.isArray(p.waiting.today) && Array.isArray(p.waiting.leads) && typeof p.waiting.duplicates === "number");
 });
 
 test("client 2/12 · the Showings as a list (time · salesperson · company), a line opens its lead; the late tasks and tickets need attention", async () => {

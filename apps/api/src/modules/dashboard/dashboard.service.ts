@@ -27,6 +27,7 @@ import { LeavesService } from "../hr/leaves.service";
 import { ExcusesService } from "../hr/excuses.service";
 import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
+import { TeamTodayService } from "./team-today.service";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
 const DAY = 86_400_000;
@@ -58,6 +59,7 @@ export class DashboardService {
     private readonly purchases: PurchasesService,
     private readonly care: PeopleCareService,
     private readonly sheets: SheetsService,
+    private readonly teamToday: TeamTodayService,
     private readonly leaves: LeavesService,
     private readonly excuses: ExcusesService,
   ) {}
@@ -100,11 +102,14 @@ export class DashboardService {
     const attendance = attendanceOf(staff, rows, excuses, onLeave, isWorkingDay(today, cal));
 
     const office = staff.filter((u) => isBackOffice(roles(u))), ids = office.map((u) => u.id);
-    const [tasks, tickets, logs, names, requests] = await Promise.all([
+    const [tasks, tickets, logs, names, requests, waiting] = await Promise.all([
       this.repo.tasksOf(ids, today, since), this.repo.ticketsOf(ids, since), this.repo.logsOf(ids, since, AUDIT_NOT_WORK),
       this.repo.userNames([...new Set(lateTasks.map((t) => t.toUserId))]),
       this.repo.requestsOf(ids, office.map((u) => u.employee!.id)),
+      // client 14/12: what waits on each of them (approvals by role too), as their own «مهامي النهارده» has it
+      Promise.all(ids.map((id) => this.teamToday.of(id))),
     ]);
+    const waitingOf = new Map(ids.map((id, i) => [id, waiting[i]!]));
     const requestsOf = teamRequests(requests);
     const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
     const team = office.map((u) => ({
@@ -117,6 +122,7 @@ export class DashboardService {
         })),
       ],
       requests: requestsOf(u.id, u.employee!.id),
+      waiting: waitingOf.get(u.id)!,
       logs: logs.filter((l) => l.userId === u.id).slice(0, 8).map((l) => ({ at: l.at.toISOString(), ...auditLine(l) })),
     })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 

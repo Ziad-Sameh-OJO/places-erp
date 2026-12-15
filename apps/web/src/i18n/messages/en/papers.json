@@ -16,13 +16,14 @@
     "fields": "{count, plural, =0 {No fields} one {One field} other {# fields}}",
     "contract": "Contract data and installment table",
     "needsApproval": "Needs approval",
-    "prepared": "Someone prepares it"
+    "prepared": "Someone prepares it",
+    "draft": "Download the draft"
   },
   "fill": {
     "approveNote": "This document needs an approval. It goes for approval first; you'll find it in «My documents».",
     "prepareNote": "The request goes as a task to whoever prepares this document; once they upload it you'll be notified and find it in «My documents».",
     "noFields": "This document has no fields.",
-    "emptyHint": "Any field you leave empty stays dotted in the file, to fill by pen.",
+    "emptyHint": "Your answers go with the request to whoever prepares the document.",
     "make": "Make the document",
     "send": "Send for approval",
     "request": "Send the request",
@@ -61,7 +62,10 @@
   "contract": {
     "rent": "Rent",
     "sale": "Sale",
-    "lang": { "ar": "Arabic", "ar-en": "Arabic and English" },
+    "lang": {
+      "ar": "Arabic",
+      "ar-en": "Arabic and English"
+    },
     "attachment": "Attachment {n}"
   },
   "assigned": {
@@ -109,13 +113,13 @@
     "name": "Document name",
     "namePh": "E.g. buyer commission contract, cash receipt, LOI",
     "word": "Word file (optional)",
-    "wordHint": "With a Word file, the data fills it. Without one, whoever prepares the document writes it and uploads a PDF.",
+    "wordHint": "This Word file is the draft: it stays as is, and salespeople can download it straight away with no request. You write the questions after the upload.",
     "create": "Create the type and continue",
     "howTo": "The system finds the fields by itself: any empty dots (……) or a name in braces '{{Client name}}'. For the stamp and signature to show, write '{{الختم}}' and '{{الإمضا}}' where you want them.",
     "setupOf": "Settings of «{name}»",
     "fields": "Fields",
     "fieldsHint": "Add the fields one by one: its name, its kind, required or optional, and order them as you like.",
-    "fieldsHintWord": "The Word file's fields are here in order: name each one, and if those dots aren't a field (like «و بعد ...») mark «Not a field». You can add more fields.",
+    "fieldsHintWord": "Write the questions the requester answers: each one, its kind, required or optional, in the order you like. The Word file stays as you uploaded it (the draft); the answers reach you with the request.",
     "context": "Field {n} in the file: {text}",
     "fieldName": "Name of field {n}",
     "kindOf": "Kind of field {n}",
@@ -142,7 +146,7 @@
     "seePeopleAll": "No people by name",
     "prepare": "Who prepares it (it goes to them as a task)",
     "prepareHint": "A role or a person: like Operations, or the accountant for receipts. They upload the ready PDF.",
-    "prepareHintWord": "If you pick nobody, the filled Word file goes straight to the requester. If you pick someone, it goes to them as a task to check and upload the PDF.",
+    "prepareHintWord": "Pick who receives the request with the answers (e.g. you) to prepare the document and upload the PDF. If nobody, the requester only gets the draft.",
     "modeTitle": "When someone requests it",
     "approvers": "Who approves",
     "pick": "Choose",

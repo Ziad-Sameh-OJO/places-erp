@@ -88,4 +88,7 @@ export default [
   ["Alarm: {n} Not Interested / Cancellation مستنيين قرارك · {today} النهارده", "Alarm: {n} Not Interested / Cancellation waiting for your decision · {today} today"],
   ["Alarm: {n} Not Interested / Cancellation مستنيين قرارك", "Alarm: {n} Not Interested / Cancellation waiting for your decision"],
   ["باقي تحصيل {code} ({company}) · {amount} · ميعاده {date}", "Remainder of {code} ({company}) · {amount} · due {date}"],
+  // client 14/12
+  ["{when} إجازة رسمية: {label} ({range})", "Official holiday {when}: {label} ({range})"],
+  ["من {from} لحد {to}", "From {from} to {to}"],
 ] satisfies Pair[];

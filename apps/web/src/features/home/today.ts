@@ -69,7 +69,7 @@ export function useTodayLines(sources: TodaySources): InboxLine[] {
 
 type T = ReturnType<typeof useTranslations<"pages.home.today">>;
 
-function line(x: TodayLine, t: T): InboxLine {
+export function line(x: TodayLine, t: T): InboxLine {
   const v = x.values, s = (k: string) => String(v[k] ?? "");
   // the values the words need shown: days and times in the reader's language, money with its currency («—» when hidden)
   const shown: Record<string, string | number> = { ...v, note: v.note ? ` · ${s("note")}` : "" };

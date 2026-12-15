@@ -128,7 +128,7 @@ test("Operations decides: keep (once) · a salesperson · back to the same one �
   const sent = await decide(cHeba, idle, s2.id);
   assert.equal(sent.status, 201, JSON.stringify(sent.body));
   let l = await get(L.idle);
-  assert.equal(l.draft, null);
+  assert.equal(l.draft, "calls"); // client 14/12: it waits in his «Draft leads» until he moves it to his leads
   assert.equal(l.assignedToId, s2.id);
   assert.equal(l.stage, "INTERESTED"); // the stage stays (demo)
   const d = await draftOf(L.idle);
@@ -136,7 +136,7 @@ test("Operations decides: keep (once) · a salesperson · back to the same one �
   assert.equal(d.decision, "hand");
   assert.equal((await decide(cHeba, idle, s2.id)).status, 409);
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: L.idle, action: "draft-route" } }), 1);
-  assert.equal(await prisma.notification.count({ where: { userId: s2.userId, text: `ليد E2E ${stamp} DR 1 اتحوّلك من الـ Taken back` } }), 1);
+  assert.equal(await prisma.notification.count({ where: { userId: s2.userId, text: `ليد E2E ${stamp} DR 1 اتحوّلك من الـ Taken back · في الـ Draft leads في الكولز` } }), 1);
   assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId: L.idle }, orderBy: { at: "desc" } })).text, /^اتوزع من الـ Taken back لـ .+$/);
 
   const back = await decide(cHeba, (await draftOf(L.commented)).id, s1.id);
@@ -149,7 +149,7 @@ test("Operations decides: keep (once) · a salesperson · back to the same one �
   assert.equal(rotation.status, 201);
   l = await get(L.hold);
   assert.ok([s1.id, s2.id].includes(l.assignedToId!));
-  assert.equal(l.draft, null);
+  assert.equal(l.draft, "calls");
   assert.equal((await draftOf(L.hold)).decision, "rotation");
   assert.ok(!(await drafts(cHeba)).body.some((x: { lead: { id: string } }) => Object.values(L).includes(x.lead.id)));
 });

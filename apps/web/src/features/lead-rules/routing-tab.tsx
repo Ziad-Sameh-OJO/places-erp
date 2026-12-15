@@ -30,7 +30,7 @@ export function RoutingTab({ editable }: { editable: boolean }) {
       <div className="cols wide">
       <Card title={t("title")} icon="route" sub={t("sub")} extra={editable ? undefined : <Chip plain>{t("viewOnlyChip")}</Chip>}>
         {!areas.length || !salespeople.length ? <Empty text={t("empty")} /> : (
-          <div className="tbl-wrap">
+          <div className="tbl-wrap area-routing">{/* client 14/12: the area column and the names stay in sight while scrolling */}
             <table>
               <thead>
                 <tr>

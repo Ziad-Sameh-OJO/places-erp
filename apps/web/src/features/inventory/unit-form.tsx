@@ -12,6 +12,11 @@ import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
 import { FileUpload } from "@/components/file-upload";
 import { FolderUpload } from "./unit-photos";
+import { useMe } from "@/lib/me";
+import { OutsideAgents } from "./outside-agents";
+
+/** The form's value for an outside agent from Manar's list (client 14/12), told apart from an employee's id. */
+const OUTSIDE = "o:";
 
 /** 2.36 · the fields a new unit takes even from someone they are hidden from (domain FieldDef.writeOnCreate). */
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((x) => x.writeOnCreate).map((x) => x.key));
@@ -55,7 +60,8 @@ function fromUnit(u: UnitDetail): Form {
   const f = empty(u.type);
   return {
     ...f, alsoType: u.alsoType ?? "", project: u.project, area: u.area, space: s(u.space), condition: u.condition, floor: s(u.floor), building: s(u.building),
-    parking: s(u.parking), agentId: u.agent?.id ?? "", areaTabId: s(u.areaTabId), location: s(u.location),
+    // an outside agent (client 14/12) is «o:<id>» in the form's one Agent list
+    parking: s(u.parking), agentId: u.agent ? (u.agent.outside ? `${OUTSIDE}${u.agent.id}` : u.agent.id) : "", areaTabId: s(u.areaTabId), location: s(u.location),
     receivedAt: u.receivedAt ? localStamp(new Date(u.receivedAt)) : "", // hidden from the role it comes as "": left empty, so it isn't sent and the API keeps the stored day
     lastOwnerUpdateAt: u.lastOwnerUpdateAt ? cairoDay(new Date(u.lastOwnerUpdateAt)) : "",
     divisible: u.divisible ? "yes" : "no", minSplit: s(u.minSplit), splitNote: s(u.splitNote), ownerName: s(u.ownerName), ownerPhone: s(u.ownerPhone),
@@ -75,6 +81,7 @@ function toBody(f: Form, sendReceived: boolean) {
     body[k] = NUMBERS.includes(k) ? Number(v) : v;
   }
   if (sendReceived && f.receivedAt) body.receivedAt = new Date(f.receivedAt).toISOString();
+  if (typeof body.agentId === "string" && body.agentId.startsWith(OUTSIDE)) { body.outsideAgentId = body.agentId.slice(OUTSIDE.length); delete body.agentId; }
   return body;
 }
 
@@ -133,7 +140,11 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
   const choices = (items: { value: string; active: boolean }[] | undefined, current: string) => [...new Set([...activeValues(items ?? []), ...(current ? [current] : [])])];
   const auto = Number(f.space) > 0 ? unitAreaTab({ space: Number(f.space), areaTabId: null }, tabs) : null;
   // the agent who brought the unit stays on it after leaving; they're no longer in the list of people working here
-  const agents = [...(options?.agents ?? []), ...(unit?.agent && !options?.agents.some((a) => a.id === unit.agent!.id) ? [{ ...unit.agent, name: t("form.leftCompany", { name: unit.agent.name }) }] : [])];
+  const agents = [...(options?.agents ?? []), ...(unit?.agent && !unit.agent.outside && !options?.agents.some((a) => a.id === unit.agent!.id) ? [{ ...unit.agent, name: t("form.leftCompany", { name: unit.agent.name }) }] : [])];
+  // client 14/12: Manar's outside agents (and the unit's own, if she removed it from the list since)
+  const outside = [...(options?.outsideAgents ?? []), ...(unit?.agent?.outside && !options?.outsideAgents.some((a) => a.id === unit.agent!.id) ? [{ id: unit.agent.id, name: t("form.agentRemoved", { name: unit.agent.name }) }] : [])];
+  const manages = useMe().can("inventory", "approve");
+  const [agentsOpen, setAgentsOpen] = useState(false);
 
   /** 2.31: the uploaded Agreement goes on the unit once it's saved (an Income unit only). */
   const putAgreement = async (id: string) => {
@@ -227,8 +238,12 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
         {only("parking", <Field label="Parking slots"><input name="parking" type="number" min={0} step={1} value={f.parking} onChange={set("parking")} /></Field>)}
         {only("agent", <Field label={t("form.agent")}>
           <select name="agentId" value={f.agentId} onChange={set("agentId")}>
-            <option value="">{t("form.pick")}</option>{agents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value="">{t("form.pick")}</option>
+            <optgroup label={t("form.agentEmployees")}>{agents.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+            {outside.length > 0 && <optgroup label={t("form.agentOutside")}>{outside.map((p) => <option key={p.id} value={`${OUTSIDE}${p.id}`}>{p.name}</option>)}</optgroup>}
           </select>
+          {manages && <button type="button" className="link" onClick={() => setAgentsOpen(true)}>{t("form.manageAgents")}</button>}
+          {agentsOpen && <OutsideAgents onClose={() => setAgentsOpen(false)} />}
         </Field>)}
         {only("areaTabId", <Field label={t("form.areaTab")}>
           <select name="areaTabId" value={f.areaTabId} onChange={set("areaTabId")}>
@@ -242,7 +257,8 @@ export function UnitForm({ unit, options, tabs, onClose, onSaved, fromSheet }: {
         {TYPE_FIELDS[type].map((x) => (type === "Income" && x[0] === "commission" ? [agreementField, input(x)] : input(x)))}
         {/* 2.35 · «Layout file»: files for the unit's Layout folder instead of Yes / No */}
         {only("layout", <Field label={unit ? t("layout.formAdd") : t("layout.formLabel")}>
-          <FolderUpload layout left={20 - layouts.length} label={<><Icon name="upload" />{t("layout.upload")}</>} onDone={async (ids) => setLayouts((x) => [...x, ...ids])} />
+          {/* the field's own label names the file types: the button stays short and the field's width (client 14/12) */}
+          <FolderUpload layout className="btn ghost upload-field" left={20 - layouts.length} label={<><Icon name="upload" />{t("layout.uploadShort")}</>} onDone={async (ids) => setLayouts((x) => [...x, ...ids])} />
           {layouts.length > 0 && <span className="hint">{t("layout.picked", { count: layouts.length })}</span>}
         </Field>)}
         <Field label={t("form.receivedAt")}><input name="receivedAt" type="datetime-local" value={f.receivedAt} onChange={set("receivedAt")} /></Field>

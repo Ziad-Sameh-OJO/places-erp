@@ -1,10 +1,10 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { PrismaClient } from "@places/db";
+import type { Prisma, PrismaClient } from "@places/db";
 import type {
   CreatedUnit, NotActiveAssign, NotActiveAssignFiles, NotActiveClassify, NotActiveCounts, NotActiveFileInput, NotActiveImport, NotActiveImportDone, NotActivePerson, NotActivePreview,
   NotActiveRowFilters, NotActiveRowView, NotActiveSheetView, Paged, UnitInput, UnitOptions,
 } from "@places/contracts";
-import { classifyProblem, defaultDedupe, duplicateCounts, guessNumberColumn, inventoryMatches, mergeColumns, mergeSheetRows, type SheetRow } from "@places/domain";
+import { unitName, normalizePhone, classifyProblem, defaultDedupe, duplicateCounts, guessNumberColumn, inventoryMatches, mergeColumns, mergeSheetRows, type SheetRow } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -27,6 +27,8 @@ const view = (s: SheetRecord, x: SheetExtra = {}): NotActiveSheetView => ({
   id: s.id, name: s.name, dedupeBy: s.dedupeBy, numberBy: s.numberBy, columns: s.columns, rows: s._count.rows,
   folder: s.folder, createdAt: s.createdAt.toISOString(), createdBy: x.createdBy ?? null, pending: x.pending ?? 0, matched: x.matched ?? 0,
 });
+/** Client 14/12: where the salespeople's results on the inventory's units land once Manar approves them. */
+const CALLS_SHEET = "من الكولز";
 const NAME_TAKEN = "فيه ملف بنفس الاسم · اختار اسم تاني";
 const cells = (data: unknown): SheetRow => (data && typeof data === "object" ? (data as SheetRow) : {});
 
@@ -327,5 +329,56 @@ export class NotActiveService {
       assignedTo: r.assignedTo ? { id: r.assignedTo, name: name.get(r.assignedTo) ?? "" } : null,
       matched: unit(r.matchedUnitId), matchSeen: r.matchSeen, unit: unit(r.unitId), dupes: dupes.get(r.id) ?? 0,
     }));
+  }
+
+  /* ---------------- client 14/12 «From inventory»: the Calls page ---------------- */
+
+  /** The Not Active rows Manar picked, as numbers to call: the sheet's «Number» column, a name column when it has one. */
+  async rowsForCalls(ids: string[]): Promise<Array<{ id: string; phone: string; name: string | null; company: string | null }>> {
+    const rows = await this.db.notActiveRow.findMany({ where: { id: { in: ids } }, select: { id: true, data: true, sheet: { select: { name: true, numberBy: true, columns: true } } } });
+    if (rows.length !== new Set(ids).size) throw new NotFoundException(NO_ROW);
+    return rows.map((r) => {
+      const c = cells(r.data) as Record<string, string>;
+      const nameCol = r.sheet.columns.find((h) => /^(name|client|owner|الاسم|اسم|العميل|المالك|اسم المالك)$/i.test(h.trim()));
+      const raw = r.sheet.numberBy ? String(c[r.sheet.numberBy] ?? "") : "";
+      return { id: r.id, phone: normalizePhone(raw) || raw.replace(/\D/g, ""), name: nameCol ? String(c[nameCol] ?? "").trim() || null : null, company: r.sheet.name };
+    });
+  }
+
+  /** The units Manar picked, as their owners' numbers to call (a unit without an owner's number is refused). */
+  async unitsForCalls(ids: string[]): Promise<Array<{ id: string; phone: string; name: string | null; company: string | null }>> {
+    const units = await this.db.unit.findMany({ where: { id: { in: ids }, archivedAt: null }, select: { id: true, code: true, project: true, space: true, ownerName: true, ownerPhone: true } });
+    if (units.length !== new Set(ids).size) throw new NotFoundException("فيه وحدة مش موجودة");
+    const none = units.filter((u) => !u.ownerPhone?.trim());
+    if (none.length) throw new BadRequestException(`الوحدات دي ملهاش رقم مالك: ${none.map((u) => u.code).join("، ")}`);
+    return units.map((u) => ({ id: u.id, phone: normalizePhone(u.ownerPhone!) || u.ownerPhone!.replace(/\D/g, ""), name: u.ownerName, company: unitName(u) }));
+  }
+
+  /** The units' codes, for the «من الكولز» row's «Unit». */
+  async unitsCodes(ids: string[]): Promise<string[]> {
+    return (await this.inventory.codes(ids)).map((u) => u.code);
+  }
+
+  /**
+   * Manar approved a salesperson's result on a number from the inventory: a Not Active row takes it (unless it's Done
+   * already); a unit's number lands as a row of the «من الكولز» sheet with the result and its feedback.
+   */
+  async fromCalls(tx: Prisma.TransactionClient, me: CurrentUser, x: { notActiveRowId: string | null; unitId: string | null; phone: string; name: string | null; unit: string | null; sales: string; status: string; feedback: string | null }) {
+    const feedback = [x.feedback?.trim(), `من الكولز · ${x.sales}`].filter(Boolean).join(" · ");
+    if (x.notActiveRowId) {
+      const row = await tx.notActiveRow.findUnique({ where: { id: x.notActiveRowId }, select: { status: true, feedback: true } });
+      if (!row) throw new NotFoundException(NO_ROW);
+      if (row.status === "Done") return;
+      await tx.notActiveRow.update({ where: { id: x.notActiveRowId }, data: { status: x.status, feedback } });
+      await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: x.notActiveRowId, action: "classify", userId: me.id, before: { status: row.status, feedback: row.feedback }, after: { status: x.status, feedback, from: "calls" } }, tx);
+      return;
+    }
+    const columns = ["Number", "Name", "Unit", "Sales"];
+    const sheet = await tx.notActiveSheet.upsert({ where: { name: CALLS_SHEET }, create: { name: CALLS_SHEET, columns, numberBy: "Number", dedupeBy: ["Number"], createdById: me.id }, update: {}, select: { id: true } });
+    const made = await tx.notActiveRow.create({ data: {
+      sheetId: sheet.id, data: { Number: x.phone, Name: x.name ?? "", Unit: x.unit ?? "", Sales: x.sales }, dedupeKey: x.phone, status: x.status, feedback,
+      matchedUnitId: x.unitId, matchSeen: true,
+    }, select: { id: true } });
+    await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: made.id, action: "create", userId: me.id, after: { sheet: CALLS_SHEET, status: x.status, feedback, unitId: x.unitId } }, tx);
   }
 }

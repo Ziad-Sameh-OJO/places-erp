@@ -451,7 +451,7 @@ export class LeadsService {
       await this.repo.addArrival(tx, { leadId: lead.id, channel: lead.channel, campaignId: lead.campaignId, duplicate: false, byUserId: me.id });
       await this.repo.addActivity(tx, lead.id, "assign", await this.createdText(tx, me, placement, assignedToId), me.id);
       await this.audit.record({ module: "leads", entity: "Lead", entityId: lead.id, action: "create", userId: me.id, after: lead }, tx);
-      // a company that isn't in the sheet (1.20, M-01 2.1 · 6.1): into the Companies sheet right here (client 14/12)
+      // a company that isn't in the sheet (1.20, M-01 2.1 · 6.1): Telesales adds it right here, anyone else's goes to her
       const newCompany = input.company && !company ? await this.companies.fromLead(tx, me, { id: lead.id, code: lead.code }, input.company, input.companyCategory) : null;
       if (newCompany?.companyId) await tx.lead.update({ where: { id: lead.id }, data: { companyId: newCompany.companyId } });
       const [to] = assignedToId ? await this.repo.employeeNames([assignedToId], tx) : [];
@@ -600,6 +600,21 @@ export class LeadsService {
    * salesperson for that tab, the way Not Interested reaches the Draft Admin (1.27) and the idle job the Taken back
    * (1.26): a LeadDraft row, a Logs line, audited, the tab's notify rule told. Then the tab's people decide (DraftsService).
    */
+  /**
+   * Client 14/12 «حوّلها لليدز بتاعتي»: a lead sent to him from the Taken back leaves his «Draft leads» (lead.draft
+   * «calls») for his own leads; the Taken back's record keeps when (the Draft leads' history). Audited.
+   */
+  async leaveCallsDraft(me: CurrentUser, id: string) {
+    await this.db.$transaction(async (tx) => {
+      const now = new Date();
+      const moved = await tx.lead.updateMany({ where: { id, draft: "calls", assignedToId: me.employeeId ?? "", archivedAt: null }, data: { draft: null, assignedAt: now, slaWarnedAt: null } });
+      if (!moved.count) throw new NotFoundException("الليد ده مش في الـ Draft leads بتاعتك");
+      await tx.leadDraft.updateMany({ where: { leadId: id, toId: me.employeeId!, movedAt: null, decidedAt: { not: null } }, data: { movedAt: now } });
+      await this.repo.addActivity(tx, id, "assign", "اتحوّل من الـ Draft leads لليدز بتاعته", me.id);
+      await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "update", userId: me.id, before: { draft: "calls" }, after: { draft: null, movedAt: now.toISOString() } }, tx);
+    });
+  }
+
   async toDraft(me: CurrentUser, id: string, kind: DraftKind) {
     const rules = await this.rules.get();
     const tab = kind === "admin" ? "الـ Draft Admin" : "الـ Taken back";

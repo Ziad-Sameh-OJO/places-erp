@@ -119,3 +119,40 @@ export function callLinesFromTable(headers: readonly string[], rows: ReadonlyArr
   const name = find(NAME_HEADER), company = find(COMPANY_HEADER);
   return collect(rows.map((r, i) => ({ line: i + 2, phone: r[number] ?? "", ...(name && r[name] ? { name: r[name] } : {}), ...(company && r[company] ? { company: r[company] } : {}) })));
 }
+
+/*
+ * Client 14/12 «الكولز»: what changed.
+ * - «Added by me»: one number he adds by hand shows at once — he writes whatever he has (a number, a name, a company),
+ *   none required on its own, at least one; a whole sheet still waits for whoever holds «الكولز: يوافق» (the admin
+ *   gives it per person on «الصلاحيات»).
+ * - «From inventory»: Manar sends units (their owner's number) or Not Active rows straight to a salesperson; he
+ *   answers like Marwa (No Answer · Not True · Done, Not True with its feedback), and it lands in the Not Active only
+ *   once Manar reviews it.
+ * - «Draft leads»: a Team Leader sees the Taken back and sends its leads to his own team only.
+ * - The filters: a date range, by the day he called or the day the number reached him.
+ */
+export interface QuickLine { phone?: string | null | undefined; name?: string | null | undefined; company?: string | null | undefined }
+
+/** null when the line has something in it; a typed number must be a number. */
+export function quickLineProblem(l: QuickLine): string | null {
+  const phone = l.phone?.trim() ?? "", name = l.name?.trim() ?? "", company = l.company?.trim() ?? "";
+  if (!phone && !name && !company) return "اكتب رقم أو اسم أو شركة";
+  if (phone && !normalizePhone(phone)) return "الرقم مش صح";
+  return null;
+}
+
+/** «من … لـ …» as Cairo days: from the first day's start to the end of the last (either side open). */
+export function callsRange(from: string | undefined, to: string | undefined, cal: WorkCalendar = PLACES_CALENDAR): { gte?: Date; lt?: Date } | null {
+  if (!from && !to) return null;
+  const next = (d: string) => new Date(dayStart(d, cal).getTime() + 24 * 60 * 60_000);
+  return { ...(from ? { gte: dayStart(from, cal) } : {}), ...(to ? { lt: next(to) } : {}) };
+}
+
+/** Who sends a Taken back lead where: the deciders anywhere; a Team Leader only to someone in his team (or himself). */
+export const FULL_DRAFT_DECIDERS = ["admin", "ops", "officemgr"] as const;
+export function draftTargetProblem(me: { roles: readonly string[]; employeeId: string | null }, target: { kind: "keep" | "rotation" | "telesales" } | { kind: "person"; id: string; teamLeaderId: string | null }): string | null {
+  if (me.roles.some((r) => (FULL_DRAFT_DECIDERS as readonly string[]).includes(r)) || !me.roles.includes("tl")) return null;
+  if (target.kind === "keep") return null;
+  if (target.kind !== "person") return "التيم ليدر بيبعت لسيلز من التيم بتاعه بس";
+  return target.id === me.employeeId || (!!me.employeeId && target.teamLeaderId === me.employeeId) ? null : "التيم ليدر بيبعت لسيلز من التيم بتاعه بس";
+}

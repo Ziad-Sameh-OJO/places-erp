@@ -54,7 +54,7 @@ test("M-01 6.1 · M-03 6.1: the picked units come back as one PDF, and the lead 
   assert.match(decodeURIComponent(r.disposition ?? ""), /List of options · E2E/);
   const lead = (await call(`/leads/${leadId}`, { cookie: mohsen })).body;
   const comment = lead.activities.find((a: { kind: string; text: string }) => a.kind === "comment" && a.text.includes(stamp));
-  assert.equal(comment.text, `تم إرسال الوحدات التالية للعميل (PDF): U-UL${stamp}-b (برج ${stamp} · 120 م)، U-UL${stamp}-a (مشروع ${stamp} · 100 م)`);
+  assert.equal(comment.text, `تم إرسال الوحدات التالية للعميل (PDF): برج ${stamp} · 120 م، مشروع ${stamp} · 100 م` /* Nancy 14/12: the project and space, never the code */);
   assert.equal(comment.by.name, "Mohamed Mohsen");
   // the units are kept as the lead's suggested units, and it's in the audit log
   assert.deepEqual((await prisma.leadUnit.findMany({ where: { leadId } })).map((u) => u.unitId).sort(), [units.a!, units.b!].sort());
@@ -71,7 +71,7 @@ test("Q20 · a big divisible unit suggested in part goes on the list with the cl
   } }).then((u) => (units.big = u.id));
   assert.equal((await sendList(mohsen, [units.big!])).status, 200);
   const lead = (await call(`/leads/${leadId}`, { cookie: mohsen })).body;
-  assert.ok(lead.activities.some((a: { text: string }) => a.text === `تم إرسال الوحدات التالية للعميل (PDF): U-UL${stamp}-big (مول ${stamp} · 100 م من 5000 م)`));
+  assert.ok(lead.activities.some((a: { text: string }) => a.text === `تم إرسال الوحدات التالية للعميل (PDF): مول ${stamp} · 100 م من 5000 م`));
 });
 
 test("only open units Manar confirmed, at least one: a draft or a rented unit is refused and nothing is recorded", async () => {

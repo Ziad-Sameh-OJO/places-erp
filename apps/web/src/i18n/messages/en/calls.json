@@ -6,7 +6,8 @@
   "tabs": {
     "inventory": "From inventory",
     "own": "Added by me",
-    "approvals": "Approval requests"
+    "approvals": "Approval requests",
+    "reviews": "Manar's review"
   },
   "sheet": "Sheet",
   "allSheets": "All sheets",
@@ -14,7 +15,8 @@
   "statuses": {
     "all": "All",
     "todo": "Not yet",
-    "done": "Done"
+    "done": "Done",
+    "history": "Moved to leads"
   },
   "person": "Salesperson",
   "everyone": "Everyone",
@@ -58,7 +60,7 @@
   "next": "Next",
   "addTitle": "Add numbers yourself",
   "added": "The sheet went to Operations · it shows in your Calls once approved",
-  "addNote": "Numbers you add yourself wait for Operations' approval before they show in your Calls.",
+  "addNote": "A whole sheet waits for whoever holds «Calls: approve» before it shows",
   "sheetTitle": "Sheet name",
   "sheetTitleHint": "e.g. District 5 sheet",
   "numbers": "Numbers",
@@ -70,5 +72,38 @@
   "ready": "{n} numbers ready",
   "bad": "Lines that aren't numbers: {lines}",
   "cancel": "Cancel",
-  "send": "Send"
+  "send": "Send",
+  "uploadSheet": "Upload sheet",
+  "addOne": "+ Number",
+  "addOneTitle": "Add a number",
+  "addOneHint": "Write what you have: a number, a name or a company · none is required on its own · it shows at once",
+  "addedOne": "Added · it's in «Added by me»",
+  "company": "Company",
+  "from": "From",
+  "to": "To",
+  "dateBy": "Date by",
+  "dateBys": {
+    "acted": "Day called",
+    "sent": "Day sent"
+  },
+  "clearDates": "Clear dates",
+  "periodCalls": "Calls in this period: <b>{n}</b>",
+  "noHistory": "No leads moved to leads from here yet",
+  "moved": "Moved to leads {when}",
+  "moveToLeads": "Move to my leads",
+  "moveTitle": "Move {name} to your leads",
+  "moveAsk": "Edit anything on the lead before it moves to your leads?",
+  "moveNote": "After the move it's in your leads, and it stays here under «Moved to leads» as history; the calls you made on it are counted.",
+  "editFirst": "Edit first",
+  "moveNow": "Move now",
+  "movedDone": "Moved to your leads",
+  "draftActNote": "Any action or feedback here counts as a call (once a day per lead) and is logged on the lead's activity.",
+  "resultNote": "The result goes to Manar for review, then lands in the Not Active",
+  "review": {
+    "pending": "Waiting for Manar's review",
+    "approved": "Manar approved",
+    "rejected": "Manar refused"
+  },
+  "noReviews": "No results waiting for your review",
+  "reviewApproved": "Approved · it's in the Not Active"
 }

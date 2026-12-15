@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { AuditFilters, Matrix, Overrides, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
+import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
   ACTIONS, ACTION_LABEL, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
-  type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, normalizeActions, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
+  type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, mergeFieldRules, normalizeActions, withPersonFields, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -240,6 +240,48 @@ export class AccessService {
     });
     await this.tellSuperAdmin(me, `صلاحيات ${target.employee?.name ?? target.email} اتعدّلت: ${Object.keys(changes).map((m) => MODULE_LABEL[m as ModuleKey] ?? m).join("، ")}`);
     return this.permissionsFor(me, id);
+  }
+
+  /**
+   * Client 14/12 · one person's fields (columns), picked on «الصلاحيات» for them only: what their roles give, their own
+   * exceptions, and the result. Who may change them is who may change their buttons (editReach).
+   */
+  async personFields(me: CurrentUser, id: string): Promise<PersonFieldsView> {
+    const u = await this.getUser(id);
+    const rules = await this.db.roleFieldRule.findMany({ where: { role: { key: { in: u.roles.map((r) => r.role.key) } } }, select: { module: true, field: true, mode: true, role: { select: { key: true } } } });
+    const byRole = new Map<string, Partial<Record<ModuleKey, Record<string, FieldMode>>>>(u.roles.map((r) => [r.role.key, {}]));
+    for (const r of rules) (byRole.get(r.role.key)![r.module as ModuleKey] ??= {})[r.field] = r.mode as FieldMode;
+    const fromRoles = mergeFieldRules([...byRole.values()] as FieldRules[]);
+    const own: Partial<Record<ModuleKey, Record<string, FieldMode>>> = {};
+    for (const f of await this.db.fieldOverride.findMany({ where: { userId: id } })) (own[f.module as ModuleKey] ??= {})[f.field] = f.mode as FieldMode;
+    const editable = !(await this.isProtected(me, id)) && (await this.editReach(me, id)) !== null;
+    return { fromRoles, own, effective: withPersonFields(fromRoles, own as FieldRules), editable };
+  }
+
+  /** Sets (or, null, drops) the person's own mode for some fields of one module; one the roles already give is dropped. Audited. */
+  async setPersonFields(me: CurrentUser, id: string, b: PersonFieldsInput): Promise<PersonFieldsView> {
+    await this.guardSuperAdmin(me, id);
+    if (!(await this.editReach(me, id))) throw new ForbiddenException(me.roles.includes(OPS_HEAD) ? "بتعدّل صلاحيات فريقك بس" : undefined);
+    const { fromRoles, own, effective } = await this.personFields(me, id);
+    const creates = ((await this.permissionsOf(id)).effective[b.module] ?? []).includes("create");
+    for (const [field, mode] of Object.entries(b.rules)) {
+      const problem = mode ? fieldRuleProblem(b.module, field, mode, creates) : null;
+      if (problem) throw new BadRequestException(problem);
+    }
+    const target = await this.getUser(id);
+    await this.db.$transaction(async (tx) => {
+      for (const [field, mode] of Object.entries(b.rules)) {
+        const roles = fromRoles[b.module]?.[field] ?? "show";
+        if (mode === null || mode === roles) await tx.fieldOverride.deleteMany({ where: { userId: id, module: b.module, field } });
+        else await tx.fieldOverride.upsert({ where: { userId_module_field: { userId: id, module: b.module, field } }, create: { userId: id, module: b.module, field, mode }, update: { mode } });
+      }
+      await this.audit.record({
+        module: "access", entity: "FieldOverride", entityId: id, action: "update", userId: me.id,
+        before: { module: b.module, own: own[b.module] ?? {}, effective: effective[b.module] ?? {} }, after: { module: b.module, rules: b.rules },
+      }, tx);
+    });
+    await this.tellSuperAdmin(me, `حقول ${target.employee?.name ?? target.email} في ${MODULE_LABEL[b.module] ?? b.module} اتعدّلت`);
+    return this.personFields(me, id);
   }
 
   /* ---------------- roles ---------------- */

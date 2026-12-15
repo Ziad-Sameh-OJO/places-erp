@@ -60,7 +60,7 @@ export function RecommendedUnits({ id, name }: { id: string; name: string }) {
           <label key={u.id} className="rec">
             {edit && <input type="checkbox" checked={picked.includes(u.id)} onChange={(e) => tick(u, e.target.checked)} aria-label={t("pickUnit", { code: u.code })} />}
             <span className="rec-match num">{u.match}%</span>
-            <div className="rec-main"><b>{u.code} · {u.project}</b><small>{unit.parts(["area", serverText(u.area)], ["floor", t("floor", { floor: u.floor || "—" })], ["space", t("sqm", { n: num(u.space) })], ["condition", u.condition], ["parking", `Parking ${u.parking}`])}</small></div>
+            <div className="rec-main"><b>{u.project || u.code}</b><small>{unit.parts(["area", serverText(u.area)], ["floor", t("floor", { floor: u.floor || "—" })], ["space", t("sqm", { n: num(u.space) })], ["condition", u.condition], ["parking", `Parking ${u.parking}`])}</small></div>
             {unit.shows("pricePerSqm") && <div className="rec-price"><b className="num">{money(u.price)}</b><small>{u.monthly ? t("monthly") : t("total")}</small></div>}
             {u.visited && <Chip tone="acc">{t("visited")}</Chip>}
             {u.split ? <Chip tone="info">{t("splits", { n: num(u.minSplit ?? c.space ?? 0) })}</Chip> : u.sameArea ? <Chip tone="ok">{t("sameArea")}</Chip> : null}
@@ -137,7 +137,7 @@ function ListPreview({ id, name, units, clientSpace, onClose, onSent }: { id: st
         {units.map((u) => (
           <div key={u.id} className="pdf-row">
             <div className="pdf-img"><Icon name="image" /></div>
-            <div><b>{u.project} · {u.code}</b><small>{unit.parts(["area", serverText(u.area)], ["floor", t("floor", { floor: u.floor || "—" })],
+            <div><b>{u.project || u.code}</b><small>{unit.parts(["area", serverText(u.area)], ["floor", t("floor", { floor: u.floor || "—" })],
               ["space", u.split && clientSpace ? t("part", { n: num(clientSpace), of: num(u.space) }) : t("sqm", { n: num(u.space) })], ["condition", u.condition])}</small></div>
             {unit.shows("pricePerSqm") && <b className="num">{money(u.price)}{u.monthly && u.price ? <small>{t("perMonth")}</small> : null}</b>}
           </div>

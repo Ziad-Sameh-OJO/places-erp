@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow, type LeadFilters } from "@places/contracts";
-import { LEAD_STAGES, LeadRouter, draftMinutesLeft, isNamedIn, stageLabel } from "@places/domain";
+import { LEAD_STAGES, LeadRouter, draftMinutesLeft, draftTargetProblem, isNamedIn, stageLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -70,6 +70,10 @@ export class DraftsService {
     if (kind === "admin" && input.to === TELESALES && !tele) throw new BadRequestException("مفيش Telesales متاح");
     const picked = tele ?? (input.to === ROTATION ? null : (await this.repo.routingPeople()).find((p) => p.id === input.to));
     if (input.to !== ROTATION && !picked) throw new BadRequestException("اختار سيلز من القايمة");
+    // client 14/12: a Team Leader sends the Taken back's leads to his own team only
+    const lead = tele || !picked ? null : await this.db.employee.findUnique({ where: { id: picked.id }, select: { teamLeaderId: true } });
+    const problem = draftTargetProblem({ roles: me.roles, employeeId: me.employeeId }, tele ? { kind: "telesales" } : !picked ? { kind: "rotation" } : { kind: "person", id: picked.id, teamLeaderId: lead?.teamLeaderId ?? null });
+    if (problem) throw new ForbiddenException(problem);
     const sent = await this.db.$transaction(async (tx) => {
       const d = await this.repo.openDraft(tx, id);
       if (!d) throw new ConflictException("القرار ده اتاخد قبل كده");
@@ -80,7 +84,8 @@ export class DraftsService {
       const now = new Date();
       // from the Draft Admin the lead starts over («رجع Fresh», demo); from the Draft it keeps its stage
       const fresh = kind === "admin" ? { stage: "FRESH" as const, touched: false, firstActionAt: null, rotation: 1, ownedByTelesales: !!tele, cancelReason: null } : {}; // a Fresh lead is under no «سبب الإلغاء»
-      const moved = await tx.lead.updateMany({ where: { id: d.lead.id, draft: kind }, data: { draft: null, assignedToId: to, assignedAt: now, slaWarnedAt: null, ...fresh } });
+      // client 14/12: from the Taken back it waits in his «Draft leads» (the Calls page) until he moves it to his leads
+      const moved = await tx.lead.updateMany({ where: { id: d.lead.id, draft: kind }, data: { draft: kind === "draft" && !tele ? "calls" : null, assignedToId: to, assignedAt: now, slaWarnedAt: null, ...fresh } });
       if (!moved.count) throw new ConflictException("القرار ده اتاخد قبل كده");
       await this.repo.saveRouting(tx, router.snapshot());
       const decision = tele ? "telesales" : !picked ? "rotation" : picked.id === d.fromId ? "back" : "hand";
@@ -94,7 +99,7 @@ export class DraftsService {
       return { leadId: d.lead.id, name: d.lead.name, to };
     });
     const owner = await this.repo.ownerAccounts(sent.to);
-    if (owner) await this.notifications.notify({ event: "lead.assigned", text: kind === "admin" ? `ليد ${sent.name} اتبعتلك من الـ Draft Admin` : `ليد ${sent.name} اتحوّلك من الـ Taken back`, link: `/leads?open=${sent.leadId}`, to: [owner.userId], channels: [...(await this.rules.get()).newLead.ch] });
+    if (owner) await this.notifications.notify({ event: "lead.assigned", text: kind === "admin" ? `ليد ${sent.name} اتبعتلك من الـ Draft Admin` : `ليد ${sent.name} اتحوّلك من الـ Taken back · في الـ Draft leads في الكولز`, link: kind === "admin" ? `/leads?open=${sent.leadId}` : "/calls?tab=drafts", to: [owner.userId], channels: [...(await this.rules.get()).newLead.ch] });
     return { id: sent.leadId, assignedTo: { id: sent.to } };
   }
 

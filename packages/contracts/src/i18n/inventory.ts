@@ -52,6 +52,8 @@ export default [
   ["المهمة مش موجودة", "The task doesn't exist"],
   // unit documents and photos
   ["الـ PDF ده اتعمله Confirm قبل كده", "This PDF was already Confirmed"],
+  ["اكتب اسم الـ Agent", "Write the agent's name"], ["اسم الـ Agent قصير", "The agent's name is too short"], ["اسم الـ Agent طويل", "The agent's name is too long"],
+  ["الـ Agent ده مش في القايمة", "That agent isn't on the list"], ["فيه Agent بنفس الاسم", "There's already an agent with that name"],
   ["الصف ده مش من صفحة المواصفات", "That row isn't on the spec page"],
   ["صفوف كتير", "Too many rows"],
   ["الوحدة {code} ({project}) اتنشرت · جاهزة للسيلز والحملات", "Unit {code} ({project}) was published · ready for sales and campaigns"],
@@ -104,4 +106,13 @@ export default [
   ["{name} بقى يشوف بيانات الملاك", "{name} now sees the owners' data"],
   ["{name} مبقاش يشوف بيانات الملاك", "{name} no longer sees the owners' data"],
   ["{name} سمحتلك تشوف بيانات الملاك", "{name} let you see the owners' data"],
-  ["{name} قفلت عليك بيانات الملاك", "{name} closed the owners' data to you"],] satisfies Pair[];
+  ["{name} قفلت عليك بيانات الملاك", "{name} closed the owners' data to you"],
+  // client 14/12
+  ["من صفقة: {comment}", "From a deal: {comment}"],
+  ["اتضافت من صفقة · كمّلي بياناتها", "Added from a deal · complete its details"],
+  ["{name} سجّل صفقة على وحدة مش في الانفنتوري: {project} ({code}) · اتضافت ومحتاجة تكمّلي بياناتها", "{name} registered a deal on a unit not in the inventory: {project} ({code}) · it was added and needs its details completed"],
+  ["من الكولز · {name}", "From Calls · {name}"],
+  ["من الكولز", "From Calls"],
+  ["فيه وحدة مش موجودة", "A unit doesn't exist"],
+  ["الوحدات دي ملهاش رقم مالك: {codes}", "These units have no owner number: {codes}"],
+] satisfies Pair[];

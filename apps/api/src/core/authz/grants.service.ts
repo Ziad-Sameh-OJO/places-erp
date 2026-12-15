@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
-import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, gateUnitDelete, mergeFieldRules, withSentRows, withOwnerData } from "@places/domain";
+import { type Action, type DataScope, type FieldMode, type FieldRules, type ModuleKey, effectiveGrants, fieldAccess, gateReports, gateUnitDelete, mergeFieldRules, withPersonFields, withSentRows, withOwnerData } from "@places/domain";
 import { PRISMA } from "../database/database.module";
 import type { CurrentUser } from "../auth/current-user.decorator";
 
@@ -15,7 +15,7 @@ export class GrantsService {
     const sent = !!(await this.db.notActiveRow.findFirst({ where: { assignedTo: userId }, select: { id: true } }));
     const u = await db.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { roles: { include: { role: { include: { permissions: true, fieldRules: true } } } }, overrides: true, reportsAccess: { select: { userId: true } }, ownerDataAccess: { select: { userId: true } }, employee: { include: { teamMembers: { select: { id: true } } } } },
+      include: { roles: { include: { role: { include: { permissions: true, fieldRules: true } } } }, overrides: true, fieldOverrides: true, reportsAccess: { select: { userId: true } }, ownerDataAccess: { select: { userId: true } }, employee: { include: { teamMembers: { select: { id: true } } } } },
     });
     const roles = u.roles.map(({ role }) => ({
       scope: role.scope.toLowerCase() as DataScope,
@@ -27,8 +27,12 @@ export class GrantsService {
       for (const f of role.fieldRules) (r[f.module as ModuleKey] ??= {})[f.field] = f.mode as FieldMode;
       return r as FieldRules;
     }));
+    // client 14/12: the person's own field exceptions over their roles'
+    const own: Partial<Record<ModuleKey, Record<string, FieldMode>>> = {};
+    for (const f of u.fieldOverrides) (own[f.module as ModuleKey] ??= {})[f.field] = f.mode as FieldMode;
+    const personal = withPersonFields(merged, own as FieldRules);
     // client 29/11: Manar opened the owners' data to this person, whatever their roles hide
-    const fieldRules = u.ownerDataAccess ? withOwnerData(merged) : merged;
+    const fieldRules = u.ownerDataAccess ? withOwnerData(personal) : personal;
     const overrides = Object.fromEntries(u.overrides.map((o) => [o.module, o.actions as Action[]])) as Partial<Record<ModuleKey, Action[]>>;
     return {
       id: u.id,

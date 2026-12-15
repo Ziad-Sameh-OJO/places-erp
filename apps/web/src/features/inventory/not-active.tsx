@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { NOT_ACTIVE_STATUSES, type NotActiveStatus } from "@places/domain";
+import { NOT_ACTIVE_STATUSES, type NotActiveStatus, unitName } from "@places/domain";
 import type { CreatedUnit, NotActiveCounts, NotActivePerson, NotActiveRowView, NotActiveSheetView, NotActiveTab, Paged, UnitOptions } from "@places/contracts";
 import { KpiTile } from "@/components/blocks";
 import { Chip, Empty, Field, Icon, Modal, Note, Table, Tabs, useAction, useToast } from "@/components/ui";
@@ -250,7 +250,7 @@ function StatusCell({ r, by }: { r: NotActiveRowView; by: string }) {
       {r.status ? <Chip tone={TONE[r.status as NotActiveStatus] ?? ""}>{r.status}</Chip> : <Chip>{t("notYet")}</Chip>}
       {r.dupes > 0 && <span className="sub"><Chip tone="bad">{t("dupChip", { by, count: num(r.dupes) })}</Chip></span>}
       {r.matched && <span className="sub"><Chip tone="bad">{t("matchedCode", { code: r.matched.code })}</Chip></span>}
-      {r.unit && <span className="sub mono">{r.unit.code}</span>}
+      {r.unit && <span className="sub">{unitName(r.unit)}</span>}
     </>
   );
 }

@@ -4,6 +4,8 @@ import { CalendarDay } from "./common.ts";
 import { PeriodQuery } from "./period.ts";
 import type { PenaltyView } from "./hr.ts";
 import type { PurchaseView } from "./procurement.ts";
+import type { TodayLine } from "./home.ts";
+import type { LeadTodayItem } from "./leads.ts";
 
 /**
  * 14.1–14.3 · the dashboards. Read only: every number comes from the module that owns it, in the caller's scope, and
@@ -203,6 +205,11 @@ export interface TeamTaskLine { id: string; text: string; done: boolean; late: b
  */
 export const TEAM_REQUEST_KINDS = ["ticket", "leave", "excuse", "purchase", "paper", "callSheet", "company", "tag"] as const;
 export interface TeamRequestLine { id: string; kind: (typeof TEAM_REQUEST_KINDS)[number]; ref: string; on: boolean; at: string; href: string }
+/**
+ * client 14/12 (Nancy) · what waits on the person now — approvals and tasks — as their own «مهامي النهارده» has it:
+ * the modules' lines, the leads' lines, and how many duplicate clients wait for their decision (Operations).
+ */
+export interface TeamWaiting { today: TodayLine[]; leads: LeadTodayItem[]; duplicates: number }
 /** «اللوجز»: one thing done in the system today (domain auditLine: Arabic words with their pairs in the server catalog). */
 export interface TeamLogLine { at: string; verb: string; noun: string; ref: string | null }
 
@@ -216,7 +223,7 @@ export interface OfficeDashboard {
     people: { employeeId: string; name: string; department: string; mark: (typeof ATTENDANCE_MARKS)[number]; checkIn: string | null; lateMinutes: number }[];
   };
   /** the back office (domain isBackOffice), each with his KPI % this quarter (null = no card), today's tasks and tickets, today's actions newest first */
-  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; requests: TeamRequestLine[]; logs: TeamLogLine[] }[];
+  team: { userId: string; employeeId: string; name: string; kpi: number | null; tasks: TeamTaskLine[]; requests: TeamRequestLine[]; logs: TeamLogLine[]; waiting: TeamWaiting }[];
   /** the people picked on «Team tasks» (user ids; [] = everyone) */
   people: string[];
   visits: FieldList; meetings: FieldList; farming: FieldList;

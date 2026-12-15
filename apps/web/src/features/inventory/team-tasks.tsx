@@ -1,4 +1,5 @@
 "use client";
+import { unitName } from "@places/domain";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -45,7 +46,7 @@ export function TeamTaskModal({ units, onClose }: { units: Pick<UnitRow, "id" | 
         </Field>
         <Field label={t("task")} req><input name="title" required maxLength={300} placeholder={t("taskExample")} /></Field>
         <Field label={t("unit")}>
-          <select name="unit"><option value="">—</option>{units.map((u) => <option key={u.id} value={u.id}>{u.code} · {u.project}</option>)}</select>
+          <select name="unit"><option value="">—</option>{units.map((u) => <option key={u.id} value={u.id}>{unitName(u)}</option>)}</select>
         </Field>
         <KpiField />
         <div className="row end wide"><button className="btn" disabled={busy || !team.length}><Icon name="send" />{t("send")}</button></div>
@@ -61,7 +62,7 @@ function TaskLines({ tasks, who, onDone }: { tasks: TeamTaskView[]; who: "to" | 
     <div>
       {tasks.map((t) => (
         <div key={t.id} className="line-item">
-          <span>{t.status === "done" ? <Chip tone="ok">{tr("done")}</Chip> : <Chip tone="warn">{tr("waiting")}</Chip>} {t.title}{t.unit && <span className="mono"> · {t.unit.code}</span>}</span>
+          <span>{t.status === "done" ? <Chip tone="ok">{tr("done")}</Chip> : <Chip tone="warn">{tr("waiting")}</Chip>} {t.title}{t.unit && <span> · {unitName(t.unit)}</span>}</span>
           <span className="hint">{who === "to" ? t.to.name : tr("from", { name: t.by.name })} · {dayTime(t.createdAt)}</span>
           {onDone && t.status !== "done" && <button className="btn sm" onClick={() => onDone(t)}><Icon name="check" />{tr("done")}</button>}
         </div>

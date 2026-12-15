@@ -52,6 +52,7 @@ model User {
   employee      Employee?
   roles         UserRole[]
   overrides     PermissionOverride[]
+  fieldOverrides FieldOverride[] // client 14/12: a column shown / read only / hidden for this person only
   reportsAccess ReportsAccess?
   ownerDataAccess OwnerDataAccess?
   sessions      Session[]
@@ -172,6 +173,18 @@ model PermissionOverride {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, module])
+  @@schema("access")
+}
+
+/// Client 14/12 · a per-person exception for one field (column) of a module: replaces what the person's roles give it.
+model FieldOverride {
+  userId String
+  module String // see FIELDS in @places/domain
+  field  String
+  mode   String // show · read · hide
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, module, field])
   @@schema("access")
 }
 
@@ -434,7 +447,7 @@ model Lead {
   naMarkedById   String?       // the employee who marked it No Answer: only the salesperson's own mark moves it (1.17)
   naMarkedAt     DateTime?     // the No Answer 24 hours count from here (4 Nov meeting)
   naRemindedAt   DateTime?     // the last «كلّم …» Alarm while in No Answer: the next one 4 working hours later (1.18)
-  draft          String?       // in a Draft tab (1.26 · 1.27): "draft" · "admin"; null = with its salesperson. The open LeadDraft says more
+  draft          String?       // in a Draft tab (1.26 · 1.27): "draft" · "admin"; "calls" = sent from the Taken back, in his «Draft leads» until he moves it to his leads (client 14/12); null = with its salesperson. The open LeadDraft says more
   newLeadRequestedAt   DateTime? // Telesales sent it as a New Lead (1.17): Operations' queue · KPI 11.15 «توزيع الـ New Lead في ميعاده»
   newLeadRequestedById String?
   newLeadRoutedAt      DateTime? // Operations sent it on; null while the request waits
@@ -491,6 +504,7 @@ model LeadDraft {
   decidedById String?
   decision    String?   // rotation · hand · back (to the same salesperson) · telesales
   toId        String?   // the employee it went to
+  movedAt     DateTime? // client 14/12: he moved it from «Draft leads» into his own leads (it stays there as history)
 
   @@index([kind, decidedAt])
   @@index([leadId])
@@ -719,9 +733,19 @@ model CallRow {
   actedAt DateTime?  // the last action
   leadId  String?    // «حوّله ليد»
   line    Int        // the order in the sheet
+  // client 14/12 «From inventory»: Manar sends units (their owner's number) or Not Active rows straight to a salesperson;
+  // he answers like Marwa (No Answer · Not True · Done + feedback) and it reaches the Not Active after Manar reviews it
+  unitId         String?
+  notActiveRowId String?
+  result         String?   // No Answer · Not True · Done
+  review         String?   // pending · approved · rejected (Manar's)
+  reviewReason   String?
+  reviewedById   String?
+  reviewedAt     DateTime?
   calls   LeadCall[]
 
   @@index([sheetId, line])
+  @@index([review])
   @@schema("sales")
 }
 
@@ -1087,6 +1111,21 @@ enum UnitStatus {
   @@schema("inventory")
 }
 
+/** Client 14/12: the outside agents who bring units, a list Manar keeps (add, rename, remove); employees stay in hr.Employee. */
+model InventoryAgent {
+  id          String    @id @default(cuid())
+  name        String
+  phone       String?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  archivedAt  DateTime? // removed from the list: the units that have it keep its name
+  units       Unit[]
+
+  @@index([archivedAt])
+  @@schema("inventory")
+}
+
 model Unit {
   id                String      @id @default(cuid())
   code              String      @unique // U-101… from inventory.unit_code_seq (M-03 3.2: serial codes)
@@ -1115,6 +1154,8 @@ model Unit {
   comment           String?     // «Comment» (Book7, 2.21)
   details           Json        @default("{}") // the columns only one type has (Resale delivery, Income contract…), checked by @places/contracts
   agentId           String?     // hr.Employee: who brought the unit → Seller on a deal (M-02), counted in their activity
+  outsideAgentId    String?     // client 14/12: an agent from outside (Manar's list) — not a Seller on a deal, no KPI
+  outsideAgent      InventoryAgent? @relation(fields: [outsideAgentId], references: [id], onDelete: SetNull)
   divisible         Boolean     @default(false)
   minSplit          Int?        // the smallest part it can be split into (M-03 3.1)
   splitNote         String?     // what the split is (Q20: Manar writes it)
@@ -1812,10 +1853,12 @@ model KpiBonusRule {
 
 /// Official holidays as ranges «من … لحد …» (an Eid is several days · 1.29); every day in between is off for the SLA.
 model Holiday {
-  id    String   @id @default(cuid())
-  from  DateTime @db.Date
-  to    DateTime @db.Date
-  label String
+  id          String    @id @default(cuid())
+  from        DateTime  @db.Date
+  to          DateTime  @db.Date
+  label       String
+  weekAlarmAt DateTime? // Nancy 14/12: the alarm a week before it rang (once)
+  dayAlarmAt  DateTime? // … and the one the day before
 
   @@index([from])
   @@schema("system")

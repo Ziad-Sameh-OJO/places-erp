@@ -13,7 +13,7 @@ export function unitListHtml(client: string, units: ClientListUnit[], now: Date,
   // M-09: a unit field hidden from the person who sends the list isn't on it (its value is already blank)
   const shown = (k: string, part: string) => (hidden.has(k) ? [] : [part]);
   const rows = units.map((u) => `<tr>
-    <td><b>${esc(u.project)}</b> · <span class="num">${esc(u.code)}</span><br><small>${[
+    <td><b>${esc(u.project || u.code)}</b><br><small>${[
       ...shown("area", esc(u.area)), ...shown("floor", `الدور ${esc(u.floor || "—")}`),
       ...shown("space", `<span class="num">${u.space}</span> م${u.splitOf ? ` (جزء من <span class="num">${u.splitOf}</span> م)` : ""}`),
       ...shown("condition", esc(u.condition)), ...shown("parking", `Parking <span class="num">${u.parking}</span>`)].join(" · ")}</small></td>
@@ -27,4 +27,5 @@ export function unitListHtml(client: string, units: ClientListUnit[], now: Date,
 
 /** The comment on the lead (M-03 6.1: «تم ارسال الوحدات التالية … المساحة و البروجكت لكل مساحة حددها»), the demo's words. */
 export const unitListLine = (units: ClientListUnit[], hidden: ReadonlySet<string> = new Set()): string =>
-  `تم إرسال الوحدات التالية للعميل (PDF): ${units.map((u) => `${u.code} (${u.project}${hidden.has("space") ? "" : ` · ${u.space} م${u.splitOf ? ` من ${u.splitOf} م` : ""}`})`).join("، ")}`;
+  // Nancy 14/12: the project and its space, never the sheet's code
+  `تم إرسال الوحدات التالية للعميل (PDF): ${units.map((u) => `${u.project || u.code}${hidden.has("space") ? "" : ` · ${u.space} م${u.splitOf ? ` من ${u.splitOf} م` : ""}`}`).join("، ")}`;

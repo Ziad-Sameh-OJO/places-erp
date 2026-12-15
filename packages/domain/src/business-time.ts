@@ -75,3 +75,15 @@ export function workingMinutesBetween(from: Date, to: Date, cal: WorkCalendar = 
 }
 
 export const wallClockMinutesBetween = (from: Date, to: Date): number => Math.max(0, Math.floor((to.getTime() - from.getTime()) / MINUTE));
+
+/**
+ * Nancy 14/12 · an official holiday's alarm to whoever has the HR information: a week before it, then the day before.
+ * Days are Cairo calendar days (YYYY-MM-DD). A job that didn't run on the exact day still rings the one it owes.
+ */
+export function holidayAlarm(from: string, today: string, rang: { week: boolean; day: boolean }): "week" | "day" | null {
+  const days = Math.round((Date.parse(`${from}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return null;
+  if (days <= 1) return rang.day ? null : "day";
+  if (days <= 7) return rang.week ? null : "week";
+  return null;
+}

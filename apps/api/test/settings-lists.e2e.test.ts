@@ -62,3 +62,29 @@ test("a leave type is never dropped or renamed (400); its balance can change", (
   const r = await put(hr, "leaveTypes", types.map((t) => ({ ...t, days: t.days })));
   assert.equal(r.status, 200, JSON.stringify(r.body));
 }));
+
+test("Nancy 14/12 · the Office Manager adds, removes (x) and renames areas and channels directly; a salesperson still can't", async () => {
+  const nancy = await session("nancy.islam@places.com");
+  // the rule the migration office_manager_edits_areas_channels sets (another test may have cleared it): put back after
+  const old = await prisma.setting.findUnique({ where: { key: "listEditors" } });
+  const rules = { ...((old?.value as Record<string, unknown> | undefined) ?? {}),
+    areas: { add: ["admin", "officemgr"], off: ["admin", "officemgr"] }, channels: { add: ["admin", "officemgr", "marketing"], off: ["admin", "officemgr", "marketing"] } };
+  await prisma.setting.upsert({ where: { key: "listEditors" }, create: { key: "listEditors", value: rules }, update: { value: rules } });
+  try {
+  for (const key of ["areas", "channels"]) {
+    await keeping(key, async () => {
+      const was = (await call("/settings", { cookie: nancy })).body[key] as Item[];
+      const added = [...was, { value: `E2E ${key} ${stamp}`, active: true }];
+      assert.equal((await put(nancy, key, added)).status, 200, `${key}: add`);
+      // «✎»: the old name switched off (old records keep it), the new one in its place
+      const renamed = added.map((i) => (i.value === `E2E ${key} ${stamp}` ? { ...i, active: false } : i)).concat({ value: `E2E ${key} ${stamp} new`, active: true });
+      assert.equal((await put(nancy, key, renamed)).status, 200, `${key}: rename`);
+      assert.equal((await put(sales, key, renamed.map((i) => ({ ...i, active: false })))).status, 403);
+    });
+  }
+  } finally {
+    if (old) await prisma.setting.update({ where: { key: "listEditors" }, data: { value: old.value as object } });
+    else await prisma.setting.deleteMany({ where: { key: "listEditors" } });
+  }
+  await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: { in: ["areas", "channels"] }, at: { gte: new Date(Number(stamp)) } } });
+});

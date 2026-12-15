@@ -18,7 +18,8 @@ export function useMe() {
   /** M-13 4.1: may change this setting (its department's manager, the Super Admin) — the API checks the same rule. */
   const canSet = (key: string) => !!q.data && canEditSetting(key, { roles: q.data.roles, masterEdit: can("master", "edit"), accessEdit: can("access", "edit") });
   /** A page in the menu: a module's page by its «view»; «Seats» by the view of any of its three parts; «شيت الشركات» (1.20) is the sheet's keepers' and the lead importers' */
-  const opens = (page: string) => (page === "sheets" ? can("sheets_accounts") || can("sheets_folders") || can("sheets_profile") : page === "events" || page === "dashboard" ? !!q.data : page === "companies" ? keepsCompaniesSheet(q.data?.roles ?? []) || can("leads", "import") : can(page as ModuleKey));
+  // client 14/12 (Nancy): «Contracts & collection» is cancelled — off the sidebar, the search and its page, for everyone
+  const opens = (page: string) => (page === "contracts" ? false : page === "sheets" ? can("sheets_accounts") || can("sheets_folders") || can("sheets_profile") : page === "events" || page === "dashboard" ? !!q.data : page === "companies" ? keepsCompaniesSheet(q.data?.roles ?? []) || can("leads", "import") : can(page as ModuleKey));
   return { me: q.data, can, canSet, opens, loading: q.isPending };
 }
 

@@ -32,6 +32,8 @@ const Common = {
   building: optional(text(40, "رقم المبنى طويل")),
   parking: z.number({ invalid_type_error: "الـ Parking رقم" }).int("الـ Parking رقم صحيح").min(0, "الـ Parking مايبقاش بالسالب").max(10_000, "الـ Parking كبير أوي").default(0),
   agentId: optional(z.string({ invalid_type_error: "اختار الـ Agent" }).max(40)),
+  /** client 14/12: an agent from outside, from Manar's list (InventoryAgentView) — instead of an employee */
+  outsideAgentId: optional(z.string({ invalid_type_error: "اختار الـ Agent" }).max(40)),
   maintenance: optional(text(80, "الصيانة طويلة")),
   commission: optional(text(80, "الـ Commission طويل")),
   location: optional(Location),
@@ -196,7 +198,8 @@ export interface UnitRow {
   divisible: boolean; minSplit: number | null; location: string | null; areaTabId: string | null;
   /** client 29/11 · a rented Rent side: the day it falls free, Manar's alarm day ("YYYY-MM-DD") and how many months before it that is; else null */
   rentedUntil: string | null; rentAlertOn: string | null; alertMonthsBefore: number | null;
-  agent: Person | null; lastOwnerUpdateAt: string; stale: boolean; pdfStatus: "draft" | "confirmed"; createdAt: string;
+  /** who brought it: an employee, or (`outside`) an agent from Manar's list (client 14/12) */
+  agent: (Person & { outside?: true }) | null; lastOwnerUpdateAt: string; stale: boolean; pdfStatus: "draft" | "confirmed"; createdAt: string;
   /** 4.13 «Website Ads», marketing's only (absent for anyone else): when and by whom it was marked posted; null = No */
   websiteAd?: { at: string; by: Person | null } | null;
   /** the columns only one type has (Resale delivery, Income contract…) */
@@ -236,7 +239,14 @@ export interface MissingUnitsToday { units: { id: string; code: string; missing:
 /** The type tabs' counts (الكل · Rent · Resale · Income · Primary · Rented / Sold) under the current filters. */
 export interface UnitTabCounts { all: number; Rent: number; Resale: number; Income: number; Primary: number; closed: number }
 /** The lists from the settings (12.7): a form offers the active values, a filter all of them (old records keep switched-off ones). */
-export interface UnitOptions { areas: ListItem[]; conditions: ListItem[]; agents: Person[]; paymentMethods: ListItem[] }
+export interface UnitOptions { areas: ListItem[]; conditions: ListItem[]; agents: Person[]; paymentMethods: ListItem[]; outsideAgents: InventoryAgentView[] }
+/** Client 14/12: an outside agent on Manar's list; `units` = how many units name them. */
+export interface InventoryAgentView { id: string; name: string; phone: string | null; units: number }
+export const InventoryAgentInput = z.object({
+  name: z.string({ required_error: "اكتب اسم الـ Agent" }).trim().min(2, "اسم الـ Agent قصير").max(80, "اسم الـ Agent طويل"),
+  phone: z.preprocess((v) => (v === "" || v === null ? undefined : v), Phone.optional()),
+});
+export type InventoryAgentInput = z.infer<typeof InventoryAgentInput>;
 export interface CreatedUnit { id: string; code: string }
 /** 2.25 · the PDF's cover and specs page, each a whole HTML page (1280 × 720), for the PDF tab's small preview */
 export interface UnitPdfPreview { pages: string[] }
@@ -305,7 +315,7 @@ export type TeamTaskInput = z.infer<typeof TeamTaskInput>;
 /** Someone on Manar's team with how many tasks she gave them today, and how many more she can. */
 export interface TeamMember { id: string; name: string; today: number; room: number }
 export interface TeamTaskView {
-  id: string; title: string; unit: { id: string; code: string } | null; to: Person; by: Person;
+  id: string; title: string; unit: { id: string; code: string; project: string; space: number } | null; to: Person; by: Person;
   dueOn: string; status: "todo" | "done"; doneAt: string | null; createdAt: string;
 }
 

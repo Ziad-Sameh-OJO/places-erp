@@ -350,3 +350,13 @@ export function locationUrl(v: string | null | undefined): string {
   if (!t) return "";
   return /^https?:\/\//i.test(t) ? t : `https://maps.google.com/?q=${encodeURIComponent(t)}`;
 }
+
+/**
+ * Client 10/12, again 14/12 (Nancy): a unit anywhere outside the inventory sheet — comments, the List of options, deals,
+ * tasks, pickers — is named as people know it: «Mivida · 180 m²». The sheet's code means nothing to them; it is only
+ * the fallback when the unit has no project, or the project is hidden from the reader (M-09).
+ */
+export function unitName(u: { code: string; project?: string | null; space?: number | null }): string {
+  const space = u.space ? `${new Intl.NumberFormat("en").format(u.space)} m²` : "";
+  return [u.project?.trim() || u.code, space].filter(Boolean).join(" · ");
+}

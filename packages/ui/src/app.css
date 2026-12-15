@@ -1026,3 +1026,10 @@ table.je { width: 100%; border-collapse: collapse; } table.je td, table.je th { 
 .bulk .btn.danger { border: 1px solid transparent; }
 /* one line wherever the screen has room for it (it wraps on a phone) */
 @media (min-width: 1000px) { .bulk { flex-wrap: nowrap; width: max-content; max-width: calc(100% - 32px); } }
+
+/* client 14/12: an upload button in a form field — the field's width and an input's height, never cut */
+.upload-field { width: 100%; min-height: 44px; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* client 14/12 · Manar's outside agents: one line each, name · mobile · units · save · remove */
+.agents-list { display: grid; gap: 8px; margin-top: 14px; }
+.agent-row { display: grid; grid-template-columns: 1.4fr 1fr auto auto auto; gap: 8px; align-items: center; }
+@media (max-width: 640px) { .agent-row { grid-template-columns: 1fr 1fr; } }

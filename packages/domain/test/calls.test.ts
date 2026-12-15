@@ -57,3 +57,33 @@ test("client 2/12 «الكولز»: typed numbers and an Excel sheet become rows
   assert.equal(callLinesFromTable(["Client", "Col B"], [{ Client: "Hany", "Col B": "01501234567" }]).rows[0]!.phone, "01501234567");
   assert.deepEqual(callLinesFromTable(["a"], [{ a: "x" }]), { rows: [], bad: [2] });
 });
+
+test("client 14/12 · «Added by me»: any of number / name / company; a typed number must be one", async () => {
+  const { quickLineProblem } = await import("../src/calls.ts");
+  assert.equal(quickLineProblem({ name: "أحمد" }), null);
+  assert.equal(quickLineProblem({ company: "إعمار" }), null);
+  assert.equal(quickLineProblem({ phone: "01001234567" }), null);
+  assert.match(quickLineProblem({ phone: " ", name: "" }) ?? "", /اكتب/);
+  assert.match(quickLineProblem({ phone: "abc" }) ?? "", /الرقم/);
+});
+
+test("client 14/12 · the date filter is whole Cairo days, either side open", async () => {
+  const { callsRange } = await import("../src/calls.ts");
+  assert.equal(callsRange(undefined, undefined), null);
+  const r = callsRange("2026-12-01", "2026-12-14")!;
+  assert.equal(r.gte!.toISOString(), "2026-11-30T22:00:00.000Z"); // Cairo midnight (UTC+2)
+  assert.equal(r.lt!.toISOString(), "2026-12-14T22:00:00.000Z"); // the 14th counted whole
+  assert.deepEqual(Object.keys(callsRange("2026-12-01", undefined)!), ["gte"]);
+});
+
+test("client 14/12 · a Team Leader sends a Taken back lead to his own team only; Operations anywhere", async () => {
+  const { draftTargetProblem } = await import("../src/calls.ts");
+  const tl = { roles: ["tl", "sales"], employeeId: "e-tl" };
+  assert.equal(draftTargetProblem(tl, { kind: "person", id: "e-1", teamLeaderId: "e-tl" }), null);
+  assert.equal(draftTargetProblem(tl, { kind: "person", id: "e-tl", teamLeaderId: null }), null);
+  assert.ok(draftTargetProblem(tl, { kind: "person", id: "e-2", teamLeaderId: "e-other" }));
+  assert.ok(draftTargetProblem(tl, { kind: "rotation" }));
+  assert.equal(draftTargetProblem(tl, { kind: "keep" }), null);
+  assert.equal(draftTargetProblem({ roles: ["ops"], employeeId: "e-h" }, { kind: "person", id: "e-2", teamLeaderId: "e-other" }), null);
+  assert.equal(draftTargetProblem({ roles: ["officemgr", "tl"], employeeId: "e-n" }, { kind: "rotation" }), null);
+});

@@ -8,6 +8,7 @@ import { Card, Chip, Field, Modal, Note, onFormSubmit, Tabs, useAction, useConfi
 import type { MatrixValue } from "./matrix";
 import { RolePerms } from "./role-perms";
 import { RoleFields } from "./role-fields";
+import { PagePerms } from "./page-perms";
 import { SCOPES, TIERS, type RoleRow } from "./types";
 import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
@@ -24,7 +25,7 @@ export function RolesTab() {
   const [pick, setPick] = useState<string | null>(null);
   const [form, setForm] = useState<{ mode: "new" | "edit" | "copy"; role?: RoleRow } | null>(null);
   // the role's module actions, or its fields (M-09 field permissions): two tabs, so the fields aren't lost under the matrix
-  const [part, setPart] = useState<"perms" | "fields">("perms");
+  const [part, setPart] = useState<"pages" | "perms" | "fields">("pages"); // client 14/12: the pages as they look come first
   const role = roles.data?.find((r) => r.key === pick) ?? roles.data?.[0];
   // the Super Admin role is changed by a Super Admin only (the API refuses anyone else)
   const editable = can("access", "edit") && (role?.key !== "admin" || !!me?.roles.includes("admin"));
@@ -53,8 +54,11 @@ export function RolesTab() {
             {can("access", "delete") && !role.builtIn && <button className="btn danger sm" disabled={role.users > 0} title={role.users ? t("hasPeople") : ""}
               onClick={async () => (await ask({ verb: "delete", text: t("confirmDelete", { label: serverText(role.label) }) })) && run(async () => { await api.del(`/access/roles/${role.key}`); setPick(null); await refresh(); }, t("deleted"))}>{t("delete")}</button>}
           </div>}>
-          <Tabs value={part} onChange={setPart} items={[["perms", t("partPerms")], ["fields", t("partFields")]]} />
-          {part === "perms" ? <>
+          <Tabs value={part} onChange={setPart} items={[["pages", t("partPages")], ["perms", t("partPerms")], ["fields", t("partFields")]]} />
+          {part === "pages" ? <>
+          {!editable && <Note>{role.key === "admin" ? t("adminOnly") : t("viewOnly")}</Note>}
+          <PagePerms key={role.key} role={role} editable={editable} onSaveRole={save} />
+          </> : part === "perms" ? <>
           <div className="matrix-tools">
             <span className="hint">{t("scopeLabel")}</span>
             <select value={role.scope.toLowerCase()} disabled={!editable} aria-label={t("scope")}

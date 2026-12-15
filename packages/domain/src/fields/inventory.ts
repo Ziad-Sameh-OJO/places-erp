@@ -18,7 +18,7 @@ export const inventory: readonly FieldDef[] = [
   { key: "commission", label: "Commission" },
   { key: "ownerName", label: "Contact (المالك)", writeOnCreate: true },
   { key: "ownerPhone", label: "Number (رقم المالك)", writeOnCreate: true },
-  { key: "agent", label: "Agent", covers: ["agentId"], writeOnCreate: true },
+  { key: "agent", label: "Agent", covers: ["agentId", "outsideAgentId"], writeOnCreate: true },
   { key: "location", label: "Location" },
   { key: "layout", label: "Layout" },
   { key: "comment", label: "Comment" },
