@@ -38,9 +38,13 @@ export class HrController {
     return this.hr.file(me, id);
   }
 
-  /** HR only (hr: edit). The Super Admin views but doesn't edit HR data (Q49). */
+  /**
+   * HR (hr: edit), and — client 14/12 (Ahmed Ashraf) — the accountant (finance: edit): the salary, target, commission %,
+   * joining date… of every employee. Only this file; attendance and the deduction settings stay HR's. The Super Admin
+   * views but doesn't edit HR data (Q49).
+   */
   @Patch("employees/:id")
-  @Requires("hr", "edit")
+  @Requires(["hr", "finance"], "edit")
   update(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(EmployeePatch)) body: EmployeePatch) {
     return this.hr.update(me, id, body, this.run);
   }

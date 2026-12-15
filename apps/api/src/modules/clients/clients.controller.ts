@@ -12,19 +12,22 @@ import { ClientsService } from "./clients.service";
 const KIND: Record<ClientKind, string> = { client: "عميل", owner: "مالك", both: "عميل + مالك" };
 
 /** HTTP only: validate, check the permission, call the service. */
+/** client 14/12: the page is «العملاء» or «الملاك»; the service shows each file by its kind's permission. */
+const FILES = ["clients", "owners"] as const;
+
 @Controller("clients")
 export class ClientsController {
   constructor(private readonly clients: ClientsService) {}
 
   @Get()
-  @Requires("clients", "view")
+  @Requires(FILES, "view")
   list(@Me() me: CurrentUser, @Query(new ZodPipe(ClientFilters)) f: ClientFilters) {
     return this.clients.list(me, f);
   }
 
   /** «تصدير العملاء والملاك» (demo clients.js · M-12 0.11): the filtered list; owners' numbers only for who may see them (M-10 4.1). Before ":id". */
   @Get("export")
-  @Requires("clients", "export")
+  @Requires(FILES, "export")
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(ClientFilters)) f: ClientFilters, @Res() res: Response) {
     const hidden = me.fields.hidden("clients"); // M-09: the service blanks the values; the columns go too
     const cols: (ExcelColumn<ClientRow> & { field?: string })[] = [
@@ -42,20 +45,20 @@ export class ClientsController {
 
   // before ":id", so it isn't read as a file id
   @Get("summary")
-  @Requires("clients", "view")
+  @Requires(FILES, "view")
   summary(@Me() me: CurrentUser) {
     return this.clients.summary(me);
   }
 
   @Get(":id")
-  @Requires("clients", "view")
+  @Requires(FILES, "view")
   file(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.clients.file(me, id);
   }
 
   /** M-10 4.1: sales «يسجّل تواصل» on their clients — a create on the module, so a read-only role (finance) can't. */
   @Post(":id/interactions")
-  @Requires("clients", "create")
+  @Requires(FILES, "create")
   log(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(LogInteraction)) body: LogInteraction) {
     return this.clients.logInteraction(me, id, body);
   }
@@ -63,7 +66,7 @@ export class ClientsController {
   /** M-10 3.1: the marketing consent is the salesperson's to write (3.1 table «السيلز»), so the same right as logging. */
   @Put(":id/consent")
   @HttpCode(204)
-  @Requires("clients", "create")
+  @Requires(FILES, "create")
   consent(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(SetConsent)) body: SetConsent) {
     return this.clients.setConsent(me, id, body);
   }
@@ -71,7 +74,7 @@ export class ClientsController {
   /** M-10 2.3: whoever talks to the client files the request; management decides. */
   @Post(":id/deletion-request")
   @HttpCode(204)
-  @Requires("clients", "create")
+  @Requires(FILES, "create")
   askDeletion(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(AskDeletion)) body: AskDeletion) {
     return this.clients.askDeletion(me, id, body);
   }

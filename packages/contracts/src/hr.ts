@@ -4,7 +4,7 @@ import { CalendarDay, Money } from "./common.ts";
 /** M-05 · the employee file (7.1): what HR writes about each person (3.1). */
 export interface EmployeeRow {
   id: string; userId: string; name: string; jobTitle: string; department: string; partTime: boolean;
-  salary: string; target: string; commissionPct: string; leaveBalance: number; customTiers: boolean;
+  salary: string; target: string; commissionPct: string; quarterBonus: string; leaveBalance: number; customTiers: boolean;
   /** «طريقة الدفع» (client 2/12): a value of the payMethods list, null = not set yet */
   payMethod: string | null;
 }
@@ -30,6 +30,8 @@ export const EmployeePatch = z.object({
   salary: Money,
   target: Money.optional(),
   commissionPct: z.number().min(0).max(100).optional(),
+  /** client 14/12: the operations' fixed bonus, due every quarter */
+  quarterBonus: Money.optional(),
   partTime: z.boolean().optional(),
   partTimeDeductions: z.boolean().optional(),
   leaveBalance: z.number().int().min(0).max(60).optional(),

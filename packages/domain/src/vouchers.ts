@@ -5,12 +5,26 @@ import type { EntryLine } from "./ledger.ts";
  * M-07 · treasury vouchers (9.2, 9.3, 9.11; the accountant's meeting, 4 Nov): every voucher is one balanced journal
  * entry. Names and kinds as in the demo («الخزن والحركات»).
  */
-export const VOUCHER_KINDS = ["pay", "receive", "transfer", "advance", "custody", "settle"] as const;
+export const VOUCHER_KINDS = ["pay", "receive", "transfer", "advance", "custody", "settle", "reward"] as const;
 export type VoucherKind = (typeof VOUCHER_KINDS)[number];
 export const VOUCHER_LABEL: Record<VoucherKind | "payroll" | "commission", string> = {
   payroll: "صرف مرتبات", commission: "صرف عمولة سيلز",
   pay: "إذن صرف خزنة", receive: "إذن توريد خزنة", transfer: "تحويل بين خزن", advance: "سلفة موظف", custody: "عهدة", settle: "تسوية عهدة",
+  reward: "صرف مكافأة",
 };
+/**
+ * Client 14/12 (Ahmed Ashraf): «صرف مكافأة» — a payment voucher out of a safe to one employee, with what the reward was
+ * for; booked against «مكافآت وحوافز», a line the system opens under «مصروفات ادارية» (52) the first time.
+ */
+export const REWARD_KINDS = ["bonus", "target", "gift", "ideal", "other", "ops"] as const;
+export type RewardKind = (typeof REWARD_KINDS)[number];
+export const REWARD_LABEL: Record<RewardKind | "kpi", string> = {
+  bonus: "بونص", target: "مكافأة تارجت", gift: "هدايا", ideal: "مكافأة الموظف المثالي", other: "مكافأة أخرى",
+  ops: "بونص الأوبريشن (كل ربع سنة)",
+  kpi: "مكافأة KPI (مع المرتب)",
+};
+export const REWARD_EXPENSE_PARENT = "52";
+export const REWARD_EXPENSE_NAME = "مكافآت وحوافز";
 /** The chart's parents for a person's own account (docs/requirements/sources/chart-of-accounts.md): one sub-account per person. */
 export const ADVANCES_PARENT = "131"; // سلف موظفين
 export const CUSTODY_PARENT = "134"; // عهد
@@ -73,7 +87,7 @@ export function voucherLines(kind: VoucherKind, s: VoucherSides): EntryLine[] {
   const dr = (accountId: string, v: Piasters): EntryLine => ({ accountId, debit: v, credit: 0 });
   const cr = (accountId: string, v: Piasters): EntryLine => ({ accountId, debit: 0, credit: v });
   switch (kind) {
-    case "pay": case "advance": case "custody": return [dr(s.account!, s.amount), cr(s.from!, s.amount)];
+    case "pay": case "advance": case "custody": case "reward": return [dr(s.account!, s.amount), cr(s.from!, s.amount)];
     case "receive": return [dr(s.to!, s.amount), cr(s.account!, s.amount)];
     case "transfer": return [dr(s.to!, s.amount), cr(s.from!, s.amount)];
     case "settle": {
@@ -236,3 +250,4 @@ export function payrollLines(rows: readonly (PayRow & { line: "sales" | "admin";
   if (net) out.push({ accountId: accounts.from, debit: 0, credit: net });
   return out;
 }
+

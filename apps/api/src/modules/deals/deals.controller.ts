@@ -31,6 +31,13 @@ export class DealsController {
     return this.deals.units(me, q.q);
   }
 
+  /** client 14/12: the deal's TLs and their tier % this year, for «سجّل تحصيل» (the % itself is worked out on save). */
+  @Get(":id/tl-tiers")
+  @Requires("finance", "create")
+  tlTiers(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.deals.tlTiers(me, id);
+  }
+
   @Get(":id")
   @Requires("deals", "view")
   get(@Me() me: CurrentUser, @Param("id") id: string) {

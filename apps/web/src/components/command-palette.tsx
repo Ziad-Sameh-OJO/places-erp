@@ -94,6 +94,8 @@ export function CommandPalette() {
             }} />
         </div>
         <div className="cmd-list" role="listbox">
+          {/* client 14/12: the number is in a file this person may not open — only that it's there */}
+          {typed.length >= 2 && found.data?.elsewhere && <p className="hint" style={{ padding: "8px 14px" }}><Icon name="lock" /> {t(`elsewhere.${found.data.elsewhere}`)}</p>}
           {rows.length ? rows.map((r, i) => (
             <button key={r.key} className={`cmd-item ${i === cur ? "on" : ""}`} role="option" aria-selected={i === cur} onMouseEnter={() => setSel(i)} onClick={() => go(r)}>
               <Icon name={r.icon} /><span className="cmd-main"><b>{r.label}</b><small>{r.sub}</small></span><span className="chip plain">{r.kind}</span>

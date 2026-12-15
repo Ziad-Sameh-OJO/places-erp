@@ -25,7 +25,7 @@ export class CostCenterService {
     const people = deals.flatMap((d) => d.participants.map((p) => p.employee.id));
     const [qualified, schemes] = await Promise.all([this.repo.qualifiedLeads(ids), this.repo.schemes([...new Set(people)])]);
     const pct = new Map(schemes.map((e) => [e.id, Number(e.commissionPct ?? 0)]));
-    const rates = { opsPct: s.opsCommissionPct, externalPct: s.externalCommissionPct };
+    const rates = { opsPct: 0, externalPct: s.externalCommissionPct }; // client 14/12: no operations % on any deal, old ones included
     const byChannel = new Map<string, { revenue: Piasters; marketing: Piasters }>();
     const rows = deals.map((d) => {
       const money = toMoney(d, d.payments);

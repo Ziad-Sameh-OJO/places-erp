@@ -49,7 +49,8 @@ after(async () => {
   await prisma.journalEntry.deleteMany({ where: { id: { in: posted } } });
   const accounts = (await prisma.account.findMany({ where: { partyType: "sales", partyId: { in: [salesId, tl] }, createdAt: { gte: since } }, select: { id: true } })).map((a) => a.id);
   await prisma.auditLog.deleteMany({ where: { entityId: { in: accounts } } });
-  await prisma.account.deleteMany({ where: { id: { in: accounts } } });
+  // client 14/12: every collection pays its TL now, so files running together share the TL's account — leave it to the last one
+  await prisma.account.deleteMany({ where: { id: { in: accounts }, lines: { none: {} } } });
   await cleanFinance(C, since);
   await prisma.auditLog.deleteMany({ where: { entityId: dealId } });
   await prisma.auditLog.deleteMany({ where: { entityId: "split-export", at: { gte: since } } });

@@ -126,6 +126,11 @@ export class ReportsRepository {
     });
   }
 
+  /** client 14/12: the Team Leaders' cuts of the collections received in a period (the year-end settlement). */
+  tlCuts(from: Date, to: Date, tx: Tx = this.db) {
+    return tx.tlCut.findMany({ where: { payment: { receivedAt: { gte: from, lt: to } } }, select: { tlId: true, base: true, amount: true } });
+  }
+
   targets(month: string, employeeIds: string[], tx: Tx = this.db) {
     return tx.salesTarget.findMany({ where: { month, employeeId: { in: employeeIds } } });
   }

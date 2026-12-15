@@ -13,7 +13,7 @@ import type { RoleRow, UserRow } from "./types";
 interface PermView { effective: MatrixValue; editable: boolean }
 
 /** The sidebar section a module sits in; the «Seats» parts go with «Seats» (admin). */
-const sectionOf = (m: ModuleKey): NavSection => (m.startsWith("sheets_") ? "admin" : (NAV as Partial<Record<string, { section: NavSection }>>)[m]?.section ?? "");
+const sectionOf = (m: ModuleKey): NavSection => (m.startsWith("sheets_") ? "admin" : m === "owners" ? "sales" : (NAV as Partial<Record<string, { section: NavSection }>>)[m]?.section ?? "");
 const GROUPS = SECTIONS.map((s) => ({ section: s, modules: MODULES.filter((m) => sectionOf(m) === s) })).filter((g) => g.modules.length);
 
 /**

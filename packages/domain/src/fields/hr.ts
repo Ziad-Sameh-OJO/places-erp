@@ -12,6 +12,7 @@ export const hr: readonly FieldDef[] = [
   { key: "deductionAmount", label: "مبلغ الخصم", covers: ["amount", "net", "kpi", "fund"] },
   { key: "target", label: "التارجت" },
   { key: "commissionPct", label: "نسبة العمولة" },
+  { key: "quarterBonus", label: "بونص الأوبريشن (كل ربع سنة)" },
   { key: "partTime", label: "الدوام", covers: ["partTimeDeductions"] },
   { key: "deductionTiers", label: "شرايح الخصم", covers: ["customTiers"] },
   { key: "fixedSchedule", label: "مواعيد خاصة" },

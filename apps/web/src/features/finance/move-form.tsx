@@ -18,7 +18,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/C
  * custody's account). After saving, the voucher opens with its entry and «الأثر على شجرة الحسابات».
  */
 /** A recurring bill's voucher comes filled in (9.16); the amount stays editable if the invoice differs. */
-export interface MovePrefill { billId?: string; fromId?: string; accountId?: string; amount?: string; party?: string; memo?: string; note?: string }
+export interface MovePrefill { billId?: string; fromId?: string; accountId?: string; amount?: string; party?: string; memo?: string; note?: string; partyId?: string; rewardKind?: string; rewardPeriod?: string }
 
 export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { kind: MoveKind; cash: CashView; settle?: { accountId: string; name: string; balance: string }; prefill?: MovePrefill; onClose: () => void; onSaved: (s: MoveSaved) => void }) {
   const t = useTranslations("finance");
@@ -57,7 +57,7 @@ export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { ki
   );
   const people = (label: string) => (
     <Field label={label} req>
-      <select name="partyId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}</select>
+      <select name="partyId" required defaultValue={prefill?.partyId ?? ""}><option value="" disabled>{t("common.choose")}</option>{cash.people.map((p) => <option key={p.userId} value={p.userId}>{p.name}</option>)}</select>
     </Field>
   );
   const submit = onFormSubmit(async (d) => {
@@ -90,6 +90,14 @@ export function MoveForm({ kind, cash, settle, prefill, onClose, onSaved }: { ki
         {kind === "transfer" && <>{safes("fromId", t("common.from"))}{safes("toId", t("common.to"))}</>}
         {kind === "advance" && <>{safes("fromId", t("common.fromSafe"))}{people(t("common.employee"))}</>}
         {kind === "custody" && <>{safes("fromId", t("common.fromSafe"))}{people(t("move.custodyWith"))}</>}
+        {/* client 14/12 (Ahmed Ashraf): «صرف مكافأة» — to one employee, with what it was for */}
+        {kind === "reward" && <>{safes("fromId", t("common.fromSafe"))}{people(t("common.employee"))}
+          <Field label={t("rewards.kind")} req>
+            <select name="rewardKind" required defaultValue={prefill?.rewardKind ?? ""}><option value="" disabled>{t("common.choose")}</option>
+              {(["bonus", "target", "gift", "ideal", "ops", "other"] as const).map((k) => <option key={k} value={k}>{t(`rewards.kinds.${k}`)}</option>)}
+            </select>
+          </Field>
+          {prefill?.rewardPeriod && <input type="hidden" name="rewardPeriod" value={prefill.rewardPeriod} />}</>}
         {kind === "settle" ? <>
           <Field label={t("move.spent")} req><MoneyInput name="spent" defaultValue="0" required /></Field>{expenses("expenseId", t("move.onLine"), false)}
           <Field label={t("move.returned")} req><MoneyInput name="returned" defaultValue="0" required /></Field>

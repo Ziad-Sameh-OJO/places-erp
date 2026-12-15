@@ -61,7 +61,8 @@
     "transfer": "Transfer between safes",
     "advance": "Employee advance",
     "custody": "Custody",
-    "settle": "Custody settlement"
+    "settle": "Custody settlement",
+    "reward": "Reward payment"
   },
   "accountKind": {
     "normal": "Regular",
@@ -639,5 +640,68 @@
     "signedBy": "{name} signed {date}",
     "waitingFor": "Waiting for {name}",
     "perSales": "{count, plural, one {1 TCR} other {# TCRs}}"
+  },
+  "tlYear": {
+    "title": "Team Leaders' year-end difference",
+    "sub": "On each collection a TL gets the tier their team had reached by then; on 31/12 the year is settled at the final tier",
+    "year": "Year",
+    "loading": "Loading…",
+    "notYet": "This difference shows on 31/12/{year}",
+    "tl": "Team Leader",
+    "goal": "Team's yearly target",
+    "achieved": "Team achieved",
+    "pct": "Final tier",
+    "base": "Their % was taken on",
+    "paid": "Got during the year",
+    "owed": "Should get",
+    "due": "Still owed",
+    "empty": "No Team Leaders got a cut of this year's collections"
+  },
+  "rewards": {
+    "title": "Rewards",
+    "sub": "Every reward paid in the year: to whom, what for, how much · filter by employee or kind",
+    "pay": "Pay a reward",
+    "year": "Year",
+    "employee": "Employee",
+    "allEmployees": "All employees",
+    "kind": "Reward kind",
+    "allKinds": "All kinds",
+    "total": "Total rewards",
+    "people": "Employees",
+    "count": "Payments",
+    "name": "Employee",
+    "sum": "Got this year",
+    "date": "Date",
+    "amount": "Amount",
+    "memo": "Memo",
+    "no": "Voucher",
+    "empty": "No rewards for this filter",
+    "details": "Details",
+    "kinds": {
+      "bonus": "Bonus",
+      "target": "Target reward",
+      "gift": "Gifts",
+      "ideal": "Employee of the period",
+      "other": "Other reward",
+      "kpi": "KPI reward (with salary)",
+      "ops": "Operations bonus (every quarter)"
+    }
+  },
+  "opsBonus": {
+    "title": "Operations bonus",
+    "sub": "Each operations person's fixed bonus due for the quarter · set on the employee's file",
+    "quarter": "Quarter",
+    "name": "Employee",
+    "department": "Department",
+    "amount": "Due",
+    "paid": "Paid",
+    "left": "Left",
+    "pay": "Pay",
+    "total": "Due this quarter",
+    "paidTotal": "Paid",
+    "leftTotal": "Left",
+    "empty": "Nobody has a fixed bonus · set it on the employee's file (HR)",
+    "memo": "Operations bonus · {period}",
+    "done": "Fully paid"
   }
 }

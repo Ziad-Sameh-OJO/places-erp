@@ -198,6 +198,15 @@
         "edit",
         "approve",
         "import"
+      ],
+      "owners": [
+        "view",
+        "create",
+        "edit",
+        "approve",
+        "delete",
+        "import",
+        "export"
       ]
     }
   },
@@ -293,6 +302,9 @@
         "edit",
         "approve",
         "import"
+      ],
+      "owners": [
+        "view"
       ]
     }
   },
@@ -365,6 +377,12 @@
         "view",
         "create",
         "approve"
+      ],
+      "owners": [
+        "view",
+        "create",
+        "edit",
+        "approve"
       ]
     }
   },
@@ -430,6 +448,12 @@
         "view",
         "create",
         "approve"
+      ],
+      "owners": [
+        "view",
+        "create",
+        "edit",
+        "export"
       ]
     }
   },
@@ -479,6 +503,9 @@
         "view",
         "create",
         "approve"
+      ],
+      "owners": [
+        "view"
       ]
     }
   },
@@ -527,6 +554,10 @@
         "edit"
       ],
       "papers": [
+        "view",
+        "create"
+      ],
+      "owners": [
         "view",
         "create"
       ]
@@ -617,6 +648,12 @@
         "view",
         "create",
         "edit"
+      ],
+      "owners": [
+        "view",
+        "create",
+        "edit",
+        "approve"
       ]
     }
   },
@@ -674,6 +711,10 @@
       "papers": [
         "view",
         "create"
+      ],
+      "owners": [
+        "view",
+        "create"
       ]
     }
   },
@@ -715,6 +756,11 @@
       "papers": [
         "view",
         "create"
+      ],
+      "owners": [
+        "view",
+        "create",
+        "edit"
       ]
     }
   },
@@ -941,6 +987,9 @@
         "view",
         "create",
         "edit"
+      ],
+      "owners": [
+        "view"
       ]
     }
   },

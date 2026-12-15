@@ -70,6 +70,13 @@ test("refusals: tiers out of order, a negative salary; the Super Admin and a TL 
   assert.equal((await call(`/hr/employees/${target.id}`, { cookie: admin })).status, 200); // views
   assert.equal((await call(`/hr/employees/${target.id}`, { method: "PATCH", cookie: admin, body: { salary: "1" } })).status, 403);
   assert.equal((await call(`/hr/employees/${target.id}`, { method: "PATCH", cookie: tl, body: { salary: "1" } })).status, 403);
+  // client 14/12 (Ahmed Ashraf): the accountant edits the employee file too — salary, target, commission, joining date
+  const acc = await session("ahmed.ashraf@places.com");
+  const byAcc = await call(`/hr/employees/${target.id}`, { method: "PATCH", cookie: acc, body: { salary: "12500", target: "300000", commissionPct: 5, joinedAt: "2025-03-01" } });
+  assert.equal(byAcc.status, 200, JSON.stringify(byAcc.body));
+  assert.deepEqual([byAcc.body.target, byAcc.body.commissionPct, byAcc.body.joinedAt], ["300000.00", "5.00", "2025-03-01"]);
+  assert.equal((await call(`/hr/employees/${target.id}`, { method: "PATCH", cookie: acc, body: { salary: "12500", target: "0", commissionPct: 0, joinedAt: null } })).status, 200);
+  assert.equal((await call(`/hr/employees/${target.id}`, { method: "PATCH", cookie: sales, body: { salary: "1" } })).status, 403);
 });
 
 test("7.16 · the file's month: late minutes, deduction days, the Excuses that count (red from 3), annual leave left, the advance", async () => {

@@ -20,9 +20,12 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-test("the Inventory Manager gets 403 on clients & owners (M-10)", async () => {
-  assert.equal((await call("/clients", { cookie: manar })).status, 403);
-  assert.equal((await call("/clients/summary", { cookie: manar })).status, 403);
+// client 14/12 (Nancy): «الملاك» apart from «العملاء» — the Inventory Manager opens the owners, never a client file
+test("the Inventory Manager opens the owners only (client 14/12)", async () => {
+  const list = await call("/clients?kind=client", { cookie: manar });
+  assert.equal(list.status, 200);
+  assert.ok(list.body.items.every((r: { kind: string }) => r.kind !== "client"));
+  assert.equal((await call("/clients/summary", { cookie: manar })).status, 200);
   assert.equal((await call(`/inventory/units/${unitId}`, { cookie: manar })).status, 200);
 });
 

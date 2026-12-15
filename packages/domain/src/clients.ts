@@ -42,6 +42,19 @@ export function whatsappNumber(raw: string): string | null {
  * who merge files by number (M-10 2.2) — never for sales. A file that is an owner (or both) shows its numbers only to them.
  */
 export const seesOwnerNumbers = (g: Pick<Grants, "can">): boolean => keepsInventory(g) || g.can("clients", "approve");
+
+/**
+ * Client 14/12 (Nancy): «العملاء» and «الملاك» are two permissions. A file is a client's, an owner's or both; the reader
+ * sees a client file with «clients», an owner file with «owners», and one that is both with either.
+ */
+export const KIND_MODULE = { client: "clients", owner: "owners" } as const satisfies Record<ClientRole, "clients" | "owners">;
+export function seenKinds(g: Pick<Grants, "can">, action: "view" | "create" | "edit" | "export" = "view"): ClientRole[] {
+  return (["client", "owner"] as const).filter((r) => g.can(KIND_MODULE[r], action));
+}
+export const seesFile = (kind: ClientKind, g: Pick<Grants, "can">, action: "view" | "create" | "edit" | "export" = "view"): boolean =>
+  kind === "both" ? seenKinds(g, action).length > 0 : g.can(KIND_MODULE[kind], action);
+/** Whoever keeps the inventory (Manar, Randa) sees every owner file, not only the owners of their own leads' units. */
+export const seesAllOwners = (g: Pick<Grants, "can">): boolean => keepsInventory(g) || g.can("owners", "approve");
 export const showsNumbers = (kind: ClientKind, g: Pick<Grants, "can">): boolean => kind === "client" || seesOwnerNumbers(g);
 
 /**

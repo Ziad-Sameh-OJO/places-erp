@@ -53,7 +53,8 @@ after(async () => {
   await prisma.journalEntry.deleteMany({ where: { id: { in: entries } } });
   const sales = (await prisma.account.findMany({ where: { partyType: "sales", partyId: { in: [mohsenId, tl] }, createdAt: { gte: since } }, select: { id: true } })).map((a) => a.id);
   await prisma.auditLog.deleteMany({ where: { entityId: { in: sales } } });
-  await prisma.account.deleteMany({ where: { id: { in: sales } } });
+  // client 14/12: every collection pays its TL now, so files running together share the TL's account — leave it to the last one
+  await prisma.account.deleteMany({ where: { id: { in: sales }, lines: { none: {} } } });
   await cleanFinance(C, since);
   await prisma.auditLog.deleteMany({ where: { entityId: dealId } });
   await prisma.deal.deleteMany({ where: { id: dealId } });
@@ -66,6 +67,16 @@ after(async () => {
 });
 
 const collect = (cookie: string, body: object) => call(`/deals/${dealId}/collections`, { method: "POST", cookie, body });
+/**
+ * The salesperson's due account is shared with other files running at the same time (their deals pay him too): count
+ * only what this deal posted on it — its own entries and the reversals of them.
+ */
+const dealBalance = async (accountId: string) => {
+  const payments = (await prisma.payment.findMany({ where: { dealId }, select: { id: true } })).map((p) => p.id);
+  const own = (await prisma.journalEntry.findMany({ where: { sourceId: { in: [dealId, ...payments] } }, select: { id: true } })).map((e) => e.id);
+  const lines = await prisma.journalLine.findMany({ where: { accountId, entry: { OR: [{ id: { in: own } }, { source: "reversal", sourceId: { in: own } }] } }, select: { debit: true, credit: true } });
+  return lines.reduce((t, l) => t + cents(l.credit.toFixed(2)) - cents(l.debit.toFixed(2)), 0);
+};
 /** «صفقة اتقفلت · حصّل عمولة» (M-02, meeting 4 Nov): this deal's line on the caller's «مهامي النهارده», or undefined. */
 const task = async (cookie: string) => {
   const r = await call("/home/collect", { cookie });
@@ -186,7 +197,7 @@ test("5.3 · 9.12: the rest → Fully Collected; each salesperson's commission i
   const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
   assert.match(due.code, /^21103\d{2}$/);
   // the only Buyer takes the Buyer half (50,000) at a 30% scheme; the Seller waits for Manar (5.5)
-  assert.equal(await balance(ashraf, due.id), cents("15000"));
+  assert.equal(await dealBalance(due.id), cents("15000"));
   assert.equal((await collect(ashraf, { side: "owner", toId: bankId, amount: "1", revenueId })).status, 400);
 });
 
@@ -201,7 +212,7 @@ test("12 · 9.6: cancelling the collected deal reverses its revenue and commissi
   assert.equal(r.body.reversed.length, 4); // the sales commission entry and each of the 3 collections' own entry
   const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
   assert.equal(await balance(ashraf, revenueId), 0);
-  assert.equal(await balance(ashraf, due.id), 0);
+  assert.equal(await dealBalance(due.id), 0);
   assert.equal(await balance(ashraf, clientAccountId), -cents("100000")); // the collected cash is now owed back to the client
   assert.equal(await balance(ashraf, bankId), cents("100000"));
   assert.equal((await cancel(nancy)).status, 400); // once

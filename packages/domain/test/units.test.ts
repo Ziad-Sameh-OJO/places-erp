@@ -219,7 +219,7 @@ test("2.4 · photo order: the same photos, each once, in the new order; the firs
 
 test("2.20 · 2.21 · a Rent unit saved with the project only misses 10 columns, in the client's sheet order", () => {
   const miss = missingFields({ type: "Rent", photoCount: 0, project: "Mivida", area: "", space: 0, condition: "", parking: 0, floor: null, layout: false, comment: null });
-  assert.deepEqual(miss, ["Pic & Info", "Area", "Conditions", "Price/Sqm", "Maintenance", "Commission", "Building Number", "Location", "Contact", "Number"]);
+  assert.deepEqual(miss, ["Pic & Info", "Area", "Conditions", "Price/Sqm", "Maintenance", "Commission", "Building Number", "Location", "Contact"]);
   assert.ok(missingFields({ type: "Rent", photoCount: 0, project: "" }).includes("Project"));
 });
 

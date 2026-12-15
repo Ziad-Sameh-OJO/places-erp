@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import type { DealCollected, DealCollection, DealSheetRow, DealTcr } from "@places/contracts";
+import { useQuery } from "@tanstack/react-query";
+import type { DealCollected, DealCollection, DealSheetRow, DealTcr, DealTlTiers } from "@places/contracts";
 import { DEAL_TYPES, NO_DEDUCTIONS, collectionSplit, fromDecimal, localDate, toDecimal, unitName } from "@places/domain";
 import { Drawer, Stepper } from "@/components/blocks";
 import { NewClaim } from "@/components/new-claim";
@@ -241,13 +242,15 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
   const run = useAction();
   const cash = useCashAccounts(true).data;
   const opts = useCollectForm(true).data;
+  // client 14/12 (Ahmed Ashraf): the TL's % isn't picked — it's their team's tier for the year so far, worked out on save
+  const tiers = useQuery({ queryKey: ["deals", d.id, "tl-tiers"], queryFn: () => api.get<DealTlTiers>(`/deals/${d.id}/tl-tiers`) }).data;
   const form = useRef<HTMLFormElement>(null);
   const [, redraw] = useState(0);
   const [more, setMore] = useState<"" | "yes" | "no">("");
   const f = form.current ? new FormData(form.current) : null;
   const amount = typed(f?.get("amount") ?? null), side = (f?.get("side") ?? "client") as "owner" | "client";
   const ded = { ...NO_DEDUCTIONS, vat: typed(f?.get("vat") ?? null), incomeTax: typed(f?.get("incomeTax") ?? null), invoicePurchase: typed(f?.get("invoicePurchase") ?? null),
-    external: typed(f?.get("externalCommission") ?? null), charityPct: Number(f?.get("charityPct") || 0), tlPct: Number(f?.get("tlPct") || 0) };
+    external: typed(f?.get("externalCommission") ?? null), charityPct: Number(f?.get("charityPct") || 0) };
   const ok = [amount, ded.vat, ded.incomeTax, ded.invoicePurchase, ded.external].every(Number.isFinite) && amount > 0;
   const split = ok ? collectionSplit(amount, ded, opts?.officeManagerPct ?? 0) : null;
   // the same rule as the API (domain asksRest): after this one, a side still brought less than the salesperson expected
@@ -259,7 +262,7 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
     const r = await api.post<DealCollected>(`/deals/${d.id}/collections`, {
       side: v.get("side"), toId: v.get("toId"), amount: s("amount"), date: v.get("date"), revenueId: v.get("revenueId"),
       invoice: v.get("invoice"), vat: s("vat"), incomeTax: s("incomeTax"), invoicePurchase: s("invoicePurchase"), externalCommission: s("externalCommission"),
-      charityPct: Number(v.get("charityPct") || 0) || undefined, tlPct: Number(v.get("tlPct") || 0) || undefined,
+      charityPct: Number(v.get("charityPct") || 0) || undefined,
       ...(asks && more ? { more: more === "yes", ...(more === "yes" ? { rest: s("rest"), restDueOn: s("restDueOn") } : {}) } : {}),
     });
     form.current?.reset(); // saved: an empty form for the next one, not this one's amount pressed again
@@ -294,7 +297,9 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
         <Field label={t("invoice")}><input name="invoicePurchase" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
         <Field label={t("external")}><input name="externalCommission" inputMode="decimal" pattern="\d+(\.\d{1,2})?" placeholder="0" /></Field>
         <Field label={t("charity")}><select name="charityPct" defaultValue=""><option value="">{t("none")}</option>{opts?.charityPcts.map((p) => <option key={p} value={p}>{p}%</option>)}</select></Field>
-        <Field label={t("tl")}><select name="tlPct" defaultValue=""><option value="">{t("none")}</option>{opts?.tlPcts.map((p) => <option key={p} value={p}>{p}%</option>)}</select></Field>
+        <Field label={t("tl")}>
+          <p className="hint">{!tiers ? td("loading") : tiers.tls.length ? tiers.tls.map((x) => t("tlAuto", { name: x.name, pct: String(x.pct), achieved: String(x.achievedPercent) })).join(" · ") : t("tlNone")}</p>
+        </Field>
         {split && <p className="hint wide">{split.net < 0 ? t("tooMuch") : t("netPreview", { net: money(toDecimal(split.net)), om: money(toDecimal(split.officeManager)), pct: String(split.officeManagerPct) })}</p>}
       </fieldset>
       {asks && (

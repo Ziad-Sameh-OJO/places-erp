@@ -68,6 +68,10 @@
     "searching": "Searching…",
     "move": "move",
     "open": "open",
-    "close": "close"
+    "close": "close",
+    "elsewhere": {
+      "client": "This number is in Clients · you may not see its data",
+      "owner": "This number is in Owners · you may not see its data"
+    }
   }
 }

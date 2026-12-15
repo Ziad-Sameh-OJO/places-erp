@@ -182,7 +182,9 @@
     "dayFrom": "Full day from minute",
     "specialHours": "Special attendance hours",
     "specialHoursPh": "e.g. Monday and Thursday 17:00–19:00",
-    "editNote": "Minutes after 11:00 (the first 16 minutes aren't late). Changes flow automatically to Finance and Sales, and are recorded in the Audit Log."
+    "editNote": "Minutes after 11:00 (the first 16 minutes aren't late). Changes flow automatically to Finance and Sales, and are recorded in the Audit Log.",
+    "quarterBonus": "Operations bonus (every quarter)",
+    "quarterBonusHint": "Fixed amount · operations only"
   },
   "excuses": {
     "mineSub": "This month: {month} · the first two have no deduction, the third and fourth are half a day, the fifth is refused",
@@ -477,7 +479,13 @@
     "allTracks": "All tracks",
     "status": "Status",
     "allStatuses": "All statuses",
-    "statuses": { "due": "Due a promotion", "near": "Close", "notYet": "Not yet", "noLevel": "No level", "top": "Top level" },
+    "statuses": {
+      "due": "Due a promotion",
+      "near": "Close",
+      "notYet": "Not yet",
+      "noLevel": "No level",
+      "top": "Top level"
+    },
     "employee": "Employee",
     "level": "Current level",
     "next": "Next level",
@@ -495,7 +503,10 @@
     "ruleShort": "{quarters} quarters · KPIs ≥ {kpi}% · target ≥ {target}%",
     "ruleMonths": "at least {n} months in the level (has {have})",
     "history": "Level history",
-    "kinds": { "promotion": "Promotion", "set": "Level set" },
+    "kinds": {
+      "promotion": "Promotion",
+      "set": "Level set"
+    },
     "kind": "Type",
     "newLevel": "New level",
     "choose": "Choose",

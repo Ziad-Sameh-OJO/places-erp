@@ -71,3 +71,6 @@ export type DecideMerge = z.infer<typeof DecideMerge>;
 export interface MergeSideView { id: string; name: string; kind: ClientKind; phones: string[] }
 /** One merge waiting for Operations: the file kept, the file that moves into it, why, and who asked (null = the system). */
 export interface ClientMergeRow { id: string; keep: MergeSideView; drop: MergeSideView; reason: string; by: string | null; at: string }
+
+/** The list, and (client 14/12) a searched number that is in a file of a kind the reader may not open: only that it's there. */
+export interface ClientList { items: ClientRow[]; total: number; page: number; pageSize: number; elsewhere: "client" | "owner" | null }

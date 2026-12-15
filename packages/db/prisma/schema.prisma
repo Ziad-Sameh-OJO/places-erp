@@ -227,6 +227,7 @@ model Employee {
   salary          Decimal         @db.Decimal(14, 2)
   target          Decimal         @default(0) @db.Decimal(14, 2)
   commissionPct   Decimal         @default(0) @db.Decimal(5, 2) // the scheme, e.g. 30
+  quarterBonus    Decimal         @default(0) @db.Decimal(14, 2) // client 14/12: the operations' fixed bonus, due every quarter (no % of deals)
   partTime        Boolean         @default(false)
   partTimeDeductions Boolean      @default(false) // M-05 3.1: HR decides if a part-timer has deductions
   joinedAt        DateTime?
@@ -944,7 +945,26 @@ model Payment {
   @@index([restDueOn])
 
   @@schema("sales")
+  /// client 14/12: each Team Leader's cut of this collection, at their own tier
+  tlCuts           TlCut[]
 }
+/// Client 14/12 (Ahmed Ashraf): one Team Leader's part of one collection — the NET their % was taken on, the tier %
+/// the team had reached for the year by then, and the amount. On 31/12 the year is settled at the final tier.
+model TlCut {
+  id        String   @id @default(cuid())
+  paymentId String
+  payment   Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  tlId      String
+  base      Decimal  @db.Decimal(14, 2)
+  pct       Decimal  @db.Decimal(5, 2)
+  amount    Decimal  @db.Decimal(14, 2)
+  createdAt DateTime @default(now())
+
+  @@unique([paymentId, tlId])
+  @@index([tlId])
+  @@schema("sales")
+}
+
 
 model Tcr {
   id         String         @id @default(cuid())
@@ -2174,7 +2194,10 @@ model TreasuryMove {
   spent       Decimal? @db.Decimal(14, 2)
   returned    Decimal? @db.Decimal(14, 2)
   party       String   // who received / paid (an employee's name, a vendor, a company)
-  partyId     String?  // the employee (user id) for advances and custody
+  partyId     String?  // the employee (user id) for advances, custody and rewards
+  /// client 14/12: «صرف مكافأة» — what the reward was for (bonus · target · gift · ideal · other)
+  rewardKind  String?
+  rewardPeriod String? // client 14/12: the quarter an operations bonus settles, "2026-Q4"
   ref         String?
   memo        String
   entryId     String   @unique
@@ -2186,6 +2209,7 @@ model TreasuryMove {
   @@index([fromId])
   @@index([toId])
   @@index([date])
+  @@index([kind, date])
   @@schema("finance")
 }
 

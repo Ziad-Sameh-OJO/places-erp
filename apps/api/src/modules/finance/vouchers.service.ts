@@ -1,9 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView } from "@places/contracts";
-import {
-  ADVANCES_PARENT, accountWithParents, BUDGET_PERIODS, parentsByCode, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate,
-  periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides,
-} from "@places/domain";
+import type { BudgetPatch, BudgetRow, BudgetView, CashView, MoveEffect, MoveFilters, MoveSaved, MoveView, MovesView, NewBudgetLine, NewMove, NewUsdMove, UsdBoxView, UsdMoveView, RewardsQuery, RewardsView, OpsBonusQuery, OpsBonusView } from "@places/contracts";
+import { quarterOfDay, periodChoices, ADVANCES_PARENT, accountWithParents, BUDGET_PERIODS, parentsByCode, CLIENTS_PARENT, CUSTODY_PARENT, monthOf, OTHER_REVENUE, VOUCHER_LABEL, budgetCrossed, budgetLevel, formatEGP, fromDecimal, localDate, periodStart, REFUND_LABEL, refundProblem, reversalLines, toDecimal, usdBalance, usdInPounds, usdMoveLines, usdMoveProblem, USD_SAFE_ACCOUNT, voucherLines, voucherProblem, type BudgetPeriod, type Piasters, type VoucherKind, type VoucherSides, REWARD_EXPENSE_PARENT, REWARD_EXPENSE_NAME, REWARD_LABEL, type RewardKind } from "@places/domain";
 import { AuditService } from "../../core/audit/audit.service";
 import { esc, layout } from "../../core/documents/documents.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
@@ -17,7 +14,7 @@ const CASH_KINDS = new Set(["treasury", "bank", "wallet"]);
 /** client 2/12: a pounds-only voucher on 11106 would move its book value without its dollars, so it moves from its own card. */
 const USD_SAFE_ONLY = "خزنة الدولار بتتحرك من كارت «خزنة الدولار» بالمبلغ بالدولار وسعره";
 /** Vouchers whose money leaves the company's safes («صرف» today); a transfer and a settlement stay inside. */
-const MONEY_OUT = new Set(["pay", "advance", "custody", "payroll", "commission"]);
+const MONEY_OUT = new Set(["pay", "advance", "custody", "payroll", "commission", "reward"]);
 /** ايرادات النشاط الرئيسي (عمولات تسويق عقاري …), the chart's 41 */
 const COMMISSION_REVENUE = "41";
 const dec = (v: { toFixed(n: number): string } | null | undefined): Piasters => (v ? fromDecimal(v.toFixed(2)) : 0);
@@ -207,6 +204,17 @@ export class VouchersService {
       account = await this.ledger.holderAccount(me, kind === "advance" ? ADVANCES_PARENT : CUSTODY_PARENT, person, tx);
       party = person.name; partyId = person.userId;
     }
+    // client 14/12 «صرف مكافأة»: to one employee, for a kind of reward, against «مكافآت وحوافز» (opened under 52 the first time)
+    let rewardPeriod: string | null = null;
+    if (kind === "reward") {
+      from = cash(input.fromId, "الخزنة / البنك");
+      const person = input.partyId ? await this.repo.person(input.partyId, tx) : null;
+      if (!person) throw new BadRequestException("اختار الموظف");
+      if (!input.rewardKind) throw new BadRequestException("اختار نوع المكافأة");
+      if (input.rewardKind === "ops") rewardPeriod = input.rewardPeriod ?? quarterOfDay(date);
+      account = await this.ledger.namedAccount(me, REWARD_EXPENSE_PARENT, REWARD_EXPENSE_NAME, tx);
+      party = person.name; partyId = person.userId;
+    }
     const spent = input.spent ? fromDecimal(input.spent) : 0, returned = input.returned ? fromDecimal(input.returned) : 0;
     if (kind === "settle") {
       account = leaf(input.accountId, "العهدة", (a) => accounts.find((p) => p.id === a.parentId)?.code === CUSTODY_PARENT);
@@ -240,12 +248,12 @@ export class VouchersService {
     const move = await this.repo.createMove({
       kind, date: day(date), fromId: from?.id ?? null, toId: to?.id ?? null, accountId: account?.id ?? null, expenseId: expense?.id ?? null,
       amount: toDecimal(total), spent: kind === "settle" ? toDecimal(spent) : null, returned: kind === "settle" ? toDecimal(returned) : null,
-      party, partyId: partyId ?? null, ref: input.ref || null, memo: input.memo, entryId: entry.id, createdById: me.id,
+      party, partyId: partyId ?? null, rewardKind: kind === "reward" ? input.rewardKind ?? null : null, rewardPeriod, ref: input.ref || null, memo: input.memo, entryId: entry.id, createdById: me.id,
     }, tx);
     await this.ledger.linkEntry(entry.id, move.id, tx);
     if (bill) await this.repo.markBill({ billId: bill.id, month: monthOf(date), status: "paid", moveId: move.id, byId: me.id }, tx);
     await this.audit.record({ module: "finance", entity: "TreasuryMove", entityId: move.id, action: "create", userId: me.id,
-      after: { no: `MV-${move.no}`, kind, date, amount: toDecimal(total), from: from?.code, to: to?.code, account: account?.code, party, entry: entry.no, ...(refund ? { refund: true } : {}) } }, tx);
+      after: { no: `MV-${move.no}`, kind, date, amount: toDecimal(total), from: from?.code, to: to?.code, account: account?.code, party, entry: entry.no, ...(refund ? { refund: true } : {}), ...(kind === "reward" ? { rewardKind: input.rewardKind } : {}) } }, tx);
 
     // «الأثر على شجرة الحسابات»: before → after for every account the entry touched
     const after = (await this.ledger.balances(tx)).balance;
@@ -260,6 +268,59 @@ export class VouchersService {
       if (c === "alert") crossed = { line: line.name, ownerId: bud.ownerId, text: `بند «${line.name}» وصل ${Math.round((now * 100) / b)}% من البادجت · فاضل ${formatEGP(b - now)}` };
     }
     return { saved: { move: this.view(move, entry.no, me.name), effect }, crossed };
+  }
+
+  /**
+   * Client 14/12: «بونص الأوبريشن» — everyone with a fixed quarterly bonus on their file, what was paid against the
+   * quarter (operations-bonus vouchers that name it), and what's still due.
+   */
+  async opsBonus(q: OpsBonusQuery): Promise<OpsBonusView> {
+    const periods = periodChoices(new Date(), 0); // Q4 2025 up to this quarter, latest first
+    const period = q.period ?? quarterOfDay(localDate(new Date()));
+    const [people, paid] = await Promise.all([this.repo.quarterBonusPeople(), this.repo.opsBonusPaid(period)]);
+    const paidBy = new Map<string, Piasters>();
+    for (const m of paid) if (m.partyId) paidBy.set(m.partyId, (paidBy.get(m.partyId) ?? 0) + fromDecimal(m.amount.toFixed(2)));
+    const rows = people.map((p) => {
+      const amount = fromDecimal(p.quarterBonus.toFixed(2)), got = paidBy.get(p.userId) ?? 0;
+      return { userId: p.userId, name: p.name, department: p.department, amount, paid: got, left: Math.max(0, amount - got) };
+    });
+    const sum = (k: "amount" | "paid" | "left") => toDecimal(rows.reduce((s, r) => s + r[k], 0));
+    return {
+      period, periods, total: sum("amount"), paid: sum("paid"), left: sum("left"),
+      people: rows.map((r) => ({ ...r, amount: toDecimal(r.amount), paid: toDecimal(r.paid), left: toDecimal(r.left) })),
+    };
+  }
+
+  /**
+   * Client 14/12 (Ahmed Ashraf): every reward of a year — each «صرف مكافأة» voucher, and each approved month's KPI reward
+   * paid with the salary (11.6) — per employee and kind, filtered by employee and kind.
+   */
+  async rewards(q: RewardsQuery): Promise<RewardsView> {
+    const year = q.year ?? Number(localDate(new Date()).slice(0, 4));
+    const [vouchers, approvals, employees] = await Promise.all([this.repo.rewardMoves(day(`${year}-01-01`), day(`${year}-12-31`)), this.repo.kpiApprovals(year), this.repo.employeesByUser()]);
+    const nameOf = new Map(employees.map((e) => [e.userId, e.name]));
+    type Item = RewardsView["items"][number];
+    const all: Item[] = [
+      ...vouchers.map((m): Item => ({ id: m.id, date: m.date.toISOString().slice(0, 10), userId: m.partyId ?? "", name: m.party, kind: (m.rewardKind ?? "other") as RewardKind, amount: m.amount.toFixed(2), memo: m.memo, no: `MV-${m.no}` })),
+      ...approvals.flatMap((a) => (Array.isArray(a.lines) ? a.lines : []).flatMap((l): Item[] => {
+        const line = l as { userId?: unknown; kpi?: unknown };
+        if (typeof line.userId !== "string" || typeof line.kpi !== "string" || !(fromDecimal(line.kpi) > 0)) return [];
+        return [{ id: `kpi:${a.month}:${line.userId}`, date: `${a.month}-01`, userId: line.userId, name: nameOf.get(line.userId) ?? "—", kind: "kpi", amount: line.kpi, memo: `${REWARD_LABEL.kpi} · ${a.month}`, no: null }];
+      })),
+    ];
+    const items = all.filter((x) => (!q.userId || x.userId === q.userId) && (!q.kind || x.kind === q.kind)).sort((a, b) => b.date.localeCompare(a.date));
+    const people = new Map<string, { userId: string; name: string; total: Piasters; byKind: Map<string, Piasters> }>();
+    for (const x of items) {
+      const p = people.get(x.userId) ?? { userId: x.userId, name: x.name, total: 0, byKind: new Map() };
+      const v = fromDecimal(x.amount);
+      p.total += v; p.byKind.set(x.kind, (p.byKind.get(x.kind) ?? 0) + v);
+      people.set(x.userId, p);
+    }
+    return {
+      year, items, total: toDecimal(items.reduce((s, x) => s + fromDecimal(x.amount), 0)),
+      people: [...people.values()].sort((a, b) => b.total - a.total).map((p) => ({ userId: p.userId, name: p.name, total: toDecimal(p.total), byKind: Object.fromEntries([...p.byKind].map(([k, v]) => [k, toDecimal(v)])) })),
+      employees: employees.map((e) => ({ userId: e.userId, name: e.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    };
   }
 
   /**

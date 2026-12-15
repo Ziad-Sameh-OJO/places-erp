@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { ClientFile, ClientMergeRow, ClientRow, ClientSummary, Paged } from "@places/contracts";
+import type { ClientFile, ClientList, ClientMergeRow, ClientSummary } from "@places/contracts";
 import { api } from "@/lib/api";
 
 /** The toolbar: the search and the demo's «الكل · عملاء · ملاك». Empty = not filtered. */
@@ -18,7 +18,7 @@ export function useClients(f: ClientQuery, page: number, pageSize: number) {
   p.set("page", String(page));
   p.set("pageSize", String(pageSize));
   const qs = p.toString();
-  return useQuery({ queryKey: ["clients", qs], queryFn: () => api.get<Paged<ClientRow>>(`/clients?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["clients", qs], queryFn: () => api.get<ClientList>(`/clients?${qs}`), placeholderData: keepPreviousData });
 }
 
 export const useClientSummary = () => useQuery({ queryKey: ["clients", "summary"], queryFn: () => api.get<ClientSummary>("/clients/summary") });

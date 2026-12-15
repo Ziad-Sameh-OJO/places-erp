@@ -1,8 +1,8 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type PrismaClient } from "@places/db";
-import type { Achievements, TargetInput, TargetPlan, TargetPlanResult, TargetPlanSave, TargetsView, TeamRow, TransactionRow } from "@places/contracts";
+import type { Achievements, TlYearEnd, TargetInput, TargetPlan, TargetPlanResult, TargetPlanSave, TargetsView, TeamRow, TransactionRow } from "@places/contracts";
 import {
-  behindPace, dayStart, editsClosedMonth, monthLock, quarterLabel, yearMonths, dealRowOf, fromDecimal, localDate, monthBounds, monthLabel, periodFigures, quarterMonths, ranked, targetPercent, teamResult, tlTiersOf, toDecimal,
+  behindPace, dayStart, editsClosedMonth, monthLock, quarterLabel, yearMonths, dealRowOf, fromDecimal, localDate, monthBounds, monthLabel, periodFigures, quarterMonths, ranked, targetPercent, teamResult, tlTiersOf, tlYearEnd as tlYearEndOf, toDecimal,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -247,6 +247,53 @@ export class TargetsService {
       // client 2/12: «صرف عمولة تيم ليدر» shows what the figure stands on — the team's achievement, its tier, each member's collections
       return [{ tlId, name: members[0]!.teamLeader!.name, commission: res.commission, basis: { ...res, members: figures } }];
     });
+  }
+
+  /**
+   * Client 14/12 (Ahmed Ashraf): each TL's tier for the year so far — the team's yearly target (its salespeople's 12
+   * monthly targets) against what entered it since 1/1, read inside the caller's transaction so the collection being
+   * recorded counts. No tiers set → 0 %.
+   */
+  async tlYearTiers(tlIds: string[], date: string, tx?: Prisma.TransactionClient) {
+    const out = new Map<string, { pct: number; goal: number; achieved: number; achievedPercent: number }>();
+    const tiers = tlTiersOf(await this.repo.setting("tlTiers"));
+    if (!tiers.length || !tlIds.length) return out;
+    const cal = await this.time.calendar(), year = Number(date.slice(0, 4)), months = yearMonths(year);
+    const from = monthBounds(months[0]!, cal).from, to = monthBounds(months[11]!, cal).to;
+    const people = await this.repo.salespeople({ teamLeaderId: { in: tlIds } }, tx);
+    const ids = people.map((p) => p.id);
+    const targets = (await Promise.all(months.map((m) => this.repo.targets(m, ids, tx)))).flat();
+    const rows = (await this.repo.deals(ids, from, to, tx)).map(dealRow);
+    for (const tlId of tlIds) {
+      const members = people.filter((p) => p.teamLeaderId === tlId);
+      // a TL over nobody counted as a salesperson: nothing achieved, the lowest tier
+      if (!members.length) { out.set(tlId, { pct: teamResult([], tiers).tier.percent, goal: 0, achieved: 0, achievedPercent: 0 }); continue; }
+      const figures = members.map((p) => ({
+        goal: months.reduce((s, m) => { const t = targets.find((x) => x.employeeId === p.id && x.month === m); return s + (t ? piasters(t.value) : piasters(p.target)); }, 0),
+        achieved: periodFigures(p.id, rows, from, to).achieved, shareOfCollections: 0,
+      }));
+      const r = teamResult(figures, tiers);
+      out.set(tlId, { pct: r.tier.percent, goal: r.goal, achieved: r.achieved, achievedPercent: r.achievedPercent });
+    }
+    return out;
+  }
+
+  /**
+   * Client 14/12: the year's settlement of every TL who got a cut of a collection in it — the tier the team reached for
+   * the whole year, on everything their % was taken on, less what they got collection by collection. `ready` from 31/12.
+   */
+  async tlYearEnd(year: number): Promise<TlYearEnd> {
+    const cal = await this.time.calendar(), months = yearMonths(year);
+    const cuts = await this.repo.tlCuts(monthBounds(months[0]!, cal).from, monthBounds(months[11]!, cal).to);
+    const tlIds = [...new Set(cuts.map((c) => c.tlId))];
+    const [tiers, names] = await Promise.all([this.tlYearTiers(tlIds, `${year}-12-31`), this.repo.employeeNames(tlIds)]);
+    const rows = tlIds.map((tlId) => {
+      const t = tiers.get(tlId) ?? { pct: 0, goal: 0, achieved: 0, achievedPercent: 0 };
+      const s = tlYearEndOf(cuts.filter((c) => c.tlId === tlId).map((c) => ({ base: piasters(c.base), amount: piasters(c.amount) })), t.pct);
+      return { tlId, name: names.find((n) => n.id === tlId)?.name ?? "—", goal: toDecimal(t.goal), achieved: toDecimal(t.achieved), achievedPercent: Math.round(t.achievedPercent * 10) / 10,
+        pct: t.pct, base: toDecimal(s.base), paid: toDecimal(s.paid), owed: toDecimal(s.owed), due: toDecimal(s.due) };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    return { year, ready: localDate(new Date()) >= `${year}-12-31`, rows };
   }
 
   /** «الـ Transactions» of a period: deals of my people whose first collection falls in it. */

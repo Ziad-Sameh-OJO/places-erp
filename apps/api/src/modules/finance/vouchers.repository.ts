@@ -56,6 +56,31 @@ export class VouchersRepository {
     return this.db.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: { userId: true, name: true }, orderBy: { name: "asc" } });
   }
 
+  /** client 14/12: the year's «صرف مكافأة» vouchers. */
+  rewardMoves(from: Date, to: Date) {
+    return this.db.treasuryMove.findMany({ where: { kind: "reward", date: { gte: from, lte: to } }, select: { id: true, no: true, date: true, party: true, partyId: true, rewardKind: true, amount: true, memo: true }, orderBy: { date: "desc" } });
+  }
+
+  /** client 14/12: active people with a fixed quarterly bonus on their file (the operations team). */
+  quarterBonusPeople() {
+    return this.db.employee.findMany({ where: { quarterBonus: { gt: 0 }, user: { status: "ACTIVE" } }, select: { userId: true, name: true, department: true, quarterBonus: true }, orderBy: { name: "asc" } });
+  }
+
+  /** client 14/12: the operations-bonus vouchers that settle a quarter. */
+  opsBonusPaid(period: string) {
+    return this.db.treasuryMove.findMany({ where: { kind: "reward", rewardKind: "ops", rewardPeriod: period }, select: { partyId: true, amount: true } });
+  }
+
+  /** 11.6: the approved months of a year, each line with its KPI reward. */
+  kpiApprovals(year: number) {
+    return this.db.deductionApproval.findMany({ where: { month: { startsWith: `${year}-` } }, select: { month: true, lines: true } });
+  }
+
+  /** Everyone with an employee file, by user id (the rewards filter). */
+  employeesByUser() {
+    return this.db.employee.findMany({ select: { userId: true, name: true } });
+  }
+
   person(userId: string, tx: Tx) {
     return tx.employee.findFirst({ where: { userId, user: { status: "ACTIVE" } }, select: { userId: true, name: true } });
   }

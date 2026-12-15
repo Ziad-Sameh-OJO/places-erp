@@ -16,6 +16,8 @@ export const MODULES = [
   // «المستندات» (client 2/12): view = «مستنداتي», create = request, edit = prepare what's assigned, approve, import = the types
   "papers",
   "calls", // «الكولز» (client 2/12): the salespeople's Calls page
+  // client 14/12 (Nancy): «الملاك» apart from «العملاء» — who sees the clients, the owners, both or one of them
+  "owners",
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
 
@@ -148,7 +150,7 @@ export const otpResendWait = (sentAt: Date, now: Date): number =>
 
 /** The screen names of the modules and actions (the demo's wording), shared by the web app and the Excel reports. */
 export const MODULE_LABEL: Record<ModuleKey, string> = {
-  home: "الرئيسية", leads: "العملاء المحتملين", deals: "الصفقات", settings: "إعدادات التوزيع", clients: "العملاء والملاك",
+  home: "الرئيسية", leads: "العملاء المحتملين", deals: "الصفقات", settings: "إعدادات التوزيع", clients: "العملاء", owners: "الملاك",
   contracts: "العقود والتحصيل", inventory: "مخزون الوحدات", notactive: "Not Active", tasks: "المهام", marketing: "التسويق",
   hr: "الموارد البشرية", tickets: "التذاكر", finance: "المالية", procurement: "المشتريات", reports: "التقارير والتارجت",
   kpis: "مؤشرات الأداء", access: "الأدوار والصلاحيات", master: "الإعدادات", integrations: "الإشعارات والإيميل",
