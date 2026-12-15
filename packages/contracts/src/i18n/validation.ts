@@ -426,4 +426,11 @@ export default [
   ["اسم العميل طويل", "The client's name is too long"],
   // search.ts
   ["اكتب حرفين على الأقل", "Type at least 2 letters"],
+  ["اكتب اسم الملف", "Enter the file name"],
+  ["اسم الملف قصير", "The file name is too short"],
+  ["اسم الملف طويل", "The file name is too long"],
+  ["اختار تاب الـ Rented", "Pick a Rented tab"],
+  ["اكتب اسم التاب", "Enter the tab name"],
+  ["اسم التاب قصير", "The tab name is too short"],
+  ["اسم التاب طويل", "The tab name is too long"],
 ] satisfies Pair[];

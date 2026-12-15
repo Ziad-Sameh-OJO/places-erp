@@ -2,8 +2,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
-import type { UnitDetail } from "@places/contracts";
-import { RENT_ALERT_MAX_MONTHS, RENT_ALERT_MONTHS, confirmsClose, localDate, rentAlertDay, rentRented, sideFor } from "@places/domain";
+import type { UnitDetail, UnitRow } from "@places/contracts";
+import { RENT_ALERT_MAX_MONTHS, RENT_ALERT_MONTHS, confirmsClose, localDate, marksSold, rentAlertDay, rentRented, sideFor } from "@places/domain";
 import { DateInput, Field, Icon, Modal, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day, fullDay } from "@/lib/format";
@@ -111,5 +111,35 @@ export function RentStatus({ u }: { u: UnitDetail }) {
         initial={{ rentedUntil: u.rentedUntil ?? "", alertMonthsBefore: u.alertMonthsBefore ?? RENT_ALERT_MONTHS }}
         onSave={(body) => done(t("savedToast"), () => api.put(`/inventory/units/${u.id}/rent-dates`, body))} onClose={() => setOpen(null)} />}
     </Note>
+  );
+}
+
+/**
+ * client 14/12 «وقت ما اسلكت يظهر لي رنتد، او اوديه سولد لو كان ريسيل»: one unit picked on the sheet → the bottom bar
+ * offers «اتأجرت» for its free Rent side (the rent dates, as in the drawer) or «اتباعت» for its free Resale side. It
+ * goes to «Rented / Sold». Only for whoever confirms that close (Manar); the API checks it again.
+ */
+export function PickedClose({ u, onDone }: { u: UnitRow; onDone: () => void }) {
+  const t = useTranslations("inventory.rent");
+  const { me } = useMe();
+  const qc = useQueryClient();
+  const run = useAction();
+  const ask = useConfirm();
+  const [renting, setRenting] = useState(false);
+  const free = (side: "type" | "also" | null) => !!side && (side === "type" ? u.status : u.alsoStatus) === "available";
+  const rent = me && confirmsClose(me.roles, "Rent") && free(sideFor(u, "Rent"));
+  const sell = me && marksSold(me.roles) && free(sideFor(u, "Resale"));
+  const done = (toast: string, call: () => Promise<unknown>) => run(async () => { await call(); setRenting(false); await refresh(qc); onDone(); }, toast);
+  const sold = async () => {
+    if (!(await ask({ verb: "apply", text: t("soldConfirm", { code: u.code }) }))) return;
+    void done(t("soldToast", { code: u.code }), () => api.post(`/inventory/units/${u.id}/sold`, {}));
+  };
+  return (
+    <>
+      {rent && <button className="btn sm" onClick={() => setRenting(true)}><Icon name="handshake" />{t("rented")}</button>}
+      {sell && <button className="btn sm" onClick={() => void sold()}><Icon name="check" />{t("sold")}</button>}
+      {renting && <RentModal title={`${t("rentedTitle")} · ${u.code}`} hint={t("rentedHint")} withComment initial={{ rentedUntil: "", alertMonthsBefore: RENT_ALERT_MONTHS }}
+        onSave={(body) => done(t("savedToast"), () => api.post(`/inventory/units/${u.id}/rented`, body))} onClose={() => setRenting(false)} />}
+    </>
   );
 }

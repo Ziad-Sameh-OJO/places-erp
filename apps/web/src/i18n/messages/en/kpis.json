@@ -180,7 +180,14 @@
     "owners": "The owners",
     "copyTo": "Copy these items and weights to",
     "pickEmployee": "Choose an employee…",
-    "hasCard": "(has a card · will be replaced)"
+    "hasCard": "(has a card · will be replaced)",
+    "copyToMany": "Copy the items to a whole role or department",
+    "pickGroup": "Pick a role or department",
+    "everyone": "Everyone",
+    "byRole": "Role",
+    "byDept": "Department",
+    "copyManyConfirm": "{from}'s items will be copied to {to}: whoever has no card gets one, and whoever has one gets their items replaced. Continue?",
+    "copiedMany": "Items copied to {to}"
   },
   "editor": {
     "savedOk": "Items saved",

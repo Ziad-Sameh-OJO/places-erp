@@ -12,26 +12,29 @@ import { api } from "@/lib/api";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFields, useMe } from "@/lib/me";
 import { num, short } from "@/lib/format";
-import { TypeChip, cell, columnsFor } from "./unit-bits";
+import { TypeChip, cell, columnsFor, type UnitTypeName } from "./unit-bits";
 import { UnitDrawer } from "./unit-drawer";
 import { UnitForm } from "./unit-form";
 import { OwnerUpdateButton } from "./owner-update";
 import { UnitImport } from "../imports/unit-import";
 import { AreaTabsBar } from "./area-tabs";
+import { RentedTabsBar } from "./rented-tabs";
 import { TeamTaskModal } from "./team-tasks";
-import { DailyReportModal } from "./daily-report";
 import { InventoryKpis } from "@/features/kpis/kpis-page";
 import { ListOfOptionsBar } from "./list-of-options";
 import { ListRequestsModal, useListRequests } from "./list-requests";
 import { OwnerDataAccess } from "./owner-data-access";
-import { type UnitQuery, toParams, useAreaTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
+import { PickedClose } from "./rent-dates";
+import { type UnitQuery, toParams, useAreaTabs, useRentedTabs, useUnit, useUnitOptions, useUnitSummary, useUnitTabs, useUnits } from "./use-units";
 import { serverText } from "@/lib/server-text";
 import { SavedFilters } from "@/components/saved-filters";
 import { activeCount } from "@/lib/saved-filters";
 
 const PAGE = 50;
 const SORTABLE: ReadonlySet<string> = new Set(UNIT_SORTS);
-type TypeTab = "all" | "Rent" | "Resale" | "Income" | "Primary" | "closed";
+type TypeTab = "all" | "Rent" | "Resale" | "Income" | "Primary" | "closed" | "rented" | "sold";
+// client 14/12: «Rented» and «Sold» are tabs of their own («closed» = both, from an older saved filter)
+const CLOSED_TABS: readonly TypeTab[] = ["closed", "rented", "sold"];
 
 /**
  * M-03 · مخزون الوحدات (demo inventory.js): the tiles, Rent · Resale · Income in one list with a type tab, the
@@ -58,7 +61,6 @@ export function InventoryList() {
     const q = new URLSearchParams(window.location.search);
     if (q.get("unit")) setOpen(q.get("unit"));
     if (q.get("forLead")) setForLeadId(q.get("forLead")); // the lead drawer's «اعمل List of options» (client 10/12)
-    if (q.get("report")) setReport(true); // «التقرير اليومي جاهز» (2.18)
     if (q.get("lists")) setLists(true); // «طلب List من …» (2.32)
     if (q.get("missing")) setF({ missing: "true" }); // «مهامي النهارده»: «N وحدة تانية ناقصها بيانات» (2.20)
     const added = (k: string) => /^\d{4}-\d{2}-\d{2}$/.test(q.get(k) ?? "") ? q.get(k)! : undefined; // the dashboard's «وحدات اتضافت»
@@ -73,7 +75,6 @@ export function InventoryList() {
   // 11.19 «KPIs الفريق»: the Inventory Manager only (demo inventory.js invView)
   const [kpis, setKpis] = useState(false);
   const invManager = !!me.me?.roles.includes(INVENTORY_MANAGER);
-  const [report, setReport] = useState(false);
   // 2.32 · the inventory team's «طلبات الـ Lists» (who prepares them is the API's answer)
   const [lists, setLists] = useState(false);
   const prepares = useListRequests(me.can("tickets", "view")).data?.canSend;
@@ -84,7 +85,8 @@ export function InventoryList() {
   const [closedBy, setClosedBy] = useState<Pick<UnitQuery, "type" | "closedFrom" | "closedTo">>({});
   // 0.15: a header click sorts every page in the API (back to page 1)
   const [sort, setSort] = useState<Pick<UnitQuery, "sort" | "dir">>({});
-  const query: UnitQuery = { ...f, ...(tab === "closed" ? { view: "closed", ...closedBy } : tab !== "all" ? { type: tab } : {}) };
+  const closedTab = CLOSED_TABS.includes(tab);
+  const query: UnitQuery = { ...f, ...(closedTab ? { view: tab as "closed" | "rented" | "sold", ...closedBy } : tab !== "all" ? { type: tab as UnitTypeName } : {}) };
   const sorted: UnitQuery = { ...query, ...sort };
   const units = useUnits(sorted, page, PAGE);
   const tabs = useUnitTabs(f).data;
@@ -94,6 +96,8 @@ export function InventoryList() {
   const options = useUnitOptions().data;
   const unit = useUnit(open);
   const areaTabs = useAreaTabs(query).data ?? [];
+  const rentedTabs = useRentedTabs(query, tab === "rented").data ?? [];
+  const rentedTabsAll = useRentedTabs({}, !!form).data ?? []; // the unit form's «Rented tab» pick
   const archive = async (id: string, code: string) => {
     if (!(await ask({ verb: "archive", text: t("list.archiveConfirm", { code }) }))) return;
     void run(async () => {
@@ -114,15 +118,15 @@ export function InventoryList() {
   const fields = useFields("inventory");
   // 4.13 · marketing's «Website Ads» right after the code, in view without scrolling (demo pub())
   const marketing = seesWebsiteAds(me.me?.roles ?? []);
-  const base = columnsFor(tab === "all" ? "all" : tab, insider, t, fields.hidden, !!me.me?.ownerData);
+  const base = columnsFor(tab === "all" ? "all" : closedTab ? "closed" : (tab as UnitTypeName), insider, t, fields.hidden, !!me.me?.ownerData);
   const at = base.findIndex(([k]) => k === "code") + 1;
-  const cols: [string, string][] = marketing && tab !== "closed" ? [...base.slice(0, at), ["webAd", "Website Ads"], ...base.slice(at)] : base;
+  const cols: [string, string][] = marketing && !closedTab ? [...base.slice(0, at), ["webAd", "Website Ads"], ...base.slice(at)] : base;
   const onClosed = (k: keyof typeof closedBy) => (e: { target: { value: string } }) => { setClosedBy({ ...closedBy, [k]: e.target.value || undefined }); setPage(1); };
   // Primary isn't confirmed by the client as a sheet yet: its tab shows once there are Primary units
   const types: [TypeTab, string, number | undefined][] = [
     ["all", t("list.all"), tabs?.all], ["Rent", "Rent", tabs?.Rent], ["Resale", "Resale", tabs?.Resale], ["Income", "Income", tabs?.Income],
     ...(tabs?.Primary || tab === "Primary" ? [["Primary", "Primary", tabs?.Primary] as [TypeTab, string, number | undefined]] : []),
-    ["closed", "Rented / Sold", tabs?.closed],
+    ["rented", "Rented", tabs?.rented], ["sold", "Sold", tabs?.sold],
   ];
 
   // «فلاتري»: the sheet's tab and the closed units' filters are saved with the rest, so one click brings all of them back
@@ -144,19 +148,19 @@ export function InventoryList() {
         <KpiTile label={t("list.missing")} value={s ? num(s.missing) : "…"} sub={t("list.missingSub")} icon="alert" tone="bad" onClick={() => filter({ ...f, missing: "true" })} />
       </div>}
       <div className="row">
-        <Tabs value={tab} onChange={(x) => { setTab(x); setPage(1); }} items={types} />
+        <Tabs value={tab} onChange={(x) => { setTab(x); setPage(1); if (x !== "rented" && f.rentedTabId) setF({ ...f, rentedTabId: undefined }); }} items={types} />
         <span className="spacer" />
         {/* the secondary actions under «⋯ أكتر», so «وحدة جديدة» stands alone on one line with the tabs */}
         <More>
         {invManager && <button className="btn ghost" onClick={() => setKpis(true)}><Icon name="chart" />{t("list.teamKpis")}</button>}
-        {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
-        {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setReport(true)}><Icon name="file" />{t("list.dailyReport")}</button>}
         {me.can("inventory", "approve") && <button className="btn ghost" onClick={() => setTeamTask(true)}><Icon name="check" />{t("list.teamTask")}</button>}
-        {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
         {prepares && <button className="btn ghost" onClick={() => setLists(true)}><Icon name="list" />{t("list.listRequests")}</button>}
         {/* 2.28: the sheet as filtered now, every page (the API drops what the reader may not see) */}
         <ExportButton module="inventory" path="/inventory/units/export" query={toParams(sorted, 1, PAGE)} filename={t("list.exportFile")} label={t("list.export")} />
         </More>
+        {/* client 14/12: who sees Contact · Number · Agent, and «Upload sheet», out in front next to «وحدة جديدة» */}
+        {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
+        {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
         {me.can("inventory", "create") && <button className="btn" onClick={() => setForm("new")}><Icon name="plus" />{t("list.newUnit")}</button>}
       </div>
       <SavedFilters page="inventory" value={savedValue} onPick={pickSaved} />
@@ -174,10 +178,10 @@ export function InventoryList() {
         {marketing && <select value={f.websiteAd ?? ""} onChange={on("websiteAd")} aria-label="Website Ads">
           <option value="">{t("webAd.all")}</option><option value="yes">Website Ads: Yes</option><option value="no">Website Ads: No</option>
         </select>}
-        {tab === "closed" && <>
-          <select value={closedBy.type ?? ""} onChange={onClosed("type")} aria-label={t("list.closedAs")}>
-            <option value="">{t("list.allClosedTypes")}</option>{UNIT_TYPES.map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+        {closedTab && <>
+          {tab !== "rented" && <select value={closedBy.type ?? ""} onChange={onClosed("type")} aria-label={t("list.closedAs")}>
+            <option value="">{t("list.allClosedTypes")}</option>{UNIT_TYPES.filter((x) => tab !== "sold" || x !== "Rent").map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>}
           <label className="date-f"><span>{t("list.from")}</span><DateInput value={closedBy.closedFrom ?? ""} max={closedBy.closedTo} onChange={onClosed("closedFrom")} aria-label={t("list.closedFrom")} /></label>
           <label className="date-f"><span>{t("list.to")}</span><DateInput value={closedBy.closedTo ?? ""} min={closedBy.closedFrom} onChange={onClosed("closedTo")} aria-label={t("list.closedTo")} /></label>
         </>}
@@ -211,13 +215,14 @@ export function InventoryList() {
             </article>
           ))}</div>
           : <Empty text={t("list.empty")} />)
-        : <Table className="has-sheets" head={cols.map(([, l]) => l)} rows={list.map((u) => cols.map(([k]) => (k === "webAd" ? <WebsiteAdCell u={u} /> : cell(u, k, t))))} empty={t("list.empty")} onRow={(i) => setOpen(list[i]!.id)}
+        : <Table className="has-sheets sheet-lines" head={cols.map(([, l]) => l)} rows={list.map((u) => cols.map(([k]) => (k === "webAd" ? <WebsiteAdCell u={u} /> : cell(u, k, t))))} empty={t("list.empty")} onRow={(i) => setOpen(list[i]!.id)}
           sort={{ keys: cols.map(([k]) => (SORTABLE.has(k) ? k : null)), by: sort.sort, dir: sort.dir, onChange: (by, dir) => { setSort({ sort: by, dir }); setPage(1); } }}
           pick={{ ids: list.map((u) => u.id), picked, onChange: setPicked, all: t("listOfOptions.pickAll"), one: (i) => t("listOfOptions.pickOne", { code: list[i]!.code }) }} />}
       {/* client 14/12: Manar sends the picked units' owners to a salesperson's Calls */}
       {picked.length > 0 && !forLead.data && me.can("inventory", "approve") && <SendToCalls kind="units" ids={picked} onDone={() => setPicked([])} />}
-      {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null} />}
-      {fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
+      {picked.length > 0 && <ListOfOptionsBar key={forLead.data?.id ?? "-"} ids={picked} units={seen.current} onClear={() => setPicked([])} forLead={forLead.data ? { id: forLead.data.id, name: forLead.data.name, code: forLead.data.code } : null}  extra={picked.length === 1 && !forLead.data && list.some((u) => u.id === picked[0]) ? <PickedClose u={list.find((u) => u.id === picked[0])!} onDone={() => setPicked([])} /> : null}/>}
+      {tab === "rented" && <RentedTabsBar tabs={rentedTabs} value={f.rentedTabId} onChange={(rentedTabId) => filter({ ...f, rentedTabId })} editable={me.can("inventory", "edit")} areas={(options?.areas ?? []).filter((a) => a.active).map((a) => a.value)} />}
+      {tab !== "rented" && fields.shows("space") && <AreaTabsBar tabs={areaTabs} value={f.tabId} onChange={(tabId) => filter({ ...f, tabId })} editable={me.can("inventory", "edit")} />}
       {!failed && pages > 1 && (
         <div className="row end">
           <button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("common.prev")}</button>
@@ -235,9 +240,8 @@ export function InventoryList() {
             {me.can("inventory", "edit") && fields.edits("lastOwnerUpdateAt") && <OwnerUpdateButton u={unit.data} />}
           </div>
         )} />}
-      {form && <UnitForm unit={form === "edit" ? unit.data : undefined} options={options} tabs={areaTabs} onClose={() => setForm(null)}
+      {form && <UnitForm unit={form === "edit" ? unit.data : undefined} options={options} tabs={areaTabs} rentedTabs={rentedTabsAll} onClose={() => setForm(null)}
         onSaved={(id) => { setForm(null); setOpen(id); }} />}
-      {report && <DailyReportModal onClose={() => setReport(false)} />}
       {lists && <ListRequestsModal onClose={() => setLists(false)} />}
       {teamTask && <TeamTaskModal units={list} onClose={() => setTeamTask(false)} />}
       {me.can("inventory", "create") && !picked.length && <Fab onClick={() => setForm("new")} label={t("list.newUnit")} />}

@@ -72,6 +72,10 @@ export const KpiNewCardInput = z.object({ employeeId: Id, copyFrom: Id.optional(
 export type KpiNewCardInput = z.infer<typeof KpiNewCardInput>;
 export const KpiCopyInput = z.object({ toEmployeeId: Id });
 export type KpiCopyInput = z.infer<typeof KpiCopyInput>;
+/** client 14/12: the card's items to a whole role, a whole department, or everyone, at once */
+export const KpiCopyManyInput = z.object({ to: z.enum(["role", "department", "all"]), key: z.string().trim().max(80).optional() })
+  .refine((x) => x.to === "all" || !!x.key, { message: "اختار الرول أو القسم", path: ["key"] }); // i18n-part: zod
+export type KpiCopyManyInput = z.infer<typeof KpiCopyManyInput>;
 /** 11.14 · «مسؤول الـ KPIs»: the Setting `kpiWatch`, user ids. */
 export const KpiWatch = z.array(Id).max(20);
 export const KpiWatchInput = z.object({ userIds: KpiWatch });
@@ -139,7 +143,7 @@ export interface KpiCardView {
   items: KpiItemView[];
   can: { manage: boolean; approve: boolean; plan: boolean; pay: boolean; admin: boolean; sheet: boolean };
   /** for the editor's pickers, to whoever manages the card */
-  options: { people: KpiPerson[]; roles: { key: string; label: string }[] } | null;
+  options: { people: KpiPerson[]; roles: { key: string; label: string }[]; departments: string[] } | null;
 }
 export interface KpiCompany {
   quarters: { id: string; label: string; status: string; cards: number; avg: number | null }[];

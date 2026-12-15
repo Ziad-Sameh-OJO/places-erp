@@ -89,6 +89,11 @@ export default [
   ["الإيجار بتاع منار", "Rent is Manar's"],
   ["«مؤجرة لحد» مقفولة على دورك", "«Rented until» is locked for your role"],
   ["{code} مش Rent", "{code} isn't Rent"],
+  ["البيع بتاع منار", "Sales are Manar's"],
+  ["{code} مش Resale", "{code} isn't Resale"],
+  ["{code} اتباعت قبل كده", "{code} was already sold"],
+  ["{code} مش متباعة", "{code} isn't sold"],
+  ["{code} عليها Done Deal Resale · بتتقفل من تأكيد القفل", "{code} has a Resale Done Deal · it closes from the close confirmation"],
   ["الـ {type} عليه Done Deal {code} · مينفعش يتشال من الوحدة", "The {type} has Done Deal {code} · it can't be removed from the unit"],
   // list-requests.service.ts (2.32)
   ["طلب الـ List ده مش موجود", "This List request doesn't exist"],
@@ -115,4 +120,6 @@ export default [
   ["من الكولز", "From Calls"],
   ["فيه وحدة مش موجودة", "A unit doesn't exist"],
   ["الوحدات دي ملهاش رقم مالك: {codes}", "These units have no owner number: {codes}"],
+  ["تاب الـ Rented ده اتشال · اختار تاب تاني", "That Rented tab was removed · pick another tab"],
+  ["فيه تاب اسمه «{name}»", "There's already a tab called «{name}»"],
 ] satisfies Pair[];

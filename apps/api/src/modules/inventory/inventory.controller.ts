@@ -28,6 +28,13 @@ export class InventoryController {
     return this.inventory.summary(me);
   }
 
+  /** client 14/12 · the inventory summary on Manar's dashboard */
+  @Get("overview")
+  @Requires("inventory", "view")
+  overview(@Me() me: CurrentUser) {
+    return this.inventory.overview(me);
+  }
+
   /**
    * 2.28 · «تصدير الوحدات»: the demo's columns (ui.js `cols.units`); a column on a field hidden from the reader isn't in
    * the file (M-09, the service blanks the values too).
@@ -96,6 +103,20 @@ export class InventoryController {
   @Requires("inventory", "edit")
   markRented(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(RentedInput)) body: RentedInput) {
     return this.inventory.markRented(me, id, body);
+  }
+
+  /** client 14/12 · a Resale sold outside us → «Rented / Sold» (Manar, checked by the service); DELETE undoes it */
+  @Post(":id/sold")
+  @HttpCode(200)
+  @Requires("inventory", "edit")
+  markSold(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.markSold(me, id, true);
+  }
+
+  @Delete(":id/sold")
+  @Requires("inventory", "edit")
+  markUnsold(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.inventory.markSold(me, id, false);
   }
 
   /** Client 29/11 · «اتفضت»: the rent Manar marked herself is over */

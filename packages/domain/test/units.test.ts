@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { egp, fromDecimal, toDecimal } from "../src/money.ts";
-import { RENT_ALERT_MONTHS, rentAlertDay, rentAlertMonths, rentAlertDue, rentDatesProblem, rentRented, TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET, UNIT_SHEET_FIELDS, PDF_ROWS, pdfRowsProblem, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
+import { RENT_ALERT_MONTHS, rentAlertDay, rentAlertMonths, rentAlertDue, rentDatesProblem, rentRented, TEAM_TASKS_PER_DAY, asksForLists, locationUrl, seesInventoryTiles, seesWebsiteAds, unconfirmedUnits, fillsUnitFolder, UNIT_SHEET, UNIT_SHEET_FIELDS, PDF_ROWS, pdfRowsProblem, carrySides, missingFields, seesMissingOf, inventoryReportText, mediaOnTime, teamTaskRoom, closedStatus, confirmsClose, marksSold, incomeFigures, isStale, photoOrder, sideFor, sideOpen, splitPrice, staleBefore, unitTotal } from "../src/units.ts";
 
 // The numbers are the client-approved demo's units (demo/design-2/js/data.js) and the requirements' examples (M-03 7.1).
 
@@ -330,4 +330,12 @@ test("client 11/12: Manar may take any spec row out of the files, but the buildi
   assert.equal(pdfRowsProblem(["parking", "floor"]), null);
   assert.equal(pdfRowsProblem(["project"]), "الصف ده مش من صفحة المواصفات");
   assert.equal(pdfRowsProblem(["commission"]), "الصف ده مش من صفحة المواصفات");
+});
+
+test("client 14/12: a Resale sold outside us is marked by Manar, Randa or the Super Admin — not a salesperson", () => {
+  assert.equal(marksSold(["inventory"]), true);
+  assert.equal(marksSold(["resale"]), true);
+  assert.equal(marksSold(["admin"]), true);
+  assert.equal(marksSold(["sales"]), false);
+  assert.equal(marksSold(["inventory_staff"]), false);
 });

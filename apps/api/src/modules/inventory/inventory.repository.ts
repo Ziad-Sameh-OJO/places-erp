@@ -9,7 +9,7 @@ export const UNIT_ROW = {
   id: true, code: true, type: true, alsoType: true, status: true, alsoStatus: true, project: true, area: true, space: true,
   condition: true, floor: true, building: true, parking: true, ownerName: true, ownerPhone: true, pricePerSqm: true,
   totalPrice: true, leasePerSqm: true, maintenance: true, commission: true, paymentMethod: true, comment: true, details: true,
-  divisible: true, minSplit: true, location: true, agreementFileId: true, areaTabId: true, agentId: true, outsideAgentId: true, outsideAgent: { select: { id: true, name: true } }, lastOwnerUpdateAt: true, pdfStatus: true, createdAt: true,
+  divisible: true, minSplit: true, location: true, agreementFileId: true, areaTabId: true, rentedTabId: true, agentId: true, outsideAgentId: true, outsideAgent: { select: { id: true, name: true } }, lastOwnerUpdateAt: true, pdfStatus: true, createdAt: true,
   websiteAdAt: true, websiteAdById: true, // 4.13, sent to marketing only
   rentedUntil: true, rentAlertOn: true, // client 29/11
   // the confirmed Done Deals: the rented / sold sheet's date and deal (2.10)
@@ -28,7 +28,8 @@ export type UnitRecord = Prisma.UnitGetPayload<{ select: typeof UNIT_DETAIL }>;
 export interface UnitScope { insider: boolean; ownerData?: boolean; staleBefore: Date; hidden?: ReadonlySet<string>; owners?: { name: boolean; phone: boolean } }
 export type Tab = AreaRange & { id: string };
 /** The list's filters, with «ناقصها بيانات» (2.20) resolved to the units it names (the service works them out). */
-export type ListFilters = UnitFilters & { missingIds?: string[] };
+/** `rentedIn`: the «Rented» tab asked for (`rentedTabId`) with its areas, looked up once by `withMissing` */
+export type ListFilters = UnitFilters & { missingIds?: string[]; rentedIn?: { id: string; areas: string[] } };
 /** The sheet's sortable columns (0.15) → the unit's fields; the nullable ones keep their empty cells last either way. */
 const SORT_FIELD = { total: "totalPrice", lastUpdate: "lastOwnerUpdateAt" } as const;
 const NULLABLE = new Set(["floor", "building", "pricePerSqm", "totalPrice", "leasePerSqm"]);
@@ -190,6 +191,23 @@ export class InventoryRepository {
     ]);
   }
 
+  /** client 14/12 · Manar's dashboard summary: the counts beside the sheet's tiles (within the reader's scope). */
+  async overview(s: UnitScope, since: { month: Date; quarter: Date }, rentBy: Date) {
+    const base = visible(s);
+    const rented: Prisma.UnitWhereInput = { AND: [base, { rentedUntil: { not: null, lte: rentBy } }, { OR: [{ type: "Rent", status: "rented" }, { alsoType: "Rent", alsoStatus: "rented" }] }] };
+    const [month, quarter, rentEndingCount, rentEnding, listRequests, followups, notActiveSheets, latest] = await this.db.$transaction([
+      this.db.unit.count({ where: { AND: [base, { createdAt: { gte: since.month } }] } }),
+      this.db.unit.count({ where: { AND: [base, { createdAt: { gte: since.quarter } }] } }),
+      this.db.unit.count({ where: rented }),
+      this.db.unit.findMany({ where: rented, select: { id: true, code: true, project: true, rentedUntil: true }, orderBy: { rentedUntil: "asc" }, take: 5 }),
+      this.db.listRequest.count({ where: { doneAt: null } }),
+      this.db.task.count({ where: { kind: "followup", status: { not: "done" }, unitId: { not: null } } }),
+      this.db.notActiveSheet.count(),
+      this.db.unit.findMany({ where: base, select: { id: true, code: true, project: true, type: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 5 }),
+    ]);
+    return { month, quarter, rentEndingCount, rentEnding, listRequests, followups, notActiveSheets, latest };
+  }
+
   /** The type tabs' counts under the current filters (the tab itself set aside). */
   tabCounts(s: UnitScope, f: ListFilters, types: readonly UnitType[], tabs: Tab[]) {
     const count = (w: Prisma.UnitWhereInput) => this.db.unit.count({ where: w });
@@ -198,12 +216,22 @@ export class InventoryRepository {
       count(unitWhere(s, { ...rest, view: "available" }, tabs)),
       ...types.map((type) => count(unitWhere(s, { ...rest, view: "available", type }, tabs))),
       count(unitWhere(s, { ...rest, view: "closed" }, tabs)),
+      count(unitWhere(s, { ...rest, view: "rented" }, tabs)),
+      count(unitWhere(s, { ...rest, view: "sold" }, tabs)),
     ]);
   }
 
   /** The area tabs' counts: available units in each, under the list's other filters (the area tab set aside). */
   areaTabCounts(s: UnitScope, f: ListFilters, tabs: Tab[]) {
     return this.db.$transaction(tabs.map((t) => this.db.unit.count({ where: unitWhere(s, { ...f, view: "available", tabId: t.id }, tabs) })));
+  }
+
+  rentedTabs(tx: Prisma.TransactionClient = this.db) {
+    return tx.rentedTab.findMany({ select: { id: true, name: true, areas: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+  }
+
+  rentedTabCounts(s: UnitScope, f: ListFilters, tabs: { id: string; areas: string[] }[]) {
+    return this.db.$transaction(tabs.map((t) => this.db.unit.count({ where: unitWhere(s, { ...f, view: "rented", rentedTabId: t.id, rentedIn: t }, []) })));
   }
 
   areaTabs(tx: Prisma.TransactionClient = this.db) {
@@ -321,14 +349,18 @@ function inTab(tabId: string, tabs: Tab[]): Prisma.UnitWhereInput {
 }
 
 function unitWhere(s: UnitScope, f: Omit<ListFilters, "page" | "pageSize">, tabs: Tab[]): Prisma.UnitWhereInput {
-  const and: Prisma.UnitWhereInput[] = [visible(s), f.view === "closed" ? CLOSED : AVAILABLE];
+  const closed = f.view === "closed" || f.view === "rented" || f.view === "sold";
+  const gone = f.view === "rented" || f.view === "sold" ? [f.view] : ["rented", "sold"] as ("rented" | "sold")[];
+  // client 14/12: the Rented tab and the Sold tab apart; «closed» is either
+  const view: Prisma.UnitWhereInput = !closed ? AVAILABLE : f.view === "closed" ? CLOSED : { OR: [{ status: { in: gone } }, { alsoStatus: { in: gone } }] };
+  const and: Prisma.UnitWhereInput[] = [visible(s), view];
   // a unit is listed under a type when it's open as that type, or as its second type (Q17); on the rented / sold
   // sheet, when that type is the side that was closed
-  if (f.type) and.push(f.view === "closed"
-    ? { OR: [{ type: f.type, status: { not: "available" } }, { alsoType: f.type, alsoStatus: { in: ["rented", "sold"] } }] }
+  if (f.type) and.push(closed
+    ? { OR: [{ type: f.type, status: { in: gone } }, { alsoType: f.type, alsoStatus: { in: gone } }] }
     : { OR: [{ type: f.type, status: "available" }, { alsoType: f.type, alsoStatus: "available" }] });
   // M-03 5.2: closed between two Cairo days (the day Manar / Randa confirmed the close), on the chosen type's side
-  if (f.view === "closed" && (f.closedFrom || f.closedTo)) and.push({ locks: { some: {
+  if (closed && (f.closedFrom || f.closedTo)) and.push({ locks: { some: {
     status: "locked", ...(f.type ? { type: f.type } : {}),
     lockedAt: { ...(f.closedFrom ? { gte: dayStart(f.closedFrom) } : {}), ...(f.closedTo ? { lt: dayStart(nextDay(f.closedTo)) } : {}) },
   } } });
@@ -342,6 +374,10 @@ function unitWhere(s: UnitScope, f: Omit<ListFilters, "page" | "pageSize">, tabs
   if (f.stale === false) and.push({ lastOwnerUpdateAt: { gte: s.staleBefore } });
   if (f.divisible != null) and.push({ divisible: f.divisible });
   if (f.tabId) and.push(inTab(f.tabId, tabs));
+  // client 14/12 · a «Rented» tab: the units Manar put in it, and the ones in its areas she didn't put elsewhere (rentedTabOf)
+  if (f.rentedTabId) and.push(f.rentedIn?.id === f.rentedTabId
+    ? { OR: [{ rentedTabId: f.rentedTabId }, { rentedTabId: null, area: { in: f.rentedIn.areas } }] }
+    : { rentedTabId: f.rentedTabId });
   if (f.missing != null) and.push(f.missing ? { id: { in: f.missingIds ?? [] } } : { id: { notIn: f.missingIds ?? [] } });
   if (f.q) {
     const q = { contains: f.q, mode: "insensitive" as const };

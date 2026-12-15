@@ -91,6 +91,18 @@ export class KpisRepository {
     return this.db.role.findMany({ select: { key: true, label: true }, orderBy: { label: "asc" } });
   }
 
+  async departments() {
+    const rows = await this.db.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: { department: true }, distinct: ["department"], orderBy: { department: "asc" } });
+    return rows.map((r) => r.department).filter(Boolean);
+  }
+
+  /** client 14/12: the people still working here in a role, a department, or all of them (for «انسخ الكارت لـ…») */
+  peopleIn(to: "role" | "department" | "all", key?: string) {
+    const where: Prisma.EmployeeWhereInput = { user: { status: "ACTIVE" },
+      ...(to === "role" ? { user: { status: "ACTIVE", roles: { some: { role: { key: key ?? "" } } } } } : to === "department" ? { department: key ?? "" } : {}) };
+    return this.db.employee.findMany({ where, select: { id: true, name: true }, orderBy: { name: "asc" } });
+  }
+
   employee(id: string) {
     return this.db.employee.findUnique({ where: { id }, select: { id: true, name: true, department: true } });
   }

@@ -323,7 +323,7 @@ export class LeadsService {
     const units = found.map((u) => { const p = parts.get(u.id); return p && need.space ? { ...u, space: need.space, splitOf: u.space, totalPrice: p.price } : u; })
       .map((u) => hideListUnit(u, hidden));
     const now = new Date();
-    const pdf = await this.documents.pdf(unitListHtml(lead.name, units, now, hidden), now);
+    const pdf = await this.documents.pdf(unitListHtml(lead.name, units, now, hidden, me.name), now);
     await this.db.$transaction(async (tx) => {
       if (!(await this.repo.findInScope(leadScope(me) as never, id, tx))) throw new NotFoundException(NO_LEAD);
       const text = unitListLine(units, hidden);

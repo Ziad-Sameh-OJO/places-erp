@@ -8,7 +8,8 @@
     "mine": "My documents",
     "assigned": "Assigned to me",
     "approvals": "Waiting for my approval",
-    "types": "Document types"
+    "types": "Document types",
+    "files": "Company files"
   },
   "request": {
     "none": "No documents are available to you yet.",
@@ -165,5 +166,35 @@
     "draft": "The type is off: nobody sees it. Tick «The type is on» and save to show it.",
     "draftNew": "The type isn't shown to anyone yet. Set its fields, who requests it and who prepares it, then save to turn it on.",
     "archived": "The type was deleted; what was requested from it stays"
+  },
+  "files": {
+    "loading": "Loading…",
+    "note": "Upload the company's files (Company Profile, Market Survey, Seller / Buyer Agreement…) and choose who sees each one.",
+    "upload": "Upload a file",
+    "empty": "No files for you here yet",
+    "emptyKeeper": "No files yet · upload the first one",
+    "title": "File name",
+    "titleHint": "e.g. Company Profile",
+    "file": "File",
+    "who": "Who sees it",
+    "added": "Uploaded",
+    "open": "Open",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeConfirm": "Remove «{title}»? It disappears for everyone.",
+    "removed": "File removed",
+    "everyone": "Everyone",
+    "roles": "Roles",
+    "people": "People",
+    "pickRoles": "Pick roles",
+    "pickPeople": "Pick people",
+    "pick": "Pick a file (PDF, Word or image)",
+    "change": "Change",
+    "cancel": "Cancel",
+    "save": "Save",
+    "uploadSave": "Upload",
+    "saved": "Saved",
+    "uploaded": "File uploaded",
+    "editTitle": "Edit · {title}"
   }
 }

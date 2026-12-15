@@ -365,8 +365,8 @@
       "open": "Open"
     },
     "field": {
-        "pending": "Pending",
-        "done": "Done",
+      "pending": "Pending",
+      "done": "Done",
       "visits": "Showings",
       "meetings": "Meetings",
       "farming": "Farming",
@@ -404,5 +404,25 @@
     "payNo": "Payment",
     "increaseNo": "Annual increase",
     "contractEnd": "Contract ending"
+  },
+  "inventory": {
+    "available": "Available units",
+    "added": "Units added this month",
+    "addedSub": "{quarter} this quarter",
+    "closed": "Rented / Sold",
+    "stale": "Needs update",
+    "staleSub": "Last update over a month ago",
+    "missing": "Missing data",
+    "missingSub": "To be completed",
+    "pdfDraft": "PDF awaiting Confirm",
+    "pdfDraftSub": "Before it's published to sales",
+    "waiting": "Waiting for you",
+    "listRequests": "List requests",
+    "followups": "Owner follow-ups",
+    "rentEnding": "Rents ending within 3 months",
+    "rentEndingList": "Rents ending soonest",
+    "notActive": "Not Active sheets",
+    "latest": "Latest units added",
+    "noUnits": "No units yet"
   }
 }

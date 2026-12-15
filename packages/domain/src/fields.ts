@@ -62,6 +62,12 @@ export function defaultFieldRules(roleKey: string): { module: ModuleKey; field: 
 export const OWNER_DATA_GRANTORS = [UNIT_PRIVATE_ROLE, "admin"] as const;
 export const grantsOwnerData = (roles: readonly string[]): boolean => roles.some((r) => (OWNER_DATA_GRANTORS as readonly string[]).includes(r));
 
+/**
+ * client 14/12 «سيب بس نانسي واحمد اسلام ومحمد صفوت»: the only people Manar may open Contact · Number · Agent to are
+ * the Office Manager and the Super Admins (by role, so a new one in those roles is offered too).
+ */
+export const OWNER_DATA_ELIGIBLE = ["officemgr", "admin"] as const;
+
 /** The owner's fields that grant opens: the unit's owner and Agent (2.36), and the Not Active sheets' owner number. */
 export const OWNER_DATA_FIELDS: Partial<Record<ModuleKey, readonly string[]>> = { inventory: UNIT_PRIVATE_FIELDS, notactive: ["number"] };
 

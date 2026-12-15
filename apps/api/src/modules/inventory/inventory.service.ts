@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import {
-  type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, type UnitFilters, type UnitInput, type UnitOptions,
-  type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
+  type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, UnitFilters, type UnitInput, type UnitOptions,
+  type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts, type UnitOverview,
   type InventoryAgentInput, type InventoryAgentView, type DealNewUnit,
 } from "@places/contracts";
 import {
-  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
+  FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, marksSold, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
   type ClientNeed, type NarrowingAnswers, type UnitType,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -225,6 +225,21 @@ export class InventoryService {
     return { available, pdfDraft, stale, divisible, missing: missing.length };
   }
 
+  /** client 14/12 · Manar's dashboard: a summary of the whole inventory (the tiles, the tabs and what waits for her). */
+  async overview(me: CurrentUser): Promise<UnitOverview> {
+    const now = new Date(), today = localDate(now), [y, m] = today.split("-").map(Number) as [number, number];
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const since = { month: dayStart(`${y}-${pad(m)}-01`), quarter: dayStart(`${y}-${pad(m - ((m - 1) % 3))}-01`) };
+    const rentBy = dayStart(new Date(Date.UTC(y, m - 1 + 3, Number(today.slice(8)))).toISOString().slice(0, 10)); // the next 3 months
+    const [summary, tabs, o] = await Promise.all([this.summary(me), this.tabs(me, UnitFilters.parse({})), this.repo.overview(this.scope(me), since, rentBy)]);
+    return {
+      summary, tabs, added: { month: o.month, quarter: o.quarter },
+      rentEnding: o.rentEnding.map((u) => ({ id: u.id, code: u.code, project: u.project, rentedUntil: u.rentedUntil!.toISOString().slice(0, 10) })), rentEndingCount: o.rentEndingCount,
+      listRequests: o.listRequests, followups: o.followups, notActiveSheets: o.notActiveSheets,
+      latest: o.latest.map((u) => ({ id: u.id, code: u.code, project: u.project, type: u.type, createdAt: u.createdAt.toISOString() })),
+    };
+  }
+
   /** client 2/12 «داشبورد التيم ليدر»: the units missing data that these salespeople brought (Unit.agentId), newest first. */
   async missingBy(me: CurrentUser, agentIds: readonly string[]) {
     return missingUnits(this.repo, this.scope(me), agentIds);
@@ -242,8 +257,8 @@ export class InventoryService {
   async tabs(me: CurrentUser, filters: UnitFilters): Promise<UnitTabCounts> {
     const s = this.scope(me), f = webAdFilter(shownFilters(filters, me.fields.hidden("inventory")), me);
     const [all, ...rest] = await this.repo.tabCounts(s, await withMissing(this.repo, s, f), UNIT_TYPES, f.tabId ? await this.repo.areaTabs() : []);
-    const closed = rest.pop()!;
-    return { all, ...(Object.fromEntries(UNIT_TYPES.map((t, i) => [t, rest[i]!])) as Record<(typeof UNIT_TYPES)[number], number>), closed };
+    const sold = rest.pop()!, rented = rest.pop()!, closed = rest.pop()!;
+    return { all, ...(Object.fromEntries(UNIT_TYPES.map((t, i) => [t, rest[i]!])) as Record<(typeof UNIT_TYPES)[number], number>), closed, rented, sold };
   }
 
   /**
@@ -375,7 +390,7 @@ export class InventoryService {
     const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
     // the owner comes with their first unit, or the unit joins the file their number is on (M-10 2.1, 2.11)
     const ownerId = input.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: input.ownerName ?? null, phone: input.ownerPhone }) : null;
-    const u = await tx.unit.create({ data: { code: `U-${n}`, ...toData(input), alsoStatus: input.alsoType ? "available" : null, ownerId, createdById: me.id, ...(input.receivedAt ? { receivedAt: new Date(input.receivedAt) } : {}) } });
+    const u = await tx.unit.create({ data: { code: `P-${n}`, ...toData(input), alsoStatus: input.alsoType ? "available" : null, ownerId, createdById: me.id, ...(input.receivedAt ? { receivedAt: new Date(input.receivedAt) } : {}) } });
     await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "create", userId: me.id, after: u }, tx);
     return u;
   }
@@ -388,7 +403,7 @@ export class InventoryService {
     const [{ n: seq }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
     const ownerId = n.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: n.ownerName ?? null, phone: n.ownerPhone }) : null;
     const u = await tx.unit.create({
-      data: { code: `U-${seq}`, type, project: n.project, space: n.space, area: n.area ?? "", condition: n.condition ?? "", floor: n.floor || null,
+      data: { code: `P-${seq}`, type, project: n.project, space: n.space, area: n.area ?? "", condition: n.condition ?? "", floor: n.floor || null,
         ownerName: n.ownerName || null, ownerPhone: n.ownerPhone || null, ownerId, comment: n.comment ? `من صفقة: ${n.comment}` : "اتضافت من صفقة · كمّلي بياناتها",
         agentId: null, createdById: me.id },
       select: { id: true, code: true, project: true, space: true, type: true, agentId: true },
@@ -521,6 +536,32 @@ export class InventoryService {
     return this.get(me, id);
   }
 
+  /**
+   * client 14/12 «اوديه سولد لو كان ريسيل»: a Resale unit sold outside us goes to «Rented / Sold» from the sheet, by
+   * Manar, or whoever confirms a Resale close (Randa; the Super Admin), as «اتأجرت» does for a Rent. Audited.
+   */
+  async markSold(me: CurrentUser, id: string, sold: boolean): Promise<UnitDetail> {
+    if (!marksSold(me.roles)) throw new ForbiddenException("البيع بتاع منار");
+    const now = new Date();
+    await this.db.$transaction(async (tx) => {
+      await this.repo.lockRow(id, tx);
+      const u = await this.repo.detail(this.scope(me), id, tx);
+      if (!u || u.archivedAt) throw new NotFoundException(NO_UNIT);
+      const side = sideFor(u, "Resale");
+      if (!side) throw new BadRequestException(`${u.code} مش Resale`);
+      const was = side === "type" ? u.status : u.alsoStatus;
+      if (sold && was === "sold") throw new BadRequestException(`${u.code} اتباعت قبل كده`);
+      if (!sold && was !== "sold") throw new BadRequestException(`${u.code} مش متباعة`);
+      const deal = (await this.repo.locks(id, tx)).find((l) => l.type === "Resale");
+      if (deal) throw new BadRequestException(`${u.code} عليها Done Deal Resale · بتتقفل من تأكيد القفل`);
+      await tx.unit.update({ where: { id }, data: { ...sideStatus(side, sold ? "sold" : "available"), ...(sold ? { lastOwnerUpdateAt: now } : {}) } });
+      await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: sold ? "sold-outside" : "sold-undone", userId: me.id,
+        before: { [side === "type" ? "status" : "alsoStatus"]: was }, after: { [side === "type" ? "status" : "alsoStatus"]: sold ? "sold" : "available" } }, tx);
+      if (sold) await this.closeFollowups(tx, me, id, now);
+    });
+    return this.get(me, id);
+  }
+
   /** Client 29/11: the rent dates are whoever confirms a Rent close (Manar; the Super Admin can stand in, Q16). */
   private rentKeeper(me: CurrentUser) {
     if (!confirmsClose(me.roles, "Rent")) throw new ForbiddenException("الإيجار بتاع منار");
@@ -588,6 +629,7 @@ export class InventoryService {
     }
     if (input.lastOwnerUpdateAt && input.lastOwnerUpdateAt > localDate(new Date())) throw new BadRequestException("الـ Last update مايبقاش في المستقبل");
     if (input.areaTabId && !(await this.repo.areaTabs()).some((t) => t.id === input.areaTabId)) throw new BadRequestException("تاب المساحة ده اتشال · اختار تاب تاني");
+    if (input.rentedTabId && !(await this.repo.rentedTabs()).some((t) => t.id === input.rentedTabId)) throw new BadRequestException("تاب الـ Rented ده اتشال · اختار تاب تاني");
     // the lists (12.7): a new value must be an active one; a unit keeps the value it has even if it was switched off since
     const lists = await this.settings.all();
     if (input.area && !allowedValue(lists.areas, input.area, before?.area)) throw new BadRequestException("اختار Area من القايمة");
@@ -616,7 +658,7 @@ export class InventoryService {
       ownerName: s.insider || s.ownerData ? u.ownerName : null, ownerPhone: s.insider || s.ownerData ? u.ownerPhone : null, // client 29/11: or Manar opened it to them
       pricePerSqm: money(u.pricePerSqm), totalPrice: money(u.totalPrice), leasePerSqm: money(u.leasePerSqm),
       maintenance: u.maintenance, commission: u.commission, paymentMethod: u.paymentMethod, layout: u._count.layouts > 0, layoutCount: u._count.layouts, comment: u.comment,
-      divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId,
+      divisible: u.divisible, minSplit: u.minSplit, location: u.location, areaTabId: u.areaTabId, rentedTabId: u.rentedTabId,
       // an employee, or an outside agent from Manar's list (client 14/12)
       agent: u.agentId ? { id: u.agentId, name: agents.get(u.agentId) ?? "" } : u.outsideAgent ? { id: u.outsideAgent.id, name: u.outsideAgent.name, outside: true } : null,
       rentedUntil: u.rentedUntil ? isoDay(u.rentedUntil) : null, rentAlertOn: u.rentAlertOn ? isoDay(u.rentAlertOn) : null,
@@ -641,7 +683,7 @@ function hideFields(r: UnitRow, hidden: ReadonlySet<string>): UnitRow {
   const h = (k: string) => hidden.has(k);
   return {
     ...r,
-    area: h("area") ? "" : r.area, space: h("space") ? 0 : r.space, areaTabId: h("areaTabId") ? null : r.areaTabId, condition: h("condition") ? "" : r.condition,
+    area: h("area") ? "" : r.area, space: h("space") ? 0 : r.space, areaTabId: h("areaTabId") ? null : r.areaTabId, rentedTabId: h("area") ? null : r.rentedTabId, condition: h("condition") ? "" : r.condition,
     floor: h("floor") ? null : r.floor, building: h("building") ? null : r.building, parking: h("parking") ? 0 : r.parking,
     ownerName: h("ownerName") ? null : r.ownerName, ownerPhone: h("ownerPhone") ? null : r.ownerPhone,
     pricePerSqm: h("pricePerSqm") ? null : r.pricePerSqm, totalPrice: h("totalPrice") ? null : r.totalPrice, leasePerSqm: h("leasePerSqm") ? null : r.leasePerSqm,
@@ -675,7 +717,7 @@ export function shownFilters(f: UnitFilters, hidden: ReadonlySet<string>): UnitF
 
 /** A field the person may not set: its value as stored (an edit), or empty (a new unit). Keys a type doesn't have are ignored by toData. */
 const EMPTY: Record<string, unknown> = { area: "", space: 0, condition: "", parking: 0, divisible: false };
-const INPUT_KEYS = ["area", "space", "areaTabId", "condition", "floor", "building", "parking", "agentId", "outsideAgentId", "maintenance", "commission", "location", "comment",
+const INPUT_KEYS = ["area", "space", "areaTabId", "rentedTabId", "condition", "floor", "building", "parking", "agentId", "outsideAgentId", "maintenance", "commission", "location", "comment",
   "lastOwnerUpdateAt", "divisible", "minSplit", "splitNote", "ownerName", "ownerPhone", "pricePerSqm", "leasePerSqm", "paymentMethod", "delivery", "operationDate", "upfront",
   "security", "payment", "term", "grace", "escalationPct", "link", "contractDuration", "startsOn", "endsOn", "serviceChargeUsd", "tenant", "note"] as const;
 const WRITE_ON_CREATE = new Set((FIELDS.inventory ?? []).filter((f) => f.writeOnCreate).flatMap((f) => [f.key, ...(f.covers ?? [])]));
@@ -705,7 +747,9 @@ async function missingUnits(repo: InventoryRepository, s: UnitScope, agentIds?: 
 
 /** The list's «ناقصها بيانات» filter (2.20) as the units it names. */
 export async function withMissing(repo: InventoryRepository, s: UnitScope, f: UnitFilters): Promise<ListFilters> {
-  return f.missing == null ? f : { ...f, missingIds: (await missingUnits(repo, s)).map((u) => u.id) };
+  const rentedIn = f.rentedTabId ? (await repo.rentedTabs()).find((t) => t.id === f.rentedTabId) : undefined;
+  const g: ListFilters = rentedIn ? { ...f, rentedIn } : f;
+  return f.missing == null ? g : { ...g, missingIds: (await missingUnits(repo, s)).map((u) => u.id) };
 }
 
 /** A unit as the client's PDF list shows it (no owner details). */
@@ -741,7 +785,7 @@ function toData(u: UnitInput) {
     leasePerSqm: u.type === "Income" && u.leasePerSqm ? toDecimal(fromDecimal(u.leasePerSqm)) : null,
     maintenance: u.maintenance ?? null, commission: u.commission ?? null, comment: u.comment ?? null,
     paymentMethod: u.type === "Rent" ? null : (u.paymentMethod ?? null),
-    details, location: u.location ?? null, areaTabId: u.areaTabId ?? null,
+    details, location: u.location ?? null, areaTabId: u.areaTabId ?? null, rentedTabId: u.rentedTabId ?? null,
     divisible: u.divisible, minSplit: u.divisible ? (u.minSplit ?? null) : null, splitNote: u.divisible ? (u.splitNote ?? null) : null,
     lastOwnerUpdateAt: dayStart(u.lastOwnerUpdateAt ?? localDate(new Date())),
   };

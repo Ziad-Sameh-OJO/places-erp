@@ -47,6 +47,8 @@ export default [
   ["كارت KPIs جديد لـ {name}", "New KPIs card for {name}"],
   ["النسخ للأدمن أو مسؤول الـ KPIs", "Copying is for the admin or the KPIs owner"],
   ["اختار موظف تاني", "Pick another employee"],
+  ["مفيش موظفين هنا", "No employees here"],
+  ["اختار الرول أو القسم", "Pick the role or department"],
   ["بنود {name} اتنسخت لـ {to}", "{name}'s items were copied to {to}"],
   // closing / starting a quarter
   ["الربع ده اتقفل قبل كده", "This quarter has already been closed"],

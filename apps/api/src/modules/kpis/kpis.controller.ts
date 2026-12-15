@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import type { Response } from "express";
 import { sendPdf } from "../../core/documents/documents.service";
 import {
-  ActivityInput, ActivityResultInput, KpiBandsInput, KpiCopyInput, KpiDeliveryInput, KpiFollowerInput, KpiItemsInput, KpiNewCardInput, KpiPayInput, KpiPlanInput, KpiScope, KpiValueInput,
+  ActivityInput, ActivityResultInput, KpiBandsInput, KpiCopyInput, KpiCopyManyInput, KpiDeliveryInput, KpiFollowerInput, KpiItemsInput, KpiNewCardInput, KpiPayInput, KpiPlanInput, KpiScope, KpiValueInput,
   KpiWatchInput, KpiSheetFieldsInput, KpiBonusInput, periodOf,
 } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -99,6 +99,13 @@ export class KpisController {
   @SignedIn()
   copy(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(KpiCopyInput)) body: KpiCopyInput) {
     return this.kpis.copyCard(me, id, body.toEmployeeId);
+  }
+
+  /** client 14/12: the card's items to a whole role, department, or everyone (the service checks who may) */
+  @Post("cards/:id/copy-many")
+  @SignedIn()
+  copyMany(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(KpiCopyManyInput)) body: KpiCopyManyInput) {
+    return this.kpis.copyMany(me, id, body);
   }
 
   @Patch("cards/:id/pay")

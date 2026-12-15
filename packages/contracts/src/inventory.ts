@@ -48,6 +48,8 @@ const Common = {
   splitNote: optional(text(500, "كومنت التقسيم طويل")),
   /** the area tab Manar puts it in (M-03 3.2); empty = by its area */
   areaTabId: optional(z.string({ invalid_type_error: "اختار تاب المساحة" }).max(40)),
+  /** client 14/12: the «Rented» tab Manar puts it in (Rented Clinic…); empty = by its area */
+  rentedTabId: optional(z.string({ invalid_type_error: "اختار تاب الـ Rented" }).max(40)),
   /** «متاحة كمان كـ (نوع تاني)» (Q17): on the Rent and the Resale sheet at once; empty = one type only */
   alsoType: optional(z.enum(["Rent", "Resale"], { errorMap: () => ({ message: "النوع التاني Rent أو Resale" }) })),
 };
@@ -146,7 +148,8 @@ export type WebsiteAdInput = z.infer<typeof WebsiteAdInput>;
 const QueryBool = z.enum(["true", "false"]).transform((v) => v === "true");
 const QueryInt = z.coerce.number().int().min(0).max(1_000_000);
 /** «closed» = the rented / sold sheet (M-03 5.2): rented or sold, or one side of a dual unit closed. */
-export const UnitView = z.enum(["available", "closed"]);
+// client 14/12 «افصل الرينتد والسولد عن بعض»: «rented» and «sold» are each a tab of their own («closed» = both, kept for saved filters)
+export const UnitView = z.enum(["available", "closed", "rented", "sold"]);
 
 /** The sheet's columns the API sorts by (0.15), as the screens name them: «total» = Total Price, «lastUpdate» = Last update. */
 export const UNIT_SORTS = ["project", "code", "type", "area", "space", "condition", "floor", "building", "parking", "pricePerSqm", "total", "leasePerSqm", "lastUpdate"] as const;
@@ -168,6 +171,7 @@ export const UnitFilters = Page.extend({
   divisible: QueryBool.optional(), // «تنفع تتقسم»
   missing: QueryBool.optional(), // «ناقصها بيانات» (2.20)
   tabId: Id.optional(), // an area tab (2.5)
+  rentedTabId: Id.optional(), // client 14/12: a tab of the «Rented» sheet (Rented New Cairo…)
   websiteAd: z.enum(["yes", "no"]).optional(), // 4.13 «Website Ads»: marketing's filter (ignored for anyone else)
   /** the rented / sold sheet (M-03 5.2): closed between these Cairo days, both included */
   closedFrom: CalendarDay.optional(),
@@ -195,7 +199,7 @@ export interface UnitRow {
   maintenance: string | null; commission: string | null; paymentMethod: string | null;
   /** 2.35 · «Layout file»: how many files its Layout folder has; `layout` = it has any */
   layout: boolean; layoutCount: number; comment: string | null;
-  divisible: boolean; minSplit: number | null; location: string | null; areaTabId: string | null;
+  divisible: boolean; minSplit: number | null; location: string | null; areaTabId: string | null; rentedTabId: string | null;
   /** client 29/11 · a rented Rent side: the day it falls free, Manar's alarm day ("YYYY-MM-DD") and how many months before it that is; else null */
   rentedUntil: string | null; rentAlertOn: string | null; alertMonthsBefore: number | null;
   /** who brought it: an employee, or (`outside`) an agent from Manar's list (client 14/12) */
@@ -234,10 +238,21 @@ export interface UnitLockView {
 
 /** The demo's KPI tiles over the inventory the person can see. */
 export interface UnitSummary { available: number; pdfDraft: number; stale: number; divisible: number; missing: number }
+/**
+ * client 14/12 «الداشبورد بتاعتي يكون فيها ملخص لكل حاجه» (Manar): the inventory at a glance on her dashboard — the
+ * sheet's tiles and tabs, the units entered this month / quarter, rents ending, what waits for her, the latest units.
+ */
+export interface UnitOverview {
+  summary: UnitSummary; tabs: UnitTabCounts;
+  added: { month: number; quarter: number };
+  rentEnding: { id: string; code: string; project: string; rentedUntil: string }[]; rentEndingCount: number;
+  listRequests: number; followups: number; notActiveSheets: number;
+  latest: { id: string; code: string; project: string; type: string; createdAt: string }[];
+}
 /** 2.20 · «مهامي النهارده»: the first units missing data for this person (Manar Rent, Randa the rest), and how many in all. */
 export interface MissingUnitsToday { units: { id: string; code: string; missing: string[] }[]; total: number }
 /** The type tabs' counts (الكل · Rent · Resale · Income · Primary · Rented / Sold) under the current filters. */
-export interface UnitTabCounts { all: number; Rent: number; Resale: number; Income: number; Primary: number; closed: number }
+export interface UnitTabCounts { all: number; Rent: number; Resale: number; Income: number; Primary: number; closed: number; rented: number; sold: number }
 /** The lists from the settings (12.7): a form offers the active values, a filter all of them (old records keep switched-off ones). */
 export interface UnitOptions { areas: ListItem[]; conditions: ListItem[]; agents: Person[]; paymentMethods: ListItem[]; outsideAgents: InventoryAgentView[] }
 /** Client 14/12: an outside agent on Manar's list; `units` = how many units name them. */
@@ -259,6 +274,15 @@ export const AreaTabInput = z.object({
 export type AreaTabInput = z.infer<typeof AreaTabInput>;
 /** A tab with its name («101 to 200») and how many available units are in it under the list's filters. */
 export interface AreaTabView { id: string; label: string; min: number; max: number | null; count: number }
+
+/** client 14/12: a tab of the «Rented» sheet (Rented New Cairo, Rented Clinic…): its name and the areas it takes. */
+export const RentedTabInput = z.object({
+  name: z.string({ required_error: "اكتب اسم التاب" }).trim().min(2, "اسم التاب قصير").max(60, "اسم التاب طويل"),
+  areas: z.array(z.string().trim().min(1).max(80)).max(50).default([]),
+});
+export type RentedTabInput = z.infer<typeof RentedTabInput>;
+/** A «Rented» tab with how many rented units are in it under the list's filters. */
+export interface RentedTabView { id: string; name: string; areas: string[]; count: number }
 
 /** 2.4 · photos uploaded with core/files, added to a unit (appended after the ones it has). */
 export const UnitPhotosInput = z.object({

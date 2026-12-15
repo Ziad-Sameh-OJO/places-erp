@@ -16,6 +16,8 @@ import { AhmedPage } from "./ahmed-dashboard";
 import { MoneyCell, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
 import { SeatsDueCard } from "./seats-due-card";
 import { markLanded, useDashboardLayout, useMyDashboard, usePerson } from "./use-dashboard";
+import { seesInventoryTiles } from "@places/domain";
+import { InventoryOverview } from "./inventory-overview";
 
 /**
  * 14.1–14.3 · «Dashboard» (management meeting, 15 Nov): the owners' layout (Ahmed Islam's; client 29/11: Safwat gets the
@@ -115,7 +117,8 @@ const leadsOn = (day: string) => `/leads?from=${day}&to=${day}`;
 function RoleDashboard() {
   const t = useTranslations("dashboard.mine");
   const { data: d } = useMyDashboard(true);
-  const { can } = useMe();
+  const { can, me } = useMe();
+  const roles = me?.roles ?? [];
   const router = useRouter();
   const [shown] = useMoneyShown();
   const leads = can("leads");
@@ -139,6 +142,8 @@ function RoleDashboard() {
           </div>
         </Card>}
       </div></>}
+      {/* client 14/12 · Manar: a summary of the whole inventory on her dashboard */}
+      {seesInventoryTiles(roles) && <InventoryOverview />}
       <MyKpisCard />
       {/* finance, client 2/12: the Seats sheet's dates on the accountant's own page too, money behind the eye */}
       {can("sheets_accounts") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}
