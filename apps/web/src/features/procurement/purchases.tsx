@@ -91,7 +91,7 @@ function Toolbar({ f, o, onChange, onNew }: { f: PurchaseFilter; o: ProcurementO
       <label className="date-f"><span>{t("common.until")}</span><DateInput value={f.to ?? ""} onChange={on("to")} /></label>
       <span className="spacer" />
       <ExportButton module="procurement" path="/procurement/purchases/export" query={filterQuery(f)} filename={t("toolbar.file")} label={t("toolbar.export")} />
-      {onNew && <button className="btn" onClick={onNew}><Icon name="plus" />{t("form.title")}</button>}
+      {onNew && <button className="btn fab-twin" onClick={onNew}><Icon name="plus" />{t("form.title")}</button>}
     </div>
   );
 }
