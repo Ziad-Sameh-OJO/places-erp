@@ -13,9 +13,9 @@
   --shadow-2: 0 1px 2px rgba(0,8,56,.05), 0 14px 34px -18px rgba(0,8,56,.24);
   --shadow-3: 0 2px 6px rgba(0,8,56,.06), 0 30px 70px -28px rgba(0,8,56,.38);
   --ring: 0 0 0 4px rgba(0,55,255,.14);
-  --f-display: "Readex Pro", "IBM Plex Sans Arabic", system-ui, sans-serif;
-  --f-body: "IBM Plex Sans Arabic", "Readex Pro", system-ui, sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-display: var(--font-readex, "Readex Pro"), var(--font-plex-arabic, "IBM Plex Sans Arabic"), system-ui, sans-serif;
+  --f-body: var(--font-plex-arabic, "IBM Plex Sans Arabic"), var(--font-readex, "Readex Pro"), system-ui, sans-serif;
+  --f-mono: var(--font-plex-mono, "IBM Plex Mono"), ui-monospace, Menlo, monospace;
   --r-xl: 22px; --r-lg: 18px; --r: 14px; --r-sm: 10px;
 }
 @media (prefers-color-scheme: dark) {
