@@ -232,7 +232,15 @@
     "next": "الباسورد الجديد",
     "next2": "أكّد الباسورد الجديد",
     "hint": "10 حروف على الأقل، فيهم حروف وأرقام.",
-    "change": "غيّر الباسورد"
+    "change": "غيّر الباسورد",
+    "photoAdd": "ضيف صورتك",
+    "photoChange": "غيّر الصورة",
+    "photoRemove": "امسح الصورة",
+    "photoUploading": "بيترفع…",
+    "photoSaved": "الصورة اتحفظت",
+    "photoRemoved": "الصورة اتمسحت",
+    "photoNeedImage": "اختار صورة (JPG أو PNG أو WEBP)",
+    "changePasswordBtn": "غيّر الباسورد"
   },
   "access": {
     "roles": "الأدوار والصلاحيات",

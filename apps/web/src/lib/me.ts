@@ -8,7 +8,7 @@ export interface Me {
   /** client 29/11: Manar opened the owners' data (owner name / phone) to this person */
   ownerData: boolean;
   /** 12.15 «حسابي» */
-  profile: { phone: string | null; department: string | null; teamLeader: string | null; lastLoginAt: string | null; passwordChangedAt: string | null };
+  profile: { phone: string | null; department: string | null; teamLeader: string | null; lastLoginAt: string | null; passwordChangedAt: string | null; photoId: string | null };
 }
 
 /** The signed-in person and what they may do. Hiding buttons is for comfort; the API checks every call. */

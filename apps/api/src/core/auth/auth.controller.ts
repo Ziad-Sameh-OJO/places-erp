@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post, Put, Req, Res } from "@nestjs/common";
 import type { Request, Response } from "express";
 import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
-import { ChangePassword, Forgot, Login, Logout, Otp, SetPassword } from "@places/contracts";
+import { ChangePassword, Forgot, Login, Logout, Otp, SetPassword, SetPhoto } from "@places/contracts";
 import { MODULES } from "@places/domain";
 import { ZodPipe } from "../http/zod.pipe";
 import { SignedIn } from "../authz/requires.decorator";
@@ -68,6 +68,26 @@ export class AuthController {
   @SignedIn() @Post("password") @HttpCode(204) @Throttle(SIGN_IN_LIMIT)
   changePassword(@Me() me: CurrentUser, @Body(new ZodPipe(ChangePassword)) b: z.infer<typeof ChangePassword>, @Req() req: Request) {
     return this.auth.changePassword(me.id, b.current, b.next, req.cookies?.[SESSION_COOKIE], meta(req));
+  }
+
+  /** client 14/12: my own photo, set from «حسابي» (an image I just uploaded through /files) or removed. */
+  @SignedIn() @Put("photo") @HttpCode(204)
+  setPhoto(@Me() me: CurrentUser, @Body(new ZodPipe(SetPhoto)) b: SetPhoto) {
+    return this.auth.setPhoto(me, b.fileId);
+  }
+
+  @SignedIn() @Delete("photo") @HttpCode(204)
+  removePhoto(@Me() me: CurrentUser) {
+    return this.auth.removePhoto(me.id);
+  }
+
+  /** The photo itself; the page asks with ?v=<photoId>, so a new photo is a new address and the old one may be cached. */
+  @SignedIn() @Get("photo/:userId")
+  async photo(@Param("userId") userId: string, @Res() res: Response) {
+    const p = await this.auth.photo(userId);
+    if (!p) throw new NotFoundException("مفيش صورة");
+    res.setHeader("Cache-Control", "private, max-age=86400");
+    res.type(p.mime).send(p.body);
   }
 
   @SignedIn() @Post("logout") @HttpCode(204)

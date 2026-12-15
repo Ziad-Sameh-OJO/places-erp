@@ -24,9 +24,9 @@ export const Chip = ({ tone = "", plain, children }: { tone?: Tone; plain?: bool
   <span className={`chip ${tone} ${plain ? "plain" : ""}`}>{children}</span>
 );
 
-export function Card({ title, icon, sub, extra, children, className = "" }: { title?: string; icon?: IconName; sub?: string; extra?: ReactNode; children: ReactNode; className?: string }) {
+export function Card({ title, icon, sub, extra, children, className = "", id }: { title?: string; icon?: IconName; sub?: string; extra?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card ${className}`} id={id}>
       {title && (
         <div className="card-head">
           <h3>{icon && <span className="ico"><Icon name={icon} /></span>}<span>{title}{sub && <small>{sub}</small>}</span></h3>
@@ -150,9 +150,11 @@ export const Tick = ({ checked, disabled, onChange, label }: { checked: boolean;
 
 /** Shades of the brand ink only: a rainbow of avatars down a list was decoration (client, 17 Nov); the initial tells people apart. */
 const AV = ["#111111", "#2b2b2b", "#3d3d3d", "#525252", "#666666"];
-export function Avatar({ id, name, sm }: { id: string; name: string; sm?: boolean }) {
+/** `photo` (client 14/12): the person's own photo, when they set one; otherwise the first letter on a colour. */
+export function Avatar({ id, name, sm, photo }: { id: string; name: string; sm?: boolean; photo?: string | null }) {
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  if (photo) return <span className={`avatar ${sm ? "sm" : ""}`} style={{ overflow: "hidden", padding: 0 }} aria-hidden="true"><img src={photo} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></span>;
   return <span className={`avatar ${sm ? "sm" : ""}`} style={{ background: AV[h % AV.length] }} aria-hidden="true">{name.replace(/^(د\.|م\.|أ\.)\s*/, "").charAt(0)}</span>;
 }
 

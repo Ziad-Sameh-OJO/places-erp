@@ -7,6 +7,8 @@ import { AuditService } from "../audit/audit.service";
 import { MailService } from "../mail/mail.service";
 import { NotificationsService } from "../notifications/notifications.service";
 import { PushService } from "../notifications/push.service";
+import { FilesService } from "../files/files.service";
+import type { CurrentUser } from "./current-user.decorator";
 import { env } from "../../config/env";
 import { hashPassword, verifyPassword } from "./password";
 import { TokensService, sha256 } from "./tokens.service";
@@ -22,6 +24,8 @@ type Meta = { ip?: string | undefined; userAgent?: string | undefined };
  * Sessions are opaque random tokens in an httpOnly, Secure, SameSite=Lax cookie. Only the token's hash is stored,
  * so a database leak doesn't leak live sessions. Signing out or disabling an account deletes its sessions at once.
  */
+const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -31,6 +35,7 @@ export class AuthService {
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
     private readonly push: PushService,
+    private readonly files: FilesService,
   ) {}
 
   /** Step 1. Without OTP it opens the session; with OTP it emails a 6-digit code and returns no session. */
@@ -167,11 +172,49 @@ export class AuthService {
   /** 12.15 «حسابي» (demo auth.js V.profile): my mobile, department, Team Leader, last sign-in and last password change. */
   async profile(userId: string) {
     const u = await this.db.user.findUniqueOrThrow({ where: { id: userId },
-      select: { phone: true, lastLoginAt: true, passwordChangedAt: true, employee: { select: { department: true, teamLeader: { select: { name: true } } } } } });
+      select: { phone: true, lastLoginAt: true, passwordChangedAt: true, photoId: true, employee: { select: { department: true, teamLeader: { select: { name: true } } } } } });
     return {
       phone: u.phone, department: u.employee?.department ?? null, teamLeader: u.employee?.teamLeader?.name ?? null,
       lastLoginAt: u.lastLoginAt?.toISOString() ?? null, passwordChangedAt: u.passwordChangedAt?.toISOString() ?? null,
+      photoId: u.photoId,
     };
+  }
+
+  /**
+   * Client 14/12: everyone sets or removes their own photo from «حسابي». The image they just uploaded is tied to their
+   * account; the one before it is deleted. Audited.
+   */
+  async setPhoto(me: CurrentUser, fileId: string) {
+    const userId = me.id;
+    const f = await this.db.file.findFirst({ where: { id: fileId, uploadedById: userId, status: "READY", entity: null }, select: { mime: true } });
+    if (!f || !PHOTO_MIMES.includes(f.mime)) throw new BadRequestException("ارفع صورة (JPG أو PNG أو WEBP)");
+    const drop = await this.db.$transaction(async (tx) => {
+      const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { photoId: true } });
+      await this.files.attach(me, [fileId], "UserPhoto", userId, tx);
+      const gone = before.photoId ? await this.files.remove(before.photoId, "UserPhoto", userId, tx).catch(() => null) : null;
+      await tx.user.update({ where: { id: userId }, data: { photoId: fileId } });
+      await this.audit.record({ module: "access", entity: "User", entityId: userId, action: "update", userId, before: { photoId: before.photoId }, after: { photoId: fileId } }, tx);
+      return gone;
+    });
+    await drop?.();
+  }
+
+  async removePhoto(userId: string) {
+    const drop = await this.db.$transaction(async (tx) => {
+      const before = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { photoId: true } });
+      if (!before.photoId) return null;
+      const gone = await this.files.remove(before.photoId, "UserPhoto", userId, tx).catch(() => null);
+      await tx.user.update({ where: { id: userId }, data: { photoId: null } });
+      await this.audit.record({ module: "access", entity: "User", entityId: userId, action: "update", userId, before: { photoId: before.photoId }, after: { photoId: null } }, tx);
+      return gone;
+    });
+    await drop?.();
+  }
+
+  /** The photo's bytes, for anyone signed in (a colleague's face beside their name); null = none. */
+  async photo(userId: string) {
+    const u = await this.db.user.findUnique({ where: { id: userId }, select: { photoId: true } });
+    return u?.photoId ? this.files.bytes(u.photoId) : null;
   }
 
   async changePassword(userId: string, current: string, next: string, keepToken: string, meta: Meta = {}) {

@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
+import { photoUrl } from "@/features/profile/my-photo";
 import { useTranslations } from "next-intl";
 import { NAV, SECTIONS, type NavKey } from "@/lib/nav";
 import { SUPER_ADMIN_ROLE } from "@places/domain";
@@ -106,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {me && <button type="button" className="tour-start" onClick={() => { setMenuOpen(false); startTour(); }}><Icon name="sparkle" />{tTour("start")}</button>}
           {me && (
             <div className="me-card">
-              <Link href="/profile" className="me-link" title={t("myAccount")}><Avatar id={me.id} name={me.name} /><div><b>{me.name}</b><small>{me.roleLabels.join(" + ")}</small></div></Link>
+              <Link href="/profile" className="me-link" title={t("myAccount")}><Avatar id={me.id} name={me.name} photo={photoUrl(me.id, me.profile.photoId)} /><div><b>{me.name}</b><small>{me.roleLabels.join(" + ")}</small></div></Link>
               <button className="icon-btn" onClick={signOut} aria-label={t("signOut")} title={t("signOut")}><Icon name="x" /></button>
             </div>
           )}

@@ -10,6 +10,7 @@ import { Card, Chip, Field, onFormSubmit, useAction } from "@/components/ui";
 import { Leaves, MyLeavesCard } from "@/features/hr/leaves";
 import { MyExcusesCard } from "@/features/hr/excuses";
 import { PushCard } from "@/features/notifications/push";
+import { MyPhoto } from "@/features/profile/my-photo";
 
 /** حسابي: who I am, my password, whether notifications also reach my email, push on this device (M-14 · 51), and my leaves (7.5). */
 export default function ProfilePage() {
@@ -22,6 +23,8 @@ export default function ProfilePage() {
   return (
     <div className="cols">
       <Card title={me.name} icon="id" sub={me.email}>
+        {/* client 14/12: my photo, and the password a click away */}
+        <MyPhoto userId={me.id} name={me.name} photoId={me.profile.photoId} />
         {/* 12.15 · demo auth.js «بياناتي» */}
         <dl className="kv">{([
           [t("profile.mobile"), <span key="m" className="mono" dir="ltr">{me.profile.phone ?? "—"}</span>],
@@ -38,9 +41,9 @@ export default function ProfilePage() {
           }, e.target.checked ? t("profile.emailOn") : t("profile.emailOff"))} />
           {t("profile.emailToggle")}
         </label>
+        <div className="row end"><a className="btn ghost sm" href="#password" onClick={() => setTimeout(() => pwForm.current?.querySelector("input")?.focus(), 300)}>{t("profile.changePasswordBtn")}</a></div>
       </Card>
-      <PushCard />
-      <Card title={t("profile.passwordTitle")} icon="lock" sub={t("profile.passwordSub")}>
+      <Card id="password" title={t("profile.passwordTitle")} icon="lock" sub={t("profile.passwordSub")}>
         <form ref={pwForm} className="form" onSubmit={onFormSubmit((f) => {
           if (f.get("next") !== f.get("next2")) return void run(async () => { throw new Error(t("profile.mismatch")); });
           void run(async () => { await api.post("/auth/password", { current: f.get("current"), next: f.get("next") }); pwForm.current?.reset(); await qc.invalidateQueries({ queryKey: ["me"] }); }, t("profile.changed"));
@@ -52,6 +55,7 @@ export default function ProfilePage() {
           <div className="row end"><button className="btn">{t("profile.change")}</button></div>
         </form>
       </Card>
+      <PushCard />
       <MyLeavesCard />
       <MyExcusesCard />
       <Leaves office />
