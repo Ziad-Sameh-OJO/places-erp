@@ -60,7 +60,7 @@ export function TicketsPage() {
         <span className="spacer" />
         <button className="btn ghost" onClick={() => setSelfReq("leave")}><Icon name="calendar" />{tl("leaves.request")}</button>
         <button className="btn ghost" onClick={() => setSelfReq("outside")}><Icon name="pin" />{tl("leaves.outside")}</button>
-        {can("tickets", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("newTicket")}</button>}
+        {can("tickets", "create") && <button className="btn fab-twin" onClick={() => setCreating(true)}><Icon name="plus" />{t("newTicket")}</button>}
       </div>
       {/* «فلاتري»: the search and both filters, with the tab they were picked on (a tab alone is one click already) */}
       <SavedFilters page="tickets" value={{ view: (q || assignee || department) && view !== "mine" ? view : undefined, q, assignee, department }}

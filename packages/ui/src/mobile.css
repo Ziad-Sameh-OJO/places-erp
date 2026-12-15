@@ -173,3 +173,67 @@
   .tbl-wrap.sheet-lines table.cardable th.pick + th { background: var(--surface-2); z-index: 2; }
   .tbl-wrap.sheet-lines table.cardable tbody tr:nth-child(even) td.pick + td { background: var(--sunken); }
 }
+
+/* client 15/12 · the phone, from the client's screenshots */
+@media (max-width: 760px) {
+  /* the floating «+»: a little smaller, out of the way while scrolling down (shell.tsx sets .fab-away), back on the way up */
+  body.has-tabbar .fab { width: 52px; height: 52px; border-radius: 50%; transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .18s; }
+  /* the page's «+» is a child of .view, whose entrance animation (modern.css rise-soft, fill «both») would hold it in place */
+  .view.enter > .fab { animation: none; }
+  body.fab-away .fab { transform: translateY(calc(100% + var(--tabbar-h) + var(--safe-b) + 24px)); opacity: 0; pointer-events: none; }
+  /* a page's own «+ وحدة جديدة / ليد جديد…» next to its tabs is the floating «+» on the phone: one, not two */
+  body:has(#view .fab) .fab-twin { display: none !important; }
+
+  /* the tabs row: the tabs on a line of their own, the page's buttons under them in one even row */
+  .view > .row:has(> .tabs) { gap: 8px; flex-wrap: wrap; }
+  .view > .row:has(> .tabs) > .tabs { flex: 1 1 100%; }
+  .view > .row:has(> .tabs) > .spacer { display: none; }
+  .view > .row:has(> .tabs) > .btn, .view > .row:has(> .tabs) > .more, .view > .row:has(> .tabs) > details { flex: 1 1 auto; min-width: 0; justify-content: center; }
+  .view > .row:has(> .tabs) > .btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* a row of tabs that scrolls sideways shows it: the far edge fades out */
+  .tabs, .seg { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 28px); mask-image: linear-gradient(to left, transparent 0, #000 28px); }
+  [dir="rtl"] .tabs, [dir="rtl"] .seg { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px); mask-image: linear-gradient(to right, transparent 0, #000 28px); }
+  .tabs:not(:has(> :nth-child(4))), .seg:not(:has(> :nth-child(4))) { -webkit-mask-image: none; mask-image: none; }
+
+  /* الكولز: the person on its own line, then «من» and «لـ» side by side, each word over its date */
+  .calls-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+  .calls-filters > select, .calls-filters > .seg, .calls-filters > .link { grid-column: 1 / -1; }
+  .calls-filters > .link { justify-self: start; }
+  .calls-date { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+  .calls-filters .calls-date > input { flex: none; width: 100%; min-width: 0; height: auto; }
+  .calls-date > .hint { text-align: start; }
+
+  /* a sheet that swipes sideways with nothing in it: «مفيش …» stays on the screen, not in the middle of all the columns */
+  .tbl-wrap.sheet-lines td[colspan] .empty { position: sticky; inset-inline-start: 0; width: calc(100vw - 50px); box-sizing: border-box; }
+
+  /* the dashboard's attendance: one column of names on the phone, a shorter box */
+  .dash-a .att-list { columns: auto; max-height: 300px; }
+}
+
+/* iPhone Safari draws no text in a date field before one is picked (it ignores DateInput's «اختار تاريخ»): the
+   calendar icon says it's a date to tap. -webkit-touch-callout is supported by iOS Safari only. */
+@supports (-webkit-touch-callout: none) {
+  input[type="date"] { min-height: 44px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M16 3v4M8 3v4M3 10h18'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 18px; background-position: left 12px center; }
+  [dir="ltr"] input[type="date"] { background-position: right 12px center; }
+  /* Safari draws no ::before on a field, so DateInput's «17 نوفمبر 2026» never shows there: keep the phone's own
+     written date visible, on the reading side, and leave room for the icon */
+  input[type="date"][data-day]:not(:focus)::-webkit-datetime-edit { display: revert; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: start; min-height: 1.5em; margin-inline-end: 28px; }
+}
+/* شيت الشركات: «feedback» comes first (the client's column order), but the company's name is what stays pinned */
+@media (max-width: 760px) {
+  .tbl-wrap.sheet-lines.pin-name table.cardable th:first-child, .tbl-wrap.sheet-lines.pin-name table.cardable td:first-child:not([colspan]) { position: static; font-weight: 400; max-width: 160px; border-inline-end: 0 !important; }
+  .tbl-wrap.sheet-lines.pin-name table.cardable th:nth-child(2), .tbl-wrap.sheet-lines.pin-name table.cardable td:nth-child(2) {
+    position: sticky; inset-inline-start: 0; z-index: 1; max-width: 150px; font-weight: 600; background: var(--surface); border-inline-end: 1px solid var(--line) !important;
+  }
+  .tbl-wrap.sheet-lines.pin-name table.cardable th:nth-child(2) { background: var(--surface-2); z-index: 2; }
+  .tbl-wrap.sheet-lines.pin-name table.cardable tbody tr:nth-child(even) td:nth-child(2) { background: var(--sunken); }
+}
+/* the number tiles (كل الليدز · Fresh · …): two by two and short, so the list itself starts sooner on the screen */
+@media (max-width: 760px) {
+  .kpi { min-height: 0; padding: 12px 14px; gap: 4px; }
+  .kpi .k-val strong { font-size: 24px; line-height: 1.15; }
+  .kpi .k-top span { font-size: 12.5px; }
+  .kpi small { font-size: 11.5px; line-height: 1.35; }
+  .kpi .k-top .ico { width: 28px; height: 28px; }
+}
