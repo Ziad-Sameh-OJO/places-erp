@@ -49,6 +49,12 @@ export class LeadImportService {
         },
       });
       await this.audit.record({ module: "leads", entity: "Lead", entityId: lead.id, action: "import", userId: me.id, after: lead }, tx);
+      // client 15/12: a company the sheet doesn't have yet goes into it with the lead, as on a lead entered by hand
+      // (it used to be dropped). The next row with the same name finds it through byName on the same transaction.
+      if (r.company && !company) {
+        const { companyId } = await this.sheet.fromLead(tx, me, { id: lead.id, code: lead.code }, r.company, undefined);
+        await tx.lead.update({ where: { id: lead.id }, data: { companyId } });
+      }
       return true;
     });
   }

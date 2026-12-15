@@ -126,3 +126,20 @@ test("an .xlsx that unpacks past 50 MB (a zip bomb) is refused before ExcelJS re
   ok.append("file", new Blob([await (await fetch(`${API}/imports/companies/template`, { headers: { cookie: admin } })).arrayBuffer()]), "sheet.xlsx");
   assert.equal((await fetch(`${API}/imports/companies/preview`, { method: "POST", body: ok, headers: { cookie: admin } })).status, 200);
 });
+
+test("client 15/12: an old lead's company that isn't in the sheet goes into it (it used to be dropped); the same name twice is one company", async () => {
+  const m = (n: number) => `015${String(Number(stamp) + n).padStart(8, "0").slice(-8)}`;
+  const head = "الاسم,الموبايل,الشركة,Area,Type,المساحة,البادجت,Channel,التاريخ,ملاحظة";
+  const csv = [head,
+    `${P} سارة,${m(10)},${P} شركة إعمار,التجمع الخامس,Rent,,,Facebook,,`,
+    `${P} كريم,${m(11)},${P} شركه اعمار,التجمع الخامس,Rent,,,Facebook,,`, // the same company spelled the other way
+  ].join("\n");
+  assert.deepEqual(await (await upload("leads", csv, admin)).json(), { imported: 2, duplicates: 0, skipped: 0 });
+  const leads = await prisma.lead.findMany({ where: { phones: { hasSome: [m(10), m(11)] } }, include: { company: true } });
+  assert.equal(leads.length, 2);
+  assert.ok(leads[0]!.companyId && leads[0]!.companyId === leads[1]!.companyId);
+  const c = leads[0]!.company!;
+  assert.deepEqual([c.name, c.category], [`${P} شركة إعمار`, "others"]);
+  assert.equal(await prisma.company.count({ where: { name: { startsWith: `${P} شرك` } } }), 1);
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Company", entityId: c.id, action: "create" } }));
+});

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { activeValues, type AddedCompany, type CompanyFilters, type CompanyRow, type CompanySheet, type CompanyUpdate, type NewCompany, type PendingCompany } from "@places/contracts";
 import { OUTBOUND_WINDOW_DAYS, contractEndingWindow, keepsCompaniesSheet, localDate, nameContains, sameName, similarNames } from "@places/domain";
@@ -16,8 +16,13 @@ const KEEPERS_ONLY = "شيت الشركات بتضيف فيه Telesales بس";
  * 1.20 · «شيت الشركات» (M-01 2.1, 6.1): the sheet by category, Telesales' Outbound companies (KPI: 15 a week), and the
  * companies written on leads that aren't in the sheet yet, which Telesales adds with their category.
  */
+/** A company added from a lead with no category picked (client 14/12): the settings list's own «others». */
+const DEFAULT_CATEGORY = "others";
+
 @Injectable()
-export class CompaniesService {
+export class CompaniesService implements OnApplicationBootstrap {
+  private readonly log = new Logger(CompaniesService.name);
+
   constructor(
     @Inject(PRISMA) private readonly db: PrismaClient,
     private readonly repo: CompaniesRepository,
@@ -111,6 +116,9 @@ export class CompaniesService {
 
   async pending(me: CurrentUser): Promise<PendingCompany[]> {
     if (!keepsCompaniesSheet(me.roles)) throw new ForbiddenException(KEEPERS_ONLY);
+    // client 15/12: nothing waits for Telesales any more — one left pending (made by an older API still running while
+    // this one started) goes into the sheet as she opens it
+    await this.sheetPendingRequests();
     const rows = await this.repo.pending();
     const names = new Map((await this.repo.userNames(rows.map((r) => r.byUserId))).map((p) => [p.userId, p.name]));
     return rows.map((r) => ({ id: r.id, name: r.name, category: r.category, lead: r.lead, by: names.get(r.byUserId) ?? "", at: r.createdAt.toISOString() }));
@@ -139,20 +147,55 @@ export class CompaniesService {
   }
 
   /**
-   * A lead was written with a company that isn't in the sheet (M-01 2.1, 6.1): Telesales adds it right there with its
-   * category; anyone else's goes to Telesales to add. Called by the leads module inside the lead's transaction.
+   * A lead was written with a company that isn't in the sheet (M-01 2.1, 6.1). Client 14/12: it goes into the
+   * Companies sheet right away, whoever entered the lead — with the category picked on the lead, or «others» until
+   * Telesales sets it in the sheet. No request waits for her any more. Called inside the lead's transaction.
    */
   async fromLead(tx: Prisma.TransactionClient, me: CurrentUser, lead: { id: string; code: string }, name: string, category: string | undefined) {
-    if (category && keepsCompaniesSheet(me.roles)) {
-      await this.checkCategory(category);
-      const c = await tx.company.create({ data: { name, category, createdById: me.id, ...(await contactOf(tx, lead.id)) } });
-      await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: { name, category, leadId: lead.id } }, tx);
-      return { companyId: c.id, notify: false };
-    }
-    // client 10/12: anyone may suggest its category (optional); Telesales confirms or changes it when adding it
     if (category) await this.checkCategory(category);
-    await tx.companyRequest.create({ data: { name, leadId: lead.id, byUserId: me.id, category: category ?? null } });
-    return { companyId: null, notify: true };
+    const kept = category ?? DEFAULT_CATEGORY;
+    const c = await tx.company.create({ data: { name, category: kept, createdById: me.id, ...(await contactOf(tx, lead.id)) } });
+    await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: { name, category: kept, leadId: lead.id } }, tx);
+    return { companyId: c.id, notify: false };
+  }
+
+  /**
+   * Client 15/12 · the old leads: before 14/12 a company that wasn't in the sheet waited for Telesales as a request,
+   * and many never got added. Every request still pending goes into the sheet now, as a new lead's company does:
+   * the category suggested on it if still on the list, else «others»; the lead's contact; the lead points to it. A
+   * company already in the sheet (spelled either way) is linked instead. Runs at start; with nothing pending it's a no-op.
+   */
+  async onApplicationBootstrap() {
+    try {
+      const { added, linked } = await this.sheetPendingRequests();
+      if (added || linked) this.log.log(`old leads' companies: ${added} added to the sheet, ${linked} linked to one already there`);
+    } catch (e) {
+      this.log.error(`old leads' companies: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  async sheetPendingRequests(): Promise<{ added: number; linked: number }> {
+    const requests = await this.db.companyRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, leadId: true, byUserId: true, category: true } });
+    if (!requests.length) return { added: 0, linked: 0 };
+    const active = activeValues((await this.settings.all()).companyCategories);
+    let added = 0, linked = 0;
+    for (const r of requests) {
+      await this.db.$transaction(async (tx) => {
+        // claimed first: two API instances starting together can't add the same request twice
+        if ((await tx.companyRequest.updateMany({ where: { id: r.id, status: "pending" }, data: { status: "added" } })).count === 0) return;
+        const same = await this.findSame(r.name, null, tx);
+        const category = r.category && active.includes(r.category) ? r.category : DEFAULT_CATEGORY;
+        const company = same ?? await tx.company.create({ data: { name: r.name.trim(), category, createdById: r.byUserId, ...(await contactOf(tx, r.leadId)) } });
+        await tx.companyRequest.update({ where: { id: r.id }, data: { companyId: company.id } });
+        // only a lead still without a company: one changed since keeps its own
+        await tx.lead.updateMany({ where: { id: r.leadId, companyId: null }, data: { companyId: company.id } });
+        await this.audit.record({ module: "leads", entity: "Company", entityId: company.id, action: same ? "link" : "create", userId: r.byUserId,
+          after: { name: company.name, category: same ? undefined : category, leadId: r.leadId, from: "old lead (client 15/12)" } }, tx);
+        if (same) linked++; else added++;
+      });
+    }
+    return { added, linked };
   }
 
   /**

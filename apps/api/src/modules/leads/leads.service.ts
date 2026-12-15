@@ -451,7 +451,7 @@ export class LeadsService {
       await this.repo.addArrival(tx, { leadId: lead.id, channel: lead.channel, campaignId: lead.campaignId, duplicate: false, byUserId: me.id });
       await this.repo.addActivity(tx, lead.id, "assign", await this.createdText(tx, me, placement, assignedToId), me.id);
       await this.audit.record({ module: "leads", entity: "Lead", entityId: lead.id, action: "create", userId: me.id, after: lead }, tx);
-      // a company that isn't in the sheet (1.20, M-01 2.1 · 6.1): Telesales adds it right here, anyone else's goes to her
+      // a company that isn't in the sheet (1.20, M-01 2.1 · 6.1): into the Companies sheet right here (client 14/12)
       const newCompany = input.company && !company ? await this.companies.fromLead(tx, me, { id: lead.id, code: lead.code }, input.company, input.companyCategory) : null;
       if (newCompany?.companyId) await tx.lead.update({ where: { id: lead.id }, data: { companyId: newCompany.companyId } });
       const [to] = assignedToId ? await this.repo.employeeNames([assignedToId], tx) : [];
