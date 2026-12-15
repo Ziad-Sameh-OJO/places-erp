@@ -44,6 +44,20 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => setMenuOpen(false), [path]);
   // mobile.css keys the bottom tab bar off the body class, as in the demo
   useEffect(() => { document.body.classList.add("has-tabbar"); return () => document.body.classList.remove("has-tabbar"); }, []);
+  // phones: the floating «+» slides away while the page scrolls down (it sat on the cards and rows being read) and
+  // comes back on the way up or at the top, as in mail and maps apps
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      document.body.classList.toggle("fab-away", y > last && y > 80);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); document.body.classList.remove("fab-away"); };
+  }, []);
+  useEffect(() => document.body.classList.remove("fab-away"), [path]);
 
   async function signOut() {
     // 12.10: a shared phone must stop getting this person's notifications. The API drops the device's push with the

@@ -166,7 +166,7 @@ export function LeadsList() {
         {can("leads", "import") && <button className="btn ghost" onClick={() => setBulk(true)}><Icon name="upload" />{t("bulk")}</button>}
         <ExportButton module="leads" path="/leads/export" query={toParams({ ...f, ...tab, ...sort }, 1, 100)} filename={t("exportFile")} label={t("export")} />
         {can("deals", "create") && <button className="btn ghost" onClick={() => setDealing(true)}><Icon name="handshake" />{t("addDoneDeal")}</button>}
-        {can("leads", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("newLead")}</button>}
+        {can("leads", "create") && <button className="btn fab-twin" onClick={() => setCreating(true)}><Icon name="plus" />{t("newLead")}</button>}
       </div>
       {failed ? <Note kind="warn">{failed}</Note> : mode === "board"
         ? <LeadsBoard board={board.data} canMove={can("leads", "edit")} onOpen={(id) => { setVisit(undefined); setOpen(id); }} onVisit={(id, k) => { setVisit(k); setOpen(id); }} />

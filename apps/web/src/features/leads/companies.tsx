@@ -64,7 +64,7 @@ export function CompaniesSheet() {
         {keeper && <OldDataImport kind="companies" label={t("import")} />}
         <ExportButton module="leads" path="/companies/export" query={filters} filename={soon ? t("fileEnding") : t("file")} label={t("export")} />
       </div>
-      <Table className="wide sheet-lines" head={[...COLS.map(([, h]) => h), ...(category ? [] : ["category"])]}
+      <Table className="wide sheet-lines pin-name" head={[...COLS.map(([, h]) => h), ...(category ? [] : ["category"])]}
         rows={(s?.items ?? []).map((c) => [...COLS.map(([k]) => k === "contractEnd" && soon ? <span key={k} className="bad-t">{cell(c, k)}</span> : cell(c, k)), ...(category ? [] : [serverText(c.category)])])} empty={t("empty")}
         {...(keeper ? { onRow: (i: number) => setEditing(s?.items[i] ?? null) } : {})} />
       {keeper && (s?.items.length ?? 0) > 0 && <p className="hint">{t("editHint")}</p>}

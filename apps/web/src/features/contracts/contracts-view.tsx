@@ -41,7 +41,7 @@ export function ContractsView() {
       <div className="row">
         <Tabs items={[["list", t("tabs.list")], ["requests", t("tabs.requests")], ["calendar", t("tabs.calendar")], ["collections", t("tabs.collections")]]} value={tab} onChange={setTab} />
         <span className="spacer" />
-        {asker && <button className="btn" onClick={newContract}><Icon name="plus" />{t("newContract")}</button>}
+        {asker && <button className="btn fab-twin" onClick={newContract}><Icon name="plus" />{t("newContract")}</button>}
       </div>
       {tab === "list" ? <List aging={s.data?.aging} usdAging={s.data?.usd?.aging} onOpen={setOpen} /> : tab === "requests" ? <List key="requests" status="Requested" onOpen={setOpen} /> : tab === "calendar" ? <Calendar onOpen={setOpen} /> : <Collections onOpen={setOpen} />}
       {asker && <Fab onClick={newContract} label={t("newContract")} />}

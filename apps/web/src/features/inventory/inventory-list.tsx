@@ -161,7 +161,7 @@ export function InventoryList() {
         {/* client 14/12: who sees Contact · Number · Agent, and «Upload sheet», out in front next to «وحدة جديدة» */}
         {grantsOwnerData(me.me?.roles ?? []) && <OwnerDataAccess />}{/* client 29/11 · «مين يشوف بيانات الملاك» */}
         {me.can("inventory", "import") && <UnitImport />}{/* 13.1 · 2.38 · demo «استيراد Excel» */}
-        {me.can("inventory", "create") && <button className="btn" onClick={() => setForm("new")}><Icon name="plus" />{t("list.newUnit")}</button>}
+        {me.can("inventory", "create") && <button className="btn fab-twin" onClick={() => setForm("new")}><Icon name="plus" />{t("list.newUnit")}</button>}
       </div>
       <SavedFilters page="inventory" value={savedValue} onPick={pickSaved} />
       <div className="toolbar">
