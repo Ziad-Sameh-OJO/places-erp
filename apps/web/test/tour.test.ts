@@ -64,7 +64,7 @@ const TOUR: [string, Step[]][] = [
   ]],
   ["الإدارة والنظام", [
     { as: "u1", go: "access", tab: "الأدوار والصلاحيات", t: "الأدوار", sel: "#view .card" },
-    { as: "u1", go: "access", tab: "الأدوار والصلاحيات", t: "مصفوفة الصلاحيات", sel: "table.perm" },
+    { as: "u1", go: "access", tab: "الأدوار والصلاحيات", t: "مصفوفة الصلاحيات", sel: ".page-perms, table.perm" }, // client 14/12: the pages as they look come first
     { as: "u1", go: "access", tab: "المستخدمين", t: "المستخدمين", sel: "#view table" },
     { as: "u1", go: "access", tab: "Audit Log", t: "Audit Log", sel: "#view table" },
     { as: "u1", go: "master", tab: "القوايم", t: "الإعدادات والقوايم", sel: ".tabs" },
