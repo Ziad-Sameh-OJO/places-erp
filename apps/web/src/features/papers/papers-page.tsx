@@ -460,8 +460,13 @@ function Setup({ v, fresh, onClose }: { v: TemplateView; fresh: boolean; onClose
   }, t("saved"));
   const archive = async () => (await ask({ verb: "archive", text: t("archiveConfirm", { name: v.name }) })) && void run(async () => { await api.del(`/papers/templates/${v.id}`); await qc.invalidateQueries({ queryKey: KEY }); onClose(); toast(t("archived")); });
   const people = opts.data?.people ?? [];
+  const tu = useTranslations("ui");
+  const all = opts.data?.roles.map((r) => r.key) ?? [];
   const roles = (key: "seeRoles" | "prepareRoles") => (
-    <div className="row wrap">{opts.data?.roles.map((r) => (
+    <div className="row wrap">
+      {/* Nancy 14/12: «اختار الكل» first */}
+      {all.length > 1 && <Check label={tu("selectAll")} checked={all.every((k) => s[key].includes(k))} onChange={(on) => setS({ ...s, [key]: on ? all : [] })} />}
+      {opts.data?.roles.map((r) => (
       <Check key={r.key} label={r.name} checked={s[key].includes(r.key)} onChange={(on) => setS({ ...s, [key]: on ? [...s[key], r.key] : s[key].filter((x) => x !== r.key) })} />
     ))}</div>
   );

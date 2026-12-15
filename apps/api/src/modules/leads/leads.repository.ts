@@ -192,7 +192,9 @@ export class LeadsRepository {
   dealLeads(scope: Prisma.LeadWhereInput, draftScope: Prisma.LeadDraftWhereInput, id?: string) {
     const openDraft = { kind: "draft", decidedAt: null } satisfies Prisma.LeadDraftWhereInput;
     return this.db.lead.findMany({
-      where: { AND: [{ archivedAt: null, qualified: true }, id ? { id } : {},
+      // client 14/12: every lead of his (a Done Deal one too, for another deal) and the Taken back ones he was pulled
+      // from — never one in the Draft Admin
+      where: { AND: [{ archivedAt: null, OR: [{ draft: null }, { draft: { not: "admin" } }] }, id ? { id } : {},
         // an empty scope (scope «all») inside OR makes Prisma match nothing: «all» needs no OR at all
         Object.keys(scope).length ? { OR: [scope, { draft: "draft", drafts: { some: { AND: [openDraft, { fromId: { not: null } }, draftScope] } } }] } : {}] },
       select: { id: true, code: true, name: true, channel: true, stage: true, qualified: true, assignedToId: true, createdAt: true, draft: true, company: { select: { name: true } },

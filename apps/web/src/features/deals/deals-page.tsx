@@ -79,13 +79,20 @@ export function DealsPage() {
           lanes={LANES.map((s) => ({ key: s, title: s, tone: ST_TONE[s], items: items.filter((d) => d.status === s) }))}
           card={(d) => (
             <>
-              <div className="row"><b className="spacer">{d.company}</b>{d.offTarget && <Chip tone="bad">Alarm</Chip>}{d.sellers.some((s) => !s.approved) && <Chip tone="warn">{tr("board.sellerWaiting")}</Chip>}</div>
-              <span className="hint"><span className="mono">{d.code}</span> · {unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: fields.shows("space") ? d.space : 0 })}{fields.shows("type") && ` · ${d.type}`}</span>
+              {/* client 14/12: the client and his company · the project, space and type · the total and what's collected ·
+                  Buyer, Seller · when it closed and its last step */}
+              <div className="row"><b className="spacer">{d.client ?? d.company}{d.clientCompany && <span className="hint"> · {d.clientCompany}</span>}</b>{d.offTarget && <Chip tone="bad">Alarm</Chip>}{d.sellers.some((s) => !s.approved) && <Chip tone="warn">{tr("board.sellerWaiting")}</Chip>}</div>
+              <span className="hint">{[fields.shows("location") ? d.location : "", fields.shows("space") && d.space ? `${num(d.space)} m²` : "", fields.shows("type") ? d.type : ""].filter(Boolean).join(" · ") || unitName({ code: d.unitCode })}</span>
               {fields.shows("expected") && <b className="num">{money(toDecimal(fromDecimal(d.commissionOwner) + fromDecimal(d.commissionClient)))}</b>}
-              {fields.shows("expected") && fields.shows("collected") && <Bar p={pct(d.collected, toDecimal(fromDecimal(d.commissionOwner) + fromDecimal(d.commissionClient)))} tone={fromDecimal(d.remaining) > 0 ? "warn" : ""} />}
-              <div className="row"><span className="hint spacer">Buyer: {names(d.buyers)}</span><span className="hint">{day(d.closedAt)}</span></div>
+              {fields.shows("expected") && fields.shows("collected") && <>
+                <Bar p={pct(d.collected, toDecimal(fromDecimal(d.commissionOwner) + fromDecimal(d.commissionClient)))} tone={fromDecimal(d.remaining) > 0 ? "warn" : ""} />
+                <span className="hint num">{fromDecimal(d.collected) <= 0 ? tr("board.notCollected") : fromDecimal(d.remaining) > 0 ? tr("board.collectedPart", { got: money(d.collected), left: money(d.remaining) }) : tr("board.collectedAll", { got: money(d.collected) })}</span>
+              </>}
+              <span className="hint">Buyer: {names(d.buyers)}</span>
               {/* client 2/12: the Seller on the card too, once Manar set him (a waiting one has no name for the others) */}
-              {d.sellers.some((s) => s.name) && <span className="hint">Seller: {names(d.sellers)}</span>}
+              <span className="hint">Seller: {d.sellers.some((s) => s.name) ? names(d.sellers) : "—"}</span>
+              <div className="row"><span className="hint spacer">{tr("board.closedOn", { day: day(d.closedAt) })}</span>
+                {d.lastAction.kind !== "closed" && <span className="hint">{tr(`board.last.${d.lastAction.kind}`)} · {day(d.lastAction.at)}</span>}</div>
             </>
           )} />
       )}

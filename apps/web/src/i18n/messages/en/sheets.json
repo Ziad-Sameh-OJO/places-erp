@@ -72,7 +72,7 @@
     "count": "{n} files",
     "files": "Files",
     "empty": "The folder is empty",
-    "upload": "Upload a file",
+    "upload": "Upload files (pick several at once)",
     "file": "File",
     "size": "Size",
     "by": "Uploaded by",
@@ -87,7 +87,9 @@
     "created": "Folder created",
     "uploaded": "The file is in the folder",
     "saved": "Saved",
-    "deleted": "Deleted"
+    "deleted": "Deleted",
+    "open": "Open the file",
+    "uploadedMany": "{count, plural, one {One file uploaded} other {# files uploaded}}"
   },
   "profile": {
     "loading": "Loading…",

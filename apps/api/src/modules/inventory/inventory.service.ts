@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@places/db";
 import {
   type CampaignUnitOption, type CreatedUnit, type HotUnitOption, type OwnerUpdateInput, type Paged, type RecommendedUnit, type UnitDetail, type UnitFilters, type UnitInput, type UnitOptions,
   type MissingUnitsToday, type RentDatesInput, type RentedInput, type UnitImportOptions, type UnitImportReviewRow, type UnitRow, type UnitSummary, type UnitTabCounts,
-  type InventoryAgentInput, type InventoryAgentView,
+  type InventoryAgentInput, type InventoryAgentView, type DealNewUnit,
 } from "@places/contracts";
 import {
   FIELDS, UNIT_TYPES, allowedValue, seesWebsiteAds, carrySides, closedStatus, dayStart, findDuplicates, importDecision, mediaOnTime, fromDecimal, incomeFigures, isStale, keepsInventory, localDate, locationUrl, missingFields, recommendUnits, confirmsClose, rentAlertMonths, rentRented, sideFor, seesMissingOf, spaceWindow, staleBefore, toDecimal, unitTotal,
@@ -378,6 +378,28 @@ export class InventoryService {
     const u = await tx.unit.create({ data: { code: `U-${n}`, ...toData(input), alsoStatus: input.alsoType ? "available" : null, ownerId, createdById: me.id, ...(input.receivedAt ? { receivedAt: new Date(input.receivedAt) } : {}) } });
     await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "create", userId: me.id, after: u }, tx);
     return u;
+  }
+
+  /**
+   * Nancy 14/12 · a deal closed on a unit that isn't in the inventory: it goes in now with what the salesperson wrote,
+   * its PDF a draft, for Manar to complete. Inside the deal's transaction; the deal's own permission covers it.
+   */
+  async fromDeal(tx: Prisma.TransactionClient, me: CurrentUser, n: DealNewUnit, type: UnitType) {
+    const [{ n: seq }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
+    const ownerId = n.ownerPhone ? await this.clients.joinAsOwner(tx, me.id, { name: n.ownerName ?? null, phone: n.ownerPhone }) : null;
+    const u = await tx.unit.create({
+      data: { code: `U-${seq}`, type, project: n.project, space: n.space, area: n.area ?? "", condition: n.condition ?? "", floor: n.floor || null,
+        ownerName: n.ownerName || null, ownerPhone: n.ownerPhone || null, ownerId, comment: n.comment ? `من صفقة: ${n.comment}` : "اتضافت من صفقة · كمّلي بياناتها",
+        agentId: null, createdById: me.id },
+      select: { id: true, code: true, project: true, space: true, type: true, agentId: true },
+    });
+    await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "create", userId: me.id, after: { ...n, type, code: u.code, from: "deal" } }, tx);
+    return u;
+  }
+
+  /** Manar hears of a unit a deal added, to complete it. */
+  notifyFromDeal(code: string, project: string, by: string) {
+    return this.notifications.notify({ event: "unit.new", text: `${by} سجّل صفقة على وحدة مش في الانفنتوري: ${project} (${code}) · اتضافت ومحتاجة تكمّلي بياناتها`, link: "/inventory" });
   }
 
   /** The whole sheet is sent back; only what changed is audited (prices too, 2.2), and the PDF waits for Manar again (Q19). */

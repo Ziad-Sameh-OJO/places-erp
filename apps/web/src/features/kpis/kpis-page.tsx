@@ -44,7 +44,6 @@ export function KpisPage() {
     ...(mine ? [["me", t("tabs.me")] as [Tab, string]] : []),
     ...(team.data?.cards.length ? [["team", t("tabs.team"), team.data.cards.length] as [Tab, string, number]] : []),
     ...(all ? [["all", t("tabs.all")] as [Tab, string]] : []),
-    ...(all || team.data?.cards.length ? [["daily", t("tabs.daily")] as [Tab, string]] : []),
     ...(all ? [["log", t("tabs.log")] as [Tab, string]] : []),
     // 7.11: not for the KPI watcher (money); the list itself is the HR one, so it needs «hr: view»
     ...(me.data?.seesMoney && can("hr", "view") ? [["ideal", t("tabs.ideal")] as [Tab, string]] : []),

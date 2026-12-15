@@ -70,6 +70,10 @@ test("5.9: the sheet shows the deal's collections by side and its split; the Sel
   assert.equal(d.status, "Partially Collected");
   assert.deepEqual([d.collectedClient, d.collectedOwner, d.collected, d.remaining], ["40000.00", "0.00", "40000.00", "60000.00"]);
   assert.equal(d.payments.length, 1);
+  // client 14/12 · the board card: the client's name, and the last step (the collection) with its day
+  assert.ok(d.client);
+  assert.equal(d.lastAction.kind, "paid");
+  assert.ok(d.lastAction.at >= d.closedAt);
   assert.deepEqual(d.shares.map((s: { salesId: string; side: string; share: string; targetShare: string; commission: string }) => [s.salesId, s.side, s.share, s.targetShare, s.commission]),
     [[salesId, "buyer", "20000.00", "20000.00", "4000.00"]]);
   // «لوحة الإيرادات» counts this deal: the salesperson's scope holds only his own deals

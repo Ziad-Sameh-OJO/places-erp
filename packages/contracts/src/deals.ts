@@ -4,16 +4,35 @@ import { DEAL_STATUSES, DEAL_TYPES, type DealStatus, type DealType } from "@plac
 import { CalendarDay, Id, Money, Page } from "./common.ts";
 
 /** «سجّل صفقة» (M-02 2.1 step 1 · 5): the company, source, location and Seller come from the lead and the unit. */
+/**
+ * Nancy 14/12 · «مش في الانفنتوري شيت»: the unit the deal closed on isn't in the inventory — the salesperson writes what
+ * he knows (the project and the space; the rest optional) and it is added to the inventory right there, for Manar to
+ * complete (its PDF stays a draft).
+ */
+export const DealNewUnit = z.object({
+  project: z.string().trim().min(2, "اكتب اسم البروجكت").max(120, "الاسم طويل"),
+  space: z.number().int("المساحة رقم صحيح").positive("المساحة لازم تبقى أكبر من صفر"),
+  area: z.string().trim().max(80).optional(),
+  condition: z.string().trim().max(80).optional(),
+  floor: z.string().trim().max(40).optional(),
+  ownerName: z.string().trim().max(120).optional(),
+  ownerPhone: z.string().trim().max(20).optional(),
+  comment: z.string().trim().max(1000).optional(),
+});
+export type DealNewUnit = z.infer<typeof DealNewUnit>;
+
 export const CreateDeal = z.object({
   leadId: Id,
-  unitId: Id,
+  /** a unit from the inventory, or `newUnit` (one of the two) */
+  unitId: Id.optional(),
+  newUnit: DealNewUnit.optional(),
   space: z.number().int("المساحة رقم صحيح").positive("المساحة لازم تبقى أكبر من صفر"),
   type: z.enum(DEAL_TYPES),
   commissionOwner: Money,
   commissionClient: Money,
   /** «حد معاك في الديل Buyer؟» */
   withMe: z.array(Id).max(10).default([]),
-});
+}).refine((d) => !!d.unitId !== !!d.newUnit, { path: ["unitId"], message: "اختار الوحدة من الانفنتوري أو اكتب بياناتها" });
 export type CreateDeal = z.infer<typeof CreateDeal>;
 
 /** The Office Manager's review (Q9): she may correct any field before approving; a rejection needs its reason. */
@@ -26,6 +45,8 @@ export const ReviewDeal = z.object({
   commissionOwner: Money.optional(),
   commissionClient: Money.optional(),
   buyers: z.array(Id).min(1, "اختار سيلز الـ Buyer").max(10).optional(),
+  /** client 14/12: the Office Manager decides whether it counts in the target (an Alarm deal starts «no») */
+  inTarget: z.boolean().optional(),
 });
 export type ReviewDeal = z.infer<typeof ReviewDeal>;
 
@@ -169,6 +190,8 @@ export interface DealRow {
   status: DealStatus; commissionOwner: string; commissionClient: string;
   buyers: DealPerson[]; sellers: Array<DealPerson & { approved: boolean }>;
   closedAt: string; offTarget: boolean; note: string | null; targetBase: string | null;
+  /** client 14/12: closed while the lead was in the Taken back */
+  fromTakenBack: boolean;
   /** M-02 3.2 «Date»: the month of the deal's first collection (YYYY-MM), and its TCR codes («tcr»). */
   month: string | null; tcrs: string[];
   /** M-02 3.1 · KPI 2202: execution due / done (YYYY-MM-DD), and Finance's check of the papers (null = not reviewed yet). */

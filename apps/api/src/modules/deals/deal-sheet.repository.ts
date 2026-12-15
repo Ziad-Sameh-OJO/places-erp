@@ -4,12 +4,13 @@ import { PRISMA } from "../../core/database/database.module";
 import { DEAL_ROW, search } from "./deals.repository";
 
 const SHEET_ROW = {
-  ...DEAL_ROW, source: true,
+  ...DEAL_ROW, source: true, reviewedAt: true, executedAt: true,
+  lead: { select: { name: true, company: { select: { name: true } } } }, // client 14/12: the board card names the client and his company
   participants: {
     select: { side: true, approved: true, employeeId: true, employee: { select: { id: true, name: true, commissionPct: true, teamLeader: { select: { name: true } } } } },
     orderBy: { employee: { name: "asc" } },
   },
-  payments: { select: { side: true, amount: true, receivedAt: true, net: true, closes: true, rest: true, restDueOn: true }, orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }] },
+  payments: { select: { side: true, amount: true, receivedAt: true, createdAt: true, net: true, closes: true, rest: true, restDueOn: true }, orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }] },
 } satisfies Prisma.DealSelect;
 export type DealSheetRecord = Prisma.DealGetPayload<{ select: typeof SHEET_ROW }>;
 

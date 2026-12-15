@@ -175,30 +175,35 @@ export class DealsService {
     if (!expectsCommission(owner, client)) throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
     const [lead] = await this.leads.dealLeads(me, sheet.leadId);
     if (!lead) throw new NotFoundException("الليد ده مش موجود أو مبقاش معاك");
-    const unit = await this.inventory.openForDeal(sheet.unitId);
-    if (!unit) throw new BadRequestException("الوحدة دي مش متاحة · اختار من القايمة");
+    // Nancy 14/12: a unit from the inventory, or one that isn't there yet (added below, in the deal's transaction)
+    const picked = sheet.unitId ? await this.inventory.openForDeal(sheet.unitId) : null;
+    if (sheet.unitId && !picked) throw new BadRequestException("الوحدة دي مش متاحة · اختار من القايمة");
     const input: CreateDeal = {
       ...sheet,
-      ...(fixed.has("type") ? { type: unit.type as DealType } : {}),
-      ...(fixed.has("space") ? { space: me.fields.hidden("inventory").has("space") ? 0 : unit.space } : {}),
+      ...(picked && fixed.has("type") ? { type: picked.type as DealType } : {}),
+      ...(picked && fixed.has("space") ? { space: me.fields.hidden("inventory").has("space") ? 0 : picked.space } : {}),
     };
     const stay = lead.draft === "draft" ? lead.drafts[0] : undefined;
     // a lead in the Draft is closed by the salesperson it was pulled from (demo: «me = l.draft.from»)
     const closer = stay?.fromId ?? lead.assignedToId ?? me.employeeId;
     if (!closer) throw new BadRequestException("الليد ده مش مع سيلز");
-    const { buyers, sellers } = dealSides(closer, input.withMe, unit.agentId);
+    const { buyers, sellers } = dealSides(closer, input.withMe, picked?.agentId ?? null);
     if ((await this.repo.salespeople(input.withMe)).length !== new Set(input.withMe).size) throw new BadRequestException(NOT_SALES);
     const company = lead.company?.name ?? lead.name;
     const closedAt = new Date();
     const { close } = await this.rules.get();
-    const offTarget = closedTooSoon(lead.createdAt, closedAt, close.alarmH); // Q13 · 5.6
+    const tooSoon = closedTooSoon(lead.createdAt, closedAt, close.alarmH); // Q13 · 5.6
+    // client 14/12: closed from the Taken back → Alarm, out of the target until the Office Manager says otherwise
+    const fromTakenBack = !!stay;
+    const offTarget = tooSoon || fromTakenBack;
 
     const created = await this.db.$transaction(async (tx) => {
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
       const code = dealCode(n);
+      const unit = picked ?? await this.inventory.fromDeal(tx, me, sheet.newUnit!, input.type);
       const data = {
         code, leadId: lead.id, unitId: unit.id, type: input.type, space: input.space, location: unit.project, company, source: lead.channel,
-        commissionOwner: toDecimal(owner), commissionClient: toDecimal(client), closedAt, offTarget, createdById: me.id,
+        commissionOwner: toDecimal(owner), commissionClient: toDecimal(client), closedAt, offTarget, fromTakenBack, createdById: me.id,
       };
       const deal = await this.repo.create(tx, {
         ...data,
@@ -208,13 +213,15 @@ export class DealsService {
       const back = stay ? await this.leads.backFromDraft(tx, me, lead, code) : null;
       await this.leads.markDoneDeal(tx, me, lead, `اتسجّلت صفقة ${code} على ${unitName({ code: unit.code, project: unit.project, space: input.space })}`);
       await this.clientAccount(tx, me, { id: deal.id, company }); // client 2/12: the client's own account under 113 opens with the Done Deal
-      return { id: deal.id, code, back };
+      return { id: deal.id, code, back, added: picked ? null : unit };
     });
     if (created.back) await this.leads.notifyBackFromDraft(lead, created.back, created.code);
+    if (created.added) await this.inventory.notifyFromDeal(created.added.code, created.added.project, me.name);
     // who hears of a new Done Deal and on which channels is «قواعد الليدز ← الإقفال» (1.29), like the demo
     const holder = await this.repo.account(closer);
     const to = ruleRecipients(close.notify, { ownerUserId: holder?.userId ?? null, ownerTlUserId: holder?.teamLeader?.userId ?? null });
-    const alarm = offTarget ? `Alarm: اتسجّلت وقت القفل (اتعملت واتقفلت في خلال ${close.alarmH} ساعة) · متدخلش في التارجت · ` : ""; // i18n-part: the whole deal.done text has its pair
+    const alarm = fromTakenBack ? `Alarm: اتقفلت والليد في الـ Taken back · متدخلش في التارجت إلا لو وافقتي · ` // i18n-part: the whole deal.done text has its pair
+      : tooSoon ? `Alarm: اتسجّلت وقت القفل (اتعملت واتقفلت في خلال ${close.alarmH} ساعة) · متدخلش في التارجت · ` : ""; // i18n-part: the whole deal.done text has its pair
     await this.notifications.notify({ event: "deal.done", link: link(created.id), to, channels: [...close.notify.ch], text: `${alarm}Done Deal جديدة ${created.code} مستنية مراجعتك · ${company}` });
     return this.get(me, created.id);
   }
@@ -671,8 +678,10 @@ export class DealsService {
     if (input.buyers && (await this.repo.salespeople(input.buyers)).length !== new Set(input.buyers).size) throw new BadRequestException(NOT_SALES);
     const owner = input.commissionOwner && toDecimal(fromDecimal(input.commissionOwner));
     const client = input.commissionClient && toDecimal(fromDecimal(input.commissionClient));
-    const now = { space: d.space, type: d.type, location: d.location, commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2), buyers: buyersOf(d).map((p) => p.id).sort() };
-    const next = { space: input.space, type: input.type, location: input.location, commissionOwner: owner, commissionClient: client, buyers: input.buyers && [...new Set(input.buyers)].sort() };
+    const now = { space: d.space, type: d.type, location: d.location, commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2), buyers: buyersOf(d).map((p) => p.id).sort(), offTarget: d.offTarget };
+    // client 14/12: whether it counts in the target is hers to decide (an Alarm deal starts out of it)
+    const next = { space: input.space, type: input.type, location: input.location, commissionOwner: owner, commissionClient: client, buyers: input.buyers && [...new Set(input.buyers)].sort(),
+      offTarget: input.inTarget === undefined ? undefined : !input.inTarget };
     if (!expectsCommission(fromDecimal(next.commissionOwner ?? now.commissionOwner), fromDecimal(next.commissionClient ?? now.commissionClient))) {
       throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
     }
@@ -722,7 +731,7 @@ export function toRow(d: DealRowRecord): DealRow {
     id: d.id, code: d.code, company: d.company, unitCode: d.unit.code, location: d.location, space: d.space, type: d.type as DealType,
     status: label(d.status), commissionOwner: d.commissionOwner.toFixed(2), commissionClient: d.commissionClient.toFixed(2),
     buyers: buyersOf(d), sellers: d.participants.filter((p) => p.side === "SELLER").map((p) => ({ ...p.employee, approved: p.approved })),
-    closedAt: d.closedAt.toISOString(), offTarget: d.offTarget, note: d.note, targetBase: d.targetBase?.toFixed(2) ?? null,
+    closedAt: d.closedAt.toISOString(), offTarget: d.offTarget, fromTakenBack: d.fromTakenBack, note: d.note, targetBase: d.targetBase?.toFixed(2) ?? null,
     month: d.payments[0]?.receivedAt.toISOString().slice(0, 7) ?? null, tcrs: d.tcrs.map((t) => tcrCode(t.code)),
     execDueAt: day(d.execDueAt), executedAt: day(d.executedAt), papersOk: d.papersOk, papersNote: d.papersNote,
   };

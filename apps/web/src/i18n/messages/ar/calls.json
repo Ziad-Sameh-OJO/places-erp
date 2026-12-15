@@ -105,5 +105,14 @@
     "rejected": "منار رفضت"
   },
   "noReviews": "مفيش نتايج مستنية مراجعتك",
-  "reviewApproved": "اتوافق · نزلت في الـ Not Active"
+  "reviewApproved": "اتوافق · نزلت في الـ Not Active",
+  "toCalls": {
+    "picked": "{count, plural, one {رقم واحد} two {رقمين} few {# أرقام} other {# رقم}} متحدد",
+    "to": "ابعت لمين من السيلز؟",
+    "title": "اسم الشيت (مثلاً: ملاك التجمع)",
+    "send": "ابعت للكولز",
+    "sent": "اتبعت {count} لـ {name} في الكولز",
+    "reviewsTitle": "نتايج الكولز",
+    "reviewsSub": "اللي السيلز ردّوا عليه من الأرقام اللي بعتيها · بعد موافقتك بينزل في الـ Not Active"
+  }
 }

@@ -489,7 +489,8 @@
     "holiday": "(النهارده إجازة رسمية)",
     "slaNote": ": تنبيه بعد {warn} من غير أكشن، والليد بيتسحب أوتوماتيك بعد {pull} للسيلز اللي عليه الدور.",
     "archive": "الأرشيف",
-    "trash": "الـ Trash"
+    "trash": "الـ Trash",
+    "addDoneDeal": "Done Deal"
   },
   "units": {
     "loading": "بيحمّل…",

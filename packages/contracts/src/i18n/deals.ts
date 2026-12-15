@@ -119,4 +119,5 @@ export default [
   // client 14/12
   ["اكتب اسم البروجكت", "Write the project name"],
   ["اختار الوحدة من الانفنتوري أو اكتب بياناتها", "Pick the unit from the inventory or write its details"],
+  ["Alarm: اتقفلت والليد في الـ Taken back · متدخلش في التارجت إلا لو وافقتي · Done Deal جديدة {code} مستنية مراجعتك · {company}", "Alarm: closed while the lead was in the Taken back · out of the target unless you approve · new Done Deal {code} waiting for your review · {company}"],
 ] satisfies Pair[];

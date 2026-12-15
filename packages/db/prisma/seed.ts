@@ -119,9 +119,9 @@ async function main() {
   const reports = [
     { id: "sr-weekly-performance", name: "أداء السيلز الأسبوعي", kind: "auto", freq: "weekly", day: 0, time: "09:00", fmt: "Excel", content: "performance", recipients: ["tl", "admin"] },
     // M-03 3.1 · 2.18: counted by the system at the end of the working day, approved by Manar, then sent to the management
-    { id: "sr-inventory-daily", name: "التقرير اليومي للانفنتوري", kind: "auto", freq: "daily", day: 0, time: "19:00", content: "inventory", preparedBy: ["inventory"], recipients: ["admin", "officemgr"] },
+    { id: "sr-inventory-daily", name: "التقرير اليومي للانفنتوري", kind: "auto", freq: "daily", day: 0, time: "19:00", content: "inventory", preparedBy: ["inventory"], recipients: ["admin", "officemgr"], on: false }, // client 14/12: the daily reports are switched off
     { id: "sr-monthly-performance", name: "تقرير الأداء الشهري", kind: "auto", freq: "monthly", day: 1, time: "09:00", fmt: "Excel", content: "performance", recipients: ["admin", "officemgr", "salesdir", "tl"] },
-    { id: "sr-daily", name: "التقرير اليومي", kind: "handin", freq: "daily", day: 0, time: "18:00", daily: true, remindMin: 60, recipients: ["ops", "follower"], lateNotify: ["follower"],
+    { id: "sr-daily", name: "التقرير اليومي", kind: "handin", freq: "daily", day: 0, time: "18:00", daily: true, on: false, remindMin: 60, recipients: ["ops", "follower"], lateNotify: ["follower"], // client 14/12: the Daily Report is out of the system
       preparedBy: ["sales", "telesales", "ops", "inventory", "inventory_staff", "resale", "marketing", "photographer", "designer", "hr", "accountant", "procurement", "officemgr", "tl"] },
     // 11.9 · Rahma hands it in by the 30th (demo SR-7); on time it counts in her «تقرير المنافسين الشهري» item
     { id: "sr-competitors", name: "تقرير المنافسين الشهري", kind: "handin", freq: "monthly", day: 30, time: "17:00", fmt: "PDF", remindMin: 1440,

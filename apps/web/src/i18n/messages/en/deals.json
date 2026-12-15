@@ -30,7 +30,16 @@
     "splitLabel": "Export deal details"
   },
   "board": {
-    "sellerWaiting": "Seller waiting for Manar"
+    "sellerWaiting": "Seller waiting for Manar",
+    "notCollected": "Nothing collected yet",
+    "collectedPart": "Collected {got} · {left} left",
+    "collectedAll": "Fully collected ({got})",
+    "closedOn": "Closed {day}",
+    "last": {
+      "reviewed": "Reviewed",
+      "paid": "Last collection",
+      "executed": "Executed"
+    }
   },
   "sheet": {
     "search": "Company, unit, salesperson",
@@ -87,7 +96,21 @@
     "withMePick": "Pick a salesperson (if someone's with you)",
     "withMeRemove": "Remove {name}",
     "hint": "The company and source come from the client's details. The deal goes to the Office Manager first, and Finance logs the collections.",
-    "submit": "Save deal"
+    "submit": "Save deal",
+    "outside": "The unit isn't in the inventory sheet · write it and it's added to the inventory",
+    "nu": {
+      "project": "Project",
+      "projectHint": "Write the project name",
+      "space": "Space (m²)",
+      "more": "More inventory details (optional)",
+      "area": "Area",
+      "condition": "Finishing / condition",
+      "floor": "Floor",
+      "owner": "Owner name",
+      "phone": "Owner number",
+      "comment": "Note",
+      "hint": "The unit is added to the inventory with the deal, and Manar completes the rest."
+    }
   },
   "drawer": {
     "kv": {
@@ -141,7 +164,8 @@
     "noPct": "No commission % is set for {names} · the TCR will say 0% · set it in HR ← Employees ← «Commission %»",
     "restNote": "{amount} still expected, due on {date}",
     "closedHere": "Collection closed here · no more money from this deal",
-    "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}"
+    "tcrLine": "Net he's paid on {share} · his rate {pct}% · his commission {commission}",
+    "alarmTakenBack": "<b>Alarm for the Office Manager:</b> the deal was closed while the lead was in the Taken back. It shouldn't count in the salesperson's target; you decide on the review."
   },
   "review": {
     "rejected": "Deal sent back to sales with the reason",
@@ -159,7 +183,12 @@
     "reasonPh": "Rejection reason (if rejecting)",
     "reason": "Rejection reason",
     "reject": "Reject",
-    "approve": "Approve and add to the sheet"
+    "approve": "Approve and add to the sheet",
+    "inTarget": "Counts in the sales target?",
+    "inTargetYes": "Yes, count it",
+    "inTargetNo": "No · off target",
+    "inTargetTakenBack": "Closed while in the Taken back · off target by default",
+    "inTargetSoon": "Recorded at closing · off target by default"
   },
   "collect": {
     "saved": "Collection logged · the receipt voucher and journal entry were created",

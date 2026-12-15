@@ -240,9 +240,10 @@ export class SheetsService {
     return this.folderFiles(id);
   }
 
-  async fileLink(id: string, fileId: string) {
+  /** `open`: client 14/12 — shown in the browser (a PDF or a picture opens in a tab), not downloaded. */
+  async fileLink(id: string, fileId: string, open = false) {
     if (!(await this.files.of(FOLDER, id)).some((f) => f.id === fileId)) throw new NotFoundException(NO_FILE);
-    return this.files.downloadUrl(fileId, false);
+    return this.files.downloadUrl(fileId, open);
   }
 
   async removeFile(me: CurrentUser, id: string, fileId: string) {

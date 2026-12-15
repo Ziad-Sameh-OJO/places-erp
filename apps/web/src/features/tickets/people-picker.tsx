@@ -8,6 +8,7 @@ import { useTicketOptions } from "./use-tickets";
 /** 15 Nov · a ticket to named people: search by name, grouped by department; the picked ones show above (× removes). */
 export function PeoplePicker({ value, onChange, exclude = [] }: { value: string[]; onChange: (ids: string[]) => void; exclude?: string[] }) {
   const tr = useTranslations("tickets.people");
+  const tu = useTranslations("ui");
   const people = useTicketOptions().data?.people ?? [];
   const [q, setQ] = useState("");
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? "—";
@@ -26,6 +27,8 @@ export function PeoplePicker({ value, onChange, exclude = [] }: { value: string[
         </div>
       )}
       <label className="search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("search")} aria-label={tr("search")} /></label>
+      {/* Nancy 14/12: «اختار الكل» first — everyone the search shows */}
+      {groups.size > 0 && <div className="row"><button type="button" className="btn ghost sm" onClick={() => { onChange([...value, ...[...groups.values()].flat().map((p) => p.id)]); setQ(""); }}><Icon name="check" />{tu("selectAll")}</button></div>}
       <div style={{ maxHeight: 220, overflowY: "auto" }}>
         {groups.size ? [...groups].map(([d, list]) => (
           <div key={d}>

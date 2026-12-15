@@ -66,7 +66,7 @@ export const SUPER_ADMIN_ROLE = "admin";
 export type SettingOwner = readonly string[] | "super" | "access";
 export const SETTING_OWNERS: Readonly<Record<string, SettingOwner>> = {
   leaveTypes: ["hr"],
-  holidays: ["hr"],
+  holidays: ["hr", "officemgr"], // client 14/12: the Office Manager (Nancy) edits the official holidays too
   insuranceProviders: ["hr"], // M-05 (HR, 15 Nov)
   payMethods: ["hr", "officemgr"], // client 2/12: the salaries' pay methods (Office Manager / HR)
   channels: ["marketing"],

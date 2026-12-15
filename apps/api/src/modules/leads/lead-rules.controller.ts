@@ -42,6 +42,12 @@ export class LeadRulesController {
     return this.settings.addHoliday(me, body, "settings");
   }
 
+  @Put("holidays/:id")
+  @Requires("settings", "edit")
+  updateHoliday(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(HolidayInput)) body: HolidayInput) {
+    return this.settings.updateHoliday(me, id, body, "settings");
+  }
+
   @Delete("holidays/:id")
   @HttpCode(204)
   @Requires("settings", "edit")

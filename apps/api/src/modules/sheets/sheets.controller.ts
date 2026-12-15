@@ -81,7 +81,7 @@ export class SheetsController {
   addFiles(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(SheetFileIds)) body: SheetFileIds) { return this.sheets.addFiles(me, id, body.fileIds); }
 
   @Get("folders/:id/files/:fileId") @Requires("sheets_folders", "view")
-  fileLink(@Param("id", new ZodPipe(Id)) id: string, @Param("fileId", new ZodPipe(Id)) fileId: string) { return this.sheets.fileLink(id, fileId); }
+  fileLink(@Param("id", new ZodPipe(Id)) id: string, @Param("fileId", new ZodPipe(Id)) fileId: string, @Query("open") open?: string) { return this.sheets.fileLink(id, fileId, open === "1"); }
 
   @Delete("folders/:id/files/:fileId") @Requires("sheets_folders", "delete") @HttpCode(204)
   removeFile(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Param("fileId", new ZodPipe(Id)) fileId: string) { return this.sheets.removeFile(me, id, fileId); }

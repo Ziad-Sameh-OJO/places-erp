@@ -214,7 +214,7 @@ function EditBlock({ c, it, set, remove }: { c: KpiCardView; it: Draft; set: (p:
           <Field label={t("editor.metric")}>
             <select value={it.metric ?? ""} onChange={(e) => { const k = e.target.value || null; set({ metric: k, params: {}, ...(k && METRICS[k]?.unit === "%" ? { goal: 100 } : {}) }); }}>
               <option value="">{t("editor.pickMetric")}</option>
-              {GROUPS.map((g) => <optgroup key={g} label={serverText(g)}>{Object.entries(METRICS).filter(([, x]) => x.group === g).map(([k, x]) => <option key={k} value={k}>{serverText(x.label)}</option>)}</optgroup>)}
+              {GROUPS.map((g) => <optgroup key={g} label={serverText(g)}>{Object.entries(METRICS).filter(([k, x]) => x.group === g && (k !== "dailySum" || it.metric === k)).map(([k, x]) => <option key={k} value={k}>{serverText(x.label)}</option>)}</optgroup>)}
             </select>
           </Field>
           {m?.params?.map(param)}

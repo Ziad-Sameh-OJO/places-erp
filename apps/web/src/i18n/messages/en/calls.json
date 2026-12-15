@@ -105,5 +105,14 @@
     "rejected": "Manar refused"
   },
   "noReviews": "No results waiting for your review",
-  "reviewApproved": "Approved · it's in the Not Active"
+  "reviewApproved": "Approved · it's in the Not Active",
+  "toCalls": {
+    "picked": "{count, plural, one {One number} other {# numbers}} picked",
+    "to": "Send to which salesperson?",
+    "title": "Sheet name (e.g. Fifth Settlement owners)",
+    "send": "Send to Calls",
+    "sent": "Sent {count} to {name} in Calls",
+    "reviewsTitle": "Calls results",
+    "reviewsSub": "What the salespeople answered on the numbers you sent · approved, it lands in the Not Active"
+  }
 }
