@@ -294,3 +294,15 @@ test("4.15: a «تتحسب في الـ KPIs» task reassigned brings «المه�
     }
   }
 });
+
+test("client 14/12: a shoot at a set hour — Bayoumi sees it under «اتطلب منك», Rahma sees the hour in today's shoots", async () => {
+  assert.equal((await call("/tasks", { method: "POST", cookie: manar, body: { kind: "photo", toUserId: bayoumiId, dueOn: today, unitId, note: "E2E", dueTime: "25:00" } })).status, 400);
+  const id = await give(manar, { kind: "photo", toUserId: bayoumiId, unitId, note: "E2E صوّرها الضهر", dueTime: "14:30" });
+  const asked = (await call("/notifications/asked", { cookie: bayoumi })).body as { link: string | null; text: string }[];
+  const mine = asked.find((n) => n.link?.includes(id));
+  assert.ok(mine && mine.text.includes("14:30"), JSON.stringify(asked.slice(0, 3)));
+  const shoot = ((await call("/tasks?kind=photo", { cookie: rahma })).body as { id: string; dueTime: string | null }[]).find((x) => x.id === id);
+  assert.equal(shoot?.dueTime, "14:30");
+  assert.equal((await call(`/tasks/${id}`, { method: "PATCH", cookie: manar, body: { dueTime: "16:00" } })).status, 200);
+  assert.equal((await prisma.task.findUniqueOrThrow({ where: { id } })).dueTime, "16:00");
+});

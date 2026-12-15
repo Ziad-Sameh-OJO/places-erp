@@ -30,7 +30,11 @@
     "blocked": "Notifications are blocked for this site in the browser settings · allow them and come back here.",
     "turnOn": "Turn on notifications for this device",
     "test": "Send a test notification",
-    "turnOff": "Turn off for this device"
+    "turnOff": "Turn off for this device",
+    "sound": "Notification sound",
+    "prompt": "Turn on notifications with sound on this device, so they reach you even when the system is closed or in the background.",
+    "promptIphone": "To get notifications with sound on iPhone: in Safari tap Share → Add to Home Screen, then open the system from the icon and turn them on.",
+    "later": "Later"
   },
   "rules": {
     "channels": {

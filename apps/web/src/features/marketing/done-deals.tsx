@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { MarketingDeal, Paged } from "@places/contracts";
-import { Note, Table } from "@/components/ui";
+import { Card, Empty, Note, Table } from "@/components/ui";
 import { api } from "@/lib/api";
 import { num } from "@/lib/format";
 import { useTranslations } from "next-intl";
@@ -46,5 +46,25 @@ export function DoneDeals() {
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * client 14/12 «الـ Done Deals تظهر لي … في الأكاونت بتاعها»: the latest approved deals on marketing's home page, the
+ * same allowed fields (Q26); «كل الصفقات» opens the Marketing tab.
+ */
+export function DoneDealsHome() {
+  const t = useTranslations("marketing.deals");
+  const deals = useMarketingDeals().data;
+  if (!deals) return null;
+  const latest = deals.items.slice(0, 5);
+  return (
+    <Card title="Done Deals" icon="check" sub={t("homeSub", { count: deals.total })}
+      extra={<a className="btn ghost sm" href="/marketing?tab=deals">{t("all")}</a>}>
+      {!latest.length ? <Empty text={t("empty")} icon="check" /> : (
+        <Table head={[t("head.buyer"), t("head.company"), "Type", t("head.space"), "Location"]} empty={t("empty")}
+          rows={latest.map((d) => [<b key="b">{d.buyer}</b>, d.company || "—", d.type || "—", <span key="s" className="n">{t("space", { space: num(d.space) })}</span>, d.location || "—"])} />
+      )}
+    </Card>
   );
 }

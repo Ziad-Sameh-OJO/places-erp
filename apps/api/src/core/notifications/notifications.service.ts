@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { type Prisma, type PrismaClient, type SavedMailServer, mailRoute, savedMailServer, sealSecret } from "@places/db";
 import type { MailLogQuery, MailLogRow, MailServerInput, MailServerView, Paged } from "@places/contracts";
-import { type Channel, NOTIFICATION_EVENTS, SUPER_ADMIN_ROLE, channelsFor, eventByKey, eventChannels, mailStatus } from "@places/domain";
+import { type Channel, NOTIFICATION_EVENTS, REQUEST_EVENTS, SUPER_ADMIN_ROLE, channelsFor, eventByKey, eventChannels, mailStatus } from "@places/domain";
 import { PRISMA } from "../database/database.module";
 import { MailService } from "../mail/mail.service";
 import { AuditService } from "../audit/audit.service";
@@ -93,6 +93,16 @@ export class NotificationsService {
       this.db.notification.findMany({ where: { userId, event: { not: null } }, distinct: ["event"], select: { event: true } }),
     ]);
     return { items, total, page: q.page, pageSize: q.pageSize, unread, types: types.map((t) => t.event!) };
+  }
+
+  /** client 14/12 · the home page's «اتطلب منك»: the last two weeks' requests to this person (REQUEST_EVENTS), the unread first. */
+  asked(userId: string, now: Date) {
+    const since = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+    return this.db.notification.findMany({
+      where: { userId, event: { in: [...REQUEST_EVENTS] }, createdAt: { gte: since } },
+      orderBy: [{ readAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }], take: 30,
+      select: { id: true, text: true, link: true, event: true, readAt: true, createdAt: true },
+    });
   }
 
   /** Only the owner can mark their own notifications. `keepImportant`: looking at the bell doesn't read the important ones. */

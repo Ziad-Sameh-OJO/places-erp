@@ -195,6 +195,9 @@
     "uploadSave": "ارفع",
     "saved": "اتحفظ",
     "uploaded": "الملف اترفع",
-    "editTitle": "تعديل · {title}"
+    "editTitle": "تعديل · {title}",
+    "homeTitle": "ملفات الشركة",
+    "homeSub": "Market Survey · Agreements · Business Agenda · Proposal وأي ديزاين عام",
+    "saveFile": "احفظ"
   }
 }

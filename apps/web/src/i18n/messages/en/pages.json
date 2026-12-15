@@ -199,6 +199,19 @@
       "week": "Week of {date}",
       "saved": "Saved",
       "deleted": "Deleted"
+    },
+    "asked": {
+      "title": "Asked of you",
+      "sub": "Tasks and requests people sent you · last two weeks",
+      "new": "{count} new",
+      "empty": "Nobody is asking you for anything right now"
+    },
+    "shoots": {
+      "title": "Today's shoots",
+      "sub": "The photographer's times Manar and Randa set",
+      "empty": "No shoots today",
+      "anyTime": "Any time",
+      "onIt": "Shooting"
     }
   },
   "profile": {

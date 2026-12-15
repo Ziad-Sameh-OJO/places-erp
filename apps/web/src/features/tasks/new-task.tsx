@@ -37,7 +37,7 @@ export function NewTask({ kind, options, unit, onClose }: {
       <form className="grid" onSubmit={onFormSubmit((f) => run(async () => {
         const text = (k: string) => String(f.get(k) ?? "").trim();
         const r = await create({
-          kind, toUserId: text("toUserId"), dueOn: text("dueOn"),
+          kind, toUserId: text("toUserId"), dueOn: text("dueOn"), ...(text("dueTime") ? { dueTime: text("dueTime") } : {}),
           ...(withUnit ? { unitId: text("unitId") } : { title: text("title") }),
           ...(inTeam ? { department: dept, ...(text("unitId") ? { unitId: text("unitId") } : {}) } : {}),
           ...(text("note") ? { note: text("note") } : {}),
@@ -80,6 +80,8 @@ export function NewTask({ kind, options, unit, onClose }: {
           <select name="toUserId" required key={dept}>{assignees.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
         </Field>
         <Field label={t("due")} req><DateInput name="dueOn" defaultValue={today()} min={today()} required /></Field>
+        {/* client 14/12: the hour the photographer should be there (Rahma sees today's shoots on her home page) */}
+        <Field label={kind === "photo" ? t("shootTime") : t("dueTime")}><input name="dueTime" type="time" step={900} /></Field>
         {/* M-09: a note the person may not set starts empty (the API too), so a new task has no input for it */}
         {/* 4.16 (demo `taskNew`): with a unit, the notes are all that goes with its code, so they're required */}
         {fields.edits("note") && <Field label={withUnit ? t("unitNotes") : t("notes")} req={withUnit} wide>

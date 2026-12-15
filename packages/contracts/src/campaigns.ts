@@ -6,7 +6,13 @@ import { CalendarDay, Money } from "./common.ts";
  * date at creation («مستمرة»: `endsOn` null until it's stopped from «تعديل»), the budget per day, the units from the
  * inventory sheet.
  */
-export const CampaignInput = z.object({
+/** One page or one link as sent before (`page`, `adUrl`) is still taken: it becomes the list of one. */
+const oneToList = (v: unknown) => {
+  if (!v || typeof v !== "object") return v;
+  const { page, adUrl, ...rest } = v as Record<string, unknown>;
+  return { ...rest, ...(rest.pages === undefined && page ? { pages: [page] } : {}), ...(rest.adUrls === undefined && adUrl ? { adUrls: [adUrl] } : {}) };
+};
+export const CampaignInput = z.preprocess(oneToList, z.object({
   name: z.string().trim().min(2, "اكتب اسم الكامبين").max(120),
   channel: z.string().trim().min(1, "اختار الـ Channel").max(60),
   startsOn: CalendarDay,
@@ -16,11 +22,13 @@ export const CampaignInput = z.object({
   unitIds: z.array(z.string().min(1).max(40)).max(300).default([]), // 4.20 «الوحدات المستهدفة (من شيت الانفنتوري)»
   spent: Money.default("0"), // what it actually cost: Finance and the cost center read it
   target: z.string().trim().max(200).optional(), // «المشروع / الوحدات المستهدفة»
-  page: z.string().trim().max(60).optional().or(z.literal("").transform(() => undefined)), // «Page name» from «أسماء الصفحات» (4.19)
-  // http(s) only: the link is opened from the campaigns table, so a «javascript:» / «data:» one must never be kept
-  adUrl: z.string().trim().url("لينك الإعلان مش مظبوط").regex(/^https?:\/\//i, "لينك الإعلان لازم يبدأ بـ http أو https").max(500).optional().or(z.literal("").transform(() => undefined)),
+  // «Page name»s from «أسماء الصفحات» (4.19); client 14/12: a campaign can run on several pages («+ Page name»)
+  pages: z.array(z.string().trim().min(1).max(60)).max(10, "عشر صفحات بالكتير").default([]),
+  // http(s) only: the links are opened from the campaigns table, so a «javascript:» / «data:» one must never be kept;
+  // client 14/12: a link for each ad that's running («+1 +2 +3»)
+  adUrls: z.array(z.string().trim().url("لينك الإعلان مش مظبوط").regex(/^https?:\/\//i, "لينك الإعلان لازم يبدأ بـ http أو https").max(500)).max(10, "عشر لينكات بالكتير").default([]),
   note: z.string().trim().max(1000).optional(),
-}).refine((c) => c.endsOn === null || c.endsOn >= c.startsOn, { message: "النهاية لازم تبقى بعد البداية", path: ["endsOn"] });
+}).refine((c) => c.endsOn === null || c.endsOn >= c.startsOn, { message: "النهاية لازم تبقى بعد البداية", path: ["endsOn"] }));
 export type CampaignInput = z.infer<typeof CampaignInput>;
 
 export interface CampaignRow {
@@ -40,8 +48,8 @@ export interface CampaignRow {
   /** the units it targets, from the inventory sheet */
   units: Array<{ id: string; code: string; project: string }>;
   target: string | null;
-  page: string | null;
-  adUrl: string | null;
+  pages: string[];
+  adUrls: string[];
   note: string | null;
   /** running today (Cairo) */
   live: boolean;

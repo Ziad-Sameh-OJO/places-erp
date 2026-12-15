@@ -24,6 +24,10 @@ import { useKpiLines } from "@/features/kpis/today";
 import { useLanding } from "@/features/dashboard/use-dashboard";
 import { useTodayLines } from "@/features/home/today";
 import { ChecklistsCard } from "@/features/home/checklists";
+import { PushPrompt } from "@/features/notifications/push";
+import { CompanyFilesHome } from "@/features/papers/company-files";
+import { DoneDealsHome } from "@/features/marketing/done-deals";
+import { AskedCard, ShootsToday } from "@/features/home/asked";
 
 /**
  * Home = «مهامي النهارده» (1.22, demo home.js): everything waiting for this person's action now, the late first.
@@ -57,10 +61,16 @@ export default function HomePage() {
     <>
       <Hero name={me.name} total={lines.length} urgent={urgent} unread={unread} canCreateLead={can("leads", "create")}
         onToday={() => goToday(false)} onLate={() => goToday(true)} />
+      <PushPrompt />
       <MyHandIns />
       <HandoversCard />
       <MyBroadcasts />
-      <CompanyProfileLink />
+      {/* client 14/12: the company's files (Market Survey, Agreements, Business Agenda, Proposal…) beside the Company Profile */}
+      <div className="cols wide align-start">
+        <CompanyProfileLink />
+        <CompanyFilesHome />
+      </div>
+      {can("marketing") && <DoneDealsHome />}
       <UpcomingFunDays />
       <ActivitiesCard />
       <MyTeamTasks />
@@ -74,6 +84,9 @@ export default function HomePage() {
         </div>
         {/* client 2/12: the Checklist sits beside «مهامي النهارده», above the notifications (not at the page's end) */}
         <div className="stack">
+          {/* client 14/12: what people asked of me, and today's shoots, first on the side (they ring too) */}
+          <AskedCard />
+          <ShootsToday />
           <ChecklistsCard />
           <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>
         </div>

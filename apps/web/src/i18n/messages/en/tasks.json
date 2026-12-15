@@ -89,7 +89,9 @@
     "department": "Department",
     "inTeamTask": "Write the task",
     "unitOptional": "Unit (optional)",
-    "noUnit": "No unit"
+    "noUnit": "No unit",
+    "shootTime": "Shoot time",
+    "dueTime": "Time (optional)"
   },
   "sides": {
     "team": "Team tasks ({count})",

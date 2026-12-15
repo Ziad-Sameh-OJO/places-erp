@@ -136,7 +136,7 @@ export class CampaignsService {
 
   async create(me: CurrentUser, input: CampaignInput): Promise<{ id: string }> {
     await this.checkChannel(input.channel, null);
-    await this.checkPage(input.page, null);
+    await this.checkPages(input.pages, []);
     input = await this.pickUnits(me, keepFixed(input, null, me.fields.fixed("marketing")), null);
     const data = toData(input);
     return this.db.$transaction(async (tx) => {
@@ -152,7 +152,7 @@ export class CampaignsService {
     const before = await this.repo.find(id);
     if (!before) throw new NotFoundException(NO_CAMPAIGN);
     await this.checkChannel(input.channel, before.channel);
-    await this.checkPage(input.page, before.page);
+    await this.checkPages(input.pages, before.pages);
     input = await this.pickUnits(me, keepFixed(input, before, me.fields.fixed("marketing")), before);
     await this.db.$transaction(async (tx) => {
       await this.repo.update(tx, id, toData(input));
@@ -172,10 +172,12 @@ export class CampaignsService {
     });
   }
 
-  /** «Page name» comes from «أسماء الصفحات»; a campaign keeps a name removed from the list since. */
-  private async checkPage(page: string | undefined, before: string | null) {
-    if (!page || page === before) return;
-    if (!(await this.repo.pages()).some((p) => p.name === page)) throw new BadRequestException("اختار الـ Page name من القايمة");
+  /** Each «Page name» comes from «أسماء الصفحات»; a campaign keeps a name removed from the list since. */
+  private async checkPages(pages: readonly string[], before: readonly string[]) {
+    const added = pages.filter((p) => !before.includes(p));
+    if (!added.length) return;
+    const list = new Set((await this.repo.pages()).map((p) => p.name));
+    if (added.some((p) => !list.has(p))) throw new BadRequestException("اختار الـ Page name من القايمة");
   }
 
   // ───────── 4.19 · «أسماء الصفحات» ─────────
@@ -247,14 +249,14 @@ const money = (d: Prisma.Decimal) => d.toFixed(2);
 function toData(c: CampaignInput) {
   return {
     name: c.name, channel: c.channel, startsOn: new Date(`${c.startsOn}T00:00:00Z`), endsOn: c.endsOn ? new Date(`${c.endsOn}T00:00:00Z`) : null,
-    budget: c.budget, dailyBudget: c.dailyBudget ?? null, spent: c.spent, target: c.target ?? null, page: c.page ?? null, adUrl: c.adUrl ?? null, note: c.note ?? null,
+    budget: c.budget, dailyBudget: c.dailyBudget ?? null, spent: c.spent, target: c.target ?? null, pages: [...new Set(c.pages)], adUrls: [...new Set(c.adUrls)], note: c.note ?? null,
   };
 }
 
 /** The audit's «before»: days and money as on the wire. */
 const plain = (c: Campaign) => ({
   name: c.name, channel: c.channel, startsOn: day(c.startsOn), endsOn: c.endsOn ? day(c.endsOn) : null, budget: money(c.budget),
-  dailyBudget: c.dailyBudget ? money(c.dailyBudget) : null, spent: money(c.spent), target: c.target, page: c.page, adUrl: c.adUrl, note: c.note,
+  dailyBudget: c.dailyBudget ? money(c.dailyBudget) : null, spent: money(c.spent), target: c.target, pages: c.pages, adUrls: c.adUrls, note: c.note,
   units: c.units.map((x) => x.unit),
 });
 
@@ -278,7 +280,7 @@ function hideFields(r: CampaignRow, hidden: ReadonlySet<string>): CampaignRow {
   const h = (k: string) => hidden.has(k);
   return {
     ...r, budget: h("budget") ? "" : r.budget, dailyBudget: h("budget") ? null : r.dailyBudget, spent: h("spent") ? "" : r.spent, costPerLead: h("costPerLead") ? null : r.costPerLead,
-    target: h("target") ? null : r.target, units: h("target") ? [] : r.units, adUrl: h("adUrl") ? null : r.adUrl, note: h("note") ? null : r.note,
+    target: h("target") ? null : r.target, units: h("target") ? [] : r.units, adUrls: h("adUrl") ? [] : r.adUrls, note: h("note") ? null : r.note,
   };
 }
 
@@ -291,7 +293,7 @@ function keepFixed(input: CampaignInput, before: Campaign | null, fixed: Readonl
     budget: f("budget") ? (before ? money(before.budget) : "0") : input.budget,
     dailyBudget: f("budget") ? (before?.dailyBudget ? money(before.dailyBudget) : undefined) : input.dailyBudget,
     unitIds: f("target") ? before?.units.map((x) => x.unit.id) ?? [] : input.unitIds, spent: f("spent") ? (before ? money(before.spent) : "0") : input.spent,
-    target: f("target") ? before?.target ?? undefined : input.target, adUrl: f("adUrl") ? before?.adUrl ?? undefined : input.adUrl,
+    target: f("target") ? before?.target ?? undefined : input.target, adUrls: f("adUrl") ? before?.adUrls ?? [] : input.adUrls,
     note: f("note") ? before?.note ?? undefined : input.note,
   };
 }

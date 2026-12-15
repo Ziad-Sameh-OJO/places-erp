@@ -3,7 +3,9 @@
  * The bell (demo app.js «notif»), M-14 5.1 · 5.3 · 12.11: updates the moment a notification is written (the API's
  * event stream; the slow refresh is only the fallback), and filters by type and by «الجديد».
  */
-import { type MouseEvent, useEffect, useState } from "react";
+import { type MouseEvent, useEffect, useState, useCallback } from "react";
+import { armChime, chime } from "@/lib/chime";
+import { pushSubscription } from "@/features/notifications/push";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { eventLabel } from "@places/domain";
 import { useTranslations } from "next-intl";
@@ -29,19 +31,57 @@ const ago = (iso: string, t: ReturnType<typeof useTranslations<"ui.bell">>) => {
   return m < 1 ? t("now") : m < 60 ? t("minutes", { count: m }) : m < 1440 ? t("hours", { count: Math.round(m / 60) }) : new Date(iso).toLocaleDateString(dateLocale());
 };
 
-/** A new notification for me → reload the bell. EventSource reconnects by itself. */
-function useLiveNotifications() {
+/**
+ * A new notification for me → reload the bell, ring (client 14/12 «بنغمة»), and when this tab is in the background
+ * on a device without Push, show it as the system's own notification. EventSource reconnects by itself.
+ */
+function useLiveNotifications(onFlash: (n: Notif) => void) {
   const qc = useQueryClient();
   useEffect(() => {
+    armChime();
     const es = new EventSource("/api/v1/notifications/stream", { withCredentials: true });
-    es.addEventListener("notification", () => void qc.invalidateQueries({ queryKey: ["notifications"] }));
+    es.addEventListener("notification", () => {
+      void qc.invalidateQueries({ queryKey: ["notifications"] });
+      chime();
+      if (document.hidden) void showInBackground();
+      // client 14/12 («ييجي لي notification كده من فوق»): on the open page too, the newest drops in at the top
+      else void api.get<{ items: Notif[] }>("/notifications?pageSize=1").then((r) => { const n = r.items[0]; if (n && !n.readAt) onFlash(n); }).catch(() => undefined);
+    });
     return () => es.close();
-  }, [qc]);
+  }, [qc, onFlash]);
+}
+
+/** The newest notification at the top of the page for a few seconds; a click opens where it leads. */
+export function FlashNotice({ n, onClose }: { n: Notif | null; onClose: () => void }) {
+  useEffect(() => {
+    if (!n) return;
+    const t = setTimeout(onClose, 9000);
+    return () => clearTimeout(t);
+  }, [n, onClose]);
+  if (!n) return null;
+  const body = <><Icon name="bell" /><span>{serverText(n.text)}</span></>;
+  return (
+    <div className="flash-notice" role="status">
+      {n.link ? <a href={n.link} onClick={onClose}>{body}</a> : <span>{body}</span>}
+      <button type="button" className="icon-btn" aria-label="×" onClick={onClose}><Icon name="x" /></button>
+    </div>
+  );
+}
+
+/** The newest notification as a system one (phone / laptop), unless Push already shows it on this device. */
+async function showInBackground() {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  if (await pushSubscription()) return; // the server's Push brings it, with the device's own sound
+  const reg = await navigator.serviceWorker.register("/sw.js");
+  const n = (await api.get<{ items: Notif[] }>("/notifications?pageSize=1")).items[0];
+  if (n && !n.readAt) await reg.showNotification("Places ERP", { body: serverText(n.text), icon: "/brand/icon-192.png", badge: "/brand/favicon.png", data: { link: n.link ?? "/" }, silent: false });
 }
 
 export function useBell() {
   const qc = useQueryClient();
-  useLiveNotifications();
+  const [flash, setFlash] = useState<Notif | null>(null);
+  const closeFlash = useCallback(() => setFlash(null), []);
+  useLiveNotifications(useCallback((n: Notif) => setFlash(n), []));
   const [open, setOpen] = useState(false);
   const [type, setType] = useState("");
   // what was unread when the bell opened: opening marks everything read (demo), «الجديد» keeps showing those
@@ -69,7 +109,7 @@ export function useBell() {
     window.addEventListener(OPEN_BELL, on);
     return () => window.removeEventListener(OPEN_BELL, on);
   });
-  return { open, setOpen, openBell, readAll, unread, data: q.data, type, setType, fresh };
+  return { open, setOpen, openBell, readAll, unread, data: q.data, type, setType, fresh, flash, closeFlash };
 }
 
 /**

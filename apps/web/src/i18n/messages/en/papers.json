@@ -195,6 +195,9 @@
     "uploadSave": "Upload",
     "saved": "Saved",
     "uploaded": "File uploaded",
-    "editTitle": "Edit · {title}"
+    "editTitle": "Edit · {title}",
+    "homeTitle": "Company files",
+    "homeSub": "Market Survey · Agreements · Business Agenda · Proposal and any general design",
+    "saveFile": "Save"
   }
 }

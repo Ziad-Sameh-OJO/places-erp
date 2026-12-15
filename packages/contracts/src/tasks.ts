@@ -16,6 +16,8 @@ export const CreateTask = z.object({
   kind: z.string().refine((k) => !!taskKind(k)?.createdWith, "نوع المهمة مش موجود"),
   toUserId: Id,
   dueOn: CalendarDay,
+  /** client 14/12: the hour (Cairo) — when the photographer should be there to shoot */
+  dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "الساعة مش مظبوطة").optional(),
   unitId: Id.optional(), // photo / Retouch / rent → resale: the unit; only its code reaches the assignee, with the notes (4.16)
   title: z.string().trim().min(1).max(120).optional(), // a marketing task: its type from «أنواع تاسكات التسويق»; 14.15: the in-team task's text
   /** 14.15: the in-team task's department (the assignee must be of it) */
@@ -30,8 +32,9 @@ export type CreateTask = z.infer<typeof CreateTask>;
 export const EditTask = z.object({
   toUserId: Id.optional(),
   dueOn: CalendarDay.optional(),
+  dueTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "الساعة مش مظبوطة").nullable().optional(),
   note: z.string().trim().max(1000, "الملاحظات طويلة · 1000 حرف بالكتير").nullable().optional(),
-}).refine((e) => e.toUserId !== undefined || e.dueOn !== undefined || e.note !== undefined, "مفيش تعديل");
+}).refine((e) => e.toUserId !== undefined || e.dueOn !== undefined || e.dueTime !== undefined || e.note !== undefined, "مفيش تعديل");
 export type EditTask = z.infer<typeof EditTask>;
 
 export const MoveTask = z.object({ status: z.enum(TASK_STATUSES) });
@@ -50,6 +53,8 @@ export interface TaskRow {
   by: { id: string; name: string } | null;
   to: { id: string; name: string };
   dueOn: string;
+  /** client 14/12: «HH:MM» Cairo, or null */
+  dueTime: string | null;
   status: (typeof TASK_STATUSES)[number];
   returned: number;
   note: string | null;

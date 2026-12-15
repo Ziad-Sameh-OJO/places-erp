@@ -1,9 +1,21 @@
 {
-  "tabs": { "camps": "Campaigns", "units": "New units", "deals": "Deals" },
+  "tabs": {
+    "camps": "Campaigns",
+    "units": "New units",
+    "deals": "Deals"
+  },
   "broadcast": {
     "approvedToast": "Approved · sent to sales",
-    "limit": { "title": "Daily WhatsApp limit", "hint": "The most messages a day, so the company numbers don't get banned." },
-    "head": { "message": "Message", "approval": "Approval", "sent": "Sent it", "pending": "Not yet" },
+    "limit": {
+      "title": "Daily WhatsApp limit",
+      "hint": "The most messages a day, so the company numbers don't get banned."
+    },
+    "head": {
+      "message": "Message",
+      "approval": "Approval",
+      "sent": "Sent it",
+      "pending": "Not yet"
+    },
     "empty": "No Broadcast yet",
     "sep": ", ",
     "approved": "Approved",
@@ -95,7 +107,11 @@
     "perDay": "{amount} per day",
     "soFar": "{total} until today ({days} days)",
     "soFarEnded": "{total} until it ended ({days} days)",
-    "live": { "on": "Running", "soon": "Not started yet", "over": "Ended" },
+    "live": {
+      "on": "Running",
+      "soon": "Not started yet",
+      "over": "Ended"
+    },
     "form": {
       "editTitle": "Edit · {name}",
       "newTitle": "New campaign",
@@ -127,18 +143,39 @@
       "archived": "Campaign archived",
       "archive": "Archive",
       "save": "Save",
-      "saveNew": "Save · it will show in leads under its channel"
+      "saveNew": "Save · it will show in leads under its channel",
+      "addPage": "Another page name",
+      "addLink": "Another link",
+      "removeOne": "Remove"
     }
   },
   "content": {
-    "state": { "published": "Published", "waiting": "Waiting for approval", "today": "Reminder today", "scheduled": "Scheduled" },
-    "week": { "sat": "Sat", "sun": "Sun", "mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri" },
+    "state": {
+      "published": "Published",
+      "waiting": "Waiting for approval",
+      "today": "Reminder today",
+      "scheduled": "Scheduled"
+    },
+    "week": {
+      "sat": "Sat",
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri"
+    },
     "view": "View",
     "list": "List",
     "prevMonth": "Previous month",
     "nextMonth": "Next month",
     "post": "Post",
-    "head": { "post": "Post", "campaign": "Campaign", "at": "Time", "status": "Status" },
+    "head": {
+      "post": "Post",
+      "campaign": "Campaign",
+      "at": "Time",
+      "status": "Status"
+    },
     "loading": "Loading…",
     "empty": "No posts this month",
     "publishedAt": "Published {at}",
@@ -180,7 +217,14 @@
   },
   "dashboard": {
     "period": "Period",
-    "ranges": { "rtoday": "Today", "r7": "Last 7 days", "r30": "Last 30 days", "rmonth": "This month", "rall": "All time", "rcustom": "Custom period" },
+    "ranges": {
+      "rtoday": "Today",
+      "r7": "Last 7 days",
+      "r30": "Last 30 days",
+      "rmonth": "This month",
+      "rall": "All time",
+      "rcustom": "Custom period"
+    },
     "from": "From",
     "search": "Search",
     "badRange": "The «From» date is after «To»",
@@ -200,21 +244,73 @@
       "lead": "Cost per lead (CPL)",
       "qualified": "Cost per Qualified (CPQ)",
       "deal": "Cost per transaction",
-      "per": { "lead": "per lead", "qualified": "per Qualified lead" },
+      "per": {
+        "lead": "per lead",
+        "qualified": "per Qualified lead"
+      },
       "deals": "{count} deals · counted in the month their lead came in"
     },
-    "tree": { "title": "Channels → Campaigns", "sub": "Each channel's total, with its campaigns under it" },
+    "tree": {
+      "title": "Channels → Campaigns",
+      "sub": "Each channel's total, with its campaigns under it"
+    },
     "leads": "{count, plural, one {# lead} other {# leads}}",
-    "rateCost": { "lead": "{rate}% · {cost}/lead", "qualified": "{rate}% · {cost}/Qualified", "deal": "{rate}% · {cost}/deal" },
+    "rateCost": {
+      "lead": "{rate}% · {cost}/lead",
+      "qualified": "{rate}% · {cost}/Qualified",
+      "deal": "{rate}% · {cost}/deal"
+    },
     "noCampaign": "No campaign",
     "empty": "No leads in this period",
     "byChannel": "Leads by channel",
     "lead": "leads",
     "posts": "Posts that brought leads",
     "noPosts": "No leads linked to a post in this period",
-    "ads": {"title": "Number of ads", "sub": "Per channel · added up on the management dashboard by its period", "month": "Month", "total": "Total {n}", "day": "Day", "channel": "Channel", "channelHint": "Pick or type a new channel", "count": "Count", "empty": "No numbers this month", "add": "Add", "save": "Save", "cancel": "Cancel", "edit": "Edit", "remove": "Remove", "added": "Added", "edited": "Updated", "removed": "Removed"},
-    "competitors": { "title": "Monthly competitors report", "sub": "What they're putting out + analysis · due on day {day}", "done": "Handed in this month", "waiting": "Waiting for day {day}", "none": "None", "name": "File name / link", "submit": "Hand in this month's report", "handed": "Handed in",
-      "rows": { "title": "Competitors", "month": "Month", "name": "Competitor", "note": "What they put out / analysis", "strength": "Strong or not", "strong": "Strong", "weak": "Not strong", "unrated": "Not rated yet", "empty": "No competitors added for this month", "add": "Add competitor", "added": "Added", "rated": "Rating saved", "remove": "Remove", "removed": "Removed" } },
+    "ads": {
+      "title": "Number of ads",
+      "sub": "Per channel · added up on the management dashboard by its period",
+      "month": "Month",
+      "total": "Total {n}",
+      "day": "Day",
+      "channel": "Channel",
+      "channelHint": "Pick or type a new channel",
+      "count": "Count",
+      "empty": "No numbers this month",
+      "add": "Add",
+      "save": "Save",
+      "cancel": "Cancel",
+      "edit": "Edit",
+      "remove": "Remove",
+      "added": "Added",
+      "edited": "Updated",
+      "removed": "Removed"
+    },
+    "competitors": {
+      "title": "Monthly competitors report",
+      "sub": "What they're putting out + analysis · due on day {day}",
+      "done": "Handed in this month",
+      "waiting": "Waiting for day {day}",
+      "none": "None",
+      "name": "File name / link",
+      "submit": "Hand in this month's report",
+      "handed": "Handed in",
+      "rows": {
+        "title": "Competitors",
+        "month": "Month",
+        "name": "Competitor",
+        "note": "What they put out / analysis",
+        "strength": "Strong or not",
+        "strong": "Strong",
+        "weak": "Not strong",
+        "unrated": "Not rated yet",
+        "empty": "No competitors added for this month",
+        "add": "Add competitor",
+        "added": "Added",
+        "rated": "Rating saved",
+        "remove": "Remove",
+        "removed": "Removed"
+      }
+    },
     "notQualified": {
       "title": "Leads that weren't Qualified",
       "sub": "The reason = the action sales took on the lead + its latest comment, and who wrote it",
@@ -222,8 +318,21 @@
       "reason": "Reason",
       "all": "All ({n})",
       "share": "{pct}% of those that weren't Qualified",
-      "reasons": { "noAnswer": "No Answer", "notInterested": "Not Interested", "fresh": "Nobody has called yet", "cancellation": "Cancellation", "hold": "Hold" },
-      "head": { "lead": "Lead", "source": "Channel · Campaign", "reason": "Reason", "comment": "Latest action / comment from sales", "by": "Comment by", "when": "When" },
+      "reasons": {
+        "noAnswer": "No Answer",
+        "notInterested": "Not Interested",
+        "fresh": "Nobody has called yet",
+        "cancellation": "Cancellation",
+        "hold": "Hold"
+      },
+      "head": {
+        "lead": "Lead",
+        "source": "Channel · Campaign",
+        "reason": "Reason",
+        "comment": "Latest action / comment from sales",
+        "by": "Comment by",
+        "when": "When"
+      },
       "noComment": "No comment · nobody has reached out yet",
       "more": "Showing the latest {n} of {total}.",
       "allQualified": "Every lead in this period became Qualified."
@@ -234,9 +343,16 @@
     "prev": "Previous",
     "next": "Next",
     "note": "Done Deals show here after the Office Manager approves them. You may see only the location, space, company name, type and the Buyer's name.",
-    "head": { "buyer": "Buyer", "company": "Company", "space": "Space", "logo": "Logo" },
+    "head": {
+      "buyer": "Buyer",
+      "company": "Company",
+      "space": "Space",
+      "logo": "Logo"
+    },
     "empty": "No deals yet",
-    "space": "{space} m²"
+    "space": "{space} m²",
+    "homeSub": "The latest approved deals · {count} deals",
+    "all": "All deals"
   },
   "profile": {
     "sub": "The company file sales send to clients · deal logos go on its «Our Clients» page at the end",

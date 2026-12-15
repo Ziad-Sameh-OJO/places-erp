@@ -144,7 +144,7 @@ export class TasksService {
     const noNote = me.fields.fixed("tasks").has("note") ? null : taskNoteProblem(kind.key, input.note);
     if (noNote) throw new BadRequestException(noNote);
     const data = {
-      kind: kind.key, toUserId: input.toUserId, byUserId: me.id, dueOn: dayStartUtc(input.dueOn),
+      kind: kind.key, toUserId: input.toUserId, byUserId: me.id, dueOn: dayStartUtc(input.dueOn), dueTime: input.dueTime ?? null,
       unitId, title: kind.key === "marketing" || inTeam ? input.title! : null,
       note: me.fields.fixed("tasks").has("note") ? null : input.note ?? null, // M-09: a note the person may not set starts empty
       countsInKpi: input.countsInKpi ?? false, // 4.15: Skip unless «أيوه»
@@ -156,7 +156,7 @@ export class TasksService {
       return { ...t, kpi: data.countsInKpi ? await this.kpis.countTask(tx, input.toUserId, me.id, me.id) : null };
     });
     if (input.toUserId !== me.id) {
-      await this.notifications.notify({ event: "task.new", text: `مهمة ${kind.label} جديدة: ${data.title ?? unitCode} من ${me.name}`, link: link(created.id), userIds: [input.toUserId] });
+      await this.notifications.notify({ event: "task.new", text: `مهمة ${kind.label} جديدة: ${data.title ?? unitCode}${data.dueTime ? ` الساعة ${data.dueTime}` : ""} من ${me.name}`, link: link(created.id), userIds: [input.toUserId] });
     }
     return { id: created.id, warning, kpi: created.kpi };
   }
@@ -205,11 +205,11 @@ export class TasksService {
     if (input.toUserId && input.toUserId !== t.toUserId) await this.checkAssignee(me, t.kind, input.toUserId);
     const pastDay = input.dueOn && input.dueOn !== day(t.dueOn) ? taskDueProblem(input.dueOn, localDate(new Date())) : null;
     if (pastDay) throw new BadRequestException(pastDay);
-    const before = { toUserId: t.toUserId, dueOn: day(t.dueOn), note: t.note };
+    const before = { toUserId: t.toUserId, dueOn: day(t.dueOn), dueTime: t.dueTime, note: t.note };
     // M-09: a note the person may not change keeps its stored value
-    const after = { toUserId: input.toUserId ?? t.toUserId, dueOn: input.dueOn ?? day(t.dueOn), note: input.note === undefined || me.fields.fixed("tasks").has("note") ? t.note : input.note };
+    const after = { toUserId: input.toUserId ?? t.toUserId, dueOn: input.dueOn ?? day(t.dueOn), dueTime: input.dueTime === undefined ? t.dueTime : input.dueTime, note: input.note === undefined || me.fields.fixed("tasks").has("note") ? t.note : input.note };
     await this.db.$transaction(async (tx) => {
-      const r = await this.repo.update(tx, t.id, t.status, { toUserId: after.toUserId, dueOn: dayStartUtc(after.dueOn), note: after.note });
+      const r = await this.repo.update(tx, t.id, t.status, { toUserId: after.toUserId, dueOn: dayStartUtc(after.dueOn), dueTime: after.dueTime, note: after.note });
       if (r.count === 0) throw new ConflictException(CHANGED);
       await this.audit.record({ module: "tasks", entity: "Task", entityId: t.id, action: after.toUserId !== before.toUserId ? "reassign" : "update", userId: me.id, before, after }, tx);
       // 4.15: the KPI follows the task (the worker counts it by assignee): the new one gets the «المهام في ميعادها» item too
@@ -309,7 +309,7 @@ export class TasksService {
       sla: sla && { due: sla.due.toISOString(), hoursLeft: sla.hoursLeft, met: sla.met },
       by: t.byUserId ? { id: t.byUserId, name: names.get(t.byUserId) ?? "—" } : null,
       to: { id: t.toUserId, name: names.get(t.toUserId) ?? "—" },
-      dueOn: day(t.dueOn), status, returned: t.returned, note: h.has("note") ? null : t.note, doneAt: t.doneAt?.toISOString() ?? null, createdAt: t.createdAt.toISOString(),
+      dueOn: day(t.dueOn), dueTime: t.dueTime, status, returned: t.returned, note: h.has("note") ? null : t.note, doneAt: t.doneAt?.toISOString() ?? null, createdAt: t.createdAt.toISOString(),
       late: isTaskLate({ status, dueOn: day(t.dueOn) }, now), countsInKpi: t.countsInKpi,
       side: isTeamTask(t.byUserId ? depts.get(t.byUserId) ?? "" : null, depts.get(t.toUserId) ?? "") ? "team" : "outside",
       can: {
