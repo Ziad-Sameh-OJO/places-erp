@@ -261,3 +261,18 @@ test("client 14/12 · Manar's picker: the salespeople, for her only", async () =
   assert.ok((r.body as { id: string }[]).some((s) => s.id === me.id));
   assert.equal((await call("/calls/sellers", { cookie: sales })).status, 403);
 });
+
+test("client 16/12 «افتحها للكل»: anyone on the Calls page adds a number, uploads a sheet and asks the inventory for one — Operations here", async (t) => {
+  assert.equal((await call("/calls/quick", { method: "POST", cookie: heba, body: { company: `${T} شركة أوبريشن` } })).status, 201);
+  const quick = await prisma.callRow.findFirstOrThrow({ where: { company: `${T} شركة أوبريشن` }, select: { sheetId: true } });
+  sheetIds.push(quick.sheetId);
+  const own = await call("/calls/sheets", { method: "POST", cookie: heba, body: { title: `${T} ops`, rows: [{ phone: "01001234598", name: `${T} عميل` }] } });
+  assert.equal(own.status, 201, JSON.stringify(own.body));
+  const asked = await call("/inventory/list-requests", { method: "POST", cookie: heba, body: { text: `${T} شيت للأوبريشن` } });
+  assert.equal(asked.status, 201, JSON.stringify(asked.body));
+  t.after(async () => {
+    const r = await prisma.listRequest.findUnique({ where: { id: asked.body.id }, select: { ticketId: true } });
+    await prisma.listRequest.deleteMany({ where: { id: asked.body.id } });
+    if (r?.ticketId) await prisma.ticket.deleteMany({ where: { id: r.ticketId } });
+  });
+});

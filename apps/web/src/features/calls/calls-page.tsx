@@ -49,7 +49,6 @@ export function CallsPage() {
   const query = new URLSearchParams({ tab, page: String(page), pageSize: String(PAGE), ...(sheetId ? { sheetId } : {}), ...(status ? { status } : {}), ...(ownerId ? { ownerId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(from || to ? { dateBy } : {}) });
   const d = useQuery({ queryKey: [...KEY, query.toString()], queryFn: () => api.get<Page>(`/calls?${query}`), placeholderData: keepPreviousData }).data;
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
-  const sells = !!me?.roles.some((r) => r === "sales" || r === "tl");
   const go = (k: CallsTab) => { setTab(k); setSheetId(""); setStatus(""); setPage(1); };
   const pages = Math.max(1, Math.ceil((d?.rows?.total ?? 0) / PAGE));
   const tabs: [CallsTab, string, number?][] = [["inventory", t("tabs.inventory")], ["own", t("tabs.own")], ["drafts", "Draft leads"]];
@@ -63,9 +62,9 @@ export function CallsPage() {
           <span>{t.rich("today", { n: num(d?.today ?? 0), b: (c) => <b className="num">{c}</b> })}</span>
           <span className="hint">{t("todayHint")}</span>
           <span style={{ flex: 1 }} />
-          {sells && can("tickets", "create") && <button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="send" />{t("askSheet")}</button>}
-          {sells && can("calls", "edit") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="upload" />{t("uploadSheet")}</button>}
-          {sells && can("calls", "edit") && <button className="btn sm" onClick={() => setQuick(true)}><Icon name="plus" />{t("addOne")}</button>}
+          {can("tickets", "create") && <button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="send" />{t("askSheet")}</button>}
+          {can("calls", "edit") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="upload" />{t("uploadSheet")}</button>}
+          {can("calls", "edit") && <button className="btn sm" onClick={() => setQuick(true)}><Icon name="plus" />{t("addOne")}</button>}
         </div>
       </Card>
       <Tabs items={tabs} value={tab} onChange={go} />

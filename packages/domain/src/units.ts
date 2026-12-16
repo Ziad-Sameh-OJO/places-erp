@@ -338,7 +338,9 @@ export const seesMissingOf = confirmsClose;
  * every ticket (the Super Admin). Client 2/12 «الكولز»: a salesperson asks too — a sheet of numbers («شيت District 5») that
  * lands in his Calls.
  */
-export const asksForLists = (roles: readonly string[], g: Pick<Grants, "can">): boolean => roles.includes("tl") || roles.includes("sales") || g.can("tickets", "approve");
+export const asksForLists = (roles: readonly string[], g: Pick<Grants, "can">): boolean =>
+  // client 16/12 «افتحها للكل»: whoever works numbers on the Calls page («الكولز: يعدّل») asks for a sheet too
+  roles.includes("tl") || roles.includes("sales") || g.can("tickets", "approve") || g.can("calls", "edit");
 
 /**
  * M-12 (Marwa's card 3) «صفر وحدات مش مؤكدة في أي List»: a List's units that aren't confirmed — no owner update for
