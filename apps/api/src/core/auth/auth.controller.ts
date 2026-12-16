@@ -61,7 +61,9 @@ export class AuthController {
   @SignedIn() @Get("me")
   async me(@Me() me: CurrentUser) {
     const permissions = Object.fromEntries(MODULES.map((m) => [m, [...me.grants.actions(m)]] as const).filter(([, a]) => a.length));
-    return { id: me.id, employeeId: me.employeeId, name: me.name, email: me.email, emailNotifications: me.emailNotifications, roles: me.roles, roleLabels: me.roleLabels, scope: me.grants.scope, permissions, fields: me.fieldRules, ownerData: me.ownerData,
+    // client 16/12: each page's open parts (tabs, sections, buttons): the screens show those only
+    const parts = Object.fromEntries(MODULES.map((m) => [m, me.parts.openIn(m)] as const).filter(([, p]) => p.length));
+    return { id: me.id, employeeId: me.employeeId, name: me.name, email: me.email, emailNotifications: me.emailNotifications, roles: me.roles, roleLabels: me.roleLabels, scope: me.grants.scope, permissions, parts, fields: me.fieldRules, ownerData: me.ownerData,
       profile: await this.auth.profile(me.id) };
   }
 

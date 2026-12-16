@@ -1,0 +1,51 @@
+import { button, group, section, tab, type ModuleParts } from "./define.ts";
+
+/** «العملاء المحتملين»: the list's tabs, blocks and buttons, the lead's drawer, and «شيت الشركات» (rides on the leads' import). */
+export const leads: ModuleParts = {
+  groups: { list: group("الليستة", "The list"), drawer: group("تفاصيل الليد", "The lead's details"), companies: group("شيت الشركات", "Companies sheet") },
+  parts: [
+  // the list page
+  tab("tabLeads", "تاب الليدز", "Leads tab", { in: "list" }),
+  tab("tabBrokers", "تاب البروكرز", "Brokers tab", { in: "list" }),
+  tab("tabSafwat", "تاب Safwat Deals", "Safwat Deals tab", { in: "list" }),
+  tab("tabDoneDeal", "تاب Done Deal", "Done Deal tab", { in: "list" }),
+  tab("tabTags", "تاب Tags", "Tags tab", { in: "list" }),
+  tab("tabArchive", "تاب الأرشيف (Taken back · Draft Admin)", "Archive tab (Taken back · Draft Admin)", { in: "list" }),
+  tab("tabTrash", "تاب الـ Trash", "Trash tab", { in: "list", needs: "delete" }),
+  tab("tabSent", "تاب اللي بعتيها (Telesales)", "Sent by me tab (Telesales)", { in: "list", needs: "create" }),
+  section("secKpis", "كروت الأرقام فوق الليستة", "Number tiles above the list", { in: "list" }),
+  section("secStages", "داشبورد المراحل", "Stages dashboard", { in: "list" }),
+  section("secKanban", "عرض البورد (Kanban)", "Board view (Kanban)", { in: "list" }),
+  section("secCallGoal", "تارجت الكولز اليومي", "Daily calls goal", { in: "list" }),
+  section("secQueue", "طابور العمليات (المكرر · الإدخال الجماعي · New Lead)", "Operations queue (duplicates · bulk · New Lead)", { in: "list", needs: "approve" }),
+  button("btnNew", "ليد جديد", "New lead", { in: "list", needs: "create" }),
+  button("btnImport", "إدخال جماعي", "Bulk import", { in: "list", needs: "import" }),
+  button("btnExport", "تصدير الليدز", "Export leads", { in: "list", needs: "export" }),
+  button("btnDoneDeal", "Done Deal (تسجيل صفقة)", "Done Deal (record a deal)", { in: "list", needs: "create", of: "deals" }),
+  button("btnKanbanDrag", "سحب الليد بين المراحل في البورد", "Drag a lead between stages on the board", { in: "list", needs: "edit" }),
+  button("btnBulkAssign", "توزيع وتعديل جماعي", "Bulk assign and edit", { in: "list", needs: "edit" }),
+  button("btnBulkArchive", "أرشفة جماعية", "Bulk archive", { in: "list", needs: "delete" }),
+  // the lead's drawer
+  tab("drawerOverview", "تاب نظرة عامة", "Overview tab", { in: "drawer" }),
+  tab("drawerUnits", "تاب الوحدات (List of options والترشيحات)", "Units tab (List of options, recommendations)", { in: "drawer" }),
+  tab("drawerShowings", "تاب Showings", "Showings tab", { in: "drawer" }),
+  tab("drawerActivity", "تاب Activity", "Activity tab", { in: "drawer" }),
+  tab("drawerLogs", "تاب Logs", "Logs tab", { in: "drawer" }),
+  button("btnContact", "اتصل · واتساب · إيميل", "Call · WhatsApp · Email", { in: "drawer" }),
+  button("btnStage", "تغيير المرحلة والكومنت", "Change stage and comment", { in: "drawer", needs: "edit" }),
+  button("btnShowings", "حجز وتعديل الـ Showings", "Book and edit showings", { in: "drawer", needs: "edit" }),
+  button("btnOptions", "List of options والترشيحات", "List of options and recommendations", { in: "drawer", needs: "edit" }),
+  button("btnEditData", "تعديل البيانات", "Edit details", { in: "drawer", needs: "edit" }),
+  button("btnReassign", "اسحب الليد وحوّله", "Take back and reassign", { in: "drawer", needs: "edit" }),
+  button("btnTlComment", "كومنت للتيم ليدر", "Comment for the Team Leader", { in: "drawer", needs: "edit" }),
+  button("btnTlNote", "ملاحظة الـ Team Leader", "Team Leader note", { in: "drawer", needs: "edit" }),
+  button("btnSendNewLead", "ابعته كـ New Lead", "Send as New Lead", { in: "drawer", needs: "edit" }),
+  button("btnRecordDeal", "سجّل الصفقة", "Record the deal", { in: "drawer", needs: "create", of: "deals" }),
+  button("btnArchive", "أرشفة الليد", "Archive the lead", { in: "drawer", needs: "delete" }),
+  // «شيت الشركات»
+  section("companiesSheet", "صفحة شيت الشركات", "Companies sheet page", { in: "companies", needs: "import" }),
+  button("companiesAdd", "إضافة شركة وتعديلها", "Add and edit companies", { in: "companies", needs: "import" }),
+  button("companiesImport", "رفع شيت شركات", "Upload a companies sheet", { in: "companies", needs: "import" }),
+  button("companiesExport", "تصدير شيت الشركات", "Export the companies sheet", { in: "companies", needs: "export" }),
+],
+};

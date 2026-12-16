@@ -1,10 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { AuditFilters, Matrix, Overrides, PersonFieldsInput, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserUpdate } from "@places/contracts";
+import { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonPartsInput, RoleFieldsInput, RolePartsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserUpdate } from "@places/contracts";
 import { AUDIT_ACTION_LABEL, MODULES, MODULE_LABEL, type ModuleKey } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { AccessService } from "./access.service";
 
@@ -89,6 +89,14 @@ export class AccessController {
   @Put("users/:id/fields") @Requires("access", "view")
   setPersonFields(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PersonFieldsInput)) b: PersonFieldsInput) { return this.access.setPersonFields(me, id, b); }
 
+  /** Client 16/12 · one person's parts of the pages (tabs, sections, buttons): their roles', their own exceptions, the result. */
+  @Get("users/:id/parts") @Requires("access", "view") @Part("access", "btnPersonPerms", "tabRoles")
+  personParts(@Me() me: CurrentUser, @Param("id") id: string) { return this.access.personParts(me, id); }
+
+  // like the buttons' exceptions: «view» lets the call in, the service decides how far it reaches
+  @Put("users/:id/parts") @Requires("access", "view") @Part("access", "btnPersonPerms", "btnRoleEdit")
+  setPersonParts(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PersonPartsInput)) b: PersonPartsInput) { return this.access.setPersonParts(me, id, b); }
+
   @Get("roles") @Requires("access", "view")
   roles() { return this.access.listRoles(); }
 
@@ -108,6 +116,13 @@ export class AccessController {
 
   @Put("roles/:key/fields") @Requires("access", "edit") @HttpCode(204)
   setRoleFields(@Me() me: CurrentUser, @Param("key") key: string, @Body(new ZodPipe(RoleFieldsInput)) b: RoleFieldsInput) { return this.access.setRoleFields(me, key, b); }
+
+  /** Client 16/12 · the role's closed parts of the pages (no entry = open with its action). */
+  @Get("roles/:key/parts") @Requires("access", "view") @Part("access", "tabRoles")
+  roleParts(@Param("key") key: string) { return this.access.roleParts(key); }
+
+  @Put("roles/:key/parts") @Requires("access", "edit") @Part("access", "btnRoleEdit") @HttpCode(204)
+  setRoleParts(@Me() me: CurrentUser, @Param("key") key: string, @Body(new ZodPipe(RolePartsInput)) b: RolePartsInput) { return this.access.setRoleParts(me, key, b); }
 
   @Delete("roles/:key") @Requires("access", "delete") @HttpCode(204)
   deleteRole(@Me() me: CurrentUser, @Param("key") key: string) { return this.access.deleteRole(me, key); }

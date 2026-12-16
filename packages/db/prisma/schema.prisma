@@ -54,6 +54,7 @@ model User {
   roles         UserRole[]
   overrides     PermissionOverride[]
   fieldOverrides FieldOverride[] // client 14/12: a column shown / read only / hidden for this person only
+  partOverrides  PartOverride[] // client 16/12: a tab / section / button opened or closed for this person only
   reportsAccess ReportsAccess?
   ownerDataAccess OwnerDataAccess?
   sessions      Session[]
@@ -126,6 +127,7 @@ model Role {
   scope       DataScope        @default(OWN)
   permissions RolePermission[]
   fieldRules  RoleFieldRule[]
+  partRules   RolePartRule[]
   users       UserRole[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -174,6 +176,30 @@ model PermissionOverride {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, module])
+  @@schema("access")
+}
+
+/// Client 16/12 (Nancy) · a part of a page (tab, section, button; PARTS in @places/domain) this role doesn't get though
+/// it has the action the part rides on. No row = open with its action, so every role kept what it had.
+model RolePartRule {
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  module String
+  part   String
+
+  @@id([roleId, module, part])
+  @@schema("access")
+}
+
+/// Client 16/12 · a per-person exception for one part of a page: open or closed whatever the person's roles say.
+model PartOverride {
+  userId String
+  module String
+  part   String
+  open   Boolean
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, module, part])
   @@schema("access")
 }
 

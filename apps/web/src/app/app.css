@@ -534,3 +534,17 @@ a.meter-a:hover { background: var(--surface-2); }
 
 /* client 14/12: a file name that opens the file */
 .link-btn { background: none; border: 0; padding: 0; font: inherit; color: var(--acc, inherit); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; text-align: start; }
+
+/* client 16/12 (Nancy): under a page's buttons, each of its tabs, sections and buttons with a switch of its own */
+.pm-parts { display: flex; flex-direction: column; gap: 10px; }
+.pm-parts-head { display: flex; flex-direction: column; gap: 2px; }
+.pm-group { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.pm-group > header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.pm-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.pm-part { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px; min-width: 0; }
+.pm-part-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; }
+.pm-part-name small { font-size: 10px; }
+.pm-part .pm-kind { font-size: 10px; padding: 1px 6px; flex: 0 0 auto; }
+.pm-part.off { background: repeating-linear-gradient(45deg, transparent 0 6px, color-mix(in srgb, var(--line) 50%, transparent) 6px 7px); }
+.pm-part.off .pm-part-name { opacity: .5; }
+.pm-part.ov { outline: 2px solid var(--warn, #d9a400); outline-offset: -2px; }

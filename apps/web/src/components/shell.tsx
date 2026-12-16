@@ -14,7 +14,7 @@ import { useTranslations } from "next-intl";
 import { NAV, SECTIONS, type NavKey } from "@/lib/nav";
 import { SUPER_ADMIN_ROLE } from "@places/domain";
 import { LanguageSwitch } from "./language-switch";
-import { Avatar, Icon, useToast } from "./ui";
+import { Avatar, Icon, Note, useToast } from "./ui";
 import { RECENT, toggleFav, useQuick } from "@/lib/quick";
 import { BellPanel, useBell, FlashNotice } from "./bell";
 import { CreateMenu } from "./create-menu";
@@ -73,6 +73,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const dashFirst = !!me?.roles.includes(SUPER_ADMIN_ROLE);
   const rank = (k: NavKey) => SECTIONS.indexOf(NAV[k].section) * 2 - (dashFirst && k === "dashboard" ? 1 : 0);
   const keys = (Object.keys(NAV) as NavKey[]).filter((k) => opens(k)).sort((a, b) => rank(a) - rank(b));
+  const segment = path.split("/")[1] || "home";
+  const closedPage = !!me && segment in NAV && segment !== "contracts" && !opens(segment);
   const current = path.split("/")[1] || "home";
   const nav = current in NAV ? NAV[current as NavKey] : null;
   const label = (k: NavKey) => tNav(`modules.${k}.label`);
@@ -149,7 +151,8 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </header>
         {/* keyed by page so modern.css replays its soft entrance on every navigation */}
-        <main id="view" key={path} className="view enter" tabIndex={-1}>{children}</main>
+        {/* client 16/12: a page closed for him stays closed when its link is typed (the API refuses its data anyway) */}
+        <main id="view" key={path} className="view enter" tabIndex={-1}>{closedPage ? <Note kind="warn"><b>{t("pageClosed")}</b> {t("pageClosedHint")}</Note> : children}</main>
       </div>
 
       {bell.open && <BellPanel bell={bell} />}

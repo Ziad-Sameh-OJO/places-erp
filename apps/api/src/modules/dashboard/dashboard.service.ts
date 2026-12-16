@@ -521,7 +521,7 @@ function attendanceOf(staff: Staff, rows: DayRows[0], excuses: DayRows[1], onLea
  * leads, M-09 2.7) whatever his role's scope, so a page given to an owner still shows his team only. His module
  * grants and field rules stay his.
  */
-const asTeam = (me: CurrentUser): CurrentUser => ({ ...me, grants: { scope: "team", can: me.grants.can, actions: me.grants.actions } });
+const asTeam = (me: CurrentUser): CurrentUser => ({ ...me, grants: { scope: "team", can: me.grants.can, actions: me.grants.actions } }); // its parts stay his
 
 /** The period picked on the dashboard's header (a month, a quarter, a year or «من / إلى»). */
 const pickOf = (q: AhmedQuery): DashPick => ({

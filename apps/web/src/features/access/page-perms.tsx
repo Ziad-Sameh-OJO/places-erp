@@ -10,6 +10,7 @@ import { serverText } from "@/lib/server-text";
 import { Icon, Note, useAction } from "@/components/ui";
 import type { MatrixValue } from "./matrix";
 import type { RoleRow, UserRow } from "./types";
+import { PageParts } from "./page-parts";
 
 interface PermView { fromRoles: MatrixValue; effective: MatrixValue; editable: boolean }
 type Nav = Partial<Record<string, { icon: string; section: NavSection }>>;
@@ -40,6 +41,7 @@ function sample(key: string, row: number): string {
  * sits in the sidebar; the page shows with sample rows, a switch on its header (does he open it), one on each button
  * (add, edit, approve, delete, import, export) and one on each column (hidden, seen only, changed). For one person
  * every switch is an exception over his roles (the buttons on «المستخدمين» › الصلاحيات, the columns his own).
+ * Client 16/12: under the buttons, the page's parts (tabs, sections, buttons) each with its own switch (PageParts).
  */
 export function PagePerms({ role, editable, onSaveRole }: { role: RoleRow; editable: boolean; onSaveRole: (changes: MatrixValue) => void }) {
   const t = useTranslations("access.pageMap");
@@ -127,7 +129,10 @@ export function PagePerms({ role, editable, onSaveRole }: { role: RoleRow; edita
               <Switch on={open} disabled={!canEdit || page === "home"} differs={differs("view")} label={t("openPage")} onChange={(v) => setAction("view", v)} />
             </header>
 
-            {!open ? <Note>{person ? t("closedFor", { name }) : t("closedForRole")}</Note> : <>
+            {!open && <Note>{person ? t("closedFor", { name }) : t("closedForRole")}</Note>}
+            {/* client 16/12: each tab, section and button on its own; one switched on opens the page with it alone */}
+            {!open && <PageParts roleKey={role.key} who={person ? person.id : null} name={name} page={page} canEdit={canEdit} actions={actions} label={label} />}
+            {open && <>
               <div className="pm-toolbar">
                 {BUTTONS.map((a) => (
                   <div key={a} className={`pm-btn${has(page, a) ? "" : " off"}${differs(a) ? " ov" : ""}`}>
@@ -136,6 +141,8 @@ export function PagePerms({ role, editable, onSaveRole }: { role: RoleRow; edita
                   </div>
                 ))}
               </div>
+
+              <PageParts roleKey={role.key} who={person ? person.id : null} name={name} page={page} canEdit={canEdit} actions={actions} label={label} />
 
               {cols.length === 0 ? <Note>{t("noColumns")}</Note> : (
                 <div className="tbl-wrap pm-table">
@@ -176,7 +183,7 @@ export function PagePerms({ role, editable, onSaveRole }: { role: RoleRow; edita
   );
 }
 
-function Switch({ on, disabled, differs, label, onChange, small }: { on: boolean; disabled?: boolean; differs?: boolean; label: string; onChange: (on: boolean) => void; small?: boolean }) {
+export function Switch({ on, disabled, differs, label, onChange, small }: { on: boolean; disabled?: boolean; differs?: boolean; label: string; onChange: (on: boolean) => void; small?: boolean }) {
   const t = useTranslations("access.pageMap");
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}

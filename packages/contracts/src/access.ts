@@ -33,6 +33,31 @@ export interface PersonFieldsView {
   editable: boolean;
 }
 
+/**
+ * Client 16/12 (Nancy) · a page's parts (tab, section, button) for a role: each sent part opened (true) or closed
+ * (false). Opening a part whose action the role doesn't have opens the action with that part alone.
+ */
+export const RolePartsInput = z.object({
+  module: RoleFieldsInput.shape.module,
+  parts: z.record(z.string().regex(/^[a-zA-Z]{1,40}$/), z.boolean()),
+});
+export type RolePartsInput = z.infer<typeof RolePartsInput>;
+/** A person's part exceptions in a module: open, closed, or null = back to what their roles give. */
+export const PersonPartsInput = z.object({
+  module: RoleFieldsInput.shape.module,
+  parts: z.record(z.string().regex(/^[a-zA-Z]{1,40}$/), z.boolean().nullable()),
+});
+export type PersonPartsInput = z.infer<typeof PersonPartsInput>;
+/** A role's closed parts, module by module (a part not listed is open with its action). */
+export interface RolePartsView { closed: Partial<Record<string, string[]>> }
+/** A person's parts: what their roles open, their own exceptions, the open result, and whether the reader may change them. */
+export interface PersonPartsView {
+  fromRoles: Partial<Record<string, string[]>>;
+  own: Partial<Record<string, Record<string, boolean>>>;
+  effective: Partial<Record<string, string[]>>;
+  editable: boolean;
+}
+
 export const UserInput = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email(),

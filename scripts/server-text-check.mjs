@@ -14,6 +14,8 @@ const SKIP_FILES = new Set([
   "packages/domain/src/attendance.ts", // Arabic letters folded for matching fingerprint names
   "packages/domain/src/table-sort.ts", // Arabic digits for sorting
 ]);
+// the pages' parts (client 16/12): each name carries its English beside it (`ar` / `en`), checked by the domain's tests
+const SKIP_DIRS = ["packages/domain/src/parts/"];
 const AR = /[؀-ۿ]/;
 const files = [];
 const walk = (d) => {
@@ -76,7 +78,7 @@ function variants(sample) {
 const missing = [];
 for (const f of files) {
   const rel = relative(process.cwd(), f).split(sep).join("/");
-  if (SKIP_FILES.has(rel)) continue;
+  if (SKIP_FILES.has(rel) || SKIP_DIRS.some((d) => rel.startsWith(d))) continue;
   const src = readFileSync(f, "utf8").split("\n").map((l) => (/\/\/\s*(ar-only|i18n-part)\b/.test(l) ? "" : l)).join("\n");
   for (const [raw, line] of literals(src)) {
     if (!AR.test(raw) || /</.test(raw)) continue; // an HTML document (a PDF, a sheet) is Arabic by design

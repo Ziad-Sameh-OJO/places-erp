@@ -52,7 +52,7 @@ export class AccessRepository {
   }
 
   rolesByKey(keys: string[]) {
-    return this.db.role.findMany({ where: { key: { in: keys } }, include: { permissions: true, fieldRules: true } });
+    return this.db.role.findMany({ where: { key: { in: keys } }, include: { permissions: true, fieldRules: true, partRules: true } });
   }
 
   /** `unseen`: the modules whose records the reader may not see. */

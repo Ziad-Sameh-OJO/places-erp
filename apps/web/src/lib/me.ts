@@ -5,6 +5,8 @@ import { api } from "./api";
 
 export interface Me {
   id: string; employeeId: string | null; name: string; email: string; emailNotifications: boolean; roles: string[]; roleLabels: string[]; scope: string; permissions: Partial<Record<ModuleKey, Action[]>>; fields: FieldRules;
+  /** client 16/12: each page's open parts (tabs, sections, buttons) */
+  parts: Partial<Record<ModuleKey, string[]>>;
   /** client 29/11: Manar opened the owners' data (owner name / phone) to this person */
   ownerData: boolean;
   /** 12.15 «حسابي» */
@@ -15,12 +17,17 @@ export interface Me {
 export function useMe() {
   const q = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/auth/me"), staleTime: 60_000 });
   const can = (m: ModuleKey, a: Action = "view") => !!q.data?.permissions[m]?.includes(a);
+  /**
+   * Client 16/12 (Nancy): one part of a page — a tab, a section, a button (PARTS in @places/domain) — open for him.
+   * Several keys = any of them. The API checks the same part.
+   */
+  const part = (m: ModuleKey, ...keys: string[]) => keys.some((k) => !!q.data?.parts?.[m]?.includes(k));
   /** M-13 4.1: may change this setting (its department's manager, the Super Admin) — the API checks the same rule. */
   const canSet = (key: string) => !!q.data && canEditSetting(key, { roles: q.data.roles, masterEdit: can("master", "edit"), accessEdit: can("access", "edit") });
   /** A page in the menu: a module's page by its «view»; «Seats» by the view of any of its three parts; «شيت الشركات» (1.20) is the sheet's keepers' and the lead importers' */
   // client 14/12 (Nancy): «Contracts & collection» is cancelled — off the sidebar, the search and its page, for everyone
   const opens = (page: string) => (page === "contracts" ? false : page === "sheets" ? can("sheets_accounts") || can("sheets_folders") || can("sheets_profile") : page === "events" || page === "dashboard" ? !!q.data : page === "companies" ? keepsCompaniesSheet(q.data?.roles ?? []) || can("leads", "import") : page === "clients" ? can("clients") || can("owners") : can(page as ModuleKey));
-  return { me: q.data, can, canSet, opens, loading: q.isPending };
+  return { me: q.data, can, part, canSet, opens, loading: q.isPending };
 }
 
 /**
