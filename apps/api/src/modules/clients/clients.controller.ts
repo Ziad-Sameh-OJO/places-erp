@@ -6,6 +6,7 @@ import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
 import { Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
+import { partClosed } from "../../core/authz/parts";
 import { ClientsService } from "./clients.service";
 
 /** The demo's chips in words (clients.js «عميل» · «مالك»). */
@@ -14,6 +15,14 @@ const KIND: Record<ClientKind, string> = { client: "عميل", owner: "مالك"
 /** HTTP only: validate, check the permission, call the service. */
 /** client 14/12: the page is «العملاء» or «الملاك»; the service shows each file by its kind's permission. */
 const FILES = ["clients", "owners"] as const;
+/**
+ * Client 16/12 (Nancy): each side's tabs, sections and buttons are parts («clients» / «owners», same keys): the endpoint
+ * needs the part open on either side (an owners-only person keeps the page), and the service narrows the files to the
+ * sides where it is open (visibleTo's `part`).
+ */
+function eitherPart(me: CurrentUser, key: string): void {
+  if (!FILES.some((m) => me.parts.open(m, key))) throw partClosed();
+}
 
 @Controller("clients")
 export class ClientsController {
@@ -22,13 +31,15 @@ export class ClientsController {
   @Get()
   @Requires(FILES, "view")
   list(@Me() me: CurrentUser, @Query(new ZodPipe(ClientFilters)) f: ClientFilters) {
-    return this.clients.list(me, f);
+    eitherPart(me, "tabList");
+    return this.clients.list(me, f, "tabList");
   }
 
   /** «تصدير العملاء والملاك» (demo clients.js · M-12 0.11): the filtered list; owners' numbers only for who may see them (M-10 4.1). Before ":id". */
   @Get("export")
   @Requires(FILES, "export")
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(ClientFilters)) f: ClientFilters, @Res() res: Response) {
+    eitherPart(me, "btnExport");
     const hidden = me.fields.hidden("clients"); // M-09: the service blanks the values; the columns go too
     const cols: (ExcelColumn<ClientRow> & { field?: string })[] = [
       { header: "الاسم", value: (p) => p.name, width: 26 },
@@ -60,6 +71,7 @@ export class ClientsController {
   @Post(":id/interactions")
   @Requires(FILES, "create")
   log(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(LogInteraction)) body: LogInteraction) {
+    eitherPart(me, "btnLog");
     return this.clients.logInteraction(me, id, body);
   }
 
@@ -68,6 +80,7 @@ export class ClientsController {
   @HttpCode(204)
   @Requires(FILES, "create")
   consent(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(SetConsent)) body: SetConsent) {
+    eitherPart(me, "btnConsent");
     return this.clients.setConsent(me, id, body);
   }
 
@@ -76,6 +89,7 @@ export class ClientsController {
   @HttpCode(204)
   @Requires(FILES, "create")
   askDeletion(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(AskDeletion)) body: AskDeletion) {
+    eitherPart(me, "btnConsent");
     return this.clients.askDeletion(me, id, body);
   }
 }

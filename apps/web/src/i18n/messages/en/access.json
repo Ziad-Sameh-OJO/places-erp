@@ -304,5 +304,6 @@
       "legendRole": "A closed part doesn't show for anyone in this role. Each part goes with one of the buttons above: closing that button closes its parts too.",
       "legendPerson": "Marked in another colour = an exception for this person over the role."
     }
-  }
+  },
+  "noTabs": "Every tab of this page is closed for you · ask your manager if you need one."
 }

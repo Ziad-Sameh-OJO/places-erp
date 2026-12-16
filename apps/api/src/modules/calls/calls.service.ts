@@ -1,12 +1,13 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { CallActionInput, CallDraftView, CallLinesView, CallResultInput, CallRowView, CallSendInput, CallSheetDecision, CallSheetInput, CallSheetView, CallsPage, CallsQuery, CreateLead, CreatedLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
+import type { CallActionInput, CallDraftView, CallLinesView, CallResultInput, CallRowView, CallSendInput, CallSheetDecision, CallSheetInput, CallSheetView, CallsPage, CallsQuery, CallsTab, CreateLead, CreatedLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
 import { CALL_OUTCOME_LABEL, LEAD_STAGES, type CallOutcome, type CallSheetStatus, callLinesFromTable, callOnceKey, callsRange, dayStart, localDate, normalizePhone } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { ownedBy } from "../../core/authz/scope";
+import { needPart } from "../../core/authz/parts";
 import { readTable, type UploadedSheet } from "../../core/http/import";
 import { LeadsService } from "../leads/leads.service";
 import { ListRequestsService } from "../inventory/list-requests.service";
@@ -18,6 +19,8 @@ const MAX_DRAFTS = 200;
 /** client 14/12: «+ رقم» goes into one sheet of his, open as long as he adds to it */
 const BY_HAND = "اتضافت بإيدي";
 const SELLERS = ["sales", "tl", "telesales"];
+/** Client 16/12 (Nancy): each tab of the page is a part of its own (PARTS «calls»); «?tab=» asks for one. */
+const TAB_PART: Record<CallsTab, string> = { inventory: "tabInventory", own: "tabOwn", drafts: "tabDrafts", approvals: "tabApprovals" };
 
 /**
  * Client 2/12 «الكولز»: each salesperson's Calls — the sheets the inventory team sent for his List request, the sheets
@@ -46,6 +49,7 @@ export class CallsService implements OnApplicationBootstrap {
   async page(me: CurrentUser, q: CallsQuery, now = new Date()): Promise<CallsPage> {
     const canApprove = me.grants.can("calls", "approve");
     if (q.tab === "approvals" && !canApprove) throw new ForbiddenException("طلبات الموافقة للي معاه «الكولز: يوافق»");
+    needPart(me, "calls", TAB_PART[q.tab]);
     const today = dayStart(localDate(now));
     const scope = this.sheetScope(me, q.ownerId);
     const range = callsRange(q.from, q.to);

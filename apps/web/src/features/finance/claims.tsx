@@ -17,7 +17,7 @@ import { VoucherById } from "./voucher";
 type Filter = "open" | "requested" | "approved" | "paid" | "all";
 const FILTERS: readonly Filter[] = ["open", "requested", "approved", "paid", "all"];
 const TONE: Record<ClaimView["status"], "warn" | "info" | "ok" | "bad"> = { requested: "warn", issued: "info", approved: "warn", einvoice: "info", paid: "ok", rejected: "bad" };
-export const useClaims = (f: Filter = "open") => useQuery({ queryKey: ["finance", "claims", f], queryFn: () => api.get<ClaimsView>(`/claims?status=${f}`) });
+export const useClaims = (f: Filter = "open", enabled = true) => useQuery({ queryKey: ["finance", "claims", f], queryFn: () => api.get<ClaimsView>(`/claims?status=${f}`), enabled });
 /** what waits on the accountant: to issue, the e-invoice, a payment to record */
 export const claimsWaiting = (v: ClaimsView | undefined) => v?.items.filter((c) => c.status === "requested" || c.status === "approved" || (c.receiptAsked && c.status !== "paid")).length ?? 0;
 const pdf = (c: ClaimView, doc: "claim" | "receipt") => `/api/v1/claims/${c.id}/pdf?doc=${doc}`;
@@ -25,7 +25,7 @@ const pdf = (c: ClaimView, doc: "claim" | "receipt") => `/api/v1/claims/${c.id}/
 /** M-07 · «المطالبات» (9.17, demo claims.js `claimsTab`): the claim's whole way from the request to the cash receipt. */
 export function Claims() {
   const t = useTranslations("finance");
-  const { can, me } = useMe();
+  const { can, me, part } = useMe();
   const [f, setF] = useState<Filter>("open");
   const q = useClaims(f);
   const run = useAction();
@@ -34,7 +34,8 @@ export function Claims() {
   const [modal, setModal] = useState<{ kind: "new" | "reject" | "einvoice" | "collect"; c?: ClaimView } | null>(null);
   const [voucher, setVoucher] = useState<string | null>(null);
   if (!q.data) return <Empty text={t("common.loading")} icon="clock" />;
-  const fin = can("finance", "approve"), post = can("finance", "create");
+  // client 16/12 (Nancy): «إصدار ورفض المطالبات» is a part of its own; recording a collection is a cash move (the API says the same)
+  const fin = can("finance", "approve") && part("finance", "btnClaims"), post = can("finance", "create") && part("finance", "btnMoves");
   const step = (c: ClaimView, path: string, ok: string, body?: unknown) => run(async () => { await api.post(`/claims/${c.id}/${path}`, body); await refresh(); setModal(null); }, ok);
   const act = (c: ClaimView) => {
     const mine = c.by.id === me?.id;

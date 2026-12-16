@@ -21,7 +21,7 @@ type Filter = "" | "52" | "53" | "other" | "over" | "none";
  */
 export function Budget() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useBudget();
   const run = useAction();
   const refresh = useRefreshFinance();
@@ -30,7 +30,7 @@ export function Budget() {
   const fields = useFields("finance");
   if (!q.data) return <Empty text={t("common.loading")} icon="clock" />;
   // M-09: a read-only / hidden amount can't set a budget (the alert, period and owner stay editable)
-  const ed = can("finance", "edit"), edMoney = ed && fields.edits("amount");
+  const ed = can("finance", "edit") && part("finance", "btnEdit"), edMoney = ed && fields.edits("amount"); // client 16/12 (Nancy): a part of its own
   const { rows, totals, people } = q.data;
   const budgeted = rows.filter((r) => r.budget).length;
   const period = (p: string) => t(`budget.period.${p as Period}`);
@@ -60,7 +60,7 @@ export function Budget() {
           <option value="over">{t("budget.over")}</option><option value="none">{t("budget.none")}</option>
         </select>
         <span className="spacer" />
-        <ExportButton module="finance" path="/finance/budget/export" filename={t("budget.file")} label={t("common.exportExcel")} />
+        {part("finance", "btnExport") && <ExportButton module="finance" path="/finance/budget/export" filename={t("budget.file")} label={t("common.exportExcel")} />}
       </div>
       <Table head={[t("common.item"), t("budget.under"), t("budget.budget"), t("budget.periodLabel"), t("budget.spent"), t("budget.left"), t("budget.alertPct"), t("common.owner"), ""]} empty={t("budget.empty")}
         rows={shown.map((r) => [

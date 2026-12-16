@@ -19,10 +19,10 @@ export function toParams(f: UnitQuery, page: number, pageSize: number) {
   return p;
 }
 
-/** The units the person may see (sales: confirmed ones only, Q15 — the API decides). */
-export function useUnits(f: UnitQuery, page: number, pageSize: number) {
+/** The units the person may see (sales: confirmed ones only, Q15 — the API decides). Off while no sheet tab is open (client 16/12). */
+export function useUnits(f: UnitQuery, page: number, pageSize: number, enabled = true) {
   const qs = toParams(f, page, pageSize).toString();
-  return useQuery({ queryKey: ["units", qs], queryFn: () => api.get<Paged<UnitRow>>(`/inventory/units?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["units", qs], queryFn: () => api.get<Paged<UnitRow>>(`/inventory/units?${qs}`), placeholderData: keepPreviousData, enabled });
 }
 
 /** The type tabs' counts under the same filters (the tab itself set aside). */

@@ -7,6 +7,7 @@ import { DateInput, Card, Chip, Empty, ExportButton, Field, Icon, Modal, Note, T
 import { FileUpload } from "@/components/file-upload";
 import { useTranslations } from "next-intl";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { ExcusesCard } from "./excuses";
 import { OUTSIDE_REQUESTS } from "@places/domain";
@@ -141,6 +142,7 @@ function MonthGrid({ month, byDay }: { month: string; byDay: LeaveCalendarView["
 /** 7.6 · «تقرير الأرصدة» (exportable): per person — the annual balance, taken between the two dates, what's left. */
 export function LeaveBalances() {
   const tr = useTranslations("hr");
+  const { part } = useMe(); // client 16/12: «التصدير» is a part of its own
   // dates instead of a month (16 Nov): from the 1st of this month to today by default
   const [from, setFrom] = useState(`${today().slice(0, 7)}-01`);
   const [to, setTo] = useState(today());
@@ -153,7 +155,7 @@ export function LeaveBalances() {
         <label className="date-f"><span>{tr("common.from")}</span><DateInput value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
         <label className="date-f"><span>{tr("common.to")}</span><DateInput value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
         <span className="spacer" />
-        <ExportButton module="hr" path="/hr/leaves/balances/export" query={query} filename={tr("leaves.balancesFile", { from, to })} /></div>
+        {part("hr", "btnExport") && <ExportButton module="hr" path="/hr/leaves/balances/export" query={query} filename={tr("leaves.balancesFile", { from, to })} />}</div>
       {!d ? <Empty text={tr("common.loading")} icon="clock" /> : (
         <Table head={[tr("common.employee"), tr("common.department"), ...d.types.map((t) => tr("leaves.balanceHead", { type: serverText(t) }))]} empty={tr("common.noEmployees")}
           rows={d.rows.map((r) => [<b key="n">{r.name}</b>, serverText(r.department), ...d.types.map((t) => { const x = r.byType[t]; return x ? tr("leaves.balanceCell", { month: x.month, left: x.left, total: x.total }) : "—"; })])} />

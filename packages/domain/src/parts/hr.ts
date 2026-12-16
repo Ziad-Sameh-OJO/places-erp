@@ -23,6 +23,8 @@ export const hr: ModuleParts = {
     button("btnEmployeeData", "تعديل بيانات الموظف وملفه", "Edit an employee's details and file", { in: "buttons", needs: "edit" }),
     button("btnCareerEdit", "تعديل المسار الوظيفي والتأمينات والتوفير", "Edit career path, insurance and savings", { in: "buttons", needs: "edit" }),
     button("btnPenalty", "جزاء وموافقة التوفير والبصمة المنسية", "Penalty, savings approval, forgotten fingerprint", { in: "buttons", needs: "approve" }),
+    // client 16/12 (Nancy): HR's yes / no on a penalty a Team Leader proposed rides on «hr: edit», not on «approve»
+    button("btnPenaltyDecide", "قبول ورفض الجزاءات المقترحة", "Accept and reject proposed penalties", { in: "buttons", needs: "edit" }),
     button("btnDelete", "المسح", "Delete", { in: "buttons", needs: "delete" }),
     button("btnExport", "التصدير", "Export", { in: "buttons", needs: "export" }),
   ],

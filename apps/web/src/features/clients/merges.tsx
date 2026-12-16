@@ -14,9 +14,10 @@ import { useMerges } from "./use-clients";
  * ادمج / ارفض. Shown only to people who may approve.
  */
 export function MergeQueue() {
-  const { can } = useMe();
+  const { can, part } = useMe();
   const t = useTranslations("clients.merges");
-  const merges = useMerges(can("clients", "approve"));
+  // client 16/12 (Nancy): «طابور الدمج» is a part of the page of its own; the API checks the same
+  const merges = useMerges(can("clients", "approve") && part("clients", "secMerge"));
   const run = useAction();
   const qc = useQueryClient();
   const items = merges.data ?? [];
@@ -43,12 +44,12 @@ export function MergeQueue() {
 
 /** In a file's drawer: «ادمج بالموبايل» — the other file's number; Operations approves (M-10 2.2). */
 export function SuggestMergeForm({ file }: { file: ClientFile }) {
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const qc = useQueryClient();
   const t = useTranslations("clients.suggest");
   const fields = useFields("clients"); // M-09: merging by number needs the numbers
-  if (!can("clients", "edit") || !fields.shows("phones")) return null;
+  if (!can("clients", "edit") || !part("clients", "btnMerge") || !fields.shows("phones")) return null; // client 16/12: a part of its own
   const save = onFormSubmit((d) => run(async () => {
     await api.post(`/clients/${file.id}/merges`, { phone: d.get("phone") });
     await qc.invalidateQueries({ queryKey: ["clients", "merges"] });

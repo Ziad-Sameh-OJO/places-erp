@@ -15,6 +15,8 @@ import { Bar } from "@/features/kpis/kpis-page";
 import { TargetPlanner } from "./target-plan";
 
 type Tab = "targets" | "plan" | "tl" | "sched";
+/** client 16/12 (Nancy): each tab is a part of the page of its own (the API checks the same part on its endpoints) */
+const TAB_PART: Record<Tab, string> = { targets: "tabTargets", plan: "tabPlan", tl: "tabTls", sched: "tabSchedules" };
 type T = ReturnType<typeof useTranslations<"reports">>;
 const FREQS: ReportInput["freq"][] = ["daily", "weekly", "monthly", "quarterly"];
 /** The formats as the API names them; the first («inside the system») is shown through `reports.fmtInSystem`. */
@@ -29,7 +31,7 @@ const fmtLabel = (t: T, f: ReportInput["fmt"]) => (f === FMT[0] ? t("fmtInSystem
 export function ReportsPage() {
   const tr = useTranslations("reports");
   const [tab, setTab] = useState<Tab>("targets");
-  const { me, can, loading } = useMe();
+  const { me, can, part, loading } = useMe();
   // «روح لصفحة التارجت» on the dashboard opens the plan on its year and quarter («?tab=plan&year=2026&q=4»)
   const [planAt, setPlanAt] = useState<{ year: number; q: number } | null>(null);
   useEffect(() => {
@@ -42,11 +44,16 @@ export function ReportsPage() {
   const head = isReportsHead(me?.roles ?? []);
   // 11.20: a link from before, or typed: whoever isn't a head or listed gets a plain «closed» (the API refuses anyway)
   if (!loading && !can("reports")) return <Card><Empty text={tr("access.closed")} icon="lock" /></Card>;
+  if (!me) return <Empty text={tr("loading")} />;
+  const tabs = ([["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["sched", tr("tabs.sched")]] as [Tab, string][]).filter(([k]) => part("reports", TAB_PART[k]));
+  // a closed tab (picked, or the plan's link from the dashboard) falls back to the first open one
+  const shown = tabs.find(([k]) => k === tab)?.[0] ?? tabs[0]?.[0];
   return (
     <>
-      <div className="row"><Tabs<Tab> items={[["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["sched", tr("tabs.sched")]]} value={tab} onChange={setTab} />
+      <div className="row">{shown && <Tabs<Tab> items={tabs} value={shown} onChange={setTab} />}
         <span className="spacer" />{head && <WhoSees />}</div>
-      {tab === "sched" ? <Schedules /> : tab === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={tab === "tl"} />}
+      {!shown ? <Note>{tr("noTabs")}</Note>
+        : shown === "sched" ? <Schedules /> : shown === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={shown === "tl"} />}
     </>
   );
 }
@@ -246,6 +253,7 @@ function when(t: T, r: ScheduledReportView) {
 
 function ReportCard({ r, d, onDone }: { r: ScheduledReportView; d: ReportsData; onDone?: () => void }) {
   const tr = useTranslations("reports");
+  const { part } = useMe();
   const [x, setX] = useState(r);
   const run = useAction(), qc = useQueryClient();
   const ask = useConfirm();
@@ -264,7 +272,7 @@ function ReportCard({ r, d, onDone }: { r: ScheduledReportView; d: ReportsData; 
   const del = async () => { if (await ask({ verb: "delete", text: tr("sched.confirmDelete", { name: x.name }) })) void run(async () => { await api.del(`/reports/scheduled/${x.id}`); await refresh(); }, tr("sched.deleted")); };
   // «ابعته دلوقتي» (11.17): a saved auto report the system builds; the inventory one waits for its approval.
   // Only an editor gets the people list, so the others' toast doesn't name the recipients.
-  const sendable = !!r.id && r.kind === "auto" && r.content === "performance";
+  const sendable = !!r.id && r.kind === "auto" && r.content === "performance" && part("reports", "btnSendNow"); // client 16/12: a part of its own
   const sendNow = () => void run(async () => { await api.post(`/reports/scheduled/${r.id}/run`); await refresh(); }, o ? tr("sched.sentNow", { name: r.name, to: names(r.recipients) }) : tr("sched.sentNowShort", { name: r.name }));
   const extra = [["follower", tr("sched.follower")]] as const;
   const who = (k: "preparedBy" | "recipients" | "lateNotify", label: string, follower: boolean) => (

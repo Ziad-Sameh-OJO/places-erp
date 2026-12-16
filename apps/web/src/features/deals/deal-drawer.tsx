@@ -28,11 +28,16 @@ function useOnly() {
   return { fields, only };
 }
 
-/** The demo's deal drawer (deals.js `dealDrawer`): the deal, its split, the review, the note, claims, collections, cancelling. */
+/**
+ * The demo's deal drawer (deals.js `dealDrawer`): the deal, its split, the review, the note, claims, collections, cancelling.
+ * Client 16/12 (Nancy): its sections and buttons are parts of «deals» (PARTS), on top of the actions they ride on — also
+ * the ones riding on finance or inventory (their own endpoints check the action; the screen follows the part too).
+ */
 export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => void }) {
   const t = useTranslations("deals.drawer");
   const td = useTranslations("deals");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  const notes = part("deals", "drawerNotes"), showCollections = part("deals", "drawerCollections"), showTcrs = part("deals", "drawerTcr");
   const { fields, only } = useOnly();
   const detail = useDeal(d.id).data;
   useRecent("deal", d.id, `${d.code} · ${d.company}`); // 0.14
@@ -45,6 +50,30 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   const [editing, setEditing] = useState<DealTcr | null>(null);
   const fromSide = (side: "owner" | "client") => (side === "owner" ? td("fromOwner") : td("fromClient"));
   const lastRest = detail?.collections.at(-1)?.rest ? detail.collections.at(-1) : undefined;
+  const approveSeller = can("inventory", "approve") && part("deals", "btnApproveSeller") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>;
+  const collects = live(d.status) && d.status !== "Fully Collected" && fields.edits("collected") && can("finance", "create") && part("deals", "btnCollect");
+  const editsCollection = onSheet(d.status) && can("finance", "edit") && fields.edits("collected") && fields.shows("payments") && part("deals", "btnEditCollection");
+  /** One TCR line: its PDF, «وقّع» for his own line, «تعديل» for Finance. */
+  const tcrLine = (x: DealTcr) => {
+    const left = x.signatures.filter((s) => !s.signedAt).length;
+    const mineOpen = x.signatures.some((s) => s.id === mine && !s.signedAt);
+    return (
+      <div key={x.id} className="line-item sub-item">
+        <span>
+          <b className="mono">{x.code}</b>
+          {x.employee ? <> · {x.employee.name}{x.share != null && <> · {t("tcrLine", { share: money(x.share), pct: String(x.pct ?? 0), commission: money(x.commission ?? "0") })}</>}</>
+            : <span className="sub">{x.signatures.map((s) => `${s.name} ${s.signedAt ? "✓" : t("notSigned")}`).join(" · ")}</span>}
+        </span>
+        <span className="row">
+          {left ? <Chip tone="warn">{t("waitingSigs", { count: String(left) })}</Chip> : <Chip tone="ok">{t("signed")}</Chip>}
+          <a className="btn ghost sm" href={`/api/v1/deals/${d.id}/tcrs/${x.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />TCR</a>
+          {mineOpen && d.status !== "Cancelled" && <button className="btn sm" onClick={() => void post(`tcrs/${x.id}/sign`, {}, t("signedToast", { code: x.code }))}>{t("sign")}</button>}
+          {editsCollection && <button className="btn ghost sm" title={t("editTitle")} onClick={() => setEditing(x)}>{t("edit")}</button>}
+        </span>
+        {x.edited && <span className="sub hint" style={{ flexBasis: "100%" }}>{t("edited", { from: money(x.edited.from), to: money(x.amount), reason: x.edited.reason })}</span>}
+      </div>
+    );
+  };
   // [label, value, field (none = always shown)]: a hidden field's row is left out (M-09)
   const kv = ([
     [t("kv.company"), d.company], [t("kv.unit"), <span key="u">{unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: fields.shows("space") ? d.space : 0 })}</span>], [t("kv.space"), td("sqm", { space: num(d.space) }), "space"],
@@ -56,14 +85,17 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
   return (
     <Drawer title={d.company} sub={`${d.code} · Done Deal`} onClose={onClose}
       chips={<><Chip tone={ST_TONE[d.status]}>{d.status}</Chip>{d.offTarget && <Chip tone="warn">{td("offTarget")}</Chip>}</>}>
-      {d.fromTakenBack ? <Note kind="warn">{t.rich("alarmTakenBack", { b: bold })}</Note> : d.offTarget && <Note kind="warn">{t.rich("alarm", { b: bold })}</Note>}
-      {d.status === "Cancelled" && <Note kind="warn">{t.rich("cancelledNote", { b: bold })}</Note>}
-      {sellerWait && <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: 0 }) })} {can("inventory", "approve") && <button className="btn sm" onClick={() => void post("seller", {}, t("sellerAdded"))}><Icon name="check" />{t("approveSeller")}</button>}</Note>}
+      {/* «الملاحظات والتنبيهات» (a part): the Alarm, the cancelling, the waiting Seller, the note, the missing %, the refusal */}
+      {notes && (d.fromTakenBack ? <Note kind="warn">{t.rich("alarmTakenBack", { b: bold })}</Note> : d.offTarget && <Note kind="warn">{t.rich("alarm", { b: bold })}</Note>)}
+      {notes && d.status === "Cancelled" && <Note kind="warn">{t.rich("cancelledNote", { b: bold })}</Note>}
+      {sellerWait && (notes
+        ? <Note kind="warn">{t.rich("sellerWait", { b: bold, names: names(d.sellers.filter((s) => !s.approved)), unit: unitName({ code: d.unitCode, project: fields.shows("location") ? d.location : "", space: 0 }) })} {approveSeller}</Note>
+        : approveSeller && <div className="row end">{approveSeller}</div>)}
       <Stepper stages={LANES} current={d.status === "Rejected" ? "Pending Review" : d.status} />
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {fields.shows("note") && d.note && <Note><b>note:</b> {d.note}</Note>}
+      {notes && fields.shows("note") && d.note && <Note><b>note:</b> {d.note}</Note>}
       {/* client 2/12: a salesperson with no commission % set shows 0% on his TCR — finance sees who, and where to set it */}
-      {!!detail?.noPct.length && <Note kind="warn">{t("noPct", { names: detail.noPct.map((p) => p.name).join("، ") })}</Note>}
+      {notes && !!detail?.noPct.length && <Note kind="warn">{t("noPct", { names: detail.noPct.map((p) => p.name).join("، ") })}</Note>}
       {fields.shows("shares") && <section className="card flat">
         <Head icon="users" title={t("split")} sub={t("splitSub")} />
         {d.shares.length ? d.shares.map((x) => (
@@ -71,20 +103,21 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
         )) : <p className="hint">{t("splitStarts")}</p>}
         {sellerWait && <p className="hint">{t("sellerHalf")}</p>}
       </section>}
-      {d.status === "Rejected" && detail?.reviewNote && <Note kind="warn">{t("rejectReason", { reason: detail.reviewNote })}</Note>}
-      {d.status === "Pending Review" && (can("deals", "approve") ? <Review d={d} post={post} busy={run.busy} /> : <Note>{t("waitingReview")}</Note>)}
-      {live(d.status) && fields.shows("note") && (can("deals", "approve") || can("finance", "edit")) && (
+      {notes && d.status === "Rejected" && detail?.reviewNote && <Note kind="warn">{t("rejectReason", { reason: detail.reviewNote })}</Note>}
+      {d.status === "Pending Review" && (can("deals", "approve") && part("deals", "btnReview") ? <Review d={d} post={post} busy={run.busy} /> : notes && <Note>{t("waitingReview")}</Note>)}
+      {live(d.status) && fields.shows("note") && (can("deals", "approve") || can("finance", "edit")) && part("deals", "btnNote") && (
         <form className="card flat" onSubmit={onFormSubmit((f) => post("note", { note: String(f.get("note") ?? "") }, t("noteForm.saved"), "put"))}>
           <Head icon="file" title={t("noteForm.title")} sub={t("noteForm.sub")} />
           {only("note", <Field label={t("noteForm.note")} wide><textarea name="note" rows={2} defaultValue={d.note ?? ""} placeholder={t("noteForm.notePh")} /></Field>)}
           <div className="row end"><button className="btn ghost sm">{t("noteForm.save")}</button></div>
         </form>
       )}
-      <Claims d={d} />
-      <section className="card flat">
+      <Claims d={d} list={showTcrs} asks={part("deals", "btnClaim")} />
+      {/* «سجل التحصيل» and «الـ TCR» are two parts: without the history, his TCR lines stand alone; «تسجيل تحصيل» a third */}
+      {(showCollections || (showTcrs && !!detail?.tcrs.length) || collects) && <section className="card flat">
         <Head icon="wallet" title={t("collection")} extra={d.status === "Fully Collected" ? <Chip tone="ok">{t("fullyCollected")}</Chip> : undefined} />
-        {d.status === "Partially Collected" && lastRest && <Note>{t("restNote", { amount: money(lastRest.rest!), date: day(lastRest.restDueOn) })}</Note>}
-        {detail?.collections.length ? detail.collections.map((c) => (
+        {showCollections && d.status === "Partially Collected" && lastRest && <Note>{t("restNote", { amount: money(lastRest.rest!), date: day(lastRest.restDueOn) })}</Note>}
+        {!showCollections ? showTcrs && detail?.tcrs.map(tcrLine) : detail?.collections.length ? detail.collections.map((c) => (
           <div key={c.id} className="collection">
             <div className="line-item">
               <span>
@@ -94,34 +127,15 @@ export function DealDrawer({ d, onClose }: { d: DealSheetRow; onClose: () => voi
                 {c.closes && <span className="sub">{t("closedHere")}</span>}
               </span>
             </div>
-            {detail.tcrs.filter((x) => x.paymentId === c.id).map((x) => {
-              const left = x.signatures.filter((s) => !s.signedAt).length;
-              const mineOpen = x.signatures.some((s) => s.id === mine && !s.signedAt);
-              return (
-                <div key={x.id} className="line-item sub-item">
-                  <span>
-                    <b className="mono">{x.code}</b>
-                    {x.employee ? <> · {x.employee.name}{x.share != null && <> · {t("tcrLine", { share: money(x.share), pct: String(x.pct ?? 0), commission: money(x.commission ?? "0") })}</>}</>
-                      : <span className="sub">{x.signatures.map((s) => `${s.name} ${s.signedAt ? "✓" : t("notSigned")}`).join(" · ")}</span>}
-                  </span>
-                  <span className="row">
-                    {left ? <Chip tone="warn">{t("waitingSigs", { count: String(left) })}</Chip> : <Chip tone="ok">{t("signed")}</Chip>}
-                    <a className="btn ghost sm" href={`/api/v1/deals/${d.id}/tcrs/${x.id}/pdf`} target="_blank" rel="noreferrer"><Icon name="file" />TCR</a>
-                    {mineOpen && d.status !== "Cancelled" && <button className="btn sm" onClick={() => void post(`tcrs/${x.id}/sign`, {}, t("signedToast", { code: x.code }))}>{t("sign")}</button>}
-                    {onSheet(d.status) && can("finance", "edit") && fields.edits("collected") && fields.shows("payments") && <button className="btn ghost sm" title={t("editTitle")} onClick={() => setEditing(x)}>{t("edit")}</button>}
-                  </span>
-                  {x.edited && <span className="sub hint" style={{ flexBasis: "100%" }}>{t("edited", { from: money(x.edited.from), to: money(x.amount), reason: x.edited.reason })}</span>}
-                </div>
-              );
-            })}
+            {showTcrs && detail.tcrs.filter((x) => x.paymentId === c.id).map(tcrLine)}
           </div>
         )) : d.payments.length ? d.payments.map((p, i) => (
           <div key={i} className="line-item"><span>{day(p.at)} · {fromSide(p.side)}</span>{fields.shows("payments") && <b className="num">{money(p.amount)}</b>}</div>
         )) : <p className="hint">{t("noCollection")}</p>}
-        {live(d.status) && d.status !== "Fully Collected" && fields.edits("collected") && can("finance", "create") && <Collect d={d} onDone={refresh} />}
-      </section>
+        {collects && <Collect d={d} onDone={refresh} />}
+      </section>}
       {editing && <EditCollection dealId={d.id} tcr={editing} onClose={() => setEditing(null)} onDone={refresh} />}
-      {live(d.status) && can("deals", "delete") && (
+      {live(d.status) && can("deals", "delete") && part("deals", "btnCancel") && (
         <form className="card flat" onSubmit={onFormSubmit(async (f) => (await ask({ verb: "cancel", text: t("cancelConfirm", { code: d.code }) })) && post("cancel", { reason: String(f.get("reason") ?? "") }, t("cancelled")))}>
           <Head icon="x" title={t("cancel")} />
           <div className="row"><input name="reason" required placeholder={t("cancelReason")} aria-label={t("cancelReason")} /><button className="btn danger">{t("cancel")}</button></div>
@@ -325,19 +339,21 @@ function Collect({ d, onDone }: { d: DealSheetRow; onDone: () => Promise<unknown
  * «المطالبات وإيصالات الاستلام» (9.17, demo claims.js `claimsBlock`). A claim isn't linked to a deal in the API yet, so the
  * drawer lists the caller's claims on this company and unit, and «اطلب مطالبة» fills both in.
  */
-function Claims({ d }: { d: DealSheetRow }) {
+function Claims({ d, list, asks }: { d: DealSheetRow; list: boolean; asks: boolean }) {
   const t = useTranslations("deals.claims");
   const td = useTranslations("deals");
   const { can } = useMe();
   const { fields } = useOnly();
   const q = useClaimsAll();
   const [asking, setAsking] = useState(false);
-  if (!q.data) return null;
+  // client 16/12: the claims list rides on «الـ TCR والمطالبات», «طلب مطالبة» is a part of its own
+  const ask = live(d.status) && can("deals", "create") && asks;
+  if (!q.data || (!list && !ask)) return null;
   const mine = q.data.items.filter((c) => c.company === d.company && c.unit === d.unitCode);
   return (
     <section className="card flat">
-      <Head icon="file" title={t("title")} sub={t("sub")} extra={mine.length ? <Chip plain>{mine.length}</Chip> : undefined} />
-      {mine.map((c) => (
+      <Head icon="file" title={t("title")} sub={t("sub")} extra={list && mine.length ? <Chip plain>{mine.length}</Chip> : undefined} />
+      {list && mine.map((c) => (
         <div key={c.id} className="line-item">
           <span><b className="mono">{c.no}</b> · {c.company} · <b>{money(c.amount)}</b> <Chip plain tone={c.status === "paid" ? "ok" : c.status === "rejected" ? "bad" : "warn"}>{serverText(c.label)}</Chip>{c.einvoice && <small className="hint">{t("invoice", { no: c.einvoice.no })}</small>}</span>
           <span className="row">
@@ -346,7 +362,7 @@ function Claims({ d }: { d: DealSheetRow }) {
           </span>
         </div>
       ))}
-      {live(d.status) && can("deals", "create") && <div className="row end"><button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="plus" />{t("ask")}</button></div>}
+      {ask && <div className="row end"><button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="plus" />{t("ask")}</button></div>}
       {asking && <NewClaim entities={q.data.entities} initial={{ company: d.company, unit: d.unitCode, unitInfo: [fields.shows("location") && d.location, fields.shows("space") && td("sqm", { space: num(d.space) }), fields.shows("type") && d.type].filter(Boolean).join(" · ") }} onClose={() => setAsking(false)} />}
     </section>
   );

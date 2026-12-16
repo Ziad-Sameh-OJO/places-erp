@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { CustodyCap, NewPurchase, PostPurchase, PurchaseDecision, PurchaseFilters, SettlePurchase, type PurchaseStatusKey, type PurchaseView } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { PurchasesService } from "./purchases.service";
 
@@ -19,6 +19,8 @@ const STATUS: Record<PurchaseStatusKey, string> = { Pending: "Pending", Approved
 export class PurchasesController {
   constructor(private readonly purchases: PurchasesService) {}
 
+  // client 16/12 (Nancy): not behind one part — it feeds the tiles, «Budget لكل بند», «العهدة» and the forms' lines and
+  // safes; the service leaves a closed section's numbers out
   @Get("overview")
   @Requires("procurement", "view")
   overview(@Me() me: CurrentUser) {
@@ -27,6 +29,7 @@ export class PurchasesController {
 
   @Get("purchases")
   @Requires("procurement", "view")
+  @Part("procurement", "secList") // the requests' table, read only by the procurement page
   list(@Me() me: CurrentUser, @Query(new ZodPipe(PurchaseFilters)) f: PurchaseFilters) {
     return this.purchases.list(me, f);
   }
@@ -34,6 +37,7 @@ export class PurchasesController {
   /** «تصدير الطلبات» (demo procurement.js · M-12 0.11): the filtered requests. Before purchases/:id. */
   @Get("purchases/export")
   @Requires("procurement", "export")
+  @Part("procurement", "btnExport")
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(PurchaseFilters)) f: PurchaseFilters, @Res() res: Response) {
     const h = me.fields.hidden("procurement"); // M-09: a hidden field's column isn't in the file
     await sendXlsx(res, "الطلبات.xlsx", [
@@ -70,6 +74,7 @@ export class PurchasesController {
 
   @Post("purchases")
   @Requires("procurement", "create")
+  @Part("procurement", "btnNew")
   create(@Me() me: CurrentUser, @Body(new ZodPipe(NewPurchase)) body: NewPurchase) {
     return this.purchases.create(me, body);
   }
@@ -77,6 +82,7 @@ export class PurchasesController {
   @Post("purchases/:id/decision")
   @HttpCode(200)
   @Requires("procurement", "approve")
+  @Part("procurement", "btnDecide")
   decide(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PurchaseDecision)) body: PurchaseDecision) {
     return this.purchases.decide(me, id, body);
   }
@@ -84,12 +90,15 @@ export class PurchasesController {
   @Post("purchases/:id/settle")
   @HttpCode(200)
   @Requires("procurement", "edit")
+  @Part("procurement", "btnSettle")
   settle(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(SettlePurchase)) body: SettlePurchase) {
     return this.purchases.settle(me, id, body);
   }
 
+  // «اصرفها» on finance's cash tab: finance's «دفع الفواتير والمشتريات» (it rides on «finance: create», as this does)
   @Post("purchases/:id/post")
   @Requires("finance", "create")
+  @Part("finance", "btnPay")
   post(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PostPurchase)) body: PostPurchase) {
     return this.purchases.post(me, id, body);
   }
@@ -97,6 +106,7 @@ export class PurchasesController {
   @Put("custody-cap")
   @HttpCode(204)
   @Requires("finance", "edit")
+  @Part("procurement", "btnCustodyCap") // «حد العهدة» rides on «finance: edit», as this does
   async setCap(@Me() me: CurrentUser, @Body(new ZodPipe(CustodyCap)) body: CustodyCap) {
     await this.purchases.setCap(me, body);
   }

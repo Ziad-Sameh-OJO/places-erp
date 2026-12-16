@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { DailyFieldInput, DailyInput, ReportsAccessInput, DayQuery, HandInInput, TargetMonthQuery, ReportInput, periodOf, TargetInput, TransactionsQuery, TargetPlanQuery, TargetPlanSave } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
-import { Requires, SignedIn } from "../../core/authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { ReportsService } from "./reports.service";
 import { TargetsService } from "./targets.service";
@@ -30,20 +30,24 @@ export class ReportsController {
     return this.reports.setAccess(me, userId, body.on);
   }
 
+  // client 16/12 (Nancy): each tab and button of the page is a part of its own, checked on its endpoint
   @Get("scheduled")
   @Requires("reports", "view")
+  @Part("reports", "tabSchedules")
   list(@Me() me: CurrentUser) {
     return this.reports.list(me);
   }
 
   @Post("scheduled")
   @Requires("reports", "edit")
+  @Part("reports", "btnSchedules")
   create(@Me() me: CurrentUser, @Body(new ZodPipe(ReportInput)) body: ReportInput) {
     return this.reports.save(me, null, body);
   }
 
   @Put("scheduled/:id")
   @Requires("reports", "edit")
+  @Part("reports", "btnSchedules")
   update(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(ReportInput)) body: ReportInput) {
     return this.reports.save(me, id, body);
   }
@@ -51,18 +55,22 @@ export class ReportsController {
   @Delete("scheduled/:id")
   @HttpCode(204)
   @Requires("reports", "edit")
+  @Part("reports", "btnSchedules")
   remove(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.reports.remove(me, id);
   }
 
   @Post("scheduled/:id/run")
   @Requires("reports", "view")
+  @Part("reports", "btnSendNow")
   runNow(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.reports.runNow(me, id);
   }
 
+  // a sent run's file sits under its report on «التقارير ومواعيدها»
   @Get("runs/:id/file")
   @Requires("reports", "view")
+  @Part("reports", "tabSchedules")
   async runFile(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
     const r = await this.reports.run(me, id);
     const heads = Object.keys(r.rows[0] ?? {});
@@ -118,14 +126,17 @@ export class ReportsController {
     return this.reports.copyFields(me, userId);
   }
 
+  // the targets and the Team Leaders tabs read the same month
   @Get("targets")
   @Requires("reports", "view")
+  @Part("reports", "tabTargets", "tabTls")
   targetsView(@Me() me: CurrentUser, @Query(new ZodPipe(TargetMonthQuery)) q: TargetMonthQuery) {
     return this.targets.view(me, q.month, periodOf(q));
   }
 
   @Put("targets")
   @Requires("reports", "edit")
+  @Part("reports", "btnEditTarget")
   setTarget(@Me() me: CurrentUser, @Body(new ZodPipe(TargetInput)) body: TargetInput) {
     return this.targets.setTarget(me, body);
   }
@@ -133,12 +144,14 @@ export class ReportsController {
   /** «خطة التارجت»: a year of every salesperson's monthly targets, saved many cells at once. */
   @Get("targets/plan")
   @Requires("reports", "view")
+  @Part("reports", "tabPlan")
   plan(@Me() me: CurrentUser, @Query(new ZodPipe(TargetPlanQuery)) q: TargetPlanQuery) {
     return this.targets.plan(me, q.year);
   }
 
   @Put("targets/plan")
   @Requires("reports", "edit")
+  @Part("reports", "btnEditTarget")
   savePlan(@Me() me: CurrentUser, @Body(new ZodPipe(TargetPlanSave)) body: TargetPlanSave) {
     return this.targets.savePlan(me, body);
   }
@@ -146,12 +159,14 @@ export class ReportsController {
   @Post("targets/:employeeId/:month/approve")
   @HttpCode(204)
   @Requires("reports", "approve")
+  @Part("reports", "btnApprove")
   approve(@Me() me: CurrentUser, @Param("employeeId") employeeId: string, @Param("month") month: string) {
     return this.targets.approve(me, employeeId, month);
   }
 
   @Get("transactions")
   @Requires("reports", "view")
+  @Part("reports", "tabTargets")
   transactions(@Me() me: CurrentUser, @Query(new ZodPipe(TransactionsQuery)) q: TransactionsQuery) {
     return this.targets.transactions(me, q.from, q.to);
   }

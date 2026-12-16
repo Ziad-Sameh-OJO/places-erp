@@ -8,9 +8,10 @@ export interface PurchaseFilter { status?: string; accountId?: string; group?: s
 
 /** The toolbar's filters as a query string (the export sends the same). */
 export const filterQuery = (f: PurchaseFilter) => new URLSearchParams(Object.fromEntries(Object.entries(f).filter(([, v]) => v)));
-export const usePurchases = (f: PurchaseFilter, page: number) => {
+/** `enabled`: the requests' table is open for him (client 16/12) */
+export const usePurchases = (f: PurchaseFilter, page: number, enabled = true) => {
   const qs = new URLSearchParams({ page: String(page), pageSize: "50", ...Object.fromEntries(filterQuery(f)) });
-  return useQuery({ queryKey: ["procurement", "list", f, page], queryFn: () => api.get<PurchasesView>(`/procurement/purchases?${qs}`) });
+  return useQuery({ queryKey: ["procurement", "list", f, page], queryFn: () => api.get<PurchasesView>(`/procurement/purchases?${qs}`), enabled });
 };
 export const usePurchase = (id: string | null) => useQuery({ queryKey: ["procurement", "one", id], queryFn: () => api.get<PurchaseView>(`/procurement/purchases/${id}`), enabled: !!id });
 export const useOverview = () => useQuery({ queryKey: ["procurement", "overview"], queryFn: () => api.get<ProcurementOverview>("/procurement/overview") });

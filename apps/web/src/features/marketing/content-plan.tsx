@@ -24,12 +24,13 @@ const shift = (month: string, by: number) => { const [y, m] = month.split("-").m
 /** The demo's «Content plan» tab: a month calendar or a list, the post's details, approve / «اتنشر», a new post. */
 export function ContentPlan() {
   const t = useTranslations("marketing.content");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  const addsPost = can("marketing", "create") && part("marketing", "btnPost"); // client 16/12: «بوست جديد وميديا» is a part of its own
   const [mode, setMode] = useState<"cal" | "list">("cal");
   const [month, setMonth] = useState(() => cairoDay(new Date().toISOString()).slice(0, 7));
   const [open, setOpen] = useState<PostRow | null>(null);
   const [creating, setCreating] = useState(false);
-  useNewParam("post", () => setCreating(true), can("marketing", "create")); // «جديد ← بوست في الـ Content plan» (0.16)
+  useNewParam("post", () => setCreating(true), addsPost); // «جديد ← بوست في الـ Content plan» (0.16)
   const posts = useQuery({ queryKey: ["posts", month], queryFn: () => api.get<PostRow[]>(`/marketing/posts?month=${month}`) });
   const items = posts.data ?? [];
   const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
@@ -45,7 +46,7 @@ export function ContentPlan() {
         <button className="round sm" onClick={() => setMonth(shift(month, 1))} aria-label={t("nextMonth")}>‹</button>
         <span className="spacer" />
         <div className="legend-inline"><Chip tone="acc">{t("state.scheduled")}</Chip><Chip tone="warn">{t("state.waiting")}</Chip><Chip tone="ok">{t("state.published")}</Chip></div>
-        {can("marketing", "create") && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("post")}</button>}
+        {addsPost && <button className="btn" onClick={() => setCreating(true)}><Icon name="plus" />{t("post")}</button>}
       </div>
       {posts.error && <Note kind="warn">{posts.error.message}</Note>}
       {mode === "cal" ? <Calendar month={month} items={items} onOpen={setOpen} /> : (
@@ -109,23 +110,24 @@ function Calendar({ month, items, onOpen }: { month: string; items: PostRow[]; o
 /** demo `postActs`: the manager approves a waiting post; an approved one is marked «اتنشر» (its actual time). */
 function PostActions({ p, onDone }: { p: PostRow; onDone?: () => void }) {
   const t = useTranslations("marketing.content.actions");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const qc = useQueryClient();
   const act = (path: string, ok: string) => void run(async () => { await api.post(`/marketing/posts/${p.id}/${path}`); await qc.invalidateQueries({ queryKey: ["posts"] }); onDone?.(); }, ok);
   if (p.state === "published") return null;
-  if (!p.approved) return can("marketing", "approve") ? <button className="btn sm" onClick={() => act("approve", t("approved"))}>{t("approve")}</button> : null;
-  return can("marketing", "edit") ? <button className="btn ghost sm" onClick={() => act("published", t("publishedToast"))}>{t("published")}</button> : null;
+  // client 16/12 (Nancy): approving and «اتنشر» are parts of their own
+  if (!p.approved) return can("marketing", "approve") && part("marketing", "btnApprove") ? <button className="btn sm" onClick={() => act("approve", t("approved"))}>{t("approve")}</button> : null;
+  return can("marketing", "edit") && part("marketing", "btnPostPublished") ? <button className="btn ghost sm" onClick={() => act("published", t("publishedToast"))}>{t("published")}</button> : null;
 }
 
 /** A post planned by mistake leaves the plan (archived by the API, audited), so no Reminder goes out for it. */
 function RemovePost({ p, onDone }: { p: PostRow; onDone: () => void }) {
   const t = useTranslations("marketing.content.actions");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const ask = useConfirm();
   const qc = useQueryClient();
-  if (!can("marketing", "delete") || p.state === "published") return null;
+  if (!can("marketing", "delete") || !part("marketing", "btnDelete") || p.state === "published") return null;
   return (
     <button type="button" className="btn ghost sm" onClick={async () => { if (await ask({ verb: "remove", text: t("confirmRemove") })) void run(async () => { await api.del(`/marketing/posts/${p.id}`); await qc.invalidateQueries({ queryKey: ["posts"] }); onDone(); }, t("removed")); }}>
       <Icon name="x" />{t("remove")}

@@ -13,12 +13,13 @@ export function filterQuery(f: ClientQuery) {
   return p;
 }
 
-export function useClients(f: ClientQuery, page: number, pageSize: number) {
+/** `enabled`: false when neither side's list is open for him (client 16/12) — the API would refuse it. */
+export function useClients(f: ClientQuery, page: number, pageSize: number, enabled = true) {
   const p = filterQuery(f);
   p.set("page", String(page));
   p.set("pageSize", String(pageSize));
   const qs = p.toString();
-  return useQuery({ queryKey: ["clients", qs], queryFn: () => api.get<ClientList>(`/clients?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["clients", qs], queryFn: () => api.get<ClientList>(`/clients?${qs}`), placeholderData: keepPreviousData, enabled });
 }
 
 export const useClientSummary = () => useQuery({ queryKey: ["clients", "summary"], queryFn: () => api.get<ClientSummary>("/clients/summary") });

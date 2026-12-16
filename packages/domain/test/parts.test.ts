@@ -77,3 +77,12 @@ test("switching one part on by name: the other parts on the same action start cl
   assert.ok(!siblingsOf("leads", "btnDoneDeal").includes("btnNew")); // deals: create isn't leads: create
   assert.deepEqual(unknownParts("leads", ["tabLeads", "tabX"]), ["tabX"]);
 });
+
+test("a rule closes a part by name even for someone who sees it without its action (a TL's Dashboard cards)", () => {
+  const tl = role({ home: ["view"] }, ["home.dashTeams"]); // the TL page shows team cards without «leads: view»
+  const parts = partAccess(effectiveGrants([tl]), [tl]);
+  assert.ok(parts.shut("home", "dashTeams"));
+  assert.ok(!parts.shut("home", "dashLeads")); // no rule: unchanged
+  assert.ok(!partAccess(effectiveGrants([tl]), [tl], new Map([["home.dashTeams", true]])).shut("home", "dashTeams"));
+  assert.ok(partAccess(effectiveGrants([tl]), [tl], new Map([["home.dashLeads", false]])).shut("home", "dashLeads"));
+});

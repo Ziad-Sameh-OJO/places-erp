@@ -18,6 +18,22 @@ import { AttendanceCard, FieldListCard, TeamTasksCard } from "./office-cards";
 import { ApprovalsCard } from "./tl-cards";
 import { SeatsDueCard } from "./seats-due-card";
 import { MoneyCell, MoneyEye, MoneyShown, useMoneyMask, useMoneyShown } from "./money-mask";
+import { useHomePart } from "@/features/home/parts";
+
+/**
+ * client 16/12 (Nancy): each card is a part of «home» (catalog packages/domain/src/parts/home.ts); a closed card isn't on
+ * the page (the API leaves its data out). The KPI % in the teams / ranking / team tasks come back empty («dashKpis»).
+ */
+const CARD_PART: Record<DashCard, string> = {
+  allLeads: "dashLeads", allDeals: "dashLeads", leads: "dashLeads", visits: "dashLeads", meetings: "dashLeads", nearClose: "dashLeads",
+  doneDeals: "dashLeads", approach: "dashLeads", farming: "dashLeads", targets: "dashLeads",
+  units: "dashInventory", inventory: "dashInventory", seats: "dashSeats", seatsDue: "dashSeats",
+  collected: "dashMoney", received: "dashMoney", expenses: "dashMoney", paid: "dashMoney", money: "dashMoney", income: "dashMoney", advances: "dashMoney",
+  collections: "dashCollections", rentFunnel: "dashTeams", saleFunnel: "dashTeams", teams: "dashTeams", ranking: "dashTeams",
+  attention: "dashAttention", marketing: "dashMarketing", purchases: "dashPurchases", penalties: "dashPenalties",
+  attendance: "dashOffice", teamTasks: "dashOffice", visitsList: "dashOffice", meetingsList: "dashOffice", farmingList: "dashOffice",
+  approvals: "dashApprovals",
+};
 
 /** The period's API parameters (client 29/11): a month, a quarter or a year picked, or «من / إلى». */
 interface Pick { month: string; quarter: string; year: string; from: string; to: string }
@@ -46,6 +62,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
   const [person, setPerson] = useState<string | null>(null);
   const router = useRouter();
   const { can } = useMe();
+  const part = useHomePart();
   // a person's performance is the reports' (the owners'); on the TL's page a person opens his leads
   const onPerson = tl ? (id: string) => router.push(`/leads?assignedToId=${id}`) : setPerson;
   // client 2/12 «داشبورد التيم ليدر»: the same page with his team only, his attendance and the requests waiting for him
@@ -99,7 +116,7 @@ export function AhmedPage({ kind }: { kind: "ahmed" | "nancy" | "tl" }) {
     // finance, client 2/12: the Seats sheet's dates, for whoever may open that sheet
     seatsDue: can("sheets_accounts") && <SeatsDueCard />,
   };
-  const layout = (draft ?? lay.data?.cards ?? ships()).filter((c) => cards[c.id]);
+  const layout = (draft ?? lay.data?.cards ?? ships()).filter((c) => cards[c.id] && part(CARD_PART[c.id]));
   return (
     <MoneyShown value={shown}><div className="dash-a">
       <Header period={period} onPeriod={(p) => { setPeriod(p); setTq(""); }} pick={pick} onPick={(p) => { setPick(p); setTq(""); }} updated={q.dataUpdatedAt} eye={<MoneyEye shown={shown} onChange={setShown} />}

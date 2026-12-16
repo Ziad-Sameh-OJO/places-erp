@@ -15,12 +15,12 @@ const key = (id: string) => ["lead", id, "journey"];
 
 /** The drawer's «الوحدات» tab: a new List of options, the recommendations (2.12 · 14.11) and the manual pick (14.11). */
 export function LeadUnitsTab({ id, name }: { id: string; name: string }) {
-  const { can } = useMe();
+  const { can, part } = useMe();
   return (
     <>
       <NewOptionsList id={id} />
       <RecommendedUnits id={id} name={name} />
-      {can("leads", "edit") && <ManualPick id={id} />}
+      {can("leads", "edit") && part("leads", "btnOptions") && <ManualPick id={id} />}
       <OptionLists id={id} />
     </>
   );
@@ -32,8 +32,9 @@ export function LeadUnitsTab({ id, name }: { id: string; name: string }) {
  */
 function NewOptionsList({ id }: { id: string }) {
   const t = useTranslations("leads.journey");
-  const { can } = useMe();
-  if (!can("inventory", "view") || !can("leads", "edit")) return null;
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): «List of options والترشيحات» is a part of the drawer
+  if (!can("inventory", "view") || !can("leads", "edit") || !part("leads", "btnOptions")) return null;
   return (
     <div className="row end"><Link className="btn ghost sm" href={`/inventory?forLead=${id}`}><Icon name="plus" />{t("newList")}</Link></div>
   );

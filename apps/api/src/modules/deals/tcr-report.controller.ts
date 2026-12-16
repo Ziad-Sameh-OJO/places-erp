@@ -4,7 +4,7 @@ import { TcrFilters, type TcrReportRow } from "@places/contracts";
 import { localDate } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { blankHidden } from "../finance/hidden-fields";
 import { TcrReportService } from "./tcr-report.service";
@@ -18,12 +18,14 @@ export class TcrReportController {
 
   @Get()
   @Requires("finance", "view")
+  @Part("finance", "tabTcrs") // client 16/12 (Nancy): the tab can be closed on its own
   async report(@Me() me: CurrentUser, @Query(new ZodPipe(TcrFilters)) f: TcrFilters) {
     return blankHidden(await this.tcrs.report(f), me.fields.hidden("finance"));
   }
 
   @Get("export")
   @Requires("finance", "export")
+  @Part("finance", "btnExport")
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(TcrFilters)) f: TcrFilters, @Res() res: Response) {
     const hidden = me.fields.hidden("finance");
     const n = (s: string) => Number(s);

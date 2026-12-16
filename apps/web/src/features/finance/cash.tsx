@@ -24,7 +24,7 @@ const ACCOUNT_KINDS = ["treasury", "bank", "wallet"] as const;
 export function Cash() {
   const t = useTranslations("finance");
   const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
-  const { can } = useMe();
+  const { can, part } = useMe();
   const cash = useCash();
   const fields = useFields("finance");
   const [filter, setFilter] = useState("");
@@ -36,7 +36,7 @@ export function Cash() {
   const [statement, setStatement] = useState<string | null>(null);
   if (!cash.data) return <Empty text={t("common.loading")} icon="clock" />;
   // M-09: a hidden amount comes blank: no sums of it here either, and no vouchers without it
-  const c = cash.data, canPost = can("finance", "create") && fields.edits("amount");
+  const c = cash.data, canPost = can("finance", "create") && part("finance", "btnMoves") && fields.edits("amount"); // client 16/12 (Nancy): a part of its own
   const sum = (xs: { balance: string }[]) => (fields.shows("amount") ? toDecimal(xs.reduce((s, x) => s + fromDecimal(x.balance), 0)) : ""); // piasters, never floats
   const holders = c.custody.filter((h) => Number(h.balance)).length;
   const kindLabel = (k: string) => ((ACCOUNT_KINDS as readonly string[]).includes(k) ? t(`accountKind.${k as (typeof ACCOUNT_KINDS)[number]}`) : k);

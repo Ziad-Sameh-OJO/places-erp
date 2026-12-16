@@ -30,11 +30,12 @@ async function uploadImage(file: File, max: number, mime: "image/png" | "image/j
 export function StampTab() {
   const t = useTranslations("settings.stamp");
   const tImg = useTranslations("settings.image");
-  const { me } = useMe();
+  const { me, part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const s = useSetup().data?.stamp;
-  const su = !!me?.roles.includes("admin");
+  // the Super Admin's, through «تعديل الإعدادات» (client 16/12: a part; PUT /settings/stamp checks it)
+  const su = !!me?.roles.includes("admin") && part("master", "btnEdit");
   const set = (kind: "stamp" | "signature", file: File | null) => run(async () => {
     await api.put("/settings/stamp", { kind, fileId: file ? await uploadImage(file, 420, "image/png", { notImage: tImg("notImage"), broken: tImg("broken") }) : null });
     await qc.invalidateQueries({ queryKey: ["settings", "documents"] });
@@ -61,11 +62,11 @@ export function StampTab() {
 /** «قوالب المستندات» (12.12): the entities claims go out under (logo + bank) and the claim / receipt templates. */
 export function TemplatesTab() {
   const t = useTranslations("settings.templates");
-  const { can, me } = useMe();
-  const ed = can("master", "edit");
+  const { part, me } = useMe();
+  const ed = part("master", "btnEdit"); // client 16/12: «تعديل الإعدادات» is a part (open only with «master: edit»)
   const d = useSetup().data;
   // the bank details claims ask the client to pay into are the Super Admin's, like the stamp (M-13 2.2)
-  const su = !!me?.roles.includes("admin");
+  const su = !!me?.roles.includes("admin") && ed;
   if (!d) return <p className="hint">{t("loading")}</p>;
   return (
     <>

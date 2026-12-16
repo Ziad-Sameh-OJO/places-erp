@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, PersonPartsInput, PersonPartsView, RoleFieldsInput, RolePartsInput, RolePartsView, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
-  ACTIONS, ACTION_LABEL, PARTS, partDef, partNeeds, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
+  ACTIONS, ACTION_LABEL, PARTS, partDef, partNeeds, partsRidingOn, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
   type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, mergeFieldRules, normalizeActions, withPersonFields, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -232,6 +232,12 @@ export class AccessService {
         const norm = actions === null ? null : normalizeActions(actions);
         if (norm === null || norm.join() === (fromRoles[module] ?? []).join()) await tx.permissionOverride.deleteMany({ where: { userId: id, module } });
         else await tx.permissionOverride.upsert({ where: { userId_module: { userId: id, module } }, create: { userId: id, module, actions: norm }, update: { actions: norm } });
+        // client 16/12: an action he loses takes his own closed parts on it along (what «open by name» closed)
+        const now = norm ?? (fromRoles[module] ?? []);
+        for (const a of ((effective[module] ?? []) as Action[]).filter((x) => !now.includes(x))) {
+          const riding = partsRidingOn(module as ModuleKey, a);
+          if (riding.length) await tx.partOverride.deleteMany({ where: { userId: id, open: false, OR: riding } });
+        }
       }
       // Q50: the old value too — the modules' exceptions before the change (null = none)
       const was = Object.fromEntries(Object.keys(changes).map((m) => [m, overrides[m] ?? null]));
@@ -333,6 +339,11 @@ export class AccessService {
       for (const [module, actions] of Object.entries(matrix)) {
         const norm = normalizeActions(actions);
         await tx.rolePermission.upsert({ where: { roleId_module: { roleId: r.id, module } }, create: { roleId: r.id, module, actions: norm }, update: { actions: norm } });
+        // client 16/12: an action the role loses takes its closed parts along: switched on again, it opens with all of them
+        for (const a of ((before[module] ?? []) as Action[]).filter((x) => !norm.includes(x))) {
+          const riding = partsRidingOn(module as ModuleKey, a);
+          if (riding.length) await tx.rolePartRule.deleteMany({ where: { roleId: r.id, OR: riding } });
+        }
       }
       await this.audit.record({ module: "access", entity: "Role", entityId: r.id, action: "permissions", userId: me.id, before, after: matrix }, tx);
       await this.keepSelfAdmin(me, tx);

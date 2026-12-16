@@ -28,6 +28,7 @@ import { PushPrompt } from "@/features/notifications/push";
 import { CompanyFilesHome } from "@/features/papers/company-files";
 import { DoneDealsHome } from "@/features/marketing/done-deals";
 import { AskedCard, ShootsToday } from "@/features/home/asked";
+import { useHomePart } from "@/features/home/parts";
 
 /**
  * Home = «مهامي النهارده» (1.22, demo home.js): everything waiting for this person's action now, the late first.
@@ -37,21 +38,24 @@ export default function HomePage() {
   const { me, can } = useMe();
   useLanding(); // 14.1: management's first page of a session is their Dashboard
   const t = useTranslations("pages");
-  const leads = useLeadToday(!!me && can("leads"));
-  const bulks = useBulkLines(!!me && can("leads", "approve"));
-  const companies = useNewCompanyLines(keepsCompaniesSheet(me?.roles ?? []));
-  const missingUnits = useMissingUnitLines(!!me && keepsInventory({ can })); // 2.20 · the API keeps Manar's and Randa's apart
-  const collect = useFinanceTodo(!!me && can("finance", "create")); // 9.19 · the accountant's whole «مستنيك النهارده»
-  const kpis = useKpiLines(); // 11.16 · approve / enter / hand in (everyone: the API answers with their own)
+  // client 16/12 (Nancy): each block of the page is a part of «home» (features/home/parts.ts); a closed one isn't there
+  const block = useHomePart();
+  const inbox = !!me && block("secInbox"), asked = block("secAsked"), notes = block("secNotifications");
+  const leads = useLeadToday(inbox && can("leads"));
+  const bulks = useBulkLines(inbox && can("leads", "approve"));
+  const companies = useNewCompanyLines(inbox && keepsCompaniesSheet(me?.roles ?? []));
+  const missingUnits = useMissingUnitLines(inbox && keepsInventory({ can })); // 2.20 · the API keeps Manar's and Randa's apart
+  const collect = useFinanceTodo(inbox && can("finance", "create")); // 9.19 · the accountant's whole «مستنيك النهارده»
+  const kpis = useKpiLines(); // 11.16 · approve / enter / hand in (everyone: the API answers with their own; none with the block closed)
   const others = useTodayLines({ // 0.18 · every other module's lines, each from its /home/<module> with the grant it requires
-    tasks: !!me && can("tasks"), tickets: !!me && can("tickets"), contracts: !!me && can("contracts"), procurement: !!me && can("procurement"),
-    hr: !!me && can("hr"), marketing: !!me && can("marketing"), deals: !!me && (can("deals") || can("inventory", "approve")),
-    papers: !!me && (can("papers", "edit") || can("papers", "approve")), // «المستندات»: what I prepare or approve (client 2/12)
+    tasks: inbox && can("tasks"), tickets: inbox && can("tickets"), contracts: inbox && can("contracts"), procurement: inbox && can("procurement"),
+    hr: inbox && can("hr"), marketing: inbox && can("marketing"), deals: inbox && (can("deals") || can("inventory", "approve")),
+    papers: inbox && (can("papers", "edit") || can("papers", "approve")), // «المستندات»: what I prepare or approve (client 2/12)
   });
   const unread = useMyNotifications().data?.unread ?? 0;
   const [lateOnly, setLateOnly] = useState(false); // the hero's «متأخر» tile shows only the late lines
   if (!me) return <p className="hint">{t("loading")}</p>;
-  const lines: InboxLine[] = inboxOrder([...(leads.data ?? []), ...bulks, ...companies, ...missingUnits, ...collect, ...kpis, ...others]); // each module's lines, the late first
+  const lines: InboxLine[] = !inbox ? [] : inboxOrder([...(leads.data ?? []), ...bulks, ...companies, ...missingUnits, ...collect, ...kpis, ...others]); // each module's lines, the late first
   const urgent = lines.filter((x) => x.tone === "bad").length;
   // a hero tile takes you to the list it counts (client, 16 Nov)
   const goToday = (late: boolean) => { setLateOnly(late); document.getElementById("today")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -59,37 +63,37 @@ export default function HomePage() {
 
   return (
     <>
-      <Hero name={me.name} total={lines.length} urgent={urgent} unread={unread} canCreateLead={can("leads", "create")}
-        onToday={() => goToday(false)} onLate={() => goToday(true)} />
+      {block("secSearch") && <Hero name={me.name} total={lines.length} urgent={urgent} unread={unread} canCreateLead={can("leads", "create")}
+        onToday={() => goToday(false)} onLate={() => goToday(true)} />}
       <PushPrompt />
-      <MyHandIns />
-      <HandoversCard />
-      <MyBroadcasts />
+      {inbox && <MyHandIns />}
+      {asked && <HandoversCard />}
+      {block("secBroadcasts") && <MyBroadcasts />}
       {/* client 14/12: the company's files (Market Survey, Agreements, Business Agenda, Proposal…) beside the Company Profile */}
-      <div className="cols wide align-start">
+      {block("secCompanyFiles") && <div className="cols wide align-start">
         <CompanyProfileLink />
         <CompanyFilesHome />
-      </div>
-      {can("marketing") && <DoneDealsHome />}
-      <UpcomingFunDays />
-      <ActivitiesCard />
-      <MyTeamTasks />
+      </div>}
+      {can("marketing") && block("secDoneDeals") && <DoneDealsHome />}
+      {block("secBroadcasts") && <UpcomingFunDays />}
+      {inbox && <ActivitiesCard />}
+      {inbox && <MyTeamTasks />}
       <div className="cols wide align-start">
-        <div id="today" className="anchor">
+        {inbox && <div id="today" className="anchor">
           <Card title={t("home.todayTitle")} icon="check" sub={t(lateOnly ? "home.lateOnlySub" : "home.todaySub")} extra={
             lateOnly ? <button className="btn ghost sm" onClick={() => setLateOnly(false)}><Icon name="x" />{t("home.showAll")}</button>
               : <Chip tone={urgent ? "bad" : "ok"}>{urgent ? t("home.late", { count: urgent }) : t("home.onTime")}</Chip>}>
             {leads.isLoading ? <p className="hint">{t("loading")}</p> : <Inbox lines={shown} />}
           </Card>
-        </div>
+        </div>}
         {/* client 2/12: the Checklist sits beside «مهامي النهارده», above the notifications (not at the page's end) */}
-        <div className="stack">
+        {(asked || notes) && <div className="stack">
           {/* client 14/12: what people asked of me, and today's shoots, first on the side (they ring too) */}
-          <AskedCard />
-          <ShootsToday />
-          <ChecklistsCard />
-          <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>
-        </div>
+          {asked && <AskedCard />}
+          {asked && <ShootsToday />}
+          {notes && <ChecklistsCard />}
+          {notes && <Card title={t("home.latestNotifications")} icon="bell"><LatestNotifications /></Card>}
+        </div>}
       </div>
     </>
   );

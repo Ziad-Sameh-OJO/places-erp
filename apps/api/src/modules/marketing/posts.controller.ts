@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { PostInput, PostMediaInput, PostQuery } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { PostsService } from "./posts.service";
 
@@ -12,12 +12,14 @@ export class PostsController {
 
   @Get()
   @Requires("marketing", "view")
+  @Part("marketing", "tabContent")
   list(@Query(new ZodPipe(PostQuery)) q: PostQuery) {
     return this.posts.list(q);
   }
 
   @Post()
   @Requires("marketing", "create")
+  @Part("marketing", "btnPost")
   create(@Me() me: CurrentUser, @Body(new ZodPipe(PostInput)) body: PostInput) {
     return this.posts.create(me, body);
   }
@@ -25,6 +27,7 @@ export class PostsController {
   /** 4.21 · the post's design / video. */
   @Get(":id/media")
   @Requires("marketing", "view")
+  @Part("marketing", "tabContent")
   media(@Param("id") id: string) {
     return this.posts.media(id);
   }
@@ -32,6 +35,7 @@ export class PostsController {
   /** «ضيف صورة / فيديو», and the files picked in the new-post form. */
   @Post(":id/media")
   @Requires("marketing", "create")
+  @Part("marketing", "btnPost")
   addMedia(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PostMediaInput)) body: PostMediaInput) {
     return this.posts.addMedia(me, id, body.fileIds);
   }
@@ -39,6 +43,7 @@ export class PostsController {
   @Delete(":id/media/:fileId")
   @HttpCode(204)
   @Requires("marketing", "create")
+  @Part("marketing", "btnPost")
   removeMedia(@Me() me: CurrentUser, @Param("id") id: string, @Param("fileId") fileId: string) {
     return this.posts.removeMedia(me, id, fileId);
   }
@@ -46,6 +51,7 @@ export class PostsController {
   @Post(":id/approve")
   @HttpCode(204)
   @Requires("marketing", "approve")
+  @Part("marketing", "btnApprove")
   approve(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.posts.approve(me, id);
   }
@@ -53,6 +59,7 @@ export class PostsController {
   @Post(":id/published")
   @HttpCode(204)
   @Requires("marketing", "edit")
+  @Part("marketing", "btnPostPublished")
   published(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.posts.published(me, id);
   }
@@ -60,6 +67,7 @@ export class PostsController {
   @Delete(":id")
   @HttpCode(204)
   @Requires("marketing", "delete")
+  @Part("marketing", "btnDelete")
   archive(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.posts.archive(me, id);
   }

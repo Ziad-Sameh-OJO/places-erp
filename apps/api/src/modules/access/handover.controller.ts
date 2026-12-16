@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { HandoverDecision, HandoverInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires, SignedIn } from "../../core/authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { HandoverService } from "./handover.service";
 
@@ -10,8 +10,8 @@ import { HandoverService } from "./handover.service";
 export class HandoverController {
   constructor(private readonly handover: HandoverService) {}
 
-  // same right as stopping the account (M-09 1.2 · 4.1: HR)
-  @Post("users/:id/handover") @Requires("access", "create")
+  // same right as stopping the account (M-09 1.2 · 4.1: HR); client 16/12: the same part too
+  @Post("users/:id/handover") @Requires("access", "create") @Part("access", "btnUserNew")
   ask(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(HandoverInput)) b: HandoverInput) { return this.handover.ask(me, id, b); }
 
   // personal: only the requests waiting for the signed-in manager

@@ -2,13 +2,16 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Res } from "
 import type { Response } from "express";
 import { UnitAgreementInput, UnitLayoutInput, UnitPhotoOrder, UnitPhotosInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { writeZip } from "../../core/files/zip";
 import { UnitPhotosService } from "./unit-photos.service";
 import { UnitLayoutsService } from "./unit-layouts.service";
 
 /**
+ * Client 16/12 (Nancy): opening the folders (and their ZIPs) is the drawer's «الصور والـ Layout» part; adding, ordering,
+ * replacing and removing is «رفع ومسح الصور والـ Layout» — both on «view», the service still checks who fills them.
+ *
  * 2.4 · 2.22 · a unit's «Pic & Info» folder: whoever sees the unit opens and downloads it; adding, ordering and removing
  * is for its editors (Q18) and the inventory team — «view» lets them in, the service checks who fills the folder.
  */
@@ -18,6 +21,7 @@ export class UnitPhotosController {
 
   @Get()
   @Requires("inventory", "view")
+  @Part("inventory", "drawerPhotos")
   list(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.photos.list(me, id);
   }
@@ -25,6 +29,7 @@ export class UnitPhotosController {
   /** The whole folder as one ZIP, streamed. */
   @Get("zip")
   @Requires("inventory", "view")
+  @Part("inventory", "drawerPhotos")
   async zip(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
     const z = await this.photos.zip(me, id);
     res.setHeader("Content-Type", "application/zip");
@@ -35,12 +40,14 @@ export class UnitPhotosController {
 
   @Post()
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   add(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UnitPhotosInput)) b: UnitPhotosInput) {
     return this.photos.add(me, id, b.fileIds);
   }
 
   @Put("order")
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   reorder(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UnitPhotoOrder)) b: UnitPhotoOrder) {
     return this.photos.reorder(me, id, b.fileIds);
   }
@@ -48,6 +55,7 @@ export class UnitPhotosController {
   @Delete(":fileId")
   @HttpCode(204)
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   remove(@Me() me: CurrentUser, @Param("id") id: string, @Param("fileId") fileId: string) {
     return this.photos.remove(me, id, fileId);
   }
@@ -63,12 +71,14 @@ export class UnitLayoutsController {
 
   @Get()
   @Requires("inventory", "view")
+  @Part("inventory", "drawerPhotos")
   list(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.layouts.list(me, id);
   }
 
   @Get("zip")
   @Requires("inventory", "view")
+  @Part("inventory", "drawerPhotos")
   async zip(@Me() me: CurrentUser, @Param("id") id: string, @Res() res: Response) {
     const z = await this.layouts.zip(me, id);
     res.setHeader("Content-Type", "application/zip");
@@ -79,6 +89,7 @@ export class UnitLayoutsController {
 
   @Post()
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   add(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UnitLayoutInput)) b: UnitLayoutInput) {
     return this.layouts.add(me, id, b.fileIds);
   }
@@ -86,6 +97,7 @@ export class UnitLayoutsController {
   /** «استبدال»: the new upload takes this file's place */
   @Put(":fileId")
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   replace(@Me() me: CurrentUser, @Param("id") id: string, @Param("fileId") fileId: string, @Body(new ZodPipe(UnitAgreementInput)) b: UnitAgreementInput) {
     return this.layouts.replace(me, id, fileId, b.fileId);
   }
@@ -93,6 +105,7 @@ export class UnitLayoutsController {
   @Delete(":fileId")
   @HttpCode(204)
   @Requires("inventory", "view")
+  @Part("inventory", "btnPhotosUpload")
   remove(@Me() me: CurrentUser, @Param("id") id: string, @Param("fileId") fileId: string) {
     return this.layouts.remove(me, id, fileId);
   }
@@ -112,6 +125,7 @@ export class UnitAgreementController {
   @Put()
   @HttpCode(204)
   @Requires("inventory", "edit")
+  @Part("inventory", "btnNew", "btnEdit", "btnComplete") // the unit form puts it after saving a new or an edited unit
   set(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(UnitAgreementInput)) b: UnitAgreementInput) {
     return this.photos.setAgreement(me, id, b.fileId);
   }

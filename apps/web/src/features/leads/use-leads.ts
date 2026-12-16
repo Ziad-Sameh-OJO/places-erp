@@ -5,10 +5,10 @@ import { api } from "@/lib/api";
 import { periodParams } from "@/components/period-picker";
 import { type LeadQuery, toParams } from "./filters";
 
-/** The leads in the caller's scope matching the filters (the API applies the scope). */
-export function useLeads(f: LeadQuery, page: number, pageSize: number) {
+/** The leads in the caller's scope matching the filters (the API applies the scope). Off when every list tab is closed for him. */
+export function useLeads(f: LeadQuery, page: number, pageSize: number, enabled = true) {
   const qs = toParams(f, page, pageSize).toString();
-  return useQuery({ queryKey: ["leads", qs], queryFn: () => api.get<Paged<LeadRow>>(`/leads?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["leads", qs], queryFn: () => api.get<Paged<LeadRow>>(`/leads?${qs}`), placeholderData: keepPreviousData, enabled });
 }
 
 /** The Kanban: every lane's real count and its newest cards, under the same filters. */
@@ -17,7 +17,8 @@ export function useLeadBoard(f: LeadQuery, enabled: boolean) {
   return useQuery({ queryKey: ["leads", "board", qs], queryFn: () => api.get<LeadBoard>(`/leads/board?${qs}`), placeholderData: keepPreviousData, enabled });
 }
 
-export const useMyCalls = () => useQuery({ queryKey: ["my-calls"], queryFn: () => api.get<MyCalls>("/leads/calls/mine") });
+/** The calls goal above the list; off when that block is closed for him (client 16/12). */
+export const useMyCalls = (enabled = true) => useQuery({ queryKey: ["my-calls"], queryFn: () => api.get<MyCalls>("/leads/calls/mine"), enabled });
 
 /** `period` (14.12): "2025-Q4" counts the leads that came in that quarter. */
 export const useLeadSummary = (kind: LeadKind, period = "", channel?: string) => useQuery({
@@ -26,9 +27,9 @@ export const useLeadSummary = (kind: LeadKind, period = "", channel?: string) =>
 });
 
 /** «الليدز» / «البروكرز» counts under the same filters (1.28). */
-export function useTabCounts(f: LeadQuery) {
+export function useTabCounts(f: LeadQuery, enabled = true) {
   const qs = toParams({ ...f, kind: undefined }, 1, 1).toString();
-  return useQuery({ queryKey: ["leads", "tabs", qs], queryFn: () => api.get<LeadTabCounts>(`/leads/tabs?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["leads", "tabs", qs], queryFn: () => api.get<LeadTabCounts>(`/leads/tabs?${qs}`), placeholderData: keepPreviousData, enabled });
 }
 export const useLeadOptions = () => useQuery({ queryKey: ["leads-options"], queryFn: () => api.get<LeadOptions>("/leads/options"), staleTime: 60_000 });
 /** Areas and channels are admin lists (M-13). */

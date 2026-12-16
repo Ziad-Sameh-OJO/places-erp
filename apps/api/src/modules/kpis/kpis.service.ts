@@ -18,6 +18,8 @@ import { DocumentsService, esc, layout } from "../../core/documents/documents.se
 import { MailService } from "../../core/mail/mail.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { type CardRecord, KpisRepository } from "./kpis.repository";
+import { kpiPartOpen } from "./kpi-parts";
+import { homePartOpen } from "../dashboard/home-parts";
 
 const MODULE = "kpis";
 const LINK = "/kpis";
@@ -135,7 +137,8 @@ export class KpisService {
 
   /** The item list, weights, targets and sources: the follower, «kpis: edit», the watcher (meeting 4 Nov), and the Inventory Manager on her own card (11.19). */
   private canManage(w: Who, c: CardRecord) {
-    return canManageCard({ isFollower: this.isFollower(w, c), edit: w.edit, watcher: w.watcher, roles: w.me.roles, ownCard: c.employeeId === w.me.employeeId });
+    // client 16/12 (Nancy): «تعديل بنود الكارت» is a part; a rule closes it for whoever has «kpis: edit» (the follower keeps his cards)
+    return kpiPartOpen(w.me, "btnManage") && canManageCard({ isFollower: this.isFollower(w, c), edit: w.edit, watcher: w.watcher, roles: w.me.roles, ownCard: c.employeeId === w.me.employeeId });
   }
 
   private score(c: CardRecord) {
@@ -225,7 +228,8 @@ export class KpisService {
       id: c.id, quarter: quarterLabel(q.id), score: score(c), tone: w.noScore ? "ok" as const : bandTone(this.score(c), b), month: w.noScore ? null : this.monthScore(c, b), follower: c.follower?.name ?? "الملاك", belowCount: below.length,
       below: below.slice(0, 3).map((it) => ({ title: it.title, targetText: it.targetText, method: it.method as Method, value: num(it.value), delivered: it.deliveries.length, required: it.required })),
     };
-    return { mine: mine ?? null, lines };
+    // client 16/12 (Nancy): the lines are a block of «مهامي النهارده», «mine» the Dashboard's «كارتي»: each left out when closed
+    return { mine: homePartOpen(me, "dashMine") ? mine ?? null : null, lines: homePartOpen(me, "secInbox") ? lines : [] };
   }
 
   async card(me: CurrentUser, id: string): Promise<KpiCardView> {
@@ -268,7 +272,7 @@ export class KpisService {
           canDeliver: open && mine && it.method === "report" && !it.report && it.deliveries.length < (it.required ?? 0),
         };
       }),
-      can: { manage, approve: open && follower && !c.approvedAt, plan: open && follower && !w.fixedPlan, pay: open && w.edit && !w.fixedMoney && !w.noMoney, admin: open && (w.edit || w.watcher), sheet: this.canSheet(w, q) },
+      can: { manage, approve: open && follower && !c.approvedAt, plan: open && follower && !w.fixedPlan, pay: open && w.edit && w.me.parts.open(MODULE, "btnPay") && !w.fixedMoney && !w.noMoney, admin: open && (w.edit || w.watcher), sheet: this.canSheet(w, q) },
       options: manage ? { people: people.map((p) => ({ id: p.id, userId: p.userId, name: p.name })), roles, departments } : null,
     });
   }
@@ -829,7 +833,8 @@ ${lines}<h2>البنود</h2><table><tr><th>البند</th><th>الوزن</th><t
       watchers: people.filter((p) => watchers.includes(p.userId)).map((p) => ({ id: p.id, userId: p.userId, name: p.name })),
       people: people.map((p) => ({ id: p.id, userId: p.userId, name: p.name })),
       bands: w.noMoney ? null : { top: b.top, full: b.full, partial: b.partial, low: b.low, rewardPercent: b.rewardPercent, cutPercent: b.cutPercent },
-      can: { edit: w.edit, close: w.approve && q.status === "open", sheets: w.approve && q.status === "closed" && !q.sheetsAt },
+      // client 16/12: «قفل الربع واعتماد الشيتات» is a part (the endpoints check it too)
+      can: { edit: w.edit, close: w.approve && me.parts.open(MODULE, "btnClose") && q.status === "open", sheets: w.approve && me.parts.open(MODULE, "btnClose") && q.status === "closed" && !q.sheetsAt },
       sheets: q.sheetsAt ? { by: people.find((p) => p.userId === q.sheetsById)?.name ?? "", at: q.sheetsAt.toISOString() } : null,
       sheetSetup: await this.sheetSetup(w),
     };
@@ -856,7 +861,8 @@ ${lines}<h2>البنود</h2><table><tr><th>البند</th><th>الوزن</th><t
 
   /** «نشاطاتي»: for sales, and for anyone whose card this quarter counts these activities. */
   async activities(me: CurrentUser): Promise<MyActivities> {
-    if (!me.employeeId) return { show: false, items: [] };
+    // client 16/12 (Nancy): «نشاطاتي» sits with the home's «سطور مهامي النهارده»: closed there, not shown
+    if (!me.employeeId || !homePartOpen(me, "secInbox")) return { show: false, items: [] };
     const [rows, card] = await Promise.all([this.repo.activities(me.employeeId), this.activityCard(me.employeeId)]);
     return {
       show: me.roles.includes("sales") || !!card?.items.length || rows.length > 0,

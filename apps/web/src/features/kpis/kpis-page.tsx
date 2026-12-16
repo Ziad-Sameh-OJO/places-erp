@@ -15,6 +15,7 @@ import { bandOf } from "./kpi-view";
 import { type Scope, useBoard, useCompany, useKpiLog, useRefreshKpis } from "./use-kpis";
 import { PeriodPicker } from "@/components/period-picker";
 import { HistoryFigures, HistoryTab } from "./history";
+import { usePartUnlessClosed } from "../home/parts";
 
 type Tab = Scope | "log" | "daily" | "ideal" | "history" | "settings";
 const barTone = (t: string) => (t === "ok" ? "" : t);
@@ -34,13 +35,20 @@ const bandTone = (score: number, s: { low: number; partial: number }) => (score 
 export const moneyChip = (v: string | null) => (v && Number(v) ? <Chip tone={Number(v) > 0 ? "ok" : "bad"} plain>{Number(v) > 0 ? "+" : "−"}{money(v.replace("-", ""))}</Chip> : null);
 
 /** M-12 · مؤشرات الأداء (demo kpis.js): كارتي · فريقي · كل الشركة · التقارير والتغييرات. */
+/** client 16/12 (Nancy): the tabs that are parts («ideal» is HR's list, behind its own «hr: view», not a part of this page). */
+const TAB_PART: Partial<Record<Tab, string>> = { me: "tabMine", team: "tabTeam", all: "tabCompany", log: "tabReports", history: "tabPast", settings: "tabSettings" };
+
 export function KpisPage() {
   const t = useTranslations("kpis");
-  const me = useBoard("me"), team = useBoard("team");
+  // client 16/12 (Nancy): each tab is a part of the page; a rule closes it (the follower and the KPI watcher reach these
+  // tabs without «kpis: edit», so a part shuts only while its action is open: features/home/parts.ts). «كارتي» stays
+  // on the Dashboard whatever is set here.
+  const open = usePartUnlessClosed(), kpi = (key: string) => open("kpis", key);
+  const me = useBoard("me"), team = useBoard("team", kpi("tabTeam"));
   const { can } = useMe();
   const all = !!me.data?.seesAll;
   const mine = me.data?.cards[0];
-  const tabs: [Tab, string, number?][] = [
+  const every: [Tab, string, number?][] = [
     ...(mine ? [["me", t("tabs.me")] as [Tab, string]] : []),
     ...(team.data?.cards.length ? [["team", t("tabs.team"), team.data.cards.length] as [Tab, string, number]] : []),
     ...(all ? [["all", t("tabs.all")] as [Tab, string]] : []),
@@ -52,13 +60,14 @@ export function KpisPage() {
     // the quarters, the money bands, the watcher and the sheet's lines: off the cards' page, in their own tab
     ...(all ? [["settings", t("tabs.settings")] as [Tab, string]] : []),
   ];
+  const tabs = every.filter(([k]) => { const key = TAB_PART[k]; return !key || kpi(key); });
   const [pick, setPick] = useState<Tab | null>(null);
   // 11.16: «افتح الكارت» from home and its KPI lines: «/kpis?card=<id>»
   const [deep, setDeep] = useState<string | null>(null);
   useEffect(() => { setDeep(new URLSearchParams(window.location.search).get("card")); }, []);
   const tab = tabs.find((x) => x[0] === pick)?.[0] ?? tabs[0]?.[0];
-  if (me.isPending || team.isPending) return <Empty text={t("common.loading")} />;
-  if (!tab) return <Card><Empty text={t("noCard")} icon="chart" /></Card>;
+  if (me.isPending || (kpi("tabTeam") && team.isPending)) return <Empty text={t("common.loading")} />;
+  if (!tab) return every.length ? <Note>{t("noTabs")}</Note> : <Card><Empty text={t("noCard")} icon="chart" /></Card>;
   return (
     <>
       <div className="row"><Tabs<Tab> items={tabs} value={tab} onChange={setPick} /></div>
@@ -78,6 +87,7 @@ function Board({ scope, note, extra }: { scope: "team" | "all" | "mine"; note?: 
   const [pickedQuarter, setPickedQuarter] = useState(""); // 14.12: "" = the current quarter
   const q = useBoard(scope, true, pickedQuarter);
   const { can } = useMe();
+  const partOpen = usePartUnlessClosed();
   const [open, setOpen] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>(scope === "all" ? "dept" : "low");
   const [period, setPeriod] = useState<Period>("quarter");
@@ -141,7 +151,8 @@ function Board({ scope, note, extra }: { scope: "team" | "all" | "mine"; note?: 
           {q.data.missing.map((p) => <NoCard key={p.id} p={p} onMade={setOpen} />)}
         </Card>
       )}
-      {pickedQuarter && (can("kpis", "edit") || can("hr", "edit")) && <HistoryFigures period={pickedQuarter} />}
+      {/* a past quarter's typed figures are «أرباع فاتت»'s (client 16/12: a part) */}
+      {pickedQuarter && (can("kpis", "edit") || can("hr", "edit")) && partOpen("kpis", "tabPast") && <HistoryFigures period={pickedQuarter} />}
       {open && <KpiDrawer id={open} onClose={() => setOpen(null)} />}
     </div>
   );

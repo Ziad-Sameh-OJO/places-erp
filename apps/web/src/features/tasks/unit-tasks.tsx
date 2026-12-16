@@ -10,22 +10,28 @@ import { NewTask } from "./new-task";
 import { KIND_LOOK } from "./tasks-page";
 import { useTaskOptions, useUnitTasks } from "./use-tasks";
 
-/** The unit drawer's «المهام» tab (2.30, demo inventory.js `unitDrawer`): its label and count, or null without «tasks: view». */
+/**
+ * The unit drawer's «المهام» tab (2.30, demo inventory.js `unitDrawer`): its label and count, or null without «tasks: view»
+ * or with the drawer's «Tasks» part closed (client 16/12, Nancy; the API checks it too).
+ */
 export function useUnitTasksTab(unitId: string): ["tasks", string, number | undefined] | null {
   const t = useTranslations("tasks.unit");
-  const { can } = useMe();
-  const tasks = useUnitTasks(unitId, can("tasks"));
-  return can("tasks") ? ["tasks", t("tab"), tasks.data?.length] : null;
+  const { can, part } = useMe();
+  const on = can("tasks") && part("inventory", "drawerTasks");
+  const tasks = useUnitTasks(unitId, on);
+  return on ? ["tasks", t("tab"), tasks.data?.length] : null;
 }
 
 /** The unit's tasks, and giving one about it: a shoot, a Retouch, and a rent unit sent to Randa (resale update). */
 export function UnitTasks({ u }: { u: { id: string; code: string; project: string; type: string } }) {
   const t = useTranslations("tasks");
-  const { me, can } = useMe();
+  const { me, can, part } = useMe();
   const tasks = useUnitTasks(u.id, true).data ?? [];
-  const options = useTaskOptions(can("tasks", "create")).data;
+  // client 16/12 (Nancy): giving a task here is «المهام»'s «مهمة جديدة» part, as on its page (the API checks it)
+  const giver = can("tasks", "create") && part("tasks", "btnNew");
+  const options = useTaskOptions(giver).data;
   const [giving, setGiving] = useState<string | null>(null);
-  const gives = (k: string) => !!options?.kinds.some((x) => x.key === k);
+  const gives = (k: string) => giver && !!options?.kinds.some((x) => x.key === k);
   // the demo: Randa (resale) doesn't send a unit to herself, and only a rent unit goes to resale
   const toResale = gives("toResale") && u.type === "Rent" && !me?.roles.includes("resale");
   return <>

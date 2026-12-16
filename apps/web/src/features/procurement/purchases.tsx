@@ -17,18 +17,20 @@ import { PurchaseForm } from "./purchase-form";
 /** M-08 · the demo's procurement screen: KPI tiles, the filtered requests, and «Budget لكل بند» (10.3). */
 export function Purchases() {
   const t = useTranslations("procurement");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): the requests' table with its numbers, and «Budget لكل بند», are parts of their own
+  const listOpen = part("procurement", "secList"), budgetOpen = part("procurement", "secBudget");
   const o = useOverview();
   const [f, setF] = useState<PurchaseFilter>({});
   const [page, setPage] = useState(1);
-  const list = usePurchases(f, page);
+  const list = usePurchases(f, page, listOpen);
   const [open, setOpen] = useState<string | null>(null);
   // «فتحتها مؤخراً» links here (0.14)
   useEffect(() => { const id = new URLSearchParams(window.location.search).get("open"); if (id) setOpen(id); }, []);
   const [form, setForm] = useState(false);
   // M-09: a hidden field's column and filter are gone; a request can't be sent without its amount and line
   const fields = useFields("procurement");
-  const buyer = can("procurement", "create") && fields.edits("amount") && fields.edits("account");
+  const buyer = can("procurement", "create") && part("procurement", "btnNew") && fields.edits("amount") && fields.edits("account");
   useNewParam("1", () => setForm(true), buyer); // «جديد ← طلب شراء / دفع» (0.16)
   const items = list.data?.items ?? [];
   const cols: [string, string, (p: (typeof items)[number]) => React.ReactNode][] = [
@@ -42,18 +44,24 @@ export function Purchases() {
   const shown = cols.filter(([k]) => fields.shows(k));
   return (
     <>
-      {o.data && <Kpis o={o.data} />}
-      <SavedFilters page="procurement" value={{ ...f }} onPick={(v) => { setF(v as PurchaseFilter); setPage(1); }} />
-      <Toolbar f={f} o={o.data} onChange={(k, v) => { setF({ ...f, [k]: v }); setPage(1); }} onNew={buyer ? () => setForm(true) : undefined} />
+      {listOpen && <>
+        {o.data && <Kpis o={o.data} budget={budgetOpen} />}
+        <SavedFilters page="procurement" value={{ ...f }} onPick={(v) => { setF(v as PurchaseFilter); setPage(1); }} />
+        <Toolbar f={f} o={o.data} onChange={(k, v) => { setF({ ...f, [k]: v }); setPage(1); }} onNew={buyer ? () => setForm(true) : undefined} />
+      </>}
+      {/* the table closed for him: «طلب شراء» stays where it was, on its own row */}
+      {!listOpen && buyer && <div className="row end"><button className="btn fab-twin" onClick={() => setForm(true)}><Icon name="plus" />{t("form.title")}</button></div>}
       <div className="cols wide">
-        <div>
-          <Table head={shown.map(([, h]) => h)} empty={list.isPending ? t("common.loading") : t("list.empty")} onRow={(i) => setOpen(items[i]!.id)}
-            rows={items.map((p) => shown.map(([, , cell]) => cell(p)))} />
-          {list.data && list.data.total > list.data.pageSize && (
-            <div className="row"><button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("common.prev")}</button><span className="hint">{t("common.pageOf", { page: String(page), pages: String(Math.ceil(list.data.total / list.data.pageSize)) })}</span><button className="btn ghost sm" disabled={page * list.data.pageSize >= list.data.total} onClick={() => setPage(page + 1)}>{t("common.next")}</button></div>
-          )}
-        </div>
-        {o.data && fields.shows("amount") && <BudgetCard o={o.data} />}
+        {listOpen && (
+          <div>
+            <Table head={shown.map(([, h]) => h)} empty={list.isPending ? t("common.loading") : t("list.empty")} onRow={(i) => setOpen(items[i]!.id)}
+              rows={items.map((p) => shown.map(([, , cell]) => cell(p)))} />
+            {list.data && list.data.total > list.data.pageSize && (
+              <div className="row"><button className="btn ghost sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("common.prev")}</button><span className="hint">{t("common.pageOf", { page: String(page), pages: String(Math.ceil(list.data.total / list.data.pageSize)) })}</span><button className="btn ghost sm" disabled={page * list.data.pageSize >= list.data.total} onClick={() => setPage(page + 1)}>{t("common.next")}</button></div>
+            )}
+          </div>
+        )}
+        {o.data && fields.shows("amount") && budgetOpen && <BudgetCard o={o.data} />}
       </div>
       {buyer && <Fab onClick={() => setForm(true)} label={t("form.title")} />}
       {open && <PurchaseDrawer id={open} cash={o.data?.cash ?? []} onClose={() => setOpen(null)} />}
@@ -62,7 +70,8 @@ export function Purchases() {
   );
 }
 
-function Kpis({ o }: { o: ProcurementOverview }) {
+/** `budget`: «Budget لكل بند» open for him (closed, the API sends no budget numbers, so their two tiles go too) */
+function Kpis({ o, budget }: { o: ProcurementOverview; budget: boolean }) {
   const t = useTranslations("procurement");
   const spentPct = Number(o.totals.budget) ? Math.round((Number(o.totals.spent) / Number(o.totals.budget)) * 100) : 0;
   const budgeted = o.lines.filter((l) => l.budget).length;
@@ -70,8 +79,8 @@ function Kpis({ o }: { o: ProcurementOverview }) {
     <div className="kpis">
       <KpiTile label={t("kpis.pending")} value={o.pending} sub={t("kpis.pendingSub")} icon="clock" tone="warn" />
       <KpiTile label={t("kpis.approved")} value={o.approved} sub={t("kpis.approvedSub")} icon="check" tone="ok" />
-      <KpiTile label={t("kpis.budget")} value={money(o.totals.budget)} sub={t("kpis.lines", { count: budgeted, n: String(budgeted) })} icon="wallet" />
-      <KpiTile label={t("kpis.left")} value={money(o.totals.left)} sub={t("kpis.spentPct", { pct: String(spentPct) })} icon="chart" tone={spentPct > 80 ? "bad" : "ok"} />
+      {budget && <KpiTile label={t("kpis.budget")} value={money(o.totals.budget)} sub={t("kpis.lines", { count: budgeted, n: String(budgeted) })} icon="wallet" />}
+      {budget && <KpiTile label={t("kpis.left")} value={money(o.totals.left)} sub={t("kpis.spentPct", { pct: String(spentPct) })} icon="chart" tone={spentPct > 80 ? "bad" : "ok"} />}
     </div>
   );
 }
@@ -80,17 +89,21 @@ function Toolbar({ f, o, onChange, onNew }: { f: PurchaseFilter; o: ProcurementO
   const t = useTranslations("procurement");
   const vendors = useVendors(true);
   const fields = useFields("procurement");
+  const { can, part } = useMe();
+  // «Budget لكل بند» closed: the API sends no line has a budget, so the line filter lists every line
+  const budgetOpen = part("procurement", "secBudget");
   const on = (k: keyof PurchaseFilter) => (e: { target: { value: string } }) => onChange(k, e.target.value);
   return (
     <div className="toolbar">
       <select value={f.status ?? ""} onChange={on("status")} aria-label={t("list.status")}><option value="">{t("toolbar.allStatuses")}</option>{PURCHASE_STATUS.map((s) => <option key={s} value={s}>{t(`status.${s}`)}</option>)}</select>
-      {fields.shows("account") && <select value={f.accountId ?? ""} onChange={on("accountId")} aria-label={t("common.line")}><option value="">{t("toolbar.allLines")}</option>{(o?.lines ?? []).filter((l) => l.budget).map((l) => <option key={l.accountId} value={l.accountId}>{serverText(l.name)}</option>)}</select>}
+      {fields.shows("account") && <select value={f.accountId ?? ""} onChange={on("accountId")} aria-label={t("common.line")}><option value="">{t("toolbar.allLines")}</option>{(o?.lines ?? []).filter((l) => l.budget || !budgetOpen).map((l) => <option key={l.accountId} value={l.accountId}>{serverText(l.name)}</option>)}</select>}
       {fields.shows("account") && <select value={f.group ?? ""} onChange={on("group")} aria-label={t("toolbar.group")}><option value="">{t("toolbar.allGroups")}</option>{(o?.groups ?? []).map((g) => <option key={g.code} value={g.code}>{serverText(g.name)}</option>)}</select>}
       {fields.shows("vendor") && <select value={f.vendor ?? ""} onChange={on("vendor")} aria-label={t("common.vendor")}><option value="">{t("toolbar.allVendors")}</option>{(vendors.data ?? []).map((v) => <option key={v} value={v}>{v}</option>)}</select>}
       <label className="date-f"><span>{t("common.from")}</span><DateInput value={f.from ?? ""} onChange={on("from")} /></label>
       <label className="date-f"><span>{t("common.until")}</span><DateInput value={f.to ?? ""} onChange={on("to")} /></label>
       <span className="spacer" />
-      <ExportButton module="procurement" path="/procurement/purchases/export" query={filterQuery(f)} filename={t("toolbar.file")} label={t("toolbar.export")} />
+      {/* client 16/12: «تصدير الطلبات» is a part of its own (ExportButton checks «procurement: export» itself) */}
+      {can("procurement", "export") && part("procurement", "btnExport") && <ExportButton module="procurement" path="/procurement/purchases/export" query={filterQuery(f)} filename={t("toolbar.file")} label={t("toolbar.export")} />}
       {onNew && <button className="btn fab-twin" onClick={onNew}><Icon name="plus" />{t("form.title")}</button>}
     </div>
   );

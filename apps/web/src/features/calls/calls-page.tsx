@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { CALL_OUTCOMES, NOT_ACTIVE_STATUSES, type CallOutcome, callLinesFromText } from "@places/domain";
-import { activeValues, type CallDraftView, type CallLinesView, type CallRowView, type CallSheetView, type CallsPage as Page, type CallsTab } from "@places/contracts";
+import { CALLS_TABS, activeValues, type CallDraftView, type CallLinesView, type CallRowView, type CallSheetView, type CallsPage as Page, type CallsTab } from "@places/contracts";
 import { Card, Chip, DateInput, Empty, Field, Icon, Modal, Note, Table, Tabs, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { ago, day, num } from "@/lib/format";
@@ -20,6 +20,8 @@ import { serverText } from "@/lib/server-text";
 const KEY = ["calls"];
 const PAGE = 50;
 const TONE: Record<CallOutcome, "ok" | "warn" | "bad" | ""> = { answered: "ok", interested: "ok", no_answer: "warn", not_interested: "bad" };
+/** Client 16/12 (Nancy): every tab of the page is a permission of its own (PARTS «calls»); the API checks the same. */
+const TAB_PART: Record<CallsTab, string> = { inventory: "tabInventory", own: "tabOwn", drafts: "tabDrafts", approvals: "tabApprovals" };
 
 /**
  * Client 2/12 «الكولز»: a salesperson's calls — the inventory team's sheets for his List requests, the ones he added
@@ -28,10 +30,14 @@ const TONE: Record<CallOutcome, "ok" | "warn" | "bad" | ""> = { answered: "ok", 
  */
 export function CallsPage() {
   const t = useTranslations("calls");
-  const { me, can } = useMe();
+  const { me, can, part } = useMe();
   const qc = useQueryClient();
   const params = useSearchParams();
-  const [tab, setTab] = useState<CallsTab>((params.get("tab") as CallsTab | null) ?? "inventory");
+  const [picked, setTab] = useState<CallsTab>((params.get("tab") as CallsTab | null) ?? "inventory");
+  // client 16/12 (Nancy): only the tabs open for him; a closed one (a link's «?tab=») falls back to the first open
+  const openTabs = CALLS_TABS.filter((k) => part("calls", TAB_PART[k]));
+  const tab: CallsTab = openTabs.includes(picked) ? picked : openTabs[0] ?? picked;
+  const anyTab = openTabs.length > 0;
   const [sheetId, setSheetId] = useState(params.get("sheet") ?? "");
   const [status, setStatus] = useState<"" | "todo" | "done" | "history">("");
   // client 14/12: «من … لـ …», by the day he called or the day the number reached him
@@ -47,26 +53,31 @@ export function CallsPage() {
   const [asking, setAsking] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const query = new URLSearchParams({ tab, page: String(page), pageSize: String(PAGE), ...(sheetId ? { sheetId } : {}), ...(status ? { status } : {}), ...(ownerId ? { ownerId } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(from || to ? { dateBy } : {}) });
-  const d = useQuery({ queryKey: [...KEY, query.toString()], queryFn: () => api.get<Page>(`/calls?${query}`), placeholderData: keepPreviousData }).data;
+  const d = useQuery({ queryKey: [...KEY, query.toString()], queryFn: () => api.get<Page>(`/calls?${query}`), placeholderData: keepPreviousData, enabled: anyTab }).data;
   const refresh = () => qc.invalidateQueries({ queryKey: KEY });
   const go = (k: CallsTab) => { setTab(k); setSheetId(""); setStatus(""); setPage(1); };
   const pages = Math.max(1, Math.ceil((d?.rows?.total ?? 0) / PAGE));
-  const tabs: [CallsTab, string, number?][] = [["inventory", t("tabs.inventory")], ["own", t("tabs.own")], ["drafts", "Draft leads"]];
-  if (d?.canApprove) tabs.push(["approvals", t("tabs.approvals"), d.pending]);
+  const label: Record<CallsTab, string> = { inventory: t("tabs.inventory"), own: t("tabs.own"), drafts: "Draft leads", approvals: t("tabs.approvals") };
+  const tabs = openTabs.flatMap((k): [CallsTab, string, number?][] => (k !== "approvals" ? [[k, label[k]]] : d?.canApprove ? [[k, label[k], d.pending]] : []));
   const statuses = tab === "drafts" ? (["", "todo", "done", "history"] as const) : (["", "todo", "done"] as const);
 
   return (
     <>
       <Card>
         <div className="row">
-          <span>{t.rich("today", { n: num(d?.today ?? 0), b: (c) => <b className="num">{c}</b> })}</span>
-          <span className="hint">{t("todayHint")}</span>
+          {anyTab && <>
+            <span>{t.rich("today", { n: num(d?.today ?? 0), b: (c) => <b className="num">{c}</b> })}</span>
+            <span className="hint">{t("todayHint")}</span>
+          </>}
           <span style={{ flex: 1 }} />
-          {can("tickets", "create") && <button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="send" />{t("askSheet")}</button>}
-          {can("calls", "edit") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="upload" />{t("uploadSheet")}</button>}
-          {can("calls", "edit") && <button className="btn sm" onClick={() => setQuick(true)}><Icon name="plus" />{t("addOne")}</button>}
+          {/* client 16/12 (Nancy): each button is a part of the page too, on top of its action */}
+          {can("tickets", "create") && part("calls", "btnRequestSheet") && <button className="btn ghost sm" onClick={() => setAsking(true)}><Icon name="send" />{t("askSheet")}</button>}
+          {can("calls", "edit") && part("calls", "btnUpload") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="upload" />{t("uploadSheet")}</button>}
+          {can("calls", "edit") && part("calls", "btnAddNumber") && <button className="btn sm" onClick={() => setQuick(true)}><Icon name="plus" />{t("addOne")}</button>}
         </div>
       </Card>
+      {me && !anyTab && <Note>{t("noTabs")}</Note>}
+      {anyTab && <>
       <Tabs items={tabs} value={tab} onChange={go} />
       <div className="row calls-filters">
         {(d?.people.length ?? 0) > 0 && tab !== "approvals" && (
@@ -100,19 +111,19 @@ export function CallsPage() {
           </div>
         )}
       </div>
-      {tab !== "drafts" && <Sheets sheets={d?.sheets ?? []} tab={tab} picked={sheetId} onPick={(id) => { setSheetId(id === sheetId ? "" : id); setPage(1); }} onDecided={refresh} />}
+      {tab !== "drafts" && <Sheets sheets={d?.sheets ?? []} tab={tab} picked={sheetId} decides={part("calls", "btnApprove")} onPick={(id) => { setSheetId(id === sheetId ? "" : id); setPage(1); }} onDecided={refresh} />}
       {tab === "drafts"
         ? <Table head={[t("head.lead"), "Stage", t("head.sentAt"), t("head.owner"), t("status"), ""]} empty={status === "history" ? t("noHistory") : t("noDrafts")}
             rows={(d?.drafts ?? []).map((x) => [
               <button key="n" className="link wrap" onClick={() => setOpen(x.leadId)}><b>{x.name}</b><span className="sub mono">{x.code}</span></button>,
               x.stage, <span key="s" title={day(x.sentAt)}>{ago(x.sentAt)}</span>, x.owner.name,
               x.movedAt ? <Chip key="c" plain>{t("moved", { when: day(x.movedAt) })}</Chip> : x.done ? <Chip key="c" tone="ok">{t("statuses.done")}</Chip> : <Chip key="c" tone="warn">{t("statuses.todo")}</Chip>,
-              !x.movedAt && x.owner.id === me?.employeeId ? <span key="a" className="row">
-                <button className="btn sm" onClick={() => setDraft({ d: x, step: "act" })}><Icon name="phone" />{t("act")}</button>
-                <button className="btn ghost sm" onClick={() => setDraft({ d: x, step: "move" })}><Icon name="users" />{t("moveToLeads")}</button>
+              !x.movedAt && x.owner.id === me?.employeeId && (part("calls", "btnResult") || part("calls", "btnDraftMove")) ? <span key="a" className="row">
+                {part("calls", "btnResult") && <button className="btn sm" onClick={() => setDraft({ d: x, step: "act" })}><Icon name="phone" />{t("act")}</button>}
+                {part("calls", "btnDraftMove") && <button className="btn ghost sm" onClick={() => setDraft({ d: x, step: "move" })}><Icon name="users" />{t("moveToLeads")}</button>}
               </span> : "",
             ])} />
-        : (tab !== "approvals" || sheetId) && <Rows rows={d?.rows?.items ?? []} onAct={setActing} />}
+        : (tab !== "approvals" || sheetId) && <Rows rows={d?.rows?.items ?? []} acts={part("calls", "btnResult")} onAct={setActing} />}
       {tab === "drafts" && <Note>{t("draftsNote")}</Note>}
       {pages > 1 && tab !== "drafts" && (
         <div className="row end">
@@ -121,6 +132,7 @@ export function CallsPage() {
           <button className="btn ghost sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("next")}</button>
         </div>
       )}
+      </>}
       {quick && <QuickAdd onClose={() => { setQuick(false); void refresh(); }} />}
       {draft?.step === "act" && <DraftAct d={draft.d} onClose={() => { setDraft(null); void refresh(); }} />}
       {draft?.step === "move" && <DraftMove d={draft.d} onClose={() => { setDraft(null); void refresh(); }} />}
@@ -133,7 +145,7 @@ export function CallsPage() {
 }
 
 /** The sheets with their progress («120 / 300»); on «زوّدتها بنفسي» their approval; on «طلبات موافقة» the decision. */
-function Sheets({ sheets, tab, picked, onPick, onDecided }: { sheets: CallSheetView[]; tab: CallsTab; picked: string; onPick: (id: string) => void; onDecided: () => void }) {
+function Sheets({ sheets, tab, picked, decides, onPick, onDecided }: { sheets: CallSheetView[]; tab: CallsTab; picked: string; decides: boolean; onPick: (id: string) => void; onDecided: () => void }) {
   const t = useTranslations("calls");
   const run = useAction();
   if (!sheets.length) return tab === "approvals" ? <Empty text={t("noApprovals")} icon="check" /> : null;
@@ -154,7 +166,7 @@ function Sheets({ sheets, tab, picked, onPick, onDecided }: { sheets: CallSheetV
             {s.status === "rejected" && <Chip tone="bad">{t("rejectedChip")}</Chip>}
           </div>
           {s.status === "rejected" && s.reason && <div className="hint">{s.reason}</div>}
-          {tab === "approvals" && (
+          {tab === "approvals" && decides && (
             <div className="row">
               <button className="btn sm" onClick={() => decide(s, true)}><Icon name="check" />{t("approve")}</button>
               <button className="btn ghost sm" onClick={() => decide(s, false)}><Icon name="x" />{t("reject")}</button>
@@ -166,7 +178,8 @@ function Sheets({ sheets, tab, picked, onPick, onDecided }: { sheets: CallSheetV
   );
 }
 
-function Rows({ rows, onAct }: { rows: CallRowView[]; onAct: (r: CallRowView) => void }) {
+/** `acts`: «تسجيل نتيجة الكول» open for him (client 16/12) — his own rows get the button. */
+function Rows({ rows, acts, onAct }: { rows: CallRowView[]; acts: boolean; onAct: (r: CallRowView) => void }) {
   const t = useTranslations("calls");
   return (
     <Table head={[t("head.number"), t("head.name"), t("head.sheet"), t("head.result"), t("head.comment"), ""]} empty={t("noRows")}
@@ -177,7 +190,7 @@ function Rows({ rows, onAct }: { rows: CallRowView[]; onAct: (r: CallRowView) =>
         r.fromInventory && r.result ? <span key="o" className="wrap"><Chip tone={r.result === "Done" ? "ok" : r.result === "Not True" ? "bad" : "warn"}>{r.result}</Chip></span>
           : r.outcome ? <Chip key="o" tone={TONE[r.outcome]}>{t(`outcomes.${r.outcome}`)}</Chip> : <span key="o" className="hint">{t("statuses.todo")}</span>,
         <span key="c" className="wrap">{r.comment ?? ""}{r.leadId && <Chip tone="ok">{t("isLead")}</Chip>}</span>,
-        r.mine ? <button key="a" className="btn sm" onClick={() => onAct(r)}><Icon name="phone" />{t("act")}</button> : "",
+        r.mine && acts ? <button key="a" className="btn sm" onClick={() => onAct(r)}><Icon name="phone" />{t("act")}</button> : "",
       ])} />
   );
 }

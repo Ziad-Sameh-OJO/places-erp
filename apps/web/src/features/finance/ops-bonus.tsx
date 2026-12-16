@@ -20,14 +20,14 @@ import { VoucherById } from "./voucher";
 export function OpsBonus() {
   const t = useTranslations("finance.opsBonus");
   const tf = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const [period, setPeriod] = useState("");
   const [pay, setPay] = useState<MovePrefill | null>(null);
   const [voucher, setVoucher] = useState<string | null>(null);
   const cash = useCash().data;
   const q = useQuery({ queryKey: ["finance", "ops-bonus", period], queryFn: () => api.get<OpsBonusView>(`/finance/ops-bonus${period ? `?period=${period}` : ""}`) });
   const v = q.data;
-  const payable = can("finance", "create") && !!cash;
+  const payable = can("finance", "create") && part("finance", "btnPayroll") && !!cash; // client 16/12 (Nancy): a part of its own
   return (
     <Card title={t("title")} icon="users" sub={t("sub")}
       extra={v && <select className="input" style={{ width: "auto" }} value={v.period} onChange={(e) => setPeriod(e.target.value)} aria-label={t("quarter")}>

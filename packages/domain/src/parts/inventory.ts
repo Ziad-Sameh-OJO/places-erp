@@ -31,6 +31,8 @@ export const inventory: ModuleParts = {
     button("btnComplete", "استكمال الناقص والموقع", "Complete missing data and location", { in: "drawer", needs: "edit" }),
     button("btnOwnerUpdate", "تحديث بيانات المالك", "Update the owner", { in: "drawer", needs: "edit" }),
     button("btnCloseConfirm", "تأكيد الإقفال (Rented · Sold)", "Confirm a close (Rented · Sold)", { in: "drawer", needs: "edit" }),
+    // client 29/11 · 14/12: Manar's «اتأجرت» / «اتباعت» for a unit closed outside us, its «مؤجرة لحد» and «اتفضت» (drawer and sheet)
+    button("btnMarkClosed", "اتأجرت · اتباعت من برّه ومعاد الإيجار", "Rented · sold outside us, and the rent dates", { in: "drawer", needs: "edit" }),
     button("btnPdfConfirm", "تأكيد الـ PDF", "Confirm the PDF", { in: "drawer", needs: "approve" }),
     button("btnArchive", "أرشفة الوحدة", "Archive the unit", { in: "drawer", needs: "delete" }),
   ],

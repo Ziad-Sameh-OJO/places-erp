@@ -50,6 +50,13 @@ export interface PartAccess {
   open(m: ModuleKey, key: string): boolean;
   /** the module's open parts (what the screens get) */
   openIn(m: ModuleKey): string[];
+  /**
+   * closed by a rule (the roles' or the person's own), whatever the action: for what some people see without the action
+   * a part rides on — the Team Leader's Dashboard cards of his team, a KPI follower's or watcher's buttons. There a part
+   * still closes by name, and without a rule nothing changes.
+   */
+  shut(m: ModuleKey, key: string): boolean;
+  shutIn(m: ModuleKey): string[];
 }
 
 export const partId = (m: ModuleKey, key: string): string => `${m}.${key}`;
@@ -80,7 +87,13 @@ export function partAccess(g: Grants, roles: readonly RoleParts[], own: Readonly
     const mine = own.get(partId(m, key));
     return mine ?? !closedByRoles(m, p, roles);
   };
-  return { open, openIn: (m) => PARTS[m].filter((p) => open(m, p.key)).map((p) => p.key) };
+  const shut = (m: ModuleKey, key: string): boolean => {
+    const p = partDef(m, key);
+    if (!p) return true;
+    const mine = own.get(partId(m, key));
+    return mine === undefined ? closedByRoles(m, p, roles) : !mine;
+  };
+  return { open, openIn: (m) => PARTS[m].filter((p) => open(m, p.key)).map((p) => p.key), shut, shutIn: (m) => PARTS[m].filter((p) => shut(m, p.key)).map((p) => p.key) };
 }
 
 /** Everything open: for code paths that run as the system, not as a person (jobs, seeds, tests). */
@@ -99,3 +112,16 @@ export function siblingsOf(m: ModuleKey, key: string): string[] {
 
 /** The keys a role's rule list may hold for a module: only the catalog's. */
 export const unknownParts = (m: ModuleKey, keys: readonly string[]): string[] => keys.filter((k) => !partDef(m, k));
+
+/**
+ * Every part (of any page) riding on one action: when the action leaves a role or a person, the rules and exceptions
+ * on those parts go with it, so opening and closing again leaves nothing behind (client 16/12).
+ */
+export function partsRidingOn(module: ModuleKey, action: Action): { module: ModuleKey; part: string }[] {
+  const out: { module: ModuleKey; part: string }[] = [];
+  for (const m of MODULES) for (const p of PARTS[m]) {
+    const need = partNeeds(m, p);
+    if (need.module === module && need.action === action) out.push({ module: m, part: p.key });
+  }
+  return out;
+}

@@ -68,6 +68,7 @@
     "rowMeta": "{code} · من {from} → {department} · {ago} · {events} حركة",
     "lateEscalated": "اتأخرت · اتصعّدت",
     "empty": "مفيش تذاكر هنا",
+    "tabsClosed": "تابات التذاكر كلها مقفولة عندك. لو محتاجها كلّم مسؤول الصلاحيات.",
     "prev": "السابق",
     "next": "التالي",
     "filters": { "assignee": "المسؤول", "anyAssignee": "كل المسؤولين", "department": "القسم", "anyDepartment": "كل الأقسام" },

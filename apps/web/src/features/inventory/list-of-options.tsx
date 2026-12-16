@@ -19,7 +19,11 @@ type Known = ReadonlyMap<string, { code: string; project: string; space: number 
 /** A lead the list goes on: one of the salesperson's own, or the one the lead's drawer opened the inventory for. */
 type ForLead = Pick<LeadRow, "id" | "name" | "code">;
 
-export function ListOfOptionsBar({ ids, units, onClear, forLead = null, extra = null }: { ids: string[]; units: Known; onClear: () => void; forLead?: ForLead | null; extra?: ReactNode }) {
+/**
+ * The bar under the picked units. `make: false` (client 16/12: the sheet's «List of options» part closed) keeps the bar
+ * for the picked units' other buttons (`extra`, and clearing them) without making a list.
+ */
+export function ListOfOptionsBar({ ids, units, onClear, forLead = null, extra = null, make = true }: { ids: string[]; units: Known; onClear: () => void; forLead?: ForLead | null; extra?: ReactNode; make?: boolean }) {
   const t = useTranslations("inventory.listOfOptions");
   const [open, setOpen] = useState(false);
   const many = ids.length > MAX_LIST_UNITS;
@@ -28,11 +32,11 @@ export function ListOfOptionsBar({ ids, units, onClear, forLead = null, extra = 
     <>
       <div className="bulk" role="toolbar" aria-label={t("bar")}>
         <b className="num">{ids.length}</b><span>{t("picked", { count: ids.length })}</span>
-        <button className="btn sm" disabled={many} title={many ? t("tooMany", { max: String(MAX_LIST_UNITS) }) : undefined} onClick={() => setOpen(true)}><Icon name="file" />{t("make")}</button>
+        {make && <button className="btn sm" disabled={many} title={many ? t("tooMany", { max: String(MAX_LIST_UNITS) }) : undefined} onClick={() => setOpen(true)}><Icon name="file" />{t("make")}</button>}
         {extra}
         <button className="btn ghost sm" onClick={onClear}>{t("clear")}</button>
       </div>
-      {open && <ListOfOptionsModal ids={ids} units={units} onClose={() => setOpen(false)} forLead={forLead} />}
+      {open && make && <ListOfOptionsModal ids={ids} units={units} onClose={() => setOpen(false)} forLead={forLead} />}
     </>,
     document.body,
   );

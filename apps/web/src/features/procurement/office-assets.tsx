@@ -11,13 +11,15 @@ import { useOfficeAssets, useOfficeBoys } from "./use-office-assets";
 
 /** The demo's office cards under procurement (M-08 3.1): the assets register and the office boys' rota by area. */
 export function OfficeCards({ lead }: { lead?: ReactNode }) {
-  const { can } = useMe();
-  const keeps = can("procurement", "edit"); // Mokhtar and the admins; the API decides
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): the two cards are one part of the page, their changes one button of their own
+  const shows = part("procurement", "secAssets");
+  const keeps = can("procurement", "edit") && part("procurement", "btnAssets"); // Mokhtar and the admins; the API decides
   return (
     <div className="cols">
       {lead}
-      <AssetsCard keeps={keeps} />
-      <OfficeBoysCard keeps={keeps} />
+      {shows && <AssetsCard keeps={keeps} />}
+      {shows && <OfficeBoysCard keeps={keeps} />}
     </div>
   );
 }

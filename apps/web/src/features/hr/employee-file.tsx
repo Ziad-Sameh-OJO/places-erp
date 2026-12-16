@@ -31,7 +31,7 @@ export function useMissingDocs() {
 /** The drawer's «الملف» (HR, 15 Nov): the required papers ✓ / missing, an upload, and the timeline, newest first. */
 export function EmployeeDocsTab({ employeeId }: { employeeId: string }) {
   const t = useTranslations("hr.employeeFile");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
@@ -67,7 +67,8 @@ export function EmployeeDocsTab({ employeeId }: { employeeId: string }) {
             {r.docId ? <button className="btn ghost sm" onClick={() => void run(() => openEmployeeDoc(r.docId!))}><Icon name="check" />{t("open")}</button> : <Chip tone="warn">{t("missing")}</Chip>}</div>
         ))}
       </Card>
-      {can("hr", "edit") && (
+      {/* client 16/12 (Nancy): uploading is «تعديل بيانات الموظف وملفه», deleting «المسح» */}
+      {can("hr", "edit") && part("hr", "btnEmployeeData") && (
         <form className="card flat grid" onSubmit={upload}>
           <h3 className="mini-h wide"><Icon name="upload" /> {t("upload")}</h3>
           <Field label={t("title")} req><input name="title" required minLength={2} maxLength={150} /></Field>
@@ -83,7 +84,7 @@ export function EmployeeDocsTab({ employeeId }: { employeeId: string }) {
             <div key={i} className="row">
               <span style={{ flex: 1, minWidth: 0 }}><Icon name={KIND_ICON[x.kind as keyof typeof KIND_ICON] ?? "file"} /> <b>{serverText(x.title)}</b><small>{day(x.day)}{x.sub ? ` · ${serverText(x.sub)}` : ""}</small></span>
               {x.docId && <button className="btn ghost sm" onClick={() => void run(() => openEmployeeDoc(x.docId!))}><Icon name="download" />{t("download")}</button>}
-              {x.docId && deletable.has(x.docId) && can("hr", "delete") && <button className="icon-btn sm" aria-label={t("delete")} onClick={() => void remove(x.docId!)}><Icon name="x" /></button>}
+              {x.docId && deletable.has(x.docId) && can("hr", "delete") && part("hr", "btnDelete") && <button className="icon-btn sm" aria-label={t("delete")} onClick={() => void remove(x.docId!)}><Icon name="x" /></button>}
             </div>
           ))}</div>
         )}
@@ -112,7 +113,7 @@ function DocTypes() {
 /** HR's 1-to-1 tab: this month's coverage (every salesperson, one a month), the from–to report with its Excel, the papers list. */
 export function OneOnOnes() {
   const t = useTranslations("hr.employeeFile");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const [month, setMonth] = useState(today().slice(0, 7));
   const [range, setRange] = useState({ from: `${today().slice(0, 7)}-01`, to: today() });
   const cov = useQuery({ queryKey: ["hr", "coverage", month], queryFn: () => api.get<OneOnOneCoverage>(`/hr/one-on-one/coverage?month=${month}`) }).data;
@@ -129,7 +130,7 @@ export function OneOnOnes() {
         </>}
       </Card>
       <Card title={t("reportTitle")} icon="chart" sub={t("reportSub")}
-        extra={<ExportButton module="hr" path="/hr/one-on-one/report/export" query={qs} filename={t("reportFile", { from: range.from, to: range.to })} />}>
+        extra={part("hr", "btnExport") && <ExportButton module="hr" path="/hr/one-on-one/report/export" query={qs} filename={t("reportFile", { from: range.from, to: range.to })} />}>
         <div className="toolbar row">
           <Field label={t("from")}><DateInput value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} /></Field>
           <Field label={t("to")}><DateInput value={range.to} min={range.from} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} /></Field>
@@ -141,7 +142,8 @@ export function OneOnOnes() {
               r.hrAction ? <Chip key="d" tone={r.hrActionDone ? "ok" : "warn"}>{r.hrActionDone ? t("yes") : t("notYet")}</Chip> : "—"])} />
         )}
       </Card>
-      {can("hr", "edit") ? <DocTypes /> : <Note>{t("typesReadOnly")}</Note>}
+      {/* client 16/12: the papers list is part of the employee's file («تعديل بيانات الموظف وملفه») */}
+      {can("hr", "edit") && part("hr", "btnEmployeeData") ? <DocTypes /> : <Note>{t("typesReadOnly")}</Note>}
     </>
   );
 }

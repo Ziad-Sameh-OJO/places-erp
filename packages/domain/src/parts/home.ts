@@ -27,5 +27,7 @@ export const home: ModuleParts = {
     section("dashKpis", "نسب الـ KPI", "KPI percentages", { in: "dashboard", of: "kpis" }),
     section("dashOffice", "الحضور ومهام الفريق والزيارات (Office Manager)", "Attendance, team tasks and visits (Office Manager)", { in: "dashboard" }),
     section("dashSeats", "Seats المستحقة", "Seats due", { in: "dashboard", of: "sheets_accounts" }),
+    // the TL's page: the leaves and excuses waiting for him (client 2/12), a card of its own
+    section("dashApprovals", "الإجازات والأذونات المستنياه (التيم ليدر)", "Leaves and excuses waiting for him (Team Leader)", { in: "dashboard" }),
   ],
 };

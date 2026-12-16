@@ -25,6 +25,9 @@ const KIND_TABS = ["team", "inTeam", "photo", "retouch", "followup", "toResale",
 const MOVES = ["progress", "done", "uploaded", "todo"] as const;
 const isMove = (s: string): s is (typeof MOVES)[number] => (MOVES as readonly string[]).includes(s);
 
+/** Client 16/12 (Nancy): each side of the board is a tab of the page of its own (the API leaves a closed one out). */
+const SIDE_PART: Record<TaskSide, string> = { team: "tabTeam", outside: "tabExternal" };
+
 /** The note on top of the board, per role (demo tasks.js): its key in tasks.roleNotes. */
 function roleNote(roles: string[]): "marketing" | "photographer" | "designer" | "other" {
   if (roles.includes("marketing")) return "marketing";
@@ -36,12 +39,14 @@ function roleNote(roles: string[]): "marketing" | "photographer" | "designer" | 
 /**
  * M-04 · المهام (demo tasks.js): tabs by kind, a filter by assignee, the four lanes, and the card's own buttons.
  * Dragging a card to another lane asks the API for that move; who may do what is the server's (taskMove).
+ * Client 16/12 (Nancy): the two sides and each button are parts of the page of their own, on top of today's checks.
  */
 export function TasksPage() {
   const t = useTranslations("tasks");
-  const { me, can } = useMe();
+  const { me, can, part } = useMe();
   const tasks = useTasks();
-  const options = useTaskOptions(can("tasks", "create")).data;
+  const giver = can("tasks", "create") && part("tasks", "btnNew");
+  const options = useTaskOptions(giver).data;
   const { move } = useTaskActions();
   const run = useAction();
   const toast = useToast();
@@ -52,7 +57,10 @@ export function TasksPage() {
   const [focus, setFocus] = useState<string | null>(null);
   useEffect(() => { setFocus(new URLSearchParams(window.location.search).get("id")); }, []);
   useEffect(() => { if (focus && tasks.data) document.querySelector(".tcard.selected")?.scrollIntoView({ block: "center" }); }, [focus, tasks.data]);
-  const [side, setSide] = useState<TaskSide>("team");
+  const [chosenSide, setSide] = useState<TaskSide>("team");
+  const sideOpen = (s: TaskSide) => part("tasks", SIDE_PART[s]);
+  // a closed side isn't there: the board opens on the open one; none open → a note instead of the board
+  const side: TaskSide | undefined = sideOpen(chosenSide) ? chosenSide : TASK_SIDES.find(sideOpen);
   // the linked task may be on the other side (Manar's shoot is «لناس خارجية» on the photographer's board): open that side
   const focusedSide = focus ? tasks.data?.find((x) => x.id === focus)?.side : undefined;
   useEffect(() => { if (focusedSide) { setSide(focusedSide); setKind(""); setTo(""); } }, [focusedSide]);
@@ -64,7 +72,7 @@ export function TasksPage() {
   const inKind = all.filter((x) => !kind || x.kind === kind);
   const list = inKind.filter((x) => !to || x.to.id === to);
   const people = [...new Map(all.map((x) => [x.to.id, x.to.name])).entries()].sort((a, b) => a[1].localeCompare(b[1], "ar"));
-  const gives = (k: string) => options?.kinds.some((x) => x.key === k);
+  const gives = (k: string) => giver && options?.kinds.some((x) => x.key === k);
 
   const go = (task: TaskRow, status: string) => {
     if (task.status === status) return;
@@ -81,7 +89,7 @@ export function TasksPage() {
       <Note>{t(`roleNotes.${roleNote(me?.roles ?? [])}`)}</Note>
       <div className="row">
         <div className="seg" role="group" aria-label={t("sides.label")}>
-          {TASK_SIDES.map((s) => (
+          {TASK_SIDES.filter(sideOpen).map((s) => (
             <button key={s} aria-pressed={side === s} onClick={() => pickSide(s)}>
               <Icon name={s === "team" ? "users" : "send"} /><span>{t(`sides.${s}`, { count: board.filter((x) => x.side === s).length })}</span>
             </button>
@@ -89,10 +97,10 @@ export function TasksPage() {
         </div>
         <span className="spacer" />
         {/* 2.16: Manar's daily task for her team, from here too (demo: inventory's «مهمة للفريق») */}
-        {can("inventory", "approve") && <button className="btn" onClick={() => setTeamTask(true)}><Icon name="plus" />{t("give.team")}</button>}
+        {can("inventory", "approve") && part("tasks", "btnTeamTask") && <button className="btn" onClick={() => setTeamTask(true)}><Icon name="plus" />{t("give.team")}</button>}
       </div>
       <div className="row">
-        <Tabs value={kind} onChange={setKind} items={tabs} />
+        {side && <Tabs value={kind} onChange={setKind} items={tabs} />}
         <span className="spacer" />
         {gives("photo") && <button className="btn ghost" onClick={() => setGiving("photo")}><Icon name="camera" />{t("give.photo")}</button>}
         {gives("retouch") && <button className="btn ghost" onClick={() => setGiving("retouch")}><Icon name="image" />{t("give.retouch")}</button>}
@@ -101,6 +109,7 @@ export function TasksPage() {
         {/* 14.15: a task inside the team (between departments it's a ticket) */}
         {gives("inTeam") && <button className="btn" onClick={() => setGiving("inTeam")}><Icon name="plus" />{t("give.inTeam")}</button>}
       </div>
+      {!side && me && <Note>{t("noSides")}</Note>}
       {people.length > 1 && (
         <div className="toolbar">
           <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("assignee")}>
@@ -110,9 +119,9 @@ export function TasksPage() {
         </div>
       )}
       {tasks.error && <Note kind="warn">{tasks.error.message}</Note>}
-      <Kanban lanes={lanes} itemKey={(x) => x.id} cardClass={(x) => `${x.late ? "late" : ""} ${x.id === focus ? "selected" : ""}`}
-        {...(can("tasks", "edit") ? { onMove: go } : {})}
-        card={(x) => <TaskCard t={x} onMove={(s) => go(x, s)} />} />
+      {side && <Kanban lanes={lanes} itemKey={(x) => x.id} cardClass={(x) => `${x.late ? "late" : ""} ${x.id === focus ? "selected" : ""}`}
+        {...(can("tasks", "edit") && part("tasks", "btnMove") ? { onMove: go } : {})}
+        card={(x) => <TaskCard t={x} onMove={(s) => go(x, s)} />} />}
       {giving && <NewTask kind={giving} options={options} onClose={() => setGiving(null)} />}
       {teamTask && <TeamTaskModal units={units} onClose={() => { setTeamTask(false); void tasks.refetch(); }} />}
     </>
@@ -121,6 +130,9 @@ export function TasksPage() {
 
 function TaskCard({ t, onMove }: { t: TaskRow; onMove: (status: string) => void }) {
   const tr = useTranslations("tasks.card");
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): «فولدر صور المهمة» is a part on «tasks: edit» (the API's can.folder follows it too)
+  const folderPart = !can("tasks", "edit") || part("tasks", "btnFolder");
   const look = KIND_LOOK[t.kind] ?? { tone: "" as Tone, icon: "megaphone" as const };
   const u = t.unit;
   return (
@@ -134,7 +146,7 @@ function TaskCard({ t, onMove }: { t: TaskRow; onMove: (status: string) => void 
       {/* 14.15: an in-team task about a unit shows its code under the text */}
       {t.title && u && <span className="hint">{unitName(u)}</span>}
       {t.countsInKpi && <span className="row"><Chip tone="info">{tr("kpi")}</Chip></span>}
-      {u && t.can.folder.open && <TaskFolder task={{ ...t, unit: u }} />}
+      {u && t.can.folder.open && folderPart && <TaskFolder task={{ ...t, unit: u }} />}
       {t.sla && <SlaLine sla={t.sla} kind={t.kind} />}
       {t.note && <span className="hint">{t.note}</span>}
       {t.returned > 0 && <span className="hint warn-t">{tr("returned", { count: t.returned })}</span>}

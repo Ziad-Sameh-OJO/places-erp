@@ -4,7 +4,8 @@
     "sla": "Hours and SLA",
     "visit": "Showing and Meeting",
     "close": "Closing",
-    "viewOnly": "View only · editing needs the «Edit» permission on routing settings"
+    "viewOnly": "View only · editing needs the «Edit» permission on routing settings",
+    "noTabs": "Every tab of the lead rules is closed for you · ask your manager for the one you need."
   },
   "rotation": {
     "loading": "Loading…",

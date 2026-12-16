@@ -7,7 +7,7 @@ import type { DocKind } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires, SignedIn } from "../../core/authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { ClaimsService } from "./claims.service";
 import type { Tx } from "./ledger.repository";
@@ -35,10 +35,12 @@ export class ClaimsController {
     return blankHidden(await this.claims.create(me, b, this.run), me.fields.hidden("finance"));
   }
 
-  @Post(":id/issue") @Requires("finance", "approve") @HttpCode(204)
+  // client 16/12 (Nancy): «إصدار ورفض المطالبات» and the collection («حركات الخزنة») can be closed on their own; the list
+  // stays open (the deals drawer and the home page read it), and so does the e-invoice («edit», no part of its own)
+  @Post(":id/issue") @Requires("finance", "approve") @Part("finance", "btnClaims") @HttpCode(204)
   issue(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) { return this.claims.issue(me, id, this.run); }
 
-  @Post(":id/reject") @Requires("finance", "approve") @HttpCode(204)
+  @Post(":id/reject") @Requires("finance", "approve") @Part("finance", "btnClaims") @HttpCode(204)
   reject(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(RejectClaim)) b: { why: string }) { return this.claims.reject(me, id, b.why, this.run); }
 
   @Post(":id/client-approved") @Requires("deals", "create") @HttpCode(204)
@@ -50,7 +52,7 @@ export class ClaimsController {
   @Post(":id/einvoice") @Requires("finance", "edit") @HttpCode(200)
   einvoice(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(ClaimEinvoice)) b: ClaimEinvoice) { return this.claims.einvoice(me, id, b, this.run); }
 
-  @Post(":id/collect") @Requires("finance", "create") @HttpCode(204)
+  @Post(":id/collect") @Requires("finance", "create") @Part("finance", "btnMoves") @HttpCode(204)
   collect(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(CollectClaim)) b: CollectClaim) { return this.claims.collect(me, id, b, this.run); }
 
   /** The claim (`doc=claim`) or the cash receipt (`doc=receipt`), with the stamp and signature. */

@@ -20,12 +20,13 @@ type Kind = VisitRow["kind"];
  */
 export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
   const t = useTranslations("leads.visits");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const refresh = useRefreshLead();
   const [editing, setEditing] = useState<VisitRow | null>(null);
   const [postponing, setPostponing] = useState<VisitRow | null>(null);
-  const edit = can("leads", "edit");
+  // client 16/12 (Nancy): «حجز وتعديل الـ Showings» is a part of the drawer — booking, Done, postponing and its decision
+  const edit = can("leads", "edit") && part("leads", "btnShowings");
   const mark = (v: VisitRow, outcome: "done" | "not_done") => void run(async () => {
     try { await api.post(`/leads/${l.id}/visits/${v.id}/outcome`, { outcome }); } finally { await refresh(l.id); }
   }, outcome === "done" ? t("doneToast", { kind: stageLabel(v.kind) }) : t("notDoneToast"));
@@ -53,7 +54,7 @@ export function Visits({ l, kind }: { l: LeadDetail; kind: Kind }) {
               : p(v) === "approved" ? <Chip tone="info">{t("postponedApproved")}</Chip>
               : p(v) === "pending" ? <>
                 <Chip tone="warn">{t("postponedPending")}</Chip>
-                {v.postpone?.canDecide && <><button className="btn sm" onClick={() => decide(v, true)}>{t("approve")}</button><button className="btn ghost sm" onClick={() => decide(v, false)}>{t("reject")}</button></>}
+                {v.postpone?.canDecide && edit && <><button className="btn sm" onClick={() => decide(v, true)}>{t("approve")}</button><button className="btn ghost sm" onClick={() => decide(v, false)}>{t("reject")}</button></>}
               </>
               : edit && <>
                 <button className="btn sm" onClick={() => mark(v, "done")}>Done</button>

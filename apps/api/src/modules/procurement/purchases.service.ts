@@ -146,14 +146,17 @@ export class PurchasesService {
     const [counts, budget, cash, caps, times] = await Promise.all([this.repo.counts(scope), this.vouchers.budget(), this.vouchers.cash(), this.ledger.caps(), this.repo.settledTimes(scope)]);
     const count = (s: string) => counts.find((c) => c.status === s)?._count ?? 0;
     const groups = new Map(budget.rows.map((r) => [r.code.slice(0, 2), r.group]));
+    // client 16/12 (Nancy): each section of the page is a part of its own. The forms still get the lines and the safes
+    // by name («طلب شراء» picks a line, «التسوية» a safe); a closed section's numbers come empty.
+    const list = me.parts.open(MODULE, "secList"), lineBudgets = me.parts.open(MODULE, "secBudget"), custody = me.parts.open(MODULE, "secCustody");
     // a hidden «المبلغ»: what the lines spent (the posted requests are in it) and the safes' balances go blank too
     return blankHidden({
-      pending: count("Pending"), approved: count("Approved"),
-      lines: budget.rows.map((r) => ({ accountId: r.accountId, code: r.code, name: r.name, group: r.group, budget: r.active ? r.budget : null, spent: r.spent, left: r.active ? r.left : null, pct: r.pct, level: r.level })),
+      pending: list ? count("Pending") : 0, approved: list ? count("Approved") : 0,
+      lines: budget.rows.map((r) => ({ accountId: r.accountId, code: r.code, name: r.name, group: r.group, budget: lineBudgets && r.active ? r.budget : null, spent: lineBudgets ? r.spent : "0", left: lineBudgets && r.active ? r.left : null, pct: lineBudgets ? r.pct : 0, level: lineBudgets ? r.level : "" })),
       groups: [...groups].map(([c, name]) => ({ code: c, name })),
-      totals: { budget: budget.totals.budget, spent: budget.totals.spent, left: budget.totals.left },
-      cash: cash.accounts.map((a) => ({ accountId: a.id, code: a.code, name: a.name, balance: a.balance, cap: caps.get(a.id) ?? null })),
-      in48: { done: times.filter((t) => t.settledAt!.getTime() - t.createdAt.getTime() <= H48).length, total: times.length },
+      totals: list && lineBudgets ? { budget: budget.totals.budget, spent: budget.totals.spent, left: budget.totals.left } : { budget: "0", spent: "0", left: "0" },
+      cash: cash.accounts.map((a) => ({ accountId: a.id, code: a.code, name: a.name, balance: custody ? a.balance : "0", cap: custody ? caps.get(a.id) ?? null : null })),
+      in48: custody ? { done: times.filter((t) => t.settledAt!.getTime() - t.createdAt.getTime() <= H48).length, total: times.length } : { done: 0, total: 0 },
     }, hidden(me));
   }
 

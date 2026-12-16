@@ -8,6 +8,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import { InventoryService } from "../inventory/inventory.service";
 import { KpisService } from "../kpis/kpis.service";
 import { UnitPhotosService } from "../inventory/unit-photos.service";
@@ -21,6 +22,8 @@ const CHANGED = "المهمة اتغيّرت دلوقتي · افتحها تان
 const BOARD_DONE_DAYS = 30;
 const BOARD_MAX = 500;
 const link = (id: string) => `/tasks?id=${id}`;
+/** Client 16/12 (Nancy): the board's two sides are tabs of «المهام» of their own. */
+const SIDE_PART: Record<TaskSide, string> = { team: "tabTeam", outside: "tabExternal" };
 
 /** M-04 · tasks between departments: give, list, move (with Undo and Manar's Retouch approval), reassign. */
 @Injectable()
@@ -70,6 +73,19 @@ export class TasksService {
     const rows = await this.repo.list(where, BOARD_MAX);
     const names = await this.repo.names(rows.flatMap((t) => [t.toUserId, ...(t.byUserId ? [t.byUserId] : [])]));
     return rows.map((t) => this.row(me, t, names, depts, now));
+  }
+
+  /**
+   * `GET /tasks` (client 16/12, Nancy: the page's parts). A side asked by name needs its tab; one unit's tasks are the
+   * drawer's «Tasks» tab (inventory's part); the page's whole board (no filter) leaves out a side whose tab is closed.
+   * Other callers with their own filter (the home page's shoots) and the services (`today`) are untouched.
+   */
+  async board(me: CurrentUser, f: TaskFilters, now = new Date()): Promise<TaskRow[]> {
+    if (f.unitId) needPart(me, "inventory", "drawerTasks");
+    if (f.scope) needPart(me, "tasks", SIDE_PART[f.scope]);
+    const rows = await this.list(me, f, now);
+    if (f.unitId || f.kind || f.toUserId || f.scope) return rows;
+    return rows.filter((t) => me.parts.open("tasks", SIDE_PART[t.side]));
   }
 
   /**
@@ -313,7 +329,8 @@ export class TasksService {
       late: isTaskLate({ status, dueOn: day(t.dueOn) }, now), countsInKpi: t.countsInKpi,
       side: isTeamTask(t.byUserId ? depts.get(t.byUserId) ?? "" : null, depts.get(t.toUserId) ?? "") ? "team" : "outside",
       can: {
-        moves: me.grants.can("tasks", "edit") ? taskMovesFor(t.kind, status, a) : [], edit: me.grants.can("tasks", "edit") && a.manager && status !== "done",
+        // client 16/12: «تحريك الكارت» is a part on «tasks: edit» (POST /tasks/:id/status checks it too)
+        moves: me.grants.can("tasks", "edit") && me.parts.open("tasks", "btnMove") ? taskMovesFor(t.kind, status, a) : [], edit: me.grants.can("tasks", "edit") && a.manager && status !== "done",
         folder: folder(me, t),
       },
     };
@@ -335,10 +352,14 @@ function actor(me: CurrentUser, t: Pick<TaskRecord, "toUserId" | "byUserId">): T
   };
 }
 
-/** 4.12: the Retouch's folder (domain rule), adding only with «tasks: edit». */
+/**
+ * 4.12: the Retouch's folder (domain rule), adding only with «tasks: edit». Client 16/12 (Nancy): «فولدر صور المهمة» is
+ * a part on «tasks: edit»; it closes the folder for whoever has that action, the others keep the domain's rule.
+ */
 function folder(me: CurrentUser, t: TaskRecord): { open: boolean; upload: boolean } {
   const f = retouchFolder(t.kind, t.status as TaskStatus, actor(me, t));
-  return { open: f.open && !!t.unit, upload: f.upload && !!t.unit && me.grants.can("tasks", "edit") };
+  const part = !me.grants.can("tasks", "edit") || me.parts.open("tasks", "btnFolder");
+  return { open: f.open && !!t.unit && part, upload: f.upload && !!t.unit && me.grants.can("tasks", "edit") && part };
 }
 
 /**

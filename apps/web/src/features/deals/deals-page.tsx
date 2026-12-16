@@ -13,6 +13,8 @@ import { LANES, ST_TONE, monthOf, names, sellerNames, onSheet, useAchievements, 
 import { fromDecimal, localDate, toDecimal, unitName } from "@places/domain";
 
 type Tab = "me" | "board" | "sheet" | "split" | "achv";
+/** Client 16/12 (Nancy): every tab of the page is a permission of its own (PARTS «deals»). */
+const TAB_PART: Record<Tab, string> = { me: "tabMine", board: "tabBoard", sheet: "tabSheet", split: "tabDetails", achv: "tabAchievements" };
 const pct = (a: string, b: string) => (Number(b) > 0 ? Math.min(100, (Number(a) / Number(b)) * 100) : 0);
 const Bar = ({ p, tone = "" }: { p: number; tone?: string }) => <div className={`bar ${tone}`}><i style={{ width: `${p}%` }} /></div>;
 
@@ -23,7 +25,7 @@ const Bar = ({ p, tone = "" }: { p: number; tone?: string }) => <div className={
  */
 export function DealsPage() {
   const tr = useTranslations("deals");
-  const { me } = useMe();
+  const { me, part } = useMe();
   const isSales = !!me?.roles.includes("sales");
   const [tab, setTab] = useState<Tab | null>(null);
   const [q, setQ] = useState("");
@@ -40,7 +42,6 @@ export function DealsPage() {
     const from = d("from"), to = d("to");
     if (from || to) setRange({ ...(from ? { from } : {}), ...(to ? { to } : {}) });
   }, []);
-  const t = tab ?? (isSales ? "me" : "board");
   const inRange = (closedAt: string) => { const x = localDate(new Date(closedAt)); return (!range.from || x >= range.from) && (!range.to || x <= range.to); };
   const items = (sheet.data?.items ?? []).filter((d) => inRange(d.closedAt));
   const tot = sheet.data?.totals;
@@ -48,32 +49,39 @@ export function DealsPage() {
   const loaded = sheet.data?.items.find((d) => d.id === open);
   const one = useDealSheetRow(open, !!sheet.data && !loaded);
   const openRow = loaded ?? one.data?.items[0];
-  const tabs: [Tab, string][] = [...(isSales ? [["me", tr("tabs.me")] as [Tab, string]] : []), ["board", "Done Deals board"], ["sheet", tr("tabs.sheet")], ...(fields.shows("shares") ? [["split", tr("tabs.split")] as [Tab, string]] : []), ["achv", "Achievements"]];
+  // client 16/12 (Nancy): only the tabs open for him; the default (or a closed pick) falls back to the first open one
+  const tabs = ([[isSales, "me", tr("tabs.me")], [true, "board", "Done Deals board"], [true, "sheet", tr("tabs.sheet")], [fields.shows("shares"), "split", tr("tabs.split")], [true, "achv", "Achievements"]] satisfies [boolean, Tab, string][])
+    .filter(([shown, k]) => shown && part("deals", TAB_PART[k])).map(([, k, label]): [Tab, string] => [k, label]);
+  const want = tab ?? (isSales ? "me" : "board");
+  const t: Tab | undefined = tabs.some(([k]) => k === want) ? want : tabs[0]?.[0];
 
   return (
     <>
-      <div className="kpis">
+      {/* client 16/12: the number tiles are a part of their own (the API leaves their totals empty when closed) */}
+      {part("deals", "secTiles") && <div className="kpis">
         {fields.shows("collected") && <KpiTile label={tr("kpis.net")} value={tot ? money(tot.collected) : "…"} sub={tot ? tr("kpis.netSub", { count: tot.deals, n: num(tot.deals) }) : ""} icon="handshake" />}
         {fields.shows("expected") && <KpiTile label={tr("kpis.expected")} value={tot ? money(tot.expected) : "…"} sub={tot && fields.shows("collected") ? tr("kpis.expectedSub", { pct: String(Math.round(pct(tot.collected, tot.expected))) }) : ""} icon="wallet" tone="ok" />}
         {fields.shows("remaining") && <KpiTile label={tr("kpis.remaining")} value={tot ? money(tot.remaining) : "…"} sub={tr("kpis.remainingSub")} icon="clock" tone="warn" />}
         {fields.shows("commission") && <KpiTile label={tr("kpis.commission")} value={tot ? money(tot.commission) : "…"} sub={tr("kpis.commissionSub")} icon="trend" />}
-      </div>
+      </div>}
       <div className="row">
-        <Tabs value={t} onChange={setTab} items={tabs} />
+        {t && <Tabs value={t} onChange={setTab} items={tabs} />}
         <span className="spacer" />
         {(range.from || range.to) && <button type="button" className="btn ghost sm" onClick={() => setRange({})} title={tr("rangeClear")}>
           <Icon name="x" />{tr("range", { from: range.from ?? "…", to: range.to ?? "…" })}</button>}
         <PeriodPicker value={period} onChange={setPeriod} all bare />
         <More>
         {/* the list as it is filtered on screen: the sheet tab is the deals on the sheet with its search */}
-        <ExportButton module="deals" path="/deals/export" filename={tr("export.file")} label={tr("export.label")}
-          query={new URLSearchParams(t === "sheet" ? { sheet: "1", ...(q.trim() ? { q: q.trim() } : {}) } : {})} />
-        <ExportButton module="deals" path="/deals/split/export" filename={tr("export.splitFile")} label={tr("export.splitLabel")} />
+        {part("deals", "btnExport") && <ExportButton module="deals" path="/deals/export" filename={tr("export.file")} label={tr("export.label")}
+          query={new URLSearchParams(t === "sheet" ? { sheet: "1", ...(q.trim() ? { q: q.trim() } : {}) } : {})} />}
+        {/* «تفاصيل الصفقات» as Excel: its tab's data, so its tab must be open too (the API checks both) */}
+        {part("deals", "btnExport") && part("deals", "tabDetails") && <ExportButton module="deals" path="/deals/split/export" filename={tr("export.splitFile")} label={tr("export.splitLabel")} />}
         </More>
       </div>
+      {me && !t && <Note>{tr("noTabs")}</Note>}
       {sheet.error && <Note kind="warn">{sheet.error.message}</Note>}
       {open && one.data && !openRow && <Note kind="warn">{tr("notFound")}</Note>}
-      {!sheet.data && !sheet.error && <Empty text={tr("loading")} icon="clock" />}
+      {!sheet.data && !sheet.error && t && <Empty text={tr("loading")} icon="clock" />}
       {sheet.data && t === "board" && (
         <Kanban itemKey={(d) => d.id} onOpen={(d) => setOpen(d.id)}
           lanes={LANES.map((s) => ({ key: s, title: s, tone: ST_TONE[s], items: items.filter((d) => d.status === s) }))}

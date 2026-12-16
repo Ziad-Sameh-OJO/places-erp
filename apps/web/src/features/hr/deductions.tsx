@@ -16,7 +16,7 @@ import { serverText } from "@/lib/server-text";
 /** M-05 · «التوفير» (7.9): the month's deductions (attendance + approved penalties); HR approves them once and they go to payroll. */
 export function Deductions() {
   const t = useTranslations("hr");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const fields = useFields("hr");
   const qc = useQueryClient();
   const run = useAction();
@@ -51,7 +51,8 @@ export function Deductions() {
       {d.approved
         ? <Note kind="ok">{t("deductions.approvedNote", { by: d.approved.by, when: ago(d.approved.at) })}</Note>
         : <Note kind="warn"><span className="spacer">{t("deductions.notApproved")}</span>
-            {can("hr", "approve") && can("hr", "edit") && <button className="btn sm" onClick={() => void approve()}><Icon name="check" />{t("deductions.approveBtn")}</button>}</Note>}
+            {/* client 16/12: «موافقة التوفير» is part of «جزاء وموافقة التوفير والبصمة المنسية» */}
+            {can("hr", "approve") && can("hr", "edit") && part("hr", "btnPenalty") && <button className="btn sm" onClick={() => void approve()}><Icon name="check" />{t("deductions.approveBtn")}</button>}</Note>}
       <Note>{t("deductions.note")}</Note>
       <DeductionSettings />
     </>

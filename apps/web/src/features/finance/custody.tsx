@@ -13,13 +13,13 @@ import { LedgerModal } from "./ledger-modal";
 /** M-07 · «العهد والسلف» (9.3): open custody with «تسوية»; each employee's advance account (131…) with its statement. */
 export function Custody() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const cash = useCash();
   const [settle, setSettle] = useState<Holder | null>(null);
   const [saved, setSaved] = useState<{ move: MoveView; effect: MoveEffect[] } | null>(null);
   const [statement, setStatement] = useState<string | null>(null);
   if (!cash.data) return <Empty text={t("common.loading")} icon="clock" />;
-  const c = cash.data, canPost = can("finance", "create");
+  const c = cash.data, canPost = can("finance", "create") && part("finance", "btnMoves"); // client 16/12 (Nancy): settling is a cash move
   const open = c.custody.filter((h) => Number(h.balance));
   return (
     <>

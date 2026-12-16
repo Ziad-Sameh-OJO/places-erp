@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CampaignInput, CampaignRow, PageNameRow } from "@places/contracts";
 import { api } from "@/lib/api";
 
-export const useCampaigns = () => useQuery({ queryKey: ["campaigns"], queryFn: () => api.get<CampaignRow[]>("/marketing/campaigns") });
+export const useCampaigns = (enabled = true) => useQuery({ queryKey: ["campaigns"], queryFn: () => api.get<CampaignRow[]>("/marketing/campaigns"), enabled });
 /** «الـ Channels» (M-13), the active ones. */
 export const useChannels = () => useQuery({ queryKey: ["campaign-channels"], queryFn: () => api.get<string[]>("/marketing/campaigns/channels"), staleTime: 60_000 });
 /** 4.19 · «أسماء الصفحات»: the campaign's «Page name» list. */

@@ -54,14 +54,14 @@ export function useMoves(accountId: string, page: number, pageSize = 20) {
   return useQuery({ queryKey: ["finance", "moves", qs], queryFn: () => api.get<MovesView>(`/finance/moves?${qs}`), placeholderData: keepPreviousData });
 }
 export const useMove = (id: string | null) => useQuery({ queryKey: ["finance", "move", id], queryFn: () => api.get<MoveView>(`/finance/moves/${id}`), enabled: !!id });
-export const useBudget = () => useQuery({ queryKey: ["finance", "budget"], queryFn: () => api.get<BudgetView>("/finance/budget") });
+export const useBudget = (enabled = true) => useQuery({ queryKey: ["finance", "budget"], queryFn: () => api.get<BudgetView>("/finance/budget"), enabled });
 
 export type MoveKind = "pay" | "receive" | "transfer" | "advance" | "custody" | "settle" | "payroll" | "commission" | "reward";
 /** The demo's KIND: the chip tone; the label is `finance.kind.<kind>` in the messages. */
 export const KIND: Record<MoveKind, "bad" | "ok" | "info" | "warn" | ""> = {
   payroll: "bad", commission: "bad", pay: "bad", receive: "ok", transfer: "info", advance: "warn", custody: "warn", settle: "", reward: "bad",
 };
-export const useBills = () => useQuery({ queryKey: ["finance", "bills"], queryFn: () => api.get<BillsView>("/finance/bills") });
+export const useBills = (enabled = true) => useQuery({ queryKey: ["finance", "bills"], queryFn: () => api.get<BillsView>("/finance/bills"), enabled });
 /** `period` (14.12): "2025-Q4" = that quarter's movement, instead of the month / the year. */
 export const useIncome = (range: "month" | "year", period = "") => useQuery({ queryKey: ["finance", "income", range, period], queryFn: () => api.get<IncomeView>(`/finance/statements/income?range=${range}${period ? `&${periodParams(period)}` : ""}`) });
 export const usePayroll = () => useQuery({ queryKey: ["finance", "payroll"], queryFn: () => api.get<PayrollView>("/finance/payroll") });

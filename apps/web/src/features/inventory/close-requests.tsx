@@ -6,6 +6,7 @@ import type { UnitDetail } from "@places/contracts";
 import { Icon, Note, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
 import { day } from "@/lib/format";
+import { useMe } from "@/lib/me";
 import { RentConfirmModal, type RentDates } from "./rent-dates";
 
 const closedAs = (type: string) => (type === "Rent" ? "Rented" : "Sold");
@@ -21,6 +22,8 @@ export function CloseRequests({ unit }: { unit: UnitDetail }) {
   const run = useAction();
   const ask = useConfirm();
   const confirmer = (type: string) => (type === "Rent" ? t("manar") : t("randa"));
+  // client 16/12 (Nancy): «تأكيد الإقفال» is a part of the drawer on top of who confirms which type (the API's canConfirm)
+  const closes = useMe().part("inventory", "btnCloseConfirm");
   const [renting, setRenting] = useState<string | null>(null);
   const closeDeal = async (dealId: string, type: string, rent?: RentDates) => { if (await ask({ verb: "close", what: unit.code })) await run(async () => {
     await api.post(`/inventory/units/${unit.id}/locks/${dealId}/confirm`, rent ?? {});
@@ -33,7 +36,7 @@ export function CloseRequests({ unit }: { unit: UnitDetail }) {
         ? (
           <Note key={l.dealId} kind="warn">
             <b>{t("approved", { code: l.dealCode })}</b> {t("waits", { type: l.type, who: confirmer(l.type) })}{" "}
-            {l.canConfirm && <button className="btn sm" onClick={() => (l.type === "Rent" ? setRenting(l.dealId) : void closeDeal(l.dealId, l.type))}><Icon name="check" />{t("confirm", { as: closedAs(l.type) })}</button>}
+            {l.canConfirm && closes && <button className="btn sm" onClick={() => (l.type === "Rent" ? setRenting(l.dealId) : void closeDeal(l.dealId, l.type))}><Icon name="check" />{t("confirm", { as: closedAs(l.type) })}</button>}
           </Note>
         )
         : <Note key={l.dealId}>{t("closed", { type: l.type, as: closedAs(l.type), code: l.dealCode })}{l.lockedAt ? ` · ${day(l.lockedAt)}` : ""}</Note>)}

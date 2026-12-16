@@ -24,7 +24,11 @@ type BoardRow = Pick<AttendanceRowView, "employeeId" | "name" | "department"> & 
 /** M-05 · «حضور النهارده» (7.2 · 7.12, demo hr.js att()): the day's fingerprints through the tiers, who didn't check in, the sheet upload and the names to link. */
 export function AttendanceToday() {
   const t = useTranslations("hr");
-  const { can, me } = useMe();
+  const { can, part, me } = useMe();
+  // client 16/12 (Nancy): the tab's buttons are parts of their own (the API refuses them when closed)
+  const edits = can("hr", "edit") && part("hr", "btnAttendance");
+  const uploads = can("hr", "import") && part("hr", "btnAttendanceUpload");
+  const penalizes = can("hr", "approve") && part("hr", "btnPenalty");
   const amounts = useFields("hr").shows("deductionAmount"); // M-09: a hidden amount isn't shown (the API blanks it)
   const [day, setDay] = useState(today());
   const [q, setQ] = useState("");
@@ -51,7 +55,7 @@ export function AttendanceToday() {
   };
   return (
     <>
-      {d && d.unmatched.length > 0 && can("hr", "edit") && (
+      {d && d.unmatched.length > 0 && edits && (
         <Card title={t("attendance.unmatchedTitle")} icon="alert" className="attn" extra={<Chip tone="warn">{d.unmatched.length}</Chip>} sub={t("attendance.unmatchedSub")}>
           {d.unmatched.map((u) => (
             <div key={u.id} className="line-item"><span><b>{u.name}</b> · {u.day} · {u.checkIn ?? "—"}</span>
@@ -69,7 +73,7 @@ export function AttendanceToday() {
         {amounts && <KpiTile label={t("attendance.dayDeductions")} value={money(d.totals.deductions)} sub={t("attendance.dayDeductionsSub")} icon="wallet" />}
       </div>}
       <div className="toolbar">
-        <ExportButton module="hr" path="/hr/attendance/export" query={new URLSearchParams(q ? { day, q } : { day })} filename={t("attendance.exportFile", { day })} label={t("attendance.export")} />
+        {part("hr", "btnExport") && <ExportButton module="hr" path="/hr/attendance/export" query={new URLSearchParams(q ? { day, q } : { day })} filename={t("attendance.exportFile", { day })} label={t("attendance.export")} />}
         {/* ‹ day › stay together, also on a phone */}
         <div className="day-step">
           <button className="btn ghost sm" onClick={() => setDay(shift(day, -1))} aria-label={t("attendance.prevDay")}>‹</button>
@@ -78,7 +82,7 @@ export function AttendanceToday() {
         </div>
         <label className="search"><Icon name="search" /><input type="search" placeholder={t("attendance.searchName")} value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <span className="spacer" />
-        {can("hr", "import") && <button className="btn" onClick={() => setUpload(true)}><Icon name="upload" />{t("attendance.uploadSheet")}</button>}
+        {uploads && <button className="btn" onClick={() => setUpload(true)}><Icon name="upload" />{t("attendance.uploadSheet")}</button>}
       </div>
       {!d ? <Empty text={t("common.loading")} icon="clock" /> : <>
         {d.holiday && <Note kind="ok">{t("attendance.holidayNote", { day: dayName(d.day), holiday: serverText(d.holiday) })}</Note>}
@@ -92,16 +96,16 @@ export function AttendanceToday() {
             <span key="s"><Chip tone={STATUS_TONE[r?.status ?? "none"]}>{t(`attendance.st.${r?.status ?? "none"}`)}</Chip>{r && <span className="sub">{serverText(r.label)}</span>}</span>,
             r?.deduction ? <span key="d">{r.deduction === 1 ? t("common.fullDay") : r.deduction === 0.5 ? t("common.halfDay") : r.deduction === 0.25 ? t("common.quarterDay") : t("attendance.days", { n: r.deduction })}{amounts && <span className="sub">{money(r.deductionAmount)}</span>}</span> : r?.confirmForgot ? t("attendance.awaitingConfirm") : "—",
             <span key="e" className="row">
-              {r?.confirmForgot && can("hr", "approve") && me?.scope === "all" && <button className="btn sm" onClick={() => void run(async () => { await api.post(`/hr/attendance/${r.id}/confirm-forgot`, {}); await refresh(); }, t("attendance.confirmedOk"))}>{t("attendance.confirmBtn")}</button>}
+              {r?.confirmForgot && penalizes && me?.scope === "all" && <button className="btn sm" onClick={() => void run(async () => { await api.post(`/hr/attendance/${r.id}/confirm-forgot`, {}); await refresh(); }, t("attendance.confirmedOk"))}>{t("attendance.confirmBtn")}</button>}
               {/* HR, 15 Nov: who didn't punch (or was decided already) gets HR's decision; a real fingerprint is corrected with «عدّل» */}
-              {can("hr", "edit") && d.working && (!r || r.decided) && (
+              {edits && d.working && (!r || r.decided) && (
                 <select value="" aria-label={t("attendance.decideAria", { name: b.name })} onChange={(e) => e.target.value && pick({ ...b, row: r }, e.target.value)}>
                   <option value="">{r?.decided ? t(`attendance.st.${r.status}`) : t("attendance.decide")}</option>
                   {(["present", "absent", "off", "record"] as const).map((k) => <option key={k} value={k}>{t(`attendance.dec.${k}`)}</option>)}
                 </select>
               )}
-              {can("hr", "edit") && r && !r.decided && <button className="btn ghost sm" onClick={() => setEntry({ employeeId: r.employeeId, name: r.name, ...(r.checkIn ? { checkIn: r.checkIn } : {}) })}>{t("common.edit")}</button>}
-              {can("hr", "approve") && <button className="btn ghost sm" onClick={() => setPenalty(b.employeeId)}>{t("attendance.penaltyBtn")}</button>}
+              {edits && r && !r.decided && <button className="btn ghost sm" onClick={() => setEntry({ employeeId: r.employeeId, name: r.name, ...(r.checkIn ? { checkIn: r.checkIn } : {}) })}>{t("common.edit")}</button>}
+              {penalizes && <button className="btn ghost sm" onClick={() => setPenalty(b.employeeId)}>{t("attendance.penaltyBtn")}</button>}
               {b.employeeId !== me?.employeeId && <button className="btn ghost sm" onClick={() => setOne({ employeeId: b.employeeId, name: b.name })}>1-to-1</button>}
             </span>,
           ])} />

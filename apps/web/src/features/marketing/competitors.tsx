@@ -49,7 +49,9 @@ const cairoMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Afr
 function Competitors() {
   const t = useTranslations("marketing.dashboard.competitors.rows");
   const ask = useConfirm();
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): adding, rating («قوة المنافسين») and deleting are parts of their own
+  const rates = can("marketing", "approve") && part("marketing", "btnApprove");
   const run = useAction();
   const qc = useQueryClient();
   const [month, setMonth] = useState(cairoMonth);
@@ -65,7 +67,7 @@ function Competitors() {
     }, t("added"));
   };
   const rate = (id: string, v: string) => done(() => api.patch(`/marketing/competitors-report/rows/${id}`, { strong: v === "" ? null : v === "1" }), t("rated"));
-  const strength = (c: CompetitorRow) => can("marketing", "approve")
+  const strength = (c: CompetitorRow) => rates
     ? <select value={c.strong === null ? "" : c.strong ? "1" : "0"} onChange={(e) => rate(c.id, e.target.value)} aria-label={t("strength")}><option value="">{t("unrated")}</option><option value="1">{t("strong")}</option><option value="0">{t("weak")}</option></select>
     : c.strong === null ? <span className="hint">{t("unrated")}</span> : <Chip tone={c.strong ? "bad" : "ok"}>{c.strong ? t("strong") : t("weak")}</Chip>;
   return (
@@ -76,9 +78,9 @@ function Competitors() {
       </div>
       <Table head={[t("name"), t("note"), t("strength"), ""]} empty={t("empty")} rows={(q.data ?? []).map((c) => [
         <b key="n">{c.name}</b>, c.note ?? "—", strength(c),
-        can("marketing", "delete") ? <button key="d" className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/competitors-report/rows/${c.id}`), t("removed"))}><Icon name="x" /></button> : null,
+        can("marketing", "delete") && part("marketing", "btnDelete") ? <button key="d" className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/competitors-report/rows/${c.id}`), t("removed"))}><Icon name="x" /></button> : null,
       ])} />
-      {can("marketing", "create") && (
+      {can("marketing", "create") && part("marketing", "btnCompetitors") && (
         <form className="row" onSubmit={add}>
           <input name="name" required maxLength={120} placeholder={t("name")} aria-label={t("name")} />
           <input name="note" maxLength={1000} placeholder={t("note")} aria-label={t("note")} />

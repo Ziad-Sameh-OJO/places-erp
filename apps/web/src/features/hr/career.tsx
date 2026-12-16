@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { CareerRowView, CareerTrackView, CareerView } from "@places/contracts";
 import { DateInput, Card, Chip, Empty, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 const TONE = { due: "ok", near: "warn", notYet: "", noLevel: "", top: "" } as const;
@@ -14,12 +15,14 @@ const mark = (ok: boolean | null) => (ok === null ? "—" : ok ? "✓" : "✗");
 /** M-05 · «المسار الوظيفي» (HR, 15 Nov): everyone's level → the next, each condition quarter by quarter, and the tracks. */
 export function CareerPath() {
   const t = useTranslations("hr.career");
+  const { part } = useMe();
   const q = useQuery({ queryKey: ["hr", "career"], queryFn: () => api.get<CareerView>("/hr/career") });
   const [track, setTrack] = useState("");
   const [status, setStatus] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   if (!q.data) return <Empty text={t("loading")} icon="clock" />;
   const d = q.data;
+  const canEdit = d.canEdit && part("hr", "btnCareerEdit"); // client 16/12 (Nancy): a part of its own (the API says the same)
   const rows = d.rows.filter((r) => (!track || r.trackId === track) && (!status || r.status === status));
   const row = d.rows.find((r) => r.employeeId === open);
   const cond = (r: CareerRowView) => !r.check ? "—" : (
@@ -46,8 +49,8 @@ export function CareerPath() {
           ])} />
         {!d.lastClosed && <Note>{t("noClosed")}</Note>}
       </Card>
-      <Tracks tracks={d.tracks} canEdit={d.canEdit} />
-      {row && <Person row={row} tracks={d.tracks} canEdit={d.canEdit} onClose={() => setOpen(null)} />}
+      <Tracks tracks={d.tracks} canEdit={canEdit} />
+      {row && <Person row={row} tracks={d.tracks} canEdit={canEdit} onClose={() => setOpen(null)} />}
     </>
   );
 }

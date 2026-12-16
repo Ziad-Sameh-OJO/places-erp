@@ -59,7 +59,8 @@ export class TargetsService {
   /** 14.12: with `period` («2025-Q4») the quarter's three months added up; targets are set per month, so it's read only. */
   async view(me: CurrentUser, month?: string, period: string | null = null): Promise<TargetsView> {
     const v = hideFields(await this.board(this.scope(me), month, period), me.fields.hidden(MODULE));
-    return { ...v, can: { edit: !period && me.grants.can("reports", "edit"), approve: !period && me.grants.can("reports", "approve") } };
+    // client 16/12 (Nancy): the buttons are parts of the page (a part is open only while its action is)
+    return { ...v, can: { edit: !period && me.parts.open("reports", "btnEditTarget"), approve: !period && me.parts.open("reports", "btnApprove") } };
   }
 
   /** M-02 5.10 «Achievements»: every salesperson's month and rank, which each of them sees (demo deals.js Leaderboard). */
@@ -156,7 +157,8 @@ export class TargetsService {
           }];
         })),
       })),
-      can: { edit: me.grants.can("reports", "edit"), approve, closed: editsClosedMonth(me.roles), value: !hidesValue && !me.fields.fixed(MODULE).has("value") },
+      // client 16/12: «تعديل التارجت والخطة» is a part (PUT /reports/targets/plan checks it too)
+      can: { edit: me.parts.open("reports", "btnEditTarget"), approve, closed: editsClosedMonth(me.roles), value: !hidesValue && !me.fields.fixed(MODULE).has("value") },
     };
   }
 

@@ -5,7 +5,7 @@ import { CompanyImportRow, LeadImportRow, UnitImportOptions, UnitImportRow, type
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
 import { IMPORT_MAX_BYTES, parseBook, parseSheet, type ImportColumns, type ImportReport, type ParsedSheet, type UploadedSheet } from "../../core/http/import";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { InventoryService } from "../inventory/inventory.service";
 import { LeadImportService } from "../leads/import.service";
@@ -47,14 +47,14 @@ export class ImportsController {
   unitsTemplate(@Res() res: Response) { return template(res, "قالب الوحدات.xlsx", UNIT_COLUMNS); }
 
   /** 2.38 · `dupBy` (the columns a repeat is told by) and, on «تأكيد», `decisions` come as form fields next to the file. */
-  @Post("units/preview") @Requires("inventory", "import") @UseInterceptors(sheet) @HttpCode(200)
+  @Post("units/preview") @Requires("inventory", "import") @Part("inventory", "btnImport") @UseInterceptors(sheet) @HttpCode(200)
   async previewUnits(@Me() me: CurrentUser, @Body(new ZodPipe(UnitImportOptions)) opts: UnitImportOptions, @UploadedFile() file?: UploadedSheet): Promise<UnitImportPreview> {
     const p = await parseSheet(file, UNIT_COLUMNS, UnitImportRow);
     const r = await this.inventory.importUnits(me, p, opts, false);
     return { ...previewOf(p, r), dupBy: opts.dupBy, review: r.review };
   }
 
-  @Post("units") @Requires("inventory", "import") @UseInterceptors(sheet) @HttpCode(200)
+  @Post("units") @Requires("inventory", "import") @Part("inventory", "btnImport") @UseInterceptors(sheet) @HttpCode(200)
   async importUnits(@Me() me: CurrentUser, @Body(new ZodPipe(UnitImportOptions)) opts: UnitImportOptions, @UploadedFile() file?: UploadedSheet): Promise<UnitImportDone> {
     const r = await this.inventory.importUnits(me, await parseSheet(file, UNIT_COLUMNS, UnitImportRow), opts, true);
     return { ...doneOf(r), merged: r.merged };

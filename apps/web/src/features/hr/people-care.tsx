@@ -19,7 +19,9 @@ const STATUS = { pending: "warn", approved: "ok", rejected: "bad" } as const;
 /** M-05 · «الجزاءات و1-to-1» (7.7 · 7.8): the month's penalties, «حل الـ HR» that's open, and the 1-to-1 questions. */
 export function PeopleCare() {
   const t = useTranslations("hr");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): recording / proposing a penalty, deciding a proposed one, deleting, and the 1-to-1 follow-up are parts of their own
+  const records = can("hr", "edit") && part("hr", "btnOneToOne");
   const amounts = useFields("hr").shows("deductionAmount"); // M-09: a hidden amount isn't shown (the API blanks it)
   const [month, setMonth] = useState(today().slice(0, 7));
   const pens = useQuery({ queryKey: ["hr", "penalties", month], queryFn: () => api.get<PenaltiesView>(`/hr/penalties?month=${month}`) });
@@ -42,20 +44,20 @@ export function PeopleCare() {
           <Table head={[t("common.employee"), t("common.day"), t("care.type"), t("care.penalty"), t("common.deduction"), t("care.by"), t("common.status"), ""]} empty={t("care.empty")}
             rows={p.items.map((x) => [<b key="n">{x.name}</b>, x.day, x.type ? serverText(x.type) : "—", x.text, x.deductionDays ? <span key="d">{dedLabel(x.deductionDays)}{amounts && <span className="sub">{money(x.deductionAmount)}</span>}</span> : "—", x.by,
               <Chip key="s" tone={STATUS[x.status]}>{t(`care.status.${x.status}`)}</Chip>,
-              <span key="a" className="row">{x.canDecide && <><button className="btn sm" onClick={() => void decide(x.id, true)}>{t("care.approve")}</button><button className="btn ghost sm" onClick={() => void decide(x.id, false)}>{t("care.reject")}</button></>}
-                {can("hr", "delete") && <button className="icon-btn sm" aria-label={t("care.deleteAria")} onClick={() => void remove(x.id)}><Icon name="x" /></button>}</span>])} />
+              <span key="a" className="row">{x.canDecide && part("hr", "btnPenaltyDecide") && <><button className="btn sm" onClick={() => void decide(x.id, true)}>{t("care.approve")}</button><button className="btn ghost sm" onClick={() => void decide(x.id, false)}>{t("care.reject")}</button></>}
+                {can("hr", "delete") && part("hr", "btnDelete") && <button className="icon-btn sm" aria-label={t("care.deleteAria")} onClick={() => void remove(x.id)}><Icon name="x" /></button>}</span>])} />
         </>}
-        {can("hr", "approve") && <PenaltyForm />}
+        {can("hr", "approve") && part("hr", "btnPenalty") && <PenaltyForm />}
       </Card>
       {hr && (
         <div className="cols">
           <Card title={t("care.openActions")} icon="clock" sub={t("care.openActionsSub")}>
             {!actions.data?.items.length ? <p className="hint">{t("common.none")}</p> : actions.data.items.map((a) => (
               <div key={a.id} className="line-item"><span><b>{a.name}</b> · {a.action} <Chip tone={a.late ? "bad" : "warn"}>{a.due}</Chip></span>
-                <button className="btn ghost sm" onClick={() => void run(async () => { await api.post(`/hr/one-on-one/${a.id}/done`); await refresh(); }, t("care.done"))}>{t("care.done")}</button></div>
+                {records && <button className="btn ghost sm" onClick={() => void run(async () => { await api.post(`/hr/one-on-one/${a.id}/done`); await refresh(); }, t("care.done"))}>{t("care.done")}</button>}</div>
             ))}
           </Card>
-          <Questions list={questions.data ?? []} />
+          <Questions list={questions.data ?? []} edits={records} />
         </div>
       )}
     </>
@@ -88,7 +90,7 @@ export function PenaltyForm({ employeeId, onDone }: { employeeId?: string; onDon
 }
 
 /** «أسئلة الـ 1-to-1»: entered once, shown in every 1-to-1. */
-function Questions({ list }: { list: string[] }) {
+function Questions({ list, edits }: { list: string[]; edits: boolean }) {
   const t = useTranslations("hr");
   const run = useAction();
   const refresh = useRefresh();
@@ -96,10 +98,10 @@ function Questions({ list }: { list: string[] }) {
   const save = (questions: string[]) => run(async () => { await api.put("/hr/one-on-one/questions", { questions }); await refresh(); }, t("common.saved"));
   return (
     <Card title={t("care.questionsTitle")} icon="list" sub={t("care.questionsSub")}>
-      {list.map((q, i) => <div key={i} className="line-item"><span>{i + 1}. {serverText(q)}</span>{list.length > 1 && <button className="btn ghost sm" aria-label={t("care.removeQuestion")} onClick={async () => (await ask({ verb: "delete", what: serverText(q) })) && void save(list.filter((_, j) => j !== i))}><Icon name="x" /></button>}</div>)}
-      <form className="row" onSubmit={onFormSubmit(async (f) => { const q = String(f.get("q") ?? "").trim(); if (q.length >= 2) await save([...list, q]); })}>
+      {list.map((q, i) => <div key={i} className="line-item"><span>{i + 1}. {serverText(q)}</span>{edits && list.length > 1 && <button className="btn ghost sm" aria-label={t("care.removeQuestion")} onClick={async () => (await ask({ verb: "delete", what: serverText(q) })) && void save(list.filter((_, j) => j !== i))}><Icon name="x" /></button>}</div>)}
+      {edits && <form className="row" onSubmit={onFormSubmit(async (f) => { const q = String(f.get("q") ?? "").trim(); if (q.length >= 2) await save([...list, q]); })}>
         <input name="q" placeholder={t("care.newQuestion")} required minLength={2} aria-label={t("care.newQuestion")} /><button className="btn ghost"><Icon name="plus" />{t("care.add")}</button>
-      </form>
+      </form>}
     </Card>
   );
 }
@@ -107,7 +109,7 @@ function Questions({ list }: { list: string[] }) {
 /** The employee file's «1-to-1» tab (demo empDrawer «one»): the last session on top, a new one with the questions, «حل الـ HR» with its date. */
 export function OneOnOneTab({ employeeId }: { employeeId: string }) {
   const t = useTranslations("hr");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useQuery({ queryKey: ["hr", "one", employeeId], queryFn: () => api.get<OneOnOnesView>(`/hr/employees/${employeeId}/one-on-one`) });
   const [action, setAction] = useState("");
   const run = useAction();
@@ -128,7 +130,7 @@ export function OneOnOneTab({ employeeId }: { employeeId: string }) {
           {last.hrAction && <Chip tone={last.hrActionDone ? "ok" : last.hrActionDue && last.hrActionDue < today() ? "bad" : "warn"}>{t("one.actionChip", { action: last.hrAction, due: last.hrActionDue ?? "" })}</Chip>}
         </Card>
       ) : <Note>{t("one.first")}</Note>}
-      {can("hr", "edit") && (
+      {can("hr", "edit") && part("hr", "btnOneToOne") && (
         <form className="card flat grid" onSubmit={save}>
           <h3 className="mini-h wide"><Icon name="plus" /> {t("one.new")}</h3>
           <Field label={t("one.date")} req wide><DateInput name="heldOn" defaultValue={today()} max={today()} required /></Field>

@@ -28,6 +28,10 @@ import { useRecent } from "@/lib/quick";
 /** The pipeline the stepper shows (demo PIPE); the side stages (No Answer, Hold…) hide it. */
 const PIPE = LEAD_PIPELINE;
 
+type DrawerTab = "overview" | "units" | "visits" | "activity" | "logs";
+/** Client 16/12 (Nancy): each tab of the drawer is a part of its own. */
+const TAB_PART: Record<DrawerTab, string> = { overview: "drawerOverview", units: "drawerUnits", visits: "drawerShowings", activity: "drawerActivity", logs: "drawerLogs" };
+
 /**
  * The demo's lead drawer: «نظرة عامة» (stepper, details, change the stage) and «Activity» (comment + timeline).
  * «الوحدات» (2.12), «الزيارات» (1.9). Prev / next walk the list the drawer was opened from.
@@ -35,9 +39,10 @@ const PIPE = LEAD_PIPELINE;
 /** `visit`: opened by a drop on the Kanban's Visit / Meeting lane (1.32) — straight on «الزيارات» with that kind. */
 export function LeadDrawer({ ids, id, onGo, onClose, visit }: { ids: string[]; id: string; onGo: (id: string) => void; onClose: () => void; visit?: "Visit" | "Meeting" | undefined }) {
   const t = useTranslations("leads");
+  const { part } = useMe();
   const lead = useLead(id);
-  const [tab, setTab] = useState<"overview" | "units" | "visits" | "activity" | "logs">(visit ? "visits" : "overview");
-  const recs = useRecommendations(id);
+  const [tab, setTab] = useState<DrawerTab>(visit ? "visits" : "overview");
+  const recs = useRecommendations(id, part("leads", "drawerUnits"));
   const [visitKind, setVisitKind] = useState<"Visit" | "Meeting">(visit ?? "Visit");
   const [dealFor, setDealFor] = useState<string | null>(null); // «سجّل الصفقة» open on this lead
   const qc = useQueryClient();
@@ -50,6 +55,12 @@ export function LeadDrawer({ ids, id, onGo, onClose, visit }: { ids: string[]; i
   useRecent("lead", id, l?.name); // 0.14
   if (lead.error) return <Drawer title={t("drawer.notFound")} onClose={onClose}><Empty text={lead.error.message} /></Drawer>;
   if (!l) return <Drawer title="…" onClose={onClose}><p className="hint">{t("drawer.loading")}</p></Drawer>;
+  const every: [DrawerTab, string, (number | undefined)?][] = [
+    ["overview", t("drawer.overview")], ["units", t("drawer.units"), recs.data?.items.length], ["visits", t("drawer.visits"), l.visits.length], ["activity", "Activity", comments(l).length],
+    ...(l.canSeeLogs ? [["logs", "Logs", l.logCount ?? undefined] as [DrawerTab, string, number | undefined]] : []),
+  ];
+  const tabs = every.filter(([k]) => part("leads", TAB_PART[k]));
+  const shown = tabs.some(([k]) => k === tab) ? tab : tabs[0]?.[0] ?? null;
   return (
     <Drawer title={l.name} sub={l.channel ? `${l.code} · ${l.channel}` : l.code} onClose={onClose}
       {...(prev ? { onPrev: () => onGo(prev) } : {})} {...(next ? { onNext: () => onGo(next) } : {})}
@@ -63,19 +74,19 @@ export function LeadDrawer({ ids, id, onGo, onClose, visit }: { ids: string[]; i
         {l.noAnswerCount > 0 && <Chip tone="warn">{t("drawer.noAnswer", { count: l.noAnswerCount, rotation: l.rotation })}</Chip>}
         <LeadTagsButton leadId={l.id} ownerId={l.assignedTo?.id ?? null} />
       </>}>
-      <Tabs value={tab} onChange={setTab} items={[
-        ["overview", t("drawer.overview")], ["units", t("drawer.units"), recs.data?.items.length], ["visits", t("drawer.visits"), l.visits.length], ["activity", "Activity", comments(l).length],
-        ...(l.canSeeLogs ? [["logs", "Logs", l.logCount ?? undefined] as ["logs", string, number | undefined]] : []),
-      ]} />
+      {/* a closed tab isn't offered; the one asked for (a Kanban drop opens «الزيارات») falls back to the first open one */}
+      <Tabs value={shown ?? tab} onChange={setTab} items={tabs} />
       {dealFor && <DealForm leadId={dealFor} onClose={() => setDealFor(null)} onSaved={() => { setDealFor(null); void refresh(dealFor); }} />}
-      {tab === "overview" ? <Overview l={l} onDeal={openDeal} onArchived={onClose} /> : tab === "units" ? <LeadUnitsTab id={l.id} name={l.name} /> : tab === "visits" ? <Visits l={l} kind={visitKind} />
-        : tab === "logs" && l.canSeeLogs ? <Logs id={l.id} /> : <Activity key={l.id} l={l} onDeal={openDeal} onGone={onClose} onVisit={(k) => { setVisitKind(k); setTab("visits"); }} />}
+      {shown === "overview" ? <Overview l={l} onDeal={openDeal} onArchived={onClose} /> : shown === "units" ? <LeadUnitsTab id={l.id} name={l.name} /> : shown === "visits" ? <Visits l={l} kind={visitKind} />
+        : shown === "logs" ? <Logs id={l.id} /> : shown === "activity" ? <Activity key={l.id} l={l} onDeal={openDeal} onGone={onClose} onVisit={(k) => { setVisitKind(k); setTab("visits"); }} />
+        : <Note>{t("drawer.allClosed")}</Note>}
     </Drawer>
   );
 }
 
 function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: string) => void; onArchived: () => void }) {
   const t = useTranslations("leads.drawer");
+  const { part } = useMe();
   const onPipe = PIPE.includes(l.stage as LeadStage);
   const fields = useFields("leads"); // M-09: a hidden field has no row (the API blanks it too)
   // 14.4 (management meeting): the space, rent or sale, the finishing, the company, the campaign, the post, who entered
@@ -103,8 +114,9 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
       <LeadActions l={l} onDeal={onDeal} onArchived={onArchived} />
       <NewLeadAction l={l} />
       {/* keyed by the lead (a new lead resets their state), each its own key: siblings with one key make React warn */}
-      {l.canWriteTlNote && <TlNote key={`tl-${l.id}`} l={l} />}
-      {l.canTransfer && <Reassign key={`re-${l.id}`} l={l} />}
+      {l.canWriteTlNote && part("leads", "btnTlNote") && <TlNote key={`tl-${l.id}`} l={l} />}
+      {/* the card holds two parts: the move («اسحب الليد وحوّله») and the comment for the Team Leader */}
+      {l.canTransfer && part("leads", "btnReassign", "btnTlComment") && <Reassign key={`re-${l.id}`} l={l} />}
     </>
   );
 }
@@ -131,6 +143,8 @@ function TlNote({ l }: { l: LeadDetail }) {
 
 function Reassign({ l }: { l: LeadDetail }) {
   const t = useTranslations("leads.drawer");
+  const { part } = useMe();
+  const moves = part("leads", "btnReassign"), commenting = part("leads", "btnTlComment"); // client 16/12 (Nancy)
   const run = useAction();
   const refresh = useRefreshLead();
   const people = useLeadOptions().data?.assignable ?? [];
@@ -148,17 +162,19 @@ function Reassign({ l }: { l: LeadDetail }) {
     <form className="card flat" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="card-head"><h3><span className="ico"><Icon name="swap" /></span><span>{t("reassignTitle")}<small>{t("reassignSub")}</small></span></h3></div>
       <div className="row">
-        <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("moveTo")}>
+        {moves && <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("moveTo")}>
           {!l.assignedTo && <option value="">{t("pickSales")}</option>}
           {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
+        </select>}
         <button className="btn ghost" disabled={!moving && !tlComment}><Icon name={moving ? "swap" : "send"} />{moving ? t("move") : t("tlCommentSend")}</button>
       </div>
-      <label className="tog"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} /><span>{t("showOldComments")}</span></label>
-      <Field label={t("tlComment")} wide>
-        <textarea value={note} maxLength={1000} rows={2} placeholder={t("tlCommentPlaceholder")} onChange={(e) => setNote(e.target.value)} />
-      </Field>
-      <p className="hint">{t("tlCommentHint")}</p>
+      {moves && <label className="tog"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} /><span>{t("showOldComments")}</span></label>}
+      {commenting && <>
+        <Field label={t("tlComment")} wide>
+          <textarea value={note} maxLength={1000} rows={2} placeholder={t("tlCommentPlaceholder")} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+        <p className="hint">{t("tlCommentHint")}</p>
+      </>}
     </form>
   );
 }
@@ -166,7 +182,7 @@ function Reassign({ l }: { l: LeadDetail }) {
 /** Demo «غيّر المرحلة». Visit / Meeting need a time and units first (1.9): they open «الزيارات» with that kind. */
 function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k: "Visit" | "Meeting") => void; onDeal: (id: string) => void; onGone: () => void }) {
   const t = useTranslations("leads.drawer");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const toast = useToast();
   const refresh = useRefreshLead();
@@ -185,7 +201,7 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
         if (moved.toDraftAdmin) { onGone(); toast(t("stageToOps", { stage: serverText(stageLabel(stage)) })); return; }
         toast(qualifies ? t("stageQualified", { stage: serverText(stageLabel(stage)) }) : t("stageNow", { stage: serverText(stageLabel(stage)) }));
         if (stage === "No Answer") setAsk(true);
-        if (stage === "Done Deal" && !l.hasDeal && can("deals", "create")) onDeal(l.id); // demo: Done Deal opens «سجّل صفقة»
+        if (stage === "Done Deal" && !l.hasDeal && can("deals", "create") && part("leads", "btnRecordDeal")) onDeal(l.id); // demo: Done Deal opens «سجّل صفقة»
       } finally { await refresh(l.id); }
     });
   };
@@ -213,9 +229,10 @@ function StageCard({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k:
  */
 function LeadActions({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: string) => void; onArchived: () => void }) {
   const t = useTranslations("leads.drawer");
-  const { me, can } = useMe();
+  const { me, can, part } = useMe();
   const run = useAction();
   const logCall = useLogCall();
+  const contact = part("leads", "btnContact"); // client 16/12 (Nancy): each of these buttons is a part of the drawer
   const refresh = useRefreshLead();
   const [editing, setEditing] = useState(false);
   const telesales = !!me?.roles.includes("telesales");
@@ -233,15 +250,17 @@ function LeadActions({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: st
     <div className="row">
       {editing && <EditLead l={l} onClose={() => setEditing(false)} />}
       {archiving && <ArchiveModal name={l.name} onClose={() => setArchiving(false)} onPick={(to) => { setArchiving(false); archive(to); }} />}
-      {phone ? <a className="btn ghost" href={`tel:${phone}`} onClick={() => { if (can("leads", "edit")) void run(() => logCall(l.id), t("callLogged")); }}><Icon name="phone" />{t("call")}</a>
-        : <button className="btn ghost" disabled title={noPhone}><Icon name="phone" />{t("call")}</button>}
-      {wa ? <a className="btn ghost" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" />{t("whatsapp")}</a>
-        : <button className="btn ghost" disabled title={noPhone}><Icon name="chat" />{t("whatsapp")}</button>}
-      {l.email ? <a className="btn ghost" href={`mailto:${l.email}`}><Icon name="mail" />{t("emailBtn")}</a>
-        : <button className="btn ghost" disabled title={noEmail}><Icon name="mail" />{t("emailBtn")}</button>}
-      {can("leads", "edit") && (!telesales || l.ownedByTelesales) && <button className="btn ghost" onClick={() => setEditing(true)}>{t("edit")}</button>}
-      {can("leads", "delete") && <button className="btn ghost" onClick={() => setArchiving(true)}><Icon name="x" />{t("archive")}</button>}
-      {l.stage === "Done Deal" && !l.hasDeal && can("deals", "create") && <button className="btn" onClick={() => onDeal(l.id)}><Icon name="handshake" />{t("logDeal")}</button>}
+      {contact && <>
+        {phone ? <a className="btn ghost" href={`tel:${phone}`} onClick={() => { if (can("leads", "edit")) void run(() => logCall(l.id), t("callLogged")); }}><Icon name="phone" />{t("call")}</a>
+          : <button className="btn ghost" disabled title={noPhone}><Icon name="phone" />{t("call")}</button>}
+        {wa ? <a className="btn ghost" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"><Icon name="chat" />{t("whatsapp")}</a>
+          : <button className="btn ghost" disabled title={noPhone}><Icon name="chat" />{t("whatsapp")}</button>}
+        {l.email ? <a className="btn ghost" href={`mailto:${l.email}`}><Icon name="mail" />{t("emailBtn")}</a>
+          : <button className="btn ghost" disabled title={noEmail}><Icon name="mail" />{t("emailBtn")}</button>}
+      </>}
+      {can("leads", "edit") && part("leads", "btnEditData") && (!telesales || l.ownedByTelesales) && <button className="btn ghost" onClick={() => setEditing(true)}>{t("edit")}</button>}
+      {can("leads", "delete") && part("leads", "btnArchive") && <button className="btn ghost" onClick={() => setArchiving(true)}><Icon name="x" />{t("archive")}</button>}
+      {l.stage === "Done Deal" && !l.hasDeal && can("deals", "create") && part("leads", "btnRecordDeal") && <button className="btn" onClick={() => onDeal(l.id)}><Icon name="handshake" />{t("logDeal")}</button>}
     </div>
   );
 }
@@ -274,11 +293,11 @@ function ArchiveModal({ name, onClose, onPick }: { name: string; onClose: () => 
  */
 function NewLeadAction({ l }: { l: LeadDetail }) {
   const t = useTranslations("leads.drawer");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const send = useSendNewLead();
   if (l.newLeadPending) return <div className="row"><Chip tone="warn">{t("waitingOps")}</Chip></div>;
-  if (!l.ownedByTelesales || l.stage !== "Interested" || !can("leads", "edit")) return null;
+  if (!l.ownedByTelesales || l.stage !== "Interested" || !can("leads", "edit") || !part("leads", "btnSendNewLead")) return null;
   return (
     <div className="row">
       <button className="btn" onClick={() => void run(() => send(l.id), t("sentToOps"))}><Icon name="send" />{t("sendNewLead")}</button>
@@ -296,15 +315,16 @@ const comments = (l: LeadDetail) => l.activities.filter((a) => COMMENT_KINDS.has
 
 function Activity({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k: "Visit" | "Meeting") => void; onDeal: (id: string) => void; onGone: () => void }) {
   const t = useTranslations("leads.drawer");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const add = useAddComment();
   const [text, setText] = useState("");
   const mine = comments(l);
+  const stage = can("leads", "edit") && part("leads", "btnStage"); // client 16/12 (Nancy): «تغيير المرحلة والكومنت»
   return (
     <>
-      {can("leads", "edit") && <StageCard l={l} onVisit={onVisit} onDeal={onDeal} onGone={onGone} />}
-      {can("leads", "edit") && (
+      {stage && <StageCard l={l} onVisit={onVisit} onDeal={onDeal} onGone={onGone} />}
+      {stage && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); const body = text.trim(); if (body) void run(async () => { await add(l.id, body); setText(""); }); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("commentPlaceholder")} required maxLength={2000} aria-label={t("comment")} />
           <button className="btn ghost">{t("add")}</button>

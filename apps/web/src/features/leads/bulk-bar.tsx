@@ -24,7 +24,9 @@ const STAGES = PICKABLE_STAGES.filter((s) => s !== "Visit" && s !== "Meeting" &&
 export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const t = useTranslations("leads.bulkBar");
   const td = useTranslations("leads.drawer");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): «توزيع وتعديل جماعي» and «أرشفة جماعية» are parts of their own (the API checks the same)
+  const assign = part("leads", "btnBulkAssign"), archiving = part("leads", "btnBulkArchive");
   const run = useAction();
   const ask = useConfirm();
   const toast = useToast();
@@ -61,24 +63,24 @@ export function BulkBar({ ids, onDone }: { ids: string[]; onDone: () => void }) 
   return createPortal(
     <div className="bulk" role="toolbar" aria-label={t("label")}>
       <b className="num">{ids.length}</b><span>{t("selected")}</span>
-      {people.length > 0 && ( // whoever may move leads (14.7: the Team Leader too, to his team); the API checks again
+      {assign && people.length > 0 && ( // whoever may move leads (14.7: the Team Leader too, to his team); the API checks again
         <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("moveTo")}>
           <option value="">{t("moveToSales")}</option>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       )}
-      {can("leads", "edit") && (
+      {assign && can("leads", "edit") && (
         <select value={stage} onChange={(e) => setStage(e.target.value)} aria-label={t("changeStage")}>
           <option value="">{t("changeStageAll")}</option>{STAGES.map((s) => <option key={s} value={s}>{serverText(s)}</option>)}
         </select>
       )}
-      <button className="btn sm" onClick={apply}><Icon name="check" />{t("apply")}</button>
-      {can("leads", "edit") && <button className="btn ghost sm" onClick={() => setEditing(true)}><Icon name="layers" />{t("bulkEdit")}</button>}
-      {can("leads", "delete") && (
+      {assign && <button className="btn sm" onClick={apply}><Icon name="check" />{t("apply")}</button>}
+      {assign && can("leads", "edit") && <button className="btn ghost sm" onClick={() => setEditing(true)}><Icon name="layers" />{t("bulkEdit")}</button>}
+      {archiving && can("leads", "delete") && (
         <select value="" onChange={(e) => e.target.value && void archive(e.target.value as DraftKind)} aria-label={t("archive")}>
           <option value="">{t("archive")}</option>{(["admin", "draft"] as const).map((k) => <option key={k} value={k}>{td(`archiveTo.${k}`)}</option>)}
         </select>
       )}
-      {can("leads", "delete") && <button className="btn danger sm" onClick={remove}><Icon name="x" />{t("delete")}</button>}
+      {archiving && can("leads", "delete") && <button className="btn danger sm" onClick={remove}><Icon name="x" />{t("delete")}</button>}
       <button className="btn ghost sm" onClick={onDone}>{t("clear")}</button>
       {editing && <BulkEdit ids={ids} onClose={() => setEditing(false)} onDone={(r) => { setEditing(false); void after(r, "edited"); }} />}
     </div>,

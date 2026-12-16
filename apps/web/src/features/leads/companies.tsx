@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { day } from "@/lib/format";
 import { serverText } from "@/lib/server-text";
 import { useMe } from "@/lib/me";
-import { DateInput, Card, ExportButton, Field, Icon, Modal, Table, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
+import { DateInput, Card, ExportButton, Field, Icon, Modal, Note, Table, onFormSubmit, useAction, useToast, MoneyInput } from "@/components/ui";
 import { OldDataImport } from "../imports/old-data-import";
 
 const KEY = ["companies"];
@@ -35,8 +35,11 @@ const cell = (c: CompanyRow, k: keyof CompanyRow) => {
 /** Demo «شيت الشركات» (1.20): new companies from leads to add, the Outbound row, the category filter, the sheet. */
 export function CompaniesSheet() {
   const t = useTranslations("leads.companies");
-  const { me } = useMe();
+  const { me, part } = useMe();
+  // client 16/12 (Nancy): the page, «إضافة شركة وتعديلها», «رفع شيت شركات» and «تصدير» are parts of their own (the API checks the same)
+  const opened = part("leads", "companiesSheet");
   const keeper = keepsCompaniesSheet(me?.roles ?? []); // comfort only: the API decides
+  const adds = keeper && part("leads", "companiesAdd");
   const telesales = !!me?.roles.includes("telesales"); // her Outbound count (15 a week)
   const [category, setCategory] = useState("");
   const [soon, setSoon] = useState(false); // 1.21 «عقدهم بيخلص خلال 90 يوم»
@@ -46,13 +49,14 @@ export function CompaniesSheet() {
   const query = useDeferredValue(q.trim());
   const filters = new URLSearchParams({ ...(category ? { category } : {}), ...(soon ? { endingWithin: String(CONTRACT_ENDING_DAYS) } : {}), ...(query ? { q: query } : {}) });
   const sheet = useQuery({
-    queryKey: [...KEY, filters.toString()], placeholderData: keepPreviousData,
+    queryKey: [...KEY, filters.toString()], placeholderData: keepPreviousData, enabled: opened,
     queryFn: () => api.get<CompanySheet>(`/companies?pageSize=${PAGE}&${filters}`),
   });
   const s = sheet.data;
+  if (!opened) return me ? <Note>{t("closed")}</Note> : null;
   return (
     <>
-      {keeper && <PendingList categories={s?.categories.map((c) => c.name) ?? []} />}
+      {adds && <PendingList categories={s?.categories.map((c) => c.name) ?? []} />}
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={120} placeholder={t("search")} aria-label={t("search")} /></label>
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t("category")}>
@@ -61,14 +65,14 @@ export function CompaniesSheet() {
         </select>
         <label className="tog"><input type="checkbox" checked={soon} onChange={(e) => setSoon(e.target.checked)} /><span>{t("endingSoon", { days: CONTRACT_ENDING_DAYS })}</span></label>
         <span className="hint spacer">{t("count", { count: s?.total ?? 0 })}{telesales && s && <> · {t.rich("outbound", { count: s.outboundThisWeek, target: OUTBOUND_WEEKLY_TARGET, b: (c) => <b>{c}</b> })}</>}</span>
-        {keeper && <button className="btn sm" onClick={() => setEditing("new")}><Icon name="plus" />{t("newButton")}</button>}
-        {keeper && <OldDataImport kind="companies" label={t("import")} />}
-        <ExportButton module="leads" path="/companies/export" query={filters} filename={soon ? t("fileEnding") : t("file")} label={t("export")} />
+        {adds && <button className="btn sm" onClick={() => setEditing("new")}><Icon name="plus" />{t("newButton")}</button>}
+        {keeper && part("leads", "companiesImport") && <OldDataImport kind="companies" label={t("import")} />}
+        {part("leads", "companiesExport") && <ExportButton module="leads" path="/companies/export" query={filters} filename={soon ? t("fileEnding") : t("file")} label={t("export")} />}
       </div>
       <Table className="wide sheet-lines pin-name" head={[...COLS.map(([, h]) => h), ...(category ? [] : ["category"])]}
         rows={(s?.items ?? []).map((c) => [...COLS.map(([k]) => k === "contractEnd" && soon ? <span key={k} className="bad-t">{cell(c, k)}</span> : cell(c, k)), ...(category ? [] : [serverText(c.category)])])} empty={t("empty")}
-        {...(keeper ? { onRow: (i: number) => setEditing(s?.items[i] ?? null) } : {})} />
-      {keeper && (s?.items.length ?? 0) > 0 && <p className="hint">{t("editHint")}</p>}
+        {...(adds ? { onRow: (i: number) => setEditing(s?.items[i] ?? null) } : {})} />
+      {adds && (s?.items.length ?? 0) > 0 && <p className="hint">{t("editHint")}</p>}
       {editing && s && <CompanyForm company={editing === "new" ? null : editing} categories={s.categories.map((c) => c.name)} onClose={() => setEditing(null)} />}
       {s && s.total > s.items.length && <p className="hint">{t("shownFirst", { shown: s.items.length, total: s.total })}</p>}
     </>

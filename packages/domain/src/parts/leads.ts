@@ -42,6 +42,7 @@ export const leads: ModuleParts = {
   button("btnSendNewLead", "ابعته كـ New Lead", "Send as New Lead", { in: "drawer", needs: "edit" }),
   button("btnRecordDeal", "سجّل الصفقة", "Record the deal", { in: "drawer", needs: "create", of: "deals" }),
   button("btnArchive", "أرشفة الليد", "Archive the lead", { in: "drawer", needs: "delete" }),
+  button("btnTags", "Tag سيلز على الليد", "Tag salespeople on the lead", { in: "drawer" }),
   // «شيت الشركات»
   section("companiesSheet", "صفحة شيت الشركات", "Companies sheet page", { in: "companies", needs: "import" }),
   button("companiesAdd", "إضافة شركة وتعديلها", "Add and edit companies", { in: "companies", needs: "import" }),

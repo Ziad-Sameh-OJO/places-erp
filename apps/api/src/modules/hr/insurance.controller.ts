@@ -5,7 +5,7 @@ import { InsuranceFilters, InsuranceInput, type InsuranceRow, type InsuranceSave
 import { PRISMA } from "../../core/database/database.module";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { InsuranceService } from "./insurance.service";
 import { blankHidden } from "../finance/hidden-fields";
@@ -20,6 +20,7 @@ export class InsuranceController {
 
   @Get("hr/insurance")
   @Requires("hr", "view")
+  @Part("hr", "tabInsurance")
   list(@Me() me: CurrentUser, @Query(new ZodPipe(InsuranceFilters)) f: InsuranceFilters) {
     return this.insurance.list(me, f);
   }
@@ -27,6 +28,7 @@ export class InsuranceController {
   /** «تصدير» like the other HR lists, with the filter on the screen. */
   @Get("hr/insurance/export")
   @Requires("hr", "export")
+  @Part("hr", "btnExport")
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(InsuranceFilters)) f: InsuranceFilters, @Res() res: Response) {
     const { items } = await this.insurance.list(me, f);
     await sendXlsx<InsuranceRow>(res, "التأمينات.xlsx", [ // ar-only: the Excel file name
@@ -43,18 +45,21 @@ export class InsuranceController {
 
   @Put("hr/insurance/:userId")
   @Requires("hr", "edit")
+  @Part("hr", "btnCareerEdit")
   save(@Me() me: CurrentUser, @Param("userId") userId: string, @Body(new ZodPipe(InsuranceInput)) body: InsuranceSave) {
     return this.insurance.save(me, userId, body, this.run);
   }
 
   @Get("hr/insurance/:userId/files/:fileId")
   @Requires("hr", "view")
+  @Part("hr", "tabInsurance")
   file(@Me() me: CurrentUser, @Param("userId") userId: string, @Param("fileId") fileId: string) {
     return this.insurance.fileUrl(me, userId, fileId);
   }
 
   @Delete("hr/insurance/:userId/files/:fileId")
   @Requires("hr", "edit")
+  @Part("hr", "btnCareerEdit")
   @HttpCode(204)
   removeFile(@Me() me: CurrentUser, @Param("userId") userId: string, @Param("fileId") fileId: string) {
     return this.insurance.removeFile(me, userId, fileId, this.run);
@@ -62,6 +67,7 @@ export class InsuranceController {
 
   @Get("finance/insurance")
   @Requires("finance", "view")
+  @Part("finance", "tabPayroll") // shown only in «المرتبات والعمولات» (client 16/12)
   async finance(@Me() me: CurrentUser) {
     // M-09: read under finance, so a hidden finance «المبلغ» blanks the monthly amounts too
     return blankHidden(await this.insurance.forFinance(), me.fields.hidden("finance"));

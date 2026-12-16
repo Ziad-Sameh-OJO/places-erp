@@ -33,7 +33,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const qc = useQueryClient();
-  const { me, can, opens } = useMe();
+  const { me, can, part, opens } = useMe();
   const t = useTranslations("common.shell");
   const tNav = useTranslations("nav");
   const tTour = useTranslations("tour");
@@ -142,7 +142,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <button className="search-pill" onClick={openSearch} aria-label={t("searchLabel")}><Icon name="search" /><span>{t("searchPill")}</span></button>
           <div className="top-actions">
-            {me && <CreateMenu can={can} />}
+            {me && <CreateMenu can={can} part={part} />}
             {/* always in sight, next to the bell (not at the end of a scrolling menu) */}
             <LanguageSwitch className="round lang-btn" />
             <button className="round" onClick={() => void bell.openBell()} aria-label={bell.unread ? t("notificationsUnread", { count: bell.unread }) : t("notifications")}>

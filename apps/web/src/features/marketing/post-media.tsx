@@ -33,14 +33,14 @@ export async function uploadPostMedia(postId: string, files: File[], onlyMedia: 
 /** The demo's «التصميم / الفيديو» in the post (marketing.js `postOpen`): tiles, the video plays in place, download, delete, add. */
 export function PostMediaFolder({ postId }: { postId: string }) {
   const t = useTranslations("marketing.content.media");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const ask = useConfirm();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const media = useQuery({ queryKey: ["post-media", postId], queryFn: () => api.get<PostMedia[]>(`/marketing/posts/${postId}/media`), ...FILE_LINKS });
   const list = media.data ?? [];
-  const up = can("marketing", "create");
+  const up = can("marketing", "create") && part("marketing", "btnPost"); // client 16/12: «بوست جديد وميديا»
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["post-media", postId] }), qc.invalidateQueries({ queryKey: ["posts"] })]);
   const add = (files: FileList | null) => {
     const picked = [...(files ?? [])];

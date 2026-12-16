@@ -5,6 +5,7 @@ import type { CompanyImportRow, LeadImportRow } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import { IMPORT_TX, type ImportReport, type ParsedSheet } from "../../core/http/import";
 import { ClientsService } from "../clients/clients.service";
 import { LeadsRepository } from "./leads.repository";
@@ -62,6 +63,8 @@ export class LeadImportService {
   async companies(me: CurrentUser, sheet: ParsedSheet<CompanyImportRow>, save: boolean) {
     // the sheet is Telesales' to add to (M-01 2.1), by hand or from the archive: «leads: import» alone (Operations) isn't enough
     if (!keepsCompaniesSheet(me.roles)) throw new ForbiddenException("شيت الشركات بيضيف فيه ويعدّله Telesales والـ Office Manager بس");
+    // client 16/12 (Nancy): «رفع شيت شركات» is a part of the sheet's page (read only from there)
+    needPart(me, "leads", "companiesImport");
     // a category off the settings list would sit outside every category tab: the row is an error to fix, not a hidden company
     const list = await this.sheet.categories();
     const rows: typeof sheet.rows = [], errors = [...sheet.errors];

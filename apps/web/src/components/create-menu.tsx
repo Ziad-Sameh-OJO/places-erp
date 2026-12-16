@@ -12,26 +12,27 @@ import type { ModuleKey } from "@places/domain";
 import { Icon, Modal } from "./ui";
 
 type Key = "lead" | "bulk" | "unit" | "campaign" | "post" | "purchase" | "user" | "ticket" | "leave";
-interface Item { key: Key; href: string; icon: IconName; kbd?: string; module?: ModuleKey; action?: "create" | "import" }
+/** `part`: the page's button it opens (client 16/12: closed for him → not in the menu either) */
+interface Item { key: Key; href: string; icon: IconName; kbd?: string; module?: ModuleKey; action?: "create" | "import"; part?: string }
 const ITEMS: Item[] = [
-  { key: "lead", href: "/leads?new=1", icon: "users", kbd: "N", module: "leads" },
-  { key: "bulk", href: "/leads?new=bulk", icon: "upload", module: "leads", action: "import" }, // demo: Telesales / admin
-  { key: "unit", href: "/inventory?new=1", icon: "building", module: "inventory" },
-  { key: "campaign", href: "/marketing?new=campaign", icon: "megaphone", module: "marketing" },
-  { key: "post", href: "/marketing?new=post", icon: "calendar", module: "marketing" },
-  { key: "purchase", href: "/procurement?new=1", icon: "cart", module: "procurement" },
-  { key: "user", href: "/access?new=1", icon: "lock", module: "access" },
-  { key: "ticket", href: "/tickets?new=1", icon: "ticket", module: "tickets" },
+  { key: "lead", href: "/leads?new=1", icon: "users", kbd: "N", module: "leads", part: "btnNew" },
+  { key: "bulk", href: "/leads?new=bulk", icon: "upload", module: "leads", action: "import", part: "btnImport" }, // demo: Telesales / admin
+  { key: "unit", href: "/inventory?new=1", icon: "building", module: "inventory", part: "btnNew" },
+  { key: "campaign", href: "/marketing?new=campaign", icon: "megaphone", module: "marketing", part: "btnCampaign" },
+  { key: "post", href: "/marketing?new=post", icon: "calendar", module: "marketing", part: "btnPost" },
+  { key: "purchase", href: "/procurement?new=1", icon: "cart", module: "procurement", part: "btnNew" },
+  { key: "user", href: "/access?new=1", icon: "lock", module: "access", part: "btnUserNew" },
+  { key: "ticket", href: "/tickets?new=1", icon: "ticket", module: "tickets", part: "btnNew" },
   { key: "leave", href: "/profile?new=leave", icon: "calendar" }, // everyone's own request
 ];
 
-export function CreateMenu({ can }: { can: (m: ModuleKey, a: "create" | "import") => boolean }) {
+export function CreateMenu({ can, part }: { can: (m: ModuleKey, a: "create" | "import") => boolean; part: (m: ModuleKey, key: string) => boolean }) {
   const t = useTranslations("common.create");
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState<"menu" | "sheet" | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  const items = ITEMS.filter((i) => !i.module || can(i.module, i.action ?? "create"));
+  const items = ITEMS.filter((i) => !i.module || (can(i.module, i.action ?? "create") && (!i.part || part(i.module, i.part))));
   // the form opens on the page's first render: on the page already on screen, load it again
   const go = (href: string) => {
     setOpen(null);

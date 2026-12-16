@@ -188,7 +188,8 @@
     "date": "date (last contact)",
     "newButton": "New company",
     "newTitle": "A new company in the sheet",
-    "addedNew": "«{name}» was added to the sheet"
+    "addedNew": "«{name}» was added to the sheet",
+    "closed": "The companies sheet page is closed for you · ask your manager if you need it."
   },
   "drafts": {
     "confirm": "Confirm",
@@ -389,7 +390,8 @@
     "tlNoteSave": "Save",
     "tlNoteSaved": "Saved",
     "enteredBy": "Entered by",
-    "propertyType": "Type of space"
+    "propertyType": "Type of space",
+    "allClosed": "Every tab of the lead's details is closed for you · ask your manager if you need one."
   },
   "board": {
     "movedQualified": "{name} is now {stage} and marked Qualified",
@@ -499,7 +501,8 @@
     "slaNote": ": alert after {warn} with no action, and the lead is pulled automatically after {pull} to the salesperson next in line.",
     "archive": "Archive",
     "trash": "Trash",
-    "addDoneDeal": "Done Deal"
+    "addDoneDeal": "Done Deal",
+    "allClosed": "Every tab of the list is closed for you · ask your manager if you need one."
   },
   "units": {
     "loading": "Loading…",

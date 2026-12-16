@@ -97,5 +97,6 @@
     "team": "Team tasks ({count})",
     "outside": "Tasks for other departments ({count})",
     "label": "Team tasks or other departments"
-  }
+  },
+  "noSides": "Team tasks and tasks for other departments are closed for you · ask the admin if you need them"
 }

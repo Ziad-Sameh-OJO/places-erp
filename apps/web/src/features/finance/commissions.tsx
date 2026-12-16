@@ -23,12 +23,12 @@ type Pay = { emp: string; deal?: string };
  */
 export function Commissions() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useCommissionPeople();
   const [open, setOpen] = useState<string | null>(null);
   const [pay, setPay] = useState<Pay | null>(null);
   const [voucher, setVoucher] = useState<string | null>(null);
-  const canPost = can("finance", "create");
+  const canPost = can("finance", "create") && part("finance", "btnPayroll"); // client 16/12 (Nancy): a part of its own
   const due = (q.data ?? []).filter((p) => Number(p.balance) > 0);
   return (
     <Card title={t("commissions.title")} icon="trend" sub={t("commissions.sub")}

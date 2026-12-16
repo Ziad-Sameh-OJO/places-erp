@@ -6,6 +6,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { partClosed } from "../../core/authz/parts";
 import { KpisService } from "../kpis/kpis.service";
 
 const KIND = "team"; // domain TASK_KINDS: given only here, capped at 30 a day
@@ -26,8 +27,17 @@ export class TeamTasksService {
     private readonly kpis: KpisService,
   ) {}
 
+  /**
+   * Client 16/12 (Nancy): «مهمة للفريق» is a button on two pages — the inventory's sheet and «المهام» — each a part of
+   * its own on the same «inventory: approve»; either one open lets her give (and read what she gave).
+   */
+  private giver(me: CurrentUser) {
+    if (!me.parts.open("inventory", "btnTeamTask") && !me.parts.open("tasks", "btnTeamTask")) throw partClosed();
+  }
+
   /** The people who report to me, with today's count. */
   async team(me: CurrentUser): Promise<TeamMember[]> {
+    this.giver(me);
     const people = await this.reports(me);
     const today = await this.givenToday(people.map((p) => p.userId), new Date());
     return people.map((p) => ({ id: p.userId, name: p.name, today: today.get(p.userId) ?? 0, room: teamTaskRoom(today.get(p.userId) ?? 0) }));
@@ -35,6 +45,7 @@ export class TeamTasksService {
 
   /** What I gave: today's tasks and the ones still open from before. */
   async given(me: CurrentUser): Promise<TeamTaskView[]> {
+    this.giver(me);
     return this.views(await this.db.task.findMany({
       where: { kind: KIND, byUserId: me.id, OR: [{ dueOn: { gte: calendarDay(new Date()) } }, { status: { not: "done" } }] },
       orderBy: { createdAt: "desc" }, take: 200,
@@ -51,6 +62,7 @@ export class TeamTasksService {
   }
 
   async give(me: CurrentUser, input: TeamTaskInput): Promise<TeamTaskView & { kpi: TaskKpiEffect }> {
+    this.giver(me);
     const to = (await this.reports(me)).find((p) => p.userId === input.toUserId);
     if (!to) throw new BadRequestException("المهمة لحد من فريقك بس");
     if (input.unitId && !(await this.db.unit.count({ where: { id: input.unitId, archivedAt: null } }))) throw new BadRequestException("الوحدة مش موجودة");

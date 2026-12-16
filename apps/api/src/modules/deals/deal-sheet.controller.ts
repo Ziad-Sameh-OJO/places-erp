@@ -4,8 +4,9 @@ import { AchievementsQuery, DealExportQuery, DealSheetQuery, TlYearQuery, period
 import { fromDecimal, localDate, quarterBounds } from "@places/domain";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { type ExcelColumn, sendXlsx } from "../../core/http/excel";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import { DealSheetService } from "./deal-sheet.service";
 
 const SIDE = { buyer: "Buyer", seller: "Seller" } as const;
@@ -32,6 +33,7 @@ export class DealSheetController {
   /** «سجّل تحصيل»'s revenue lines: Finance only, like the collection itself. */
   @Get("collect-form")
   @Requires("finance", "create")
+  @Part("deals", "btnCollect")
   collectForm() {
     return this.sheet.collectForm();
   }
@@ -46,6 +48,7 @@ export class DealSheetController {
   /** «تصدير الصفقات» (M-12: any table to Excel, demo U.exportBtn on deals): the list as filtered, its sheet's columns. */
   @Get("export")
   @Requires("deals", "export")
+  @Part("deals", "btnExport") // client 16/12 (Nancy): the export is a part of the page too
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(DealExportQuery)) q: DealExportQuery, @Res() res: Response) {
     const names = (p: { name: string }[]) => p.map((x) => x.name).join(" · ");
     const pcts = (d: DealSheetRow, s: "buyer" | "seller") => d.shares.filter((x) => x.side === s).map((x) => `${x.schemePercent}%`).join(" / ");
@@ -83,10 +86,12 @@ export class DealSheetController {
     await sendXlsx<DealSheetRow>(res, "الصفقات.xlsx", cols.filter((c) => !c.field || !hidden.has(c.field)), await this.sheet.exportRows(me, q), "الصفقات");
   }
 
-  /** 5.11: «تفاصيل الصفقات» as Excel (0.11). */
+  /** 5.11: «تفاصيل الصفقات» as Excel (0.11) — client 16/12: the export part, and the tab whose data it is. */
   @Get("split/export")
   @Requires("deals", "export")
+  @Part("deals", "btnExport")
   async exportSplit(@Me() me: CurrentUser, @Res() res: Response) {
+    needPart(me, "deals", "tabDetails");
     await sendXlsx(res, "تفاصيل الصفقات.xlsx", [
       { header: "الصفقة", value: (x) => x.d.code, width: 14 },
       { header: "الشركة", value: (x) => x.d.company, width: 26 },

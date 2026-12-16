@@ -28,12 +28,16 @@ import { ExcusesService } from "../hr/excuses.service";
 import { SheetsService } from "../sheets/sheets.service";
 import { DashboardRepository } from "./dashboard.repository";
 import { TeamTodayService } from "./team-today.service";
+import { homePartOpen } from "./home-parts";
 
 type Figure = Awaited<ReturnType<TargetsService["rangeFigures"]>>[number];
 const DAY = 86_400_000;
 const toDb = (stage: string) => stage.toUpperCase().replace(/ /g, "_");
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 /** «أقساط متأخرة»: every installment overdue, however old. */
+const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
+/** A field list left out (its card closed: client 16/12). */
+const NO_FIELD: FieldList = { count: 0, items: [] };
 const EVER = "2000-01-01";
 /** client 2/12: the cards the TL's page shows for his team whatever his module grants (never finance, procurement, marketing). */
 const TL_SEES: readonly ModuleKey[] = ["leads", "deals", "contracts", "inventory", "hr", "kpis"];
@@ -93,10 +97,18 @@ export class DashboardService {
     wholeCompany(me);
     const cal = await this.time.calendar(), today = localDate(now, cal), since = dayStart(today, cal);
     const { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
+    // client 16/12 (Nancy): each card is a part of «home»; a closed one's data is left out
+    const officeOpen = homePartOpen(me, "dashOffice");
+    if (!officeOpen) {
+      return {
+        attendance: { day: today, working: isWorkingDay(today, cal), people: [] }, team: [], people: await this.repo.peopleOf(me.id),
+        visits: NO_FIELD, meetings: NO_FIELD, farming: NO_FIELD, attention: homePartOpen(me, "dashAttention") ? await this.officeAttention(today, now, cal) : [],
+      };
+    }
     const [staff, [rows, excuses], onLeave, people, field, [lateCount, lateTasks], open, kpiBoard] = await Promise.all([
       this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today), this.repo.peopleOf(me.id),
       this.fieldLists(cur), this.repo.lateTasks(today), this.repo.openTickets(),
-      me.grants.can("kpis", "view") ? this.kpis.board(me, "all", quarterOfDay(today)).catch(() => null) : null,
+      me.grants.can("kpis", "view") && homePartOpen(me, "dashKpis") ? this.kpis.board(me, "all", quarterOfDay(today)).catch(() => null) : null,
     ]);
     const roles = (u: (typeof staff)[number]) => u.roles.map((r) => r.role.key);
     const attendance = attendanceOf(staff, rows, excuses, onLeave, isWorkingDay(today, cal));
@@ -111,7 +123,6 @@ export class DashboardService {
     ]);
     const waitingOf = new Map(ids.map((id, i) => [id, waiting[i]!]));
     const requestsOf = teamRequests(requests);
-    const taskText = (t: { kind: string; title: string | null; unit: { code: string } | null }) => [t.title ?? taskKind(t.kind)?.label ?? t.kind, t.unit?.code].filter(Boolean).join(" · ");
     const team = office.map((u) => ({
       userId: u.id, employeeId: u.employee!.id, name: u.employee!.name,
       kpi: kpiBoard?.cards.find((c) => c.employeeId === u.employee!.id)?.score ?? null,
@@ -126,15 +137,27 @@ export class DashboardService {
       logs: logs.filter((l) => l.userId === u.id).slice(0, 8).map((l) => ({ at: l.at.toISOString(), ...auditLine(l) })),
     })).sort((a, b) => a.name.localeCompare(b.name, "ar"));
 
-    const who = (id: string) => names.get(id) ?? "—";
-    const late = open.filter((t) => isTicketLate(t, now, cal));
     return {
       attendance: { day: today, working: isWorkingDay(today, cal), people: attendance }, team, people, ...field,
-      attention: [
-        { key: "tasks", count: lateCount, href: null, items: lateTasks.map((t) => ({ text: taskText(t), sub: `${who(t.toUserId)} · ${isoDay(t.dueOn)}`, href: `/tasks?id=${t.id}` })) },
-        { key: "tickets", count: late.length, href: null, items: late.slice(0, 100).map((t) => ({ text: `TK-${t.number} · ${t.title}`, sub: `${t.department} · ${isoDay(t.createdAt)}`, href: `/tickets?id=${t.id}` })) },
-      ],
+      attention: homePartOpen(me, "dashAttention") ? this.attentionLines(lateCount, lateTasks, open, names, now, cal) : [],
     };
+  }
+
+  /** Nancy's «محتاج انتباهك» lines: anyone's open tasks past their day, the tickets past their SLA. */
+  private async officeAttention(today: string, now: Date, cal: WorkCalendar): Promise<AttentionLine[]> {
+    const [[lateCount, lateTasks], open] = await Promise.all([this.repo.lateTasks(today), this.repo.openTickets()]);
+    const names = await this.repo.userNames([...new Set(lateTasks.map((t) => t.toUserId))]);
+    return this.attentionLines(lateCount, lateTasks, open, names, now, cal);
+  }
+
+  private attentionLines(lateCount: number, lateTasks: Awaited<ReturnType<DashboardRepository["lateTasks"]>>[1], open: Awaited<ReturnType<DashboardRepository["openTickets"]>>,
+    names: Map<string, string>, now: Date, cal: WorkCalendar): AttentionLine[] {
+    const who = (id: string) => names.get(id) ?? "—";
+    const late = open.filter((t) => isTicketLate(t, now, cal));
+    return [
+      { key: "tasks", count: lateCount, href: null, items: lateTasks.map((t) => ({ text: taskText(t), sub: `${who(t.toUserId)} · ${isoDay(t.dueOn)}`, href: `/tasks?id=${t.id}` })) },
+      { key: "tickets", count: late.length, href: null, items: late.slice(0, 100).map((t) => ({ text: `TK-${t.number} · ${t.title}`, sub: `${t.department} · ${isoDay(t.createdAt)}`, href: `/tickets?id=${t.id}` })) },
+    ];
   }
 
   /**
@@ -179,18 +202,26 @@ export class DashboardService {
     const cal = await this.time.calendar(), today = localDate(now, cal), team = new Set(me.teamIds), { current: cur } = comparisonWindows(q.period, now, cal, pickOf(q));
     // his people's accounts: the Showings / Meetings are by user, the Farming by employee
     const userIds = (await this.repo.usersOf(me.teamIds)).map((u) => u.id);
-    const [page, staff, [rows, excuses], onLeave, leaves, excused, field] = await Promise.all([
-      this.page(asTeam(me), q, now, me.teamIds), this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today),
-      this.leaves.waitingFor(me), this.excuses.waitingFor(me), this.fieldLists(cur, { userIds, employeeIds: me.teamIds }),
+    // client 16/12 (Nancy): his attendance and field lists are the «dashOffice» card's, the requests «dashApprovals»'s
+    const office = homePartOpen(me, "dashOffice"), asks = homePartOpen(me, "dashApprovals");
+    const [page, people, leaves, excused, field] = await Promise.all([
+      this.page(asTeam(me), q, now, me.teamIds), office ? this.teamAttendance(team, today, cal) : [],
+      asks ? this.leaves.waitingFor(me) : [], asks ? this.excuses.waitingFor(me) : [], office ? this.fieldLists(cur, { userIds, employeeIds: me.teamIds }) : { visits: NO_FIELD, meetings: NO_FIELD, farming: NO_FIELD },
     ]);
     return {
       ...page, ...field,
-      attendance: { day: today, working: isWorkingDay(today, cal), people: attendanceOf(staff.filter((u) => team.has(u.employee!.id)), rows, excuses, onLeave, isWorkingDay(today, cal)) },
+      attendance: { day: today, working: isWorkingDay(today, cal), people },
       approvals: [
         ...leaves.map((l) => ({ kind: "leave" as const, id: l.id, name: l.name, type: l.type, from: l.from, to: l.to, days: l.days, reason: l.reason })),
         ...excused.map((x) => ({ kind: "excuse" as const, id: x.id, name: x.name, type: `Excuse #${x.number}`, from: x.day, to: x.day, days: null, reason: x.reason })),
       ].sort((a, b) => a.from.localeCompare(b.from)),
     };
+  }
+
+  /** Today's attendance of the TL's team (his page's attendance card). */
+  private async teamAttendance(team: ReadonlySet<string>, today: string, cal: WorkCalendar) {
+    const [staff, [rows, excuses], onLeave] = await Promise.all([this.repo.staff(), this.repo.attendanceOn(today), this.leaves.employeesOnLeave(today)]);
+    return attendanceOf(staff.filter((u) => team.has(u.employee!.id)), rows, excuses, onLeave, isWorkingDay(today, cal));
   }
 
   /**
@@ -212,8 +243,10 @@ export class DashboardService {
     const nowQ = quarterOfDay(today), nqb = quarterBounds(nowQ, cal);
     // the TL's page shows its team's cards whatever his module grants (the dashboard was given to him), never money's
     const leads = leadScope(me) as never, can = (m: Parameters<typeof me.grants.can>[0]) => (tl ? TL_SEES.includes(m) : me.grants.can(m, "view"));
+    // client 16/12 (Nancy): every card is a part of «home» (home-parts.ts); a closed card's data is left out
+    const card = (key: string) => homePartOpen(me, key);
     const pair = async <T>(f: (w: Window) => Promise<T>) => { const [a, b] = await Promise.all([f(cur), f(prev)]); return { now: a, before: b }; };
-    const seesMoney = !tl && can("finance") && !me.fields.hidden("finance").has("amount");
+    const seesMoney = !tl && can("finance") && !me.fields.hidden("finance").has("amount") && card("dashMoney");
     const split = (p: { now: { type: string; count: number }[]; before: { type: string; count: number }[] }) => {
       const s = rentSale(p.now);
       return { now: s.total, before: rentSale(p.before).total, rent: s.rent, sale: s.sale };
@@ -228,29 +261,29 @@ export class DashboardService {
       tq === quarter ? null : this.targets.rangeFigures(me, tqb.from, tqb.to, quarterMonths(tq)),
       nowQ === quarter ? null : this.targets.rangeFigures(me, nqb.from, nqb.to, quarterMonths(nowQ)),
       this.repo.visitsByPerson(cur.from, cur.to), this.repo.dealsByPerson(cur.from, cur.to), this.settings.all(),
-      can("inventory") ? this.repo.unitsClosed(cur.from, cur.to, only) : null,
+      can("inventory") && card("dashInventory") ? this.repo.unitsClosed(cur.from, cur.to, only) : null,
       // client 2/12: the company's totals now, whatever the period, and the period's expenses against the previous one's
       tl ? null : Promise.all([
         this.repo.leadsByType(leads), this.repo.dealsClosed(),
         seesMoney ? pair((w) => this.vouchers.paidBetween(localDate(w.from, cal), lastDay(w, cal))) : null,
         // client 2/12: «Approach» · «Farming» by the period, and the Seats' m² now (only for who may open the Seats grid)
         pair((w) => this.repo.fieldWork(w.from, w.to)),
-        can("sheets_accounts") ? this.sheets.seats() : null,
+        can("sheets_accounts") && card("dashSeats") ? this.sheets.seats() : null,
       ]),
     ]);
     const doneDeals = split(deals), units = split(unitRows);
     const [money, finance, collections, marketing, attention, [unitsBy, farmingBy, ticketsBy, callsBy, lateRows, leadsBy], kpiBoard, purchases, penalties, paid] = await Promise.all([
-      !tl && can("contracts") ? this.money(me, from, to, today, now) : null,
+      !tl && can("contracts") && card("dashMoney") ? this.money(me, from, to, today, now) : null,
       seesMoney ? this.finance() : null,
-      can("contracts") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
-      can("marketing") ? this.marketing(leads, cur, from, to, today) : null,
-      this.attention(me, leads, settings.dashboardStaleNearClose, { cur, from, to, today, now }, team),
+      can("contracts") && card("dashCollections") ? this.contracts.expected(me, from, to, now).then((rows) => overdueFirst(rows).slice(0, 100)) : null,
+      can("marketing") && card("dashMarketing") ? this.marketing(leads, cur, from, to, today) : null,
+      card("dashAttention") ? this.attention(me, leads, settings.dashboardStaleNearClose, { cur, from, to, today, now }, team) : [],
       this.repo.teamActivity(quarterFig.map((f) => f.employeeId), quarterFig.map((f) => f.userId), { from: cur.from, to: cur.to, fromDay: from, toDay: to }),
       // client 2/12 «% KPIs»: the KPI cards of the teams' quarter (a quarter with no cards yet, or no KPI access: none); the TL's: his people's
-      team ? this.kpis.teamScores(team, quarter) : can("kpis") ? this.kpis.board(me, "all", quarter).catch(() => null) : null,
+      !card("dashKpis") ? null : team ? this.kpis.teamScores(team, quarter) : can("kpis") ? this.kpis.board(me, "all", quarter).catch(() => null) : null,
       // client 2/12 «المشتريات» and «الجزاءات», by the period
-      can("procurement") ? this.purchases.bought(me, cur.from, cur.to) : null,
-      can("hr") ? this.care.between(me, from, to, true) : null,
+      can("procurement") && card("dashPurchases") ? this.purchases.bought(me, cur.from, cur.to) : null,
+      can("hr") && card("dashPenalties") ? this.care.between(me, from, to, true) : null,
       // client 2/12 «دخل السيلز»: the commissions and salaries paid in the period
       seesMoney ? Promise.all([this.repo.commissionsPaid(from, to), this.repo.payrollPaid(from, to)]) : null,
     ]);
@@ -278,7 +311,7 @@ export class DashboardService {
     // the teams' percent is of the money target (the deals' commission against the months' targets), not the KPIs
     // client 2/12: the TL's page is one team — his, himself in it
     const tlOf = (f: Figure) => (tl ? me.employeeId : f.tlId);
-    const teams = [...new Set(quarterFig.flatMap((f) => { const id = tlOf(f); return id ? [id] : []; }))].map((tlId) => {
+    const teams = !card("dashTeams") ? [] : [...new Set(quarterFig.flatMap((f) => { const id = tlOf(f); return id ? [id] : []; }))].map((tlId) => {
       const rows = quarterFig.filter((f) => tlOf(f) === tlId), members = rows.map(member).sort(byPercent), led = rows.find((f) => f.tlId === tlId);
       return {
         tlId, tl: tl ? me.name : rows[0]!.tl ?? "", team: (led ?? rows[0]!).team, percent: hide.has("percent") ? null : teamProgress(rows).percent ?? 0, kpi: teamKpi(members.map((m) => m.kpi)),
@@ -302,8 +335,8 @@ export class DashboardService {
       strip: {
         visits: { now: count(visits.now, "visit"), before: count(visits.before, "visit") }, meetings: { now: count(visits.now, "meeting"), before: count(visits.before, "meeting") },
         doneDeals, leads: newLeads, units, collected, expenses: totals?.[2] ?? null, nearClose: nearClose.reduce((n, x) => n + x._count._all, 0),
-        approach: totals && { now: totals[3].now.approach, before: totals[3].before.approach, requests: totals[3].now.requests },
-        farming: totals && { now: totals[3].now.farming, before: totals[3].before.farming, units: totals[3].now.units },
+        approach: totals && card("dashLeads") ? { now: totals[3].now.approach, before: totals[3].before.approach, requests: totals[3].now.requests } : null,
+        farming: totals && card("dashLeads") ? { now: totals[3].now.farming, before: totals[3].before.farming, units: totals[3].now.units } : null,
         company: totals && { leads: rentSale(totals[0]), deals: rentSale(totals[1]), seats: totals[4] },
         today: finance && { received: finance.today.received, paid: finance.today.paid },
       },
@@ -312,14 +345,14 @@ export class DashboardService {
       teams,
       ranking: {
         quarter: nowQ,
-        rows: ranked.map(({ f, percent }) => ({
+        rows: !card("dashTeams") ? [] : ranked.map(({ f, percent }) => ({
           employeeId: f.employeeId, userId: f.userId, name: f.name, achieved: hide.has("achieved") ? "" : toDecimal(f.achieved),
           goal: hide.has("value") ? "" : toDecimal(f.goal), percent: hide.has("percent") ? null : percent,
         })),
       },
       income,
       collections,
-      attention: [...attention, ...(finance ? [{ key: "budget" as const, count: finance.broken, href: "/finance?tab=budget", items: null }] : [])],
+      attention: [...attention, ...(finance && card("dashAttention") ? [{ key: "budget" as const, count: finance.broken, href: "/finance?tab=budget", items: null }] : [])],
       staleDays: settings.dashboardStaleNearClose,
       money: money && { ...money, receivables: finance?.receivables ?? null },
       balances: finance?.balances ?? null,
@@ -424,6 +457,8 @@ export class DashboardService {
   /** The smaller dashboard of a role (14.1): my leads today and by stage, my Visits and Meetings, my month and quarter. */
   async mine(me: CurrentUser, now = new Date()): Promise<MyDashboard> {
     const cal = await this.time.calendar(), r = ranges(now, cal), leads = leadScope(me) as never;
+    // client 16/12 (Nancy): these are the «أرقام الليدز والمراحل والتارجت» card's; closed, they're left out
+    if (!homePartOpen(me, "dashLeads")) return { day: r.p.today, today: { leads: 0, visits: 0, meetings: 0 }, stages: [], targets: null };
     const [[newLeads], stages, visits, month, quarter] = await Promise.all([
       this.repo.leadsSince(leads, r.today.from), this.stages(leads), this.repo.visits({ userId: me.id }, r.today.from, now),
       me.employeeId ? this.targets.rangeFigures(me, r.month.from, r.month.to, [r.p.month], me.employeeId) : [],

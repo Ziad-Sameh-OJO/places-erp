@@ -19,7 +19,7 @@ import { flatten, SYSTEM_CODES, useChart, useRefreshFinance, useAccountLabel } f
 export function UsdBox() {
   const t = useTranslations("finance");
   const label = useAccountLabel(1);
-  const { can } = useMe();
+  const { can, part } = useMe();
   const fields = useFields("finance");
   const run = useAction();
   const refresh = useRefreshFinance();
@@ -37,7 +37,7 @@ export function UsdBox() {
       <Table head={[t("usd.date"), t("usd.type"), t("usd.note"), t("usd.amount"), t("usd.rate"), t("usd.egp"), t("usd.counter"), t("usd.by")]} empty={t("usd.empty")}
         rows={q.data.moves.map((m) => [m.date, <Chip key="d" tone={m.direction === "in" ? "ok" : "bad"}>{t(`usd.${m.direction}`)}</Chip>, m.note, <b key="a" className="num">{moneyIn(m.amount, "USD")}</b>,
           <span key="r" className="num">{m.rate ?? "—"}</span>, <span key="e" className="num">{m.egp ? money(m.egp) : "—"}</span>, m.counter ? `${serverText(m.counter)}${m.entry ? ` · ${m.entry}` : ""}` : "—", m.by])} />
-      {can("finance", "create") && fields.edits("amount") && (
+      {can("finance", "create") && part("finance", "btnMoves") && fields.edits("amount") && (
         <form className="grid" onSubmit={add}>
           <Field label={t("usd.date")} req><DateInput name="date" defaultValue={today} max={today} required /></Field>
           <Field label={t("usd.type")} req><select name="direction" defaultValue="in"><option value="in">{t("usd.in")}</option><option value="out">{t("usd.out")}</option></select></Field>

@@ -14,11 +14,12 @@ import { useOverview, useRefreshProcurement } from "./use-purchases";
  */
 export function CustodyCard() {
   const t = useTranslations("procurement");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const o = useOverview();
   const run = useAction();
   const refresh = useRefreshProcurement();
-  if (!o.data) return null;
+  // client 16/12 (Nancy): «العهدة» is a part of the page, its ceiling form one of its own (the API sends no balances then)
+  if (!o.data || !part("procurement", "secCustody")) return null;
   const capped = o.data.cash.filter((c) => c.cap !== null);
   const { done, total } = o.data.in48;
   const save = (d: FormData) => void run(async () => {
@@ -33,7 +34,7 @@ export function CustodyCard() {
       </div>
       {capped.length === 0 && <p className="hint">{t("custody.noCap")}</p>}
       <p className="hint">{t("custody.rule")}</p>
-      {can("finance", "edit") && (
+      {can("finance", "edit") && part("procurement", "btnCustodyCap") && (
         <form className="row" onSubmit={onFormSubmit(save)}>
           <select name="accountId" aria-label={t("custody.safe")} defaultValue={o.data.cash.find((c) => /مختار/.test(c.name))?.accountId}>{o.data.cash.map((c) => <option key={c.accountId} value={c.accountId}>{serverText(c.name)}</option>)}</select>
           <MoneyInput name="cap" required placeholder={t("custody.capLabel")} aria-label={t("custody.capLabel")} style={{ maxWidth: 140 }} />

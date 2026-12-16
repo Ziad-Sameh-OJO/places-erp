@@ -3,7 +3,7 @@ import { FileInterceptor } from "@nestjs/platform-express";
 import { Id, NotActiveAssign, NotActiveAssignFiles, NotActiveClassify, NotActiveDedupe, NotActiveFileInput, NotActiveImport, NotActiveRowFilters, UnitInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { IMPORT_MAX_BYTES, readTable, type UploadedSheet } from "../../core/http/import";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { NotActiveService } from "./not-active.service";
 
@@ -12,6 +12,8 @@ const sheet = FileInterceptor("file", { limits: { fileSize: IMPORT_MAX_BYTES, fi
 /**
  * HTTP only (2.14 · 2.15): the sheets and their rows for whoever has «Not Active» (Marwa: the rows sent to her, the
  * service decides), uploading for «import», sending rows as a task for «approve» (Manar), classifying for «edit».
+ * Client 16/12 (Nancy): the files, the sheet's tabs, assigning and changing a row's status are parts of the page of
+ * their own (`@Part`, on the same action); making files and uploading is checked in the service (its rule is an OR).
  */
 @Controller("not-active")
 export class NotActiveController {
@@ -19,18 +21,21 @@ export class NotActiveController {
 
   @Get("sheets")
   @Requires("notactive", "view")
+  @Part("notactive", "secFiles")
   sheets(@Me() me: CurrentUser) {
     return this.notActive.sheets(me);
   }
 
   @Get("sheets/:id/rows")
   @Requires("notactive", "view")
+  @Part("notactive", "tabSheets")
   rows(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Query(new ZodPipe(NotActiveRowFilters)) f: NotActiveRowFilters) {
     return this.notActive.rows(me, id, f);
   }
 
   @Get("sheets/:id/counts")
   @Requires("notactive", "view")
+  @Part("notactive", "tabSheets")
   counts(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string) {
     return this.notActive.counts(me, id);
   }
@@ -38,6 +43,7 @@ export class NotActiveController {
   /** Who rows can be sent to. */
   @Get("assignees")
   @Requires("notactive", "approve")
+  @Part("notactive", "btnAssign")
   assignees() {
     return this.notActive.assignees();
   }
@@ -45,6 +51,7 @@ export class NotActiveController {
   /** The unit form's lists, for Done. */
   @Get("unit-options")
   @Requires("notactive", "edit")
+  @Part("notactive", "btnStatus") // Done's unit form
   unitOptions() {
     return this.notActive.unitOptions();
   }
@@ -52,6 +59,7 @@ export class NotActiveController {
   /** 2.39 · the folders already used, for «ملف جديد». */
   @Get("folders")
   @Requires("notactive", "view")
+  @Part("notactive", "secFiles")
   folders() {
     return this.notActive.folders();
   }
@@ -107,6 +115,7 @@ export class NotActiveController {
   @Post("assign-files")
   @HttpCode(200)
   @Requires("notactive", "approve")
+  @Part("notactive", "btnAssign")
   assignFiles(@Me() me: CurrentUser, @Body(new ZodPipe(NotActiveAssignFiles)) body: NotActiveAssignFiles) {
     return this.notActive.assignFiles(me, body);
   }
@@ -115,6 +124,7 @@ export class NotActiveController {
   @Post("sheets/:id/assign")
   @HttpCode(200)
   @Requires("notactive", "approve")
+  @Part("notactive", "btnAssign")
   assign(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(NotActiveAssign)) body: NotActiveAssign) {
     return this.notActive.assign(me, id, body);
   }
@@ -122,6 +132,7 @@ export class NotActiveController {
   /** No Answer / Not True (+ feedback); Manar's status for a number already in the inventory. */
   @Put("rows/:id/status")
   @Requires("notactive", "edit")
+  @Part("notactive", "btnStatus")
   classify(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(NotActiveClassify)) body: NotActiveClassify) {
     return this.notActive.classify(me, id, body);
   }
@@ -129,6 +140,7 @@ export class NotActiveController {
   /** Done: the new unit from this number. */
   @Post("rows/:id/done")
   @Requires("notactive", "edit")
+  @Part("notactive", "btnStatus")
   done(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Body(new ZodPipe(UnitInput)) body: UnitInput) {
     return this.notActive.done(me, id, body);
   }

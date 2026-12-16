@@ -3,7 +3,7 @@ import type { Observable } from "rxjs";
 import { z } from "zod";
 import { MailLogQuery, MailServerInput, Page, Preferences, PushEndpointInput, PushSubscriptionInput, RuleInput } from "@places/contracts";
 import { ZodPipe } from "../http/zod.pipe";
-import { Requires, SignedIn } from "../authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../authz/requires.decorator";
 import { Me, type CurrentUser } from "../auth/current-user.decorator";
 import { NotificationsService } from "./notifications.service";
 import { PushService } from "./push.service";
@@ -71,35 +71,38 @@ export class NotificationsController {
     return { devices: await this.push.devices(me.id), sent: await this.push.send([me.id], { title: "إشعار تجربة", body: "الإشعارات شغالة على الجهاز ده", link: "/profile" }) };
   }
 
-  /** 12.14 «ابعت إيميل تجربة»: to my own address only, from the integrations page (whoever opens it). */
-  @Requires("integrations", "view") @Post("mail/test") @HttpCode(200)
+  /**
+   * 12.14 «ابعت إيميل تجربة»: to my own address only, from the integrations page (whoever opens it). Client 16/12
+   * (Nancy): the page's sections are parts; the button sits in the sender's card and in the mail server's.
+   */
+  @Requires("integrations", "view") @Part("integrations", "secSender", "secServer") @Post("mail/test") @HttpCode(200)
   mailTest(@Me() me: CurrentUser) {
     return this.n.sendTestMail(me);
   }
 
   /** M-14 3.1 «إيميل الإرسال»: the mail server (never its password), for whoever sets the rules; saving is the Super Admin's. */
-  @Requires("integrations", "edit") @Get("mail/server")
+  @Requires("integrations", "edit") @Part("integrations", "secServer") @Get("mail/server")
   mailServer() {
     return this.n.mailServer();
   }
 
-  @Requires("integrations", "edit") @Put("mail/server")
+  @Requires("integrations", "edit") @Part("integrations", "secServer") @Put("mail/server")
   setMailServer(@Me() me: CurrentUser, @Body(new ZodPipe(MailServerInput)) body: MailServerInput) {
     return this.n.setMailServer(me, body);
   }
 
   /** The send log is the Super Admin's (M-14 2.3 · 6.1: «تقرير بالإيميلات اللي فشلت»): whoever sets the rules. */
-  @Requires("integrations", "edit") @Get("mail-log")
+  @Requires("integrations", "edit") @Part("integrations", "secLog") @Get("mail-log")
   mailLog(@Query(new ZodPipe(MailLogQuery)) q: MailLogQuery) {
     return this.n.mailLog(q);
   }
 
-  @Requires("integrations", "view") @Get("rules")
+  @Requires("integrations", "view") @Part("integrations", "secRules") @Get("rules")
   rules() {
     return this.n.rules();
   }
 
-  @Requires("integrations", "edit") @Put("rules/:event")
+  @Requires("integrations", "edit") @Part("integrations", "btnRules") @Put("rules/:event")
   setRule(@Me() me: CurrentUser, @Param("event") event: string, @Body(new ZodPipe(RuleInput)) b: z.infer<typeof RuleInput>) {
     return this.n.setRule(me, event, b.channels);
   }

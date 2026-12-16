@@ -24,6 +24,8 @@ export const finance: ModuleParts = {
     button("btnAccounts", "إضافة ومسح الحسابات", "Add and delete accounts", { in: "buttons", needs: "create" }),
     button("btnEdit", "تعديل البادجت والفواتير والمرتبات والـ TCR", "Edit budget, bills, payroll and TCRs", { in: "buttons", needs: "edit" }),
     button("btnPost", "ترحيل القيود وقفل الفترة والسنة", "Post entries, close the period and year", { in: "buttons", needs: "approve" }),
+    // client 16/12 (Nancy): the «اتراجع» tick on an automatic entry (client 2/12) rides on «finance: edit», a part of its own
+    button("btnReview", "علامة «اتراجع» على القيود الأوتوماتيك", "Mark automatic entries reviewed", { in: "buttons", needs: "edit" }),
     button("btnClaims", "إصدار ورفض المطالبات", "Issue and reject claims", { in: "buttons", needs: "approve" }),
     button("btnExport", "التصدير", "Export", { in: "buttons", needs: "export" }),
   ],

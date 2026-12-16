@@ -17,12 +17,12 @@ import { serverText } from "@/lib/server-text";
  */
 export function SettledPurchasesCard() {
   const t = useTranslations("procurement");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useQuery({ queryKey: ["procurement", "settled"], queryFn: () => api.get<PurchaseView[]>("/procurement/purchases/settled") });
   const [pay, setPay] = useState<PurchaseView | null>(null);
   const items = q.data ?? [];
   if (!items.length) return null;
-  const canPost = can("finance", "create");
+  const canPost = can("finance", "create") && part("finance", "btnPay"); // client 16/12: finance's «دفع الفواتير والمشتريات»
   return (
     <Card title={t("settled.title")} icon="cart" sub={t("settled.sub")} extra={<Chip tone="warn">{items.length}</Chip>} className="attn">
       <Table head={[t("list.request"), t("common.line"), t("common.vendor"), t("settled.paidFrom"), t("common.amount"), ""]}

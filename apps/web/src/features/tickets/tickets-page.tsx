@@ -17,6 +17,8 @@ import { LeaveAskModal } from "@/features/hr/leaves";
 import { useRefreshTickets, useSlaReport, useTicketOptions, useTicketSummary, useTickets } from "./use-tickets";
 
 const PAGE = 50;
+/** Client 16/12 (Nancy): each tab of the page is a part of its own (PARTS.tickets); the API checks the same key per view. */
+const TAB_PART: Record<TicketView, string> = { mine: "tabMine", forMe: "tabForMe", assigned: "tabDept", late: "tabLate", closed: "tabClosed", all: "tabAll" };
 
 /**
  * M-06 · التذاكر (demo tickets.js): the four tiles, the tabs, the ticket list (late first in colour), the SLA note,
@@ -24,7 +26,7 @@ const PAGE = 50;
  */
 export function TicketsPage() {
   const t = useTranslations("tickets.page");
-  const { can } = useMe();
+  const { me, can, part } = useMe();
   const [view, setView] = useState<TicketView>("mine");
   const [q, setQ] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -32,36 +34,49 @@ export function TicketsPage() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  useNewParam("1", () => setCreating(true), can("tickets", "create")); // «جديد ← تذكرة لقسم تاني» (0.16)
+  // client 16/12 (Nancy): «تذكرة جديدة» and the number tiles are parts of their own too
+  const canNew = can("tickets", "create") && part("tickets", "btnNew");
+  const tiles = part("tickets", "secTiles");
+  useNewParam("1", () => setCreating(true), canNew); // «جديد ← تذكرة لقسم تاني» (0.16)
   const [selfReq, setSelfReq] = useState<"leave" | "outside" | null>(null); // 8.5: the same forms as «حسابي» (demo tickets.js selfReq)
   const tl = useTranslations("hr");
-  const list = useTickets(view, q, page, PAGE, { assignee, department });
-  const s = useTicketSummary().data;
+  const s = useTicketSummary(tiles).data;
   const options = useTicketOptions().data;
   // a notification links to /tickets?id=…
   useEffect(() => { const id = new URLSearchParams(window.location.search).get("id"); if (id) setOpen(id); }, []);
-  const dept = s?.department && options?.departments.includes(s.department) ? s.department : null;
+  // the department comes from the tiles, or from «حسابي» when the tiles are closed for him (the same employee record)
+  const myDept = s?.department ?? me?.profile.department ?? null;
+  const dept = myDept && options?.departments.includes(myDept) ? myDept : null;
+  const allTabs: [TicketView, string, number?][] = [["mine", t("tabs.mine")], ["forMe", t("tabs.forMe")], ...(dept ? [["assigned", t("tabs.assigned", { department: serverText(dept) })] as [TicketView, string]] : []), ["late", t("tabs.late")], ["closed", t("tabs.closed")], ["all", t("tabs.all")]];
+  // a closed tab isn't offered; the one picked (or saved in «فلاتري») falls back to the first open tab
+  const tabs = allTabs.filter(([v]) => part("tickets", TAB_PART[v]));
+  const order: TicketView[] = ["mine", "forMe", "assigned", "late", "closed", "all"];
+  const shown: TicketView | null = part("tickets", TAB_PART[view]) ? view : order.find((v) => part("tickets", TAB_PART[v]) && (v !== "assigned" || !!dept)) ?? null;
+  const list = useTickets(shown ?? "mine", q, page, PAGE, { assignee, department }, !!shown);
   const items = list.error ? [] : list.data?.items ?? [];
   const total = list.error ? 0 : list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE));
   const go = (v: TicketView) => { setView(v); setPage(1); };
-  const tabs: [TicketView, string, number?][] = [["mine", t("tabs.mine")], ["forMe", t("tabs.forMe")], ...(dept ? [["assigned", t("tabs.assigned", { department: serverText(dept) })] as [TicketView, string]] : []), ["late", t("tabs.late")], ["closed", t("tabs.closed")], ["all", t("tabs.all")]];
 
   return (
     <>
-      <div className="kpis">
-        <KpiTile label={t("kpi.open")} value={s ? num(s.open) : "…"} sub="Open · In Progress" icon="ticket" />
-        <KpiTile label={t("kpi.late")} value={s ? num(s.late) : "…"} sub={t("kpi.lateSub")} icon="alert" tone="bad" onClick={() => go("late")} />
-        <KpiTile label={t("kpi.avgReply")} value={s?.avgReplyMinutes != null ? t("minutes", { n: num(s.avgReplyMinutes) }) : "—"} sub={dept ? t("kpi.avgReplySub", { department: serverText(dept) }) : ""} icon="clock" tone="warn" />
-        <KpiTile label={t("kpi.closed")} value={s ? num(s.closed) : "…"} sub={t("kpi.closedSub")} icon="check" tone="ok" />
-      </div>
+      {tiles && (
+        <div className="kpis">
+          <KpiTile label={t("kpi.open")} value={s ? num(s.open) : "…"} sub="Open · In Progress" icon="ticket" />
+          <KpiTile label={t("kpi.late")} value={s ? num(s.late) : "…"} sub={t("kpi.lateSub")} icon="alert" tone="bad" {...(part("tickets", "tabLate") ? { onClick: () => go("late") } : {})} />
+          <KpiTile label={t("kpi.avgReply")} value={s?.avgReplyMinutes != null ? t("minutes", { n: num(s.avgReplyMinutes) }) : "—"} sub={dept ? t("kpi.avgReplySub", { department: serverText(dept) }) : ""} icon="clock" tone="warn" />
+          <KpiTile label={t("kpi.closed")} value={s ? num(s.closed) : "…"} sub={t("kpi.closedSub")} icon="check" tone="ok" />
+        </div>
+      )}
       <div className="row">
-        <Tabs value={view} onChange={go} items={tabs} />
+        {shown && <Tabs value={shown} onChange={go} items={tabs} />}
         <span className="spacer" />
         <button className="btn ghost" onClick={() => setSelfReq("leave")}><Icon name="calendar" />{tl("leaves.request")}</button>
         <button className="btn ghost" onClick={() => setSelfReq("outside")}><Icon name="pin" />{tl("leaves.outside")}</button>
-        {can("tickets", "create") && <button className="btn fab-twin" onClick={() => setCreating(true)}><Icon name="plus" />{t("newTicket")}</button>}
+        {canNew && <button className="btn fab-twin" onClick={() => setCreating(true)}><Icon name="plus" />{t("newTicket")}</button>}
       </div>
+      {me && !shown && <Note kind="warn">{t("tabsClosed")}</Note>}
+      {shown && <>
       {/* «فلاتري»: the search and both filters, with the tab they were picked on (a tab alone is one click already) */}
       <SavedFilters page="tickets" value={{ view: (q || assignee || department) && view !== "mine" ? view : undefined, q, assignee, department }}
         onPick={(v) => { setView((v.view as TicketView | undefined) ?? "mine"); setQ(v.q ?? ""); setAssignee(v.assignee ?? ""); setDepartment(v.department ?? ""); setPage(1); }} />
@@ -95,9 +110,10 @@ export function TicketsPage() {
           <button className="btn ghost sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("next")}</button>
         </div>
       )}
+      </>}
       <Note>{t("slaNote")}</Note>
-      {can("reports") && <ResponseRate />}
-      {can("tickets", "create") && <Fab onClick={() => setCreating(true)} label={t("newTicket")} />}
+      {can("reports") && part("tickets", "secResponse") && <ResponseRate />}
+      {canNew && <Fab onClick={() => setCreating(true)} label={t("newTicket")} />}
       {selfReq && <LeaveAskModal kind={selfReq} onClose={() => setSelfReq(null)} />}
       {creating && <NewTicket onClose={() => setCreating(false)} onCreated={(id) => { setCreating(false); setOpen(id); }} />}
       {open && <TicketDrawer id={open} onClose={() => setOpen(null)} />}

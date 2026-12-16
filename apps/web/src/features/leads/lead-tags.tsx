@@ -91,8 +91,9 @@ export function TagsView() {
 export function LeadTagsButton({ leadId, ownerId }: { leadId: string; ownerId: string | null }) {
   const t = useTranslations("leads.tags");
   const { tags } = useTags();
+  const { part } = useMe();
   const [open, setOpen] = useState(false);
-  if (!tags) return null;
+  if (!tags || !part("leads", "btnTags")) return null; // client 16/12 (Nancy): a part of the drawer of its own
   return (
     <>
       <button className="btn ghost sm" onClick={() => setOpen(true)}><Icon name="users" />{t("button")}</button>

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { CompanyFilters, CompanyUpdate, NewCompany, PendingCompanyAdd, type CompanyRow } from "@places/contracts";
 import { sendXlsx, type ExcelColumn } from "../../core/http/excel";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { CompaniesService } from "./companies.service";
 
@@ -27,6 +27,7 @@ export class CompaniesController {
 
   @Get()
   @Requires("leads", "import")
+  @Part("leads", "companiesSheet") // client 16/12 (Nancy): the page itself is a part
   sheet(@Me() me: CurrentUser, @Query(new ZodPipe(CompanyFilters)) f: CompanyFilters) {
     return this.companies.sheet(me, f);
   }
@@ -34,6 +35,7 @@ export class CompaniesController {
   /** 1.21 · the report as Excel: who may export the leads' data. */
   @Get("export")
   @Requires("leads", "export")
+  @Part("leads", "companiesExport") // the service also needs the sheet open (its «import» check)
   async export(@Me() me: CurrentUser, @Query(new ZodPipe(CompanyFilters)) f: CompanyFilters, @Res() res: Response) {
     await sendXlsx(res, f.endingWithin ? "شركات عقدها قرّب يخلص.xlsx" : "شيت الشركات.xlsx", REPORT, await this.companies.exportRows(me, f));
   }
@@ -53,6 +55,7 @@ export class CompaniesController {
 
   @Post()
   @Requires("leads", "import")
+  @Part("leads", "companiesAdd")
   add(@Me() me: CurrentUser, @Body(new ZodPipe(NewCompany)) body: NewCompany) {
     return this.companies.add(me, body);
   }
@@ -60,10 +63,12 @@ export class CompaniesController {
   /** «عدّل»: the sheet's keepers change a company's columns (M-01 2.1). */
   @Patch(":id")
   @Requires("leads", "import")
+  @Part("leads", "companiesAdd")
   update(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CompanyUpdate)) body: CompanyUpdate) {
     return this.companies.update(me, id, body);
   }
 
+  // no part: the home page's «مهامي النهارده» lists the waiting companies too (and the leads page's note)
   @Get("pending")
   @Requires("leads", "import")
   pending(@Me() me: CurrentUser) {
@@ -72,6 +77,7 @@ export class CompaniesController {
 
   @Post("pending/:id")
   @Requires("leads", "import")
+  @Part("leads", "companiesAdd") // «أضف للشيت»
   addPending(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(PendingCompanyAdd)) body: PendingCompanyAdd) {
     return this.companies.addPending(me, id, body.category);
   }

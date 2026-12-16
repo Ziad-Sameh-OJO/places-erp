@@ -1,7 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import type { AskDeletion, ClientDeal, ClientFile, ClientFilters, ClientList, ClientRow, ClientSummary, LogInteraction, SetConsent, TimelineItem } from "@places/contracts";
-import { KIND_MODULE, allowedValue, fromDecimal, isStale, keepsInventory, normalizePhone, seenKinds, seesAllOwners, partyBalance, seesOwnerNumbers, showsNumbers, staleBefore, toDecimal, withRole, type ClientRole, type DealStatus } from "@places/domain";
+import { KIND_MODULE, allowedValue, fromDecimal, isStale, keepsInventory, normalizePhone, seenKinds, seesAllOwners, partyBalance, seesOwnerNumbers, showsNumbers, staleBefore, toDecimal, withRole, type ClientKind, type ClientRole, type DealStatus } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -32,8 +32,9 @@ export class ClientsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async list(me: CurrentUser, f: ClientFilters): Promise<ClientList> {
-    const [rows, total] = await this.repo.list(visibleTo(me), shownFilters(f, me), staleBefore(new Date()), searchable(me));
+  /** `part`: the page's own list (client 16/12) narrows the files to the sides whose list is open; the search doesn't pass one. */
+  async list(me: CurrentUser, f: ClientFilters, part?: string): Promise<ClientList> {
+    const [rows, total] = await this.repo.list(visibleTo(me, "view", part), shownFilters(f, me), staleBefore(new Date()), searchable(me));
     const deals = await this.repo.dealsOf(rows.map((r) => r.id), dealScope(me));
     const elsewhere = await elsewhereOf(this.db, me, f.q);
     return { items: rows.map((r) => toRow(r, deals.filter((d) => belongs(d, r.id)).length, me)), total, page: f.page, pageSize: f.pageSize, elsewhere };
@@ -44,7 +45,7 @@ export class ClientsService {
    * scope and the same owner-number rule as the screen (M-10 4.1), so the file never holds a number the reader can't see.
    */
   async exportRows(me: CurrentUser, f: ClientFilters): Promise<ClientRow[]> {
-    const [rows] = await this.repo.list(visibleTo(me, "export"), { ...shownFilters(f, me), page: 1, pageSize: EXPORT_LIMIT }, staleBefore(new Date()), searchable(me));
+    const [rows] = await this.repo.list(visibleTo(me, "export", "btnExport"), { ...shownFilters(f, me), page: 1, pageSize: EXPORT_LIMIT }, staleBefore(new Date()), searchable(me));
     const deals = await this.repo.dealsOf(rows.map((r) => r.id), dealScope(me));
     await this.audit.record({ module: "clients", entity: "Client", entityId: "export", action: "export", userId: me.id, after: { filters: f, rows: rows.length } });
     return rows.map((r) => toRow(r, deals.filter((d) => belongs(d, r.id)).length, me));
@@ -53,7 +54,9 @@ export class ClientsService {
   async summary(me: CurrentUser): Promise<ClientSummary> {
     const [clients, owners, ownersStale, both] = await this.repo.summary(visibleTo(me), staleBefore(new Date()));
     // the tile counts owners by their units' last update: nothing to show when that is hidden from the reader (M-09)
-    return { clients, owners, ownersStale: staleShown(me) ? ownersStale : 0, both };
+    // client 16/12 (Nancy): the number tiles are a part of each side of the page — a closed side's counts come as 0
+    const tiles = (m: "clients" | "owners") => me.parts.open(m, "secTiles");
+    return { clients: tiles("clients") ? clients : 0, owners: tiles("owners") ? owners : 0, ownersStale: staleShown(me) ? ownersStale : 0, both: tiles("clients") || tiles("owners") ? both : 0 };
   }
 
   async file(me: CurrentUser, id: string): Promise<ClientFile> {
@@ -67,13 +70,15 @@ export class ClientsService {
     const units = c.units.map((u) => ({ ...u, lastOwnerUpdateAt: u.lastOwnerUpdateAt.toISOString(), stale: isStale(u.lastOwnerUpdateAt, now) }));
     const codeOf = new Map(deals.map((d) => [d.id, d.code]));
     const h = me.fields.hidden("clients");
+    // client 16/12 (Nancy): the drawer's units card and history are parts of the file's side of the page
+    const history = sideOpen(me, c.kind, "drawerHistory");
     // the history is the contacts logged and the deals: each part goes with its own field (M-09)
-    const timeline: TimelineItem[] = [
+    const timeline: TimelineItem[] = !history ? [] : [
       ...(h.has("timeline") ? [] : c.interactions.map((i) => ({ at: i.at.toISOString(), text: `${i.kind}: ${i.text}`, by: names.get(i.byId) ?? null }))),
       ...(h.has("deals") ? [] : deals.map((d) => ({ at: d.closedAt, text: `صفقة ${d.code} على ${d.unit}`, by: null }))),
     ].sort((a, b) => b.at.localeCompare(a.at));
     return hideFile({
-      ...toRow(c, deals.length, me), preferredContact: c.preferredContact, units, deals, marketingConsent: c.marketingConsent,
+      ...toRow(c, deals.length, me), preferredContact: c.preferredContact, units: sideOpen(me, c.kind, "drawerUnits") ? units : [], deals, marketingConsent: c.marketingConsent,
       deletionAsked: c.deletionAskedAt ? { at: c.deletionAskedAt.toISOString(), by: c.deletionAskedBy ? names.get(c.deletionAskedBy) ?? null : null, reason: c.deletionReason ?? "" } : null,
       contracts: contracts.map((k) => ({ id: k.id, code: k.code, deal: codeOf.get(k.dealId) ?? "", startsOn: day(k.startsOn), endsOn: day(k.endsOn), status: k.status })),
       leads: c.leads.map((l) => ({ id: l.id, code: l.code, stage: l.stage, createdAt: l.createdAt.toISOString() })),
@@ -88,7 +93,7 @@ export class ClientsService {
     const kinds = (await this.settings.all()).interactionTypes;
     if (!allowedValue(kinds, input.kind)) throw new BadRequestException("اختار نوع التواصل من القايمة");
     return this.db.$transaction(async (tx) => {
-      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id, archivedAt: null }] }, select: { id: true, status: true } });
+      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create", "btnLog"), { id, archivedAt: null }] }, select: { id: true, status: true } });
       if (!c) throw new NotFoundException(NO_CLIENT);
       const row = await this.repo.addInteraction(tx, { clientId: id, kind: input.kind, text: input.text, byId: me.id });
       await tx.client.update({ where: { id }, data: { lastContactAt: row.at, status: "active" } });
@@ -120,7 +125,7 @@ export class ClientsService {
   async setConsent(me: CurrentUser, id: string, input: SetConsent) {
     if (me.fields.fixed("clients").has("marketingConsent")) throw new ForbiddenException(LOCKED);
     await this.db.$transaction(async (tx) => {
-      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id }] }, select: { marketingConsent: true } });
+      const c = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create", "btnConsent"), { id }] }, select: { marketingConsent: true } });
       if (!c) throw new NotFoundException(NO_CLIENT);
       if (c.marketingConsent === input.consent) return;
       await tx.client.update({ where: { id }, data: { marketingConsent: input.consent } });
@@ -135,7 +140,7 @@ export class ClientsService {
   async askDeletion(me: CurrentUser, id: string, input: AskDeletion) {
     if (me.fields.fixed("clients").has("deletionAsked")) throw new ForbiddenException(LOCKED);
     const c = await this.db.$transaction(async (tx) => {
-      const file = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create"), { id }] }, select: { name: true, deletionAskedAt: true } });
+      const file = await tx.client.findFirst({ where: { AND: [visibleTo(me, "create", "btnConsent"), { id }] }, select: { name: true, deletionAskedAt: true } });
       if (!file) throw new NotFoundException(NO_CLIENT);
       if (file.deletionAskedAt) throw new BadRequestException("طلب مسح البيانات اتبعت للإدارة قبل كده");
       const at = new Date();
@@ -204,12 +209,14 @@ export class ClientsService {
  * Who sees which file (M-10 4.1): sales the clients of their own leads (their team's for a Team Leader); Inventory,
  * Operations, management and finance every file. The data scope is the role's, inside the query.
  */
-export function visibleTo(me: CurrentUser, action: "view" | "create" | "edit" | "export" = "view"): Prisma.ClientWhereInput {
+export function visibleTo(me: CurrentUser, action: "view" | "create" | "edit" | "export" = "view", part?: string): Prisma.ClientWhereInput {
   const own = ownedBy(me);
   const scoped: Prisma.ClientWhereInput = Object.keys(own).length ? { leads: { some: own } } : {};
   // client 14/12: «العملاء» and «الملاك» apart — a client file by the first, an owner file by the second, one that is
   // both by either; whoever keeps the inventory sees every owner, not only the owners of their own leads
-  const kinds = seenKinds(me.grants, action);
+  // client 16/12 (Nancy): `part` — a part of the page on each side (the list, the export, a drawer button): a side whose
+  // part is closed drops out, the same way as a side without the permission
+  const kinds = seenKinds(me.grants, action).filter((k) => !part || me.parts.open(KIND_MODULE[k], part));
   const or: Prisma.ClientWhereInput[] = [];
   if (kinds.includes("client")) or.push({ kind: { in: ["client", "both"] }, ...scoped });
   if (kinds.includes("owner")) or.push({ kind: { in: ["owner", "both"] }, ...(seesAllOwners(me.grants) ? {} : scoped) });
@@ -281,7 +288,15 @@ function searchable(me: CurrentUser): ClientSearch {
   const h = me.fields.hidden("clients");
   return { numbers: h.has("phones") ? "none" : seesOwnerNumbers(me.grants) ? "all" : "clients", company: !h.has("company"), units: !h.has("units") };
 }
-const staleShown = (me: CurrentUser) => !me.fields.hidden("clients").has("units") && !me.fields.hidden("inventory").has("lastOwnerUpdateAt");
+/**
+ * Client 16/12 (Nancy): «الملاك اللي محتاجين تحديث» is a part of the owners' side; whoever has no «الملاك» at all keeps
+ * it as before (the owners of his «both» files), so nothing changes for him.
+ */
+const staleOpen = (me: CurrentUser) => !me.grants.can("owners", "view") || me.parts.open("owners", "secStale");
+const staleShown = (me: CurrentUser) => !me.fields.hidden("clients").has("units") && !me.fields.hidden("inventory").has("lastOwnerUpdateAt") && staleOpen(me);
+/** Client 16/12 (Nancy): a part on the file's side of the page — «العملاء» for a client, «الملاك» for an owner, either for «both». */
+export const sideOpen = (me: CurrentUser, kind: ClientKind, key: string): boolean =>
+  (kind !== "owner" && me.parts.open("clients", key)) || (kind !== "client" && me.parts.open("owners", key));
 const shownFilters = (f: ClientFilters, me: CurrentUser): ClientFilters => (staleShown(me) ? f : { ...f, stale: undefined });
 
 /** One deal as this file's person sees it: the client commission if they're the client, the owner's if it's their unit. */

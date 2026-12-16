@@ -66,7 +66,8 @@
     "elsewhere": {
       "client": "This number is in Clients, but you may not see its data",
       "owner": "This number is in Owners, but you may not see its data"
-    }
+    },
+    "noList": "The clients and owners list is closed for you · ask your manager if you need it."
   },
   "merges": {
     "merged": "The two files were merged",

@@ -11,6 +11,8 @@ import { LeavesService } from "./leaves.service";
 
 type Run = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 const money = (v: { toFixed(n: number): string }) => toDecimal(fromDecimal(v.toFixed(2)));
+/** What the employees list tells only on «الموظفين وملفاتهم» (client 16/12): pay and the deal with the company. */
+const MONEY_FIELDS = ["salary", "target", "commissionPct", "quarterBonus", "payMethod", "partTime", "customTiers"] as const;
 
 /**
  * M-05 · the employee file (7.1): salary, target, scheme, full / part-time (and whether a part-timer has deductions),
@@ -39,7 +41,8 @@ export class HrService {
       f.q ? { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { department: { contains: f.q, mode: "insensitive" } }, { jobTitle: { contains: f.q, mode: "insensitive" } }] } : {},
     ] };
     const [rows, deps] = await Promise.all([this.repo.employees(where), this.repo.departments(this.scope(me))]);
-    const hidden = me.fields.hidden("hr");
+    // client 16/12 (Nancy): the other tabs read this list for its names only; without «الموظفين وملفاتهم» the money is left out
+    const hidden = me.parts.open("hr", "tabEmployees") ? me.fields.hidden("hr") : new Set([...me.fields.hidden("hr"), ...MONEY_FIELDS]);
     const [last, open] = await this.repo.oneOnOnes(rows.map((e) => e.id));
     const day = (d: Date) => d.toISOString().slice(0, 10), today = localDate(new Date());
     const held = new Map(last.map((l) => [l.employeeId, l._max.heldOn ? day(l._max.heldOn) : null]));

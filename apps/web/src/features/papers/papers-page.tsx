@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type PaperLink, type PaperOptions, type PaperRow, type StoredFile, type TemplateCard, type TemplateView, requestPlan } from "@places/contracts";
-import { DOC_FIELD_KINDS, type DocFieldKind, toDecimal } from "@places/domain";
+import { DOC_FIELD_KINDS, type Action, type DocFieldKind, toDecimal } from "@places/domain";
 import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
 import { day, moneyIn } from "@/lib/format";
@@ -18,6 +18,10 @@ import { ContractForm, Preview } from "@/features/contracts/contract-form";
 type Tab = "files" | "request" | "mine" | "assigned" | "approvals" | "types";
 const TABS: readonly Tab[] = ["files", "request", "mine", "assigned", "approvals", "types"];
 const KEY = ["papers"] as const;
+/** Client 16/12 (Nancy): each tab but «ملفات الشركة» (everyone's) is also a part of its own, on top of its action; the API checks both. */
+type PartTab = Exclude<Tab, "files">;
+const TAB_PART: Record<PartTab, string> = { request: "tabRequest", mine: "tabMine", assigned: "tabToPrepare", approvals: "tabToApprove", types: "tabTypes" };
+const TAB_ACTION: Record<PartTab, Action> = { request: "create", mine: "view", assigned: "edit", approvals: "approve", types: "import" };
 const TONE = { pending: "warn", preparing: "info", approved: "ok", ready: "ok", rejected: "bad" } as const;
 
 /** A checkbox with its words beside it (the house «tog», as the inventory's filters). */
@@ -39,13 +43,14 @@ const openFile = open; // where a component's own «open» state hides it
  */
 export function PapersPage() {
   const t = useTranslations("papers");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  const opens = (k: PartTab) => can("papers", TAB_ACTION[k]) && part("papers", TAB_PART[k]);
   const [tab, setTab] = useState<Tab | null>(null);
   const [adding, setAdding] = useState(false);
   const linked = useSearchParams().get("tab");
   const router = useRouter();
-  const assigned = useQuery({ queryKey: [...KEY, "assigned"], queryFn: () => api.get<PaperRow[]>("/papers/assigned"), enabled: can("papers", "edit") });
-  const approvals = useQuery({ queryKey: [...KEY, "approvals"], queryFn: () => api.get<PaperRow[]>("/papers/approvals"), enabled: can("papers", "approve") });
+  const assigned = useQuery({ queryKey: [...KEY, "assigned"], queryFn: () => api.get<PaperRow[]>("/papers/assigned"), enabled: opens("assigned") });
+  const approvals = useQuery({ queryKey: [...KEY, "approvals"], queryFn: () => api.get<PaperRow[]>("/papers/approvals"), enabled: opens("approvals") });
   const toPrepare = assigned.data?.filter((d) => d.canPrepare).length ?? 0;
   const waiting = approvals.data?.filter((d) => d.status === "pending").length ?? 0;
   // a notification opens «/papers?tab=…», also when the page is already open (it stays mounted); the param is dropped
@@ -57,11 +62,11 @@ export function PapersPage() {
   }, [linked, router]);
   const items: [Tab, string, number?][] = [
     ["files", t("tabs.files")], // client 14/12 «ملفات الشركة»: everyone signed in, each file says who sees it
-    ...(can("papers", "create") ? [["request", t("tabs.request")] as [Tab, string]] : []),
-    ...(can("papers", "view") ? [["mine", t("tabs.mine")] as [Tab, string]] : []),
-    ...(can("papers", "edit") ? [["assigned", t("tabs.assigned"), toPrepare || undefined] as [Tab, string, number?]] : []),
-    ...(can("papers", "approve") ? [["approvals", t("tabs.approvals"), waiting || undefined] as [Tab, string, number?]] : []),
-    ...(can("papers", "import") ? [["types", t("tabs.types")] as [Tab, string]] : []),
+    ...(opens("request") ? [["request", t("tabs.request")] as [Tab, string]] : []),
+    ...(opens("mine") ? [["mine", t("tabs.mine")] as [Tab, string]] : []),
+    ...(opens("assigned") ? [["assigned", t("tabs.assigned"), toPrepare || undefined] as [Tab, string, number?]] : []),
+    ...(opens("approvals") ? [["approvals", t("tabs.approvals"), waiting || undefined] as [Tab, string, number?]] : []),
+    ...(opens("types") ? [["types", t("tabs.types")] as [Tab, string]] : []),
   ];
   const current = items.some(([k]) => k === tab) ? tab! : items[0]?.[0];
   if (!current) return <Empty text={t("loading")} icon="clock" />;
@@ -69,8 +74,8 @@ export function PapersPage() {
     <>
       <div className="row"><Tabs<Tab> items={items} value={current} onChange={setTab} /></div>
       {current === "files" && <CompanyFiles />}
-      {current === "request" && <Request onSent={() => setTab("mine")} onNewType={can("papers", "import") ? () => { setTab("types"); setAdding(true); } : undefined} />}
-      {current === "mine" && <Mine />}
+      {current === "request" && <Request onSent={() => setTab("mine")} onNewType={opens("types") ? () => { setTab("types"); setAdding(true); } : undefined} />}
+      {current === "mine" && <Mine requests={opens("request")} />}
       {current === "assigned" && <Assigned rows={assigned.data} />}
       {current === "approvals" && <Approvals rows={approvals.data ?? []} />}
       {current === "types" && <Types adding={adding} setAdding={setAdding} />}
@@ -232,12 +237,13 @@ function What({ d }: { d: PaperRow }) {
   );
 }
 
-function Mine() {
+/** `requests`: «طلب مستند» open for him (client 16/12) — «استخدمه تاني» is a new request. */
+function Mine({ requests }: { requests: boolean }) {
   const t = useTranslations("papers");
   const run = useAction();
   const q = useQuery({ queryKey: [...KEY, "mine"], queryFn: () => api.get<PaperRow[]>("/papers/mine") });
   const [again, setAgain] = useState<PaperRow | null>(null);
-  const cards = useQuery({ queryKey: [...KEY, "cards"], queryFn: () => api.get<TemplateCard[]>("/papers/templates") });
+  const cards = useQuery({ queryKey: [...KEY, "cards"], queryFn: () => api.get<TemplateCard[]>("/papers/templates"), enabled: requests });
   if (!q.data) return <Empty text={t("loading")} icon="clock" />;
   const card = again && cards.data?.find((c) => c.id === again.template.id);
   return (

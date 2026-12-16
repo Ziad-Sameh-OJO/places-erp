@@ -15,7 +15,10 @@ export const useBroadcasts = (enabled = true) => useQuery({ queryKey: ["broadcas
 /** The demo's «Broadcast» tab (marketing.js): a new message for sales with its Hot Inventory, who sent it, other units. */
 export function Broadcast() {
   const t = useTranslations("marketing.broadcast");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): «برودكاست جديد» and approving are parts of their own
+  const sends = can("marketing", "create") && part("marketing", "btnBroadcast");
+  const approves = can("marketing", "approve") && part("marketing", "btnApprove");
   const run = useAction();
   const ask = useConfirm();
   const qc = useQueryClient();
@@ -25,8 +28,8 @@ export function Broadcast() {
   const approve = async (id: string) => (await ask({ verb: "approve" })) && void run(async () => { await api.post(`/marketing/broadcasts/${id}/approve`); await qc.invalidateQueries({ queryKey: ["broadcasts"] }); }, t("approvedToast"));
   return (
     <>
-      <div className={can("marketing", "create") ? "cols wide" : "cols"}>
-        {can("marketing", "create") && <NewBroadcast week={board?.week} />}
+      <div className={sends ? "cols wide" : "cols"}>
+        {sends && <NewBroadcast week={board?.week} />}
         {board && <WhatsAppLimit w={board.whatsapp} />}
       </div>
       <Table head={[t("head.message"), t("head.approval"), t("head.sent"), t("head.pending"), ""]} empty={t("empty")}
@@ -35,7 +38,7 @@ export function Broadcast() {
           b.approved ? <Chip key="a" tone="ok">{t("approved")}</Chip> : <Chip key="a" tone="warn">{t("waiting")}</Chip>,
           <div key="s" className="avs">{b.sent.length ? b.sent.map((s) => <Avatar key={s.id} id={s.id} name={s.name} sm />) : "—"}</div>,
           <span key="p" className="n">{num(b.pending)}</span>,
-          !b.approved && can("marketing", "approve") ? <button key="x" className="btn sm" onClick={() => approve(b.id)}>{t("approve")}</button> : "",
+          !b.approved && approves ? <button key="x" className="btn sm" onClick={() => approve(b.id)}>{t("approve")}</button> : "",
         ])} />
       {self.length > 0 && (
         <Card title={t("self.title")} icon="megaphone" sub={t("self.sub")}>

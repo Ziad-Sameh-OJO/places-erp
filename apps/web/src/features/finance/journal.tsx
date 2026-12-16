@@ -20,7 +20,7 @@ const PAGE = 25;
  */
 export function Journal() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const [f, setF] = useState<JournalQuery>({});
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function Journal() {
         <label className="hint">{t("common.until")} <DateInput onChange={(e) => set("to", e.target.value)} /></label>
         {auto && <label className="hint"><input type="checkbox" checked={f.unreviewed === "true"} onChange={(e) => set("unreviewed", e.target.checked ? "true" : "")} /> {t("journal.unreviewed")}</label>}
         <span className="spacer" />
-        {can("finance", "create") && fields.edits("amount") && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("entry.newTitle")}</button>}
+        {can("finance", "create") && part("finance", "btnJournal") && fields.edits("amount") && <button className="btn" onClick={() => setForm(true)}><Icon name="plus" />{t("entry.newTitle")}</button>}
       </div>
       {!d ? <Empty text={t("common.loading")} icon="clock" /> : (
         <>
@@ -78,7 +78,7 @@ export function Journal() {
 /** The months and their status; «اقفل الشهر» / «اقفل الربع» for finance «approve» (demo closeMonth / closeQuarter). */
 function Periods() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const ask = useConfirm();
   const refresh = useRefreshFinance();
@@ -91,7 +91,7 @@ function Periods() {
     <div className="row">
       {q.data.map((p) => <Chip key={p.month} tone={p.status === "open" ? "warn" : "ok"}>{serverText(p.label)} · {serverText(p.statusLabel)}</Chip>)}
       <span className="spacer" />
-      {can("finance", "approve") && cur.status === "open" && <>
+      {can("finance", "approve") && part("finance", "btnPost") && cur.status === "open" && <>
         <button className="btn ghost sm" onClick={() => void close("month")}><Icon name="lock" />{t("journal.closeMonth")}</button>
         <button className="btn ghost sm" onClick={() => void close("quarter")}><Icon name="lock" />{t("journal.closeQuarter")}</button>
       </>}
@@ -105,7 +105,7 @@ function Periods() {
  */
 function Years() {
   const t = useTranslations("finance.years");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const ask = useConfirm();
   const refresh = useRefreshFinance();
@@ -117,7 +117,7 @@ function Years() {
       {q.data.map((y) => (
         <span key={y.year} className="row">
           <Chip tone={y.status === "closed" ? "ok" : y.status === "stale" ? "bad" : "warn"}>{y.year} · {t(y.status)} · {money(y.net)}</Chip>
-          {can("finance", "approve") && y.status !== "closed" && <button className="btn ghost sm" disabled={run.busy} onClick={() => void close(y)}><Icon name="lock" />{y.status === "stale" ? t("closeAgain") : t("close")}</button>}
+          {can("finance", "approve") && part("finance", "btnPost") && y.status !== "closed" && <button className="btn ghost sm" disabled={run.busy} onClick={() => void close(y)}><Icon name="lock" />{y.status === "stale" ? t("closeAgain") : t("close")}</button>}
         </span>
       ))}
     </div>
@@ -127,7 +127,7 @@ function Years() {
 /** One entry: its lines, «الأثر على شجرة الحسابات» right after saving, printable; a manual one can be edited (43). */
 function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]; onClose: () => void }) {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useEntry(id);
   const ref = useRef<HTMLDivElement>(null);
   const [edit, setEdit] = useState(false);
@@ -157,7 +157,7 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
           </div></div>
           <div className="row end no-print">
             {e.auto && <Reviewed e={e} />}
-            {e.source === "manual" && can("finance", "approve") && <button className="btn ghost sm" onClick={() => setEdit(true)}><Icon name="filter" />{t("journal.edit")}</button>}
+            {e.source === "manual" && can("finance", "approve") && part("finance", "btnPost") && <button className="btn ghost sm" onClick={() => setEdit(true)}><Icon name="filter" />{t("journal.edit")}</button>}
             <button className="btn ghost sm" onClick={() => printBlock(ref.current)}><Icon name="file" />{t("journal.print")}</button>
           </div>
         </>
@@ -169,11 +169,11 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
 /** «اتراجع» on an automatic entry (client 2/12): a tick for finance «edit», the mark alone for anyone else. */
 function Reviewed({ e }: { e: EntryView }) {
   const t = useTranslations("finance.journal");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const refresh = useRefreshFinance();
   const mark = e.reviewedBy !== null ? <Chip tone="ok">{t("reviewedBy", { name: e.reviewedBy })}</Chip> : <Chip tone="warn">{t("unreviewed")}</Chip>;
-  if (!can("finance", "edit")) return mark;
+  if (!can("finance", "edit") || !part("finance", "btnReview")) return mark; // client 16/12 (Nancy): a part of its own
   const flip = (reviewed: boolean) => run(async () => { await api.put(`/finance/journal/${e.id}/reviewed`, { reviewed }); await refresh(); }, reviewed ? t("markedReviewed") : t("unmarked"));
   return (
     // the row opens the entry: the tick mustn't
