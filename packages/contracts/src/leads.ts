@@ -335,7 +335,12 @@ export type LeadBatch = z.infer<typeof LeadBatch>;
 export interface LeadBatchResult { done: number; failed: Array<{ id: string; error: string }> }
 
 // 14.7: «الجديد يشوف الكومنتات القديمة؟» — no by default
-export const AssignLead = z.object({ to: z.string({ required_error: "اختار السيلز", invalid_type_error: "اختار السيلز" }).min(1, "اختار السيلز").max(40), showOldComments: z.boolean().default(false) });
+/** Nancy 16/12: a comment for the salesperson's Team Leader — the salesperson doesn't see it. */
+const TlCommentText = z.string({ invalid_type_error: "اكتب الكومنت" }).trim().max(1000, "الكومنت طويل · 1000 حرف بالكتير");
+export const AssignLead = z.object({ to: z.string({ required_error: "اختار السيلز", invalid_type_error: "اختار السيلز" }).min(1, "اختار السيلز").max(40), showOldComments: z.boolean().default(false),
+  tlComment: TlCommentText.optional() });
+export const TlComment = z.object({ text: TlCommentText.pipe(z.string().min(1, "اكتب الكومنت")) });
+export type TlComment = z.infer<typeof TlComment>;
 export type AssignLead = z.infer<typeof AssignLead>;
 
 /**

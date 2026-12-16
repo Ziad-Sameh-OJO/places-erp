@@ -185,3 +185,27 @@ test("client 15/12: the old leads' companies still waiting for Telesales go into
   assert.equal(await prisma.company.count({ where: { name: `${NAME} ليد قديم` } }), 1);
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Company", entityId: by(a.id).companyId!, action: "create", userId: hadeerUser } }));
 });
+
+test("Nancy 16/12: the Office Manager adds a company with every column at once, opens it and edits it; not counted as Telesales' Outbound", async (t) => {
+  // the seed gives the Office Manager «leads: view»; on the live system her role holds «leads: import» (she opens the sheet)
+  const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" }, select: { id: true } })).id;
+  await prisma.permissionOverride.upsert({ where: { userId_module: { userId: nancyId, module: "leads" } }, create: { userId: nancyId, module: "leads", actions: ["view", "import"] }, update: { actions: ["view", "import"] } });
+  t.after(() => prisma.permissionOverride.deleteMany({ where: { userId: nancyId, module: "leads" } }));
+  const nancy = await session("nancy.islam@places.com");
+  const r = await call("/companies", { method: "POST", cookie: nancy, body: {
+    name: `${NAME} مكتب نانسي`, category, number: `0122${stamp.slice(-7)}`, contactName: "أستاذ كريم", contactTitle: "HR Manager", email: "karim@example.com",
+    currentLocation: "المعادي", currentSpace: 250, contractEnd: "2027-06-30", averageRent: "180000", feedback: "مهتمين بنقل المقر",
+  } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const saved = await prisma.company.findUniqueOrThrow({ where: { id: r.body.id } });
+  assert.equal(saved.contactName, "أستاذ كريم");
+  assert.equal(saved.currentSpace, 250);
+  assert.equal(saved.contractEnd?.toISOString().slice(0, 10), "2027-06-30");
+  assert.equal(saved.outbound, false);
+  const edit = await call(`/companies/${saved.id}`, { method: "PATCH", cookie: nancy, body: { name: saved.name, category, number: saved.number, contactName: "أستاذة منى", feedback: null } });
+  assert.equal(edit.status, 200, JSON.stringify(edit.body));
+  assert.equal(edit.body.contactName, "أستاذة منى");
+  assert.equal(edit.body.feedback, null);
+  assert.equal(edit.body.email, null); // left empty in the form = cleared, as for Telesales
+  assert.equal(await prisma.auditLog.count({ where: { entityId: saved.id, action: { in: ["create", "update"] } } }), 2);
+});

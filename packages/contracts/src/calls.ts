@@ -7,7 +7,7 @@ import { Id, Page, type Paged } from "./common.ts";
  * request), «زوّدتها بنفسي» (sheets he added, approved by Operations), «Draft leads» (leads sent to him from the Taken
  * back), and Operations' «طلبات موافقة».
  */
-export const CALLS_TABS = ["inventory", "own", "drafts", "approvals", "reviews"] as const; // «reviews» (client 14/12): Manar's review of the inventory numbers' results
+export const CALLS_TABS = ["inventory", "own", "drafts", "approvals"] as const; // Nancy 16/12: «مراجعة منار» removed — results go to the Not Active at once
 export type CallsTab = (typeof CALLS_TABS)[number];
 
 export const CallsQuery = Page.extend({
@@ -67,11 +67,6 @@ export const CallResultInput = z.object({
 }).superRefine((r, ctx) => { const p = classifyProblem(r.result, r.feedback); if (p) ctx.addIssue({ code: "custom", message: p, path: ["feedback"] }); });
 export type CallResultInput = z.infer<typeof CallResultInput>;
 
-/** Manar's review of that answer: approved, it lands in the Not Active; refused, with why. */
-export const CallReviewInput = z.object({ approve: z.boolean(), reason: z.string().trim().max(500).optional() })
-  .refine((d) => d.approve || !!d.reason, { message: "اكتب سبب الرفض", path: ["reason"] });
-export type CallReviewInput = z.infer<typeof CallReviewInput>;
-
 /** An action on a Draft lead from the Calls page: how the call went and / or his feedback. */
 export const DraftCallInput = z.object({
   outcome: z.enum(CALL_OUTCOMES).optional(),
@@ -121,9 +116,6 @@ export interface CallsPage {
   canApprove: boolean;
   /** own sheets waiting for whoever holds «الكولز: يوافق» (the «طلبات موافقة» badge) */
   pending: number;
-  /** client 14/12: Manar (Not Active: approve) reviews the results on the inventory's numbers */
-  canReview: boolean;
-  reviews: number;
   /** client 14/12: the calls in the date range picked (the person picked, or everyone in his scope); null without a range */
   periodCalls: number | null;
   /** Manar: may send the inventory's numbers to a salesperson */

@@ -1,6 +1,6 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { CallActionInput, CallDraftView, CallLinesView, CallResultInput, CallReviewInput, CallRowView, CallSendInput, CallSheetDecision, CallSheetInput, CallSheetView, CallsPage, CallsQuery, CreateLead, CreatedLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
+import type { CallActionInput, CallDraftView, CallLinesView, CallResultInput, CallRowView, CallSendInput, CallSheetDecision, CallSheetInput, CallSheetView, CallsPage, CallsQuery, CreateLead, CreatedLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
 import { CALL_OUTCOME_LABEL, LEAD_STAGES, type CallOutcome, type CallSheetStatus, callLinesFromTable, callOnceKey, callsRange, dayStart, localDate, normalizePhone } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -27,7 +27,8 @@ const SELLERS = ["sales", "tl", "telesales"];
  * (the data scope, M-09 2.7); only the owner works his rows.
  */
 @Injectable()
-export class CallsService {
+export class CallsService implements OnApplicationBootstrap {
+  private readonly log = new Logger(CallsService.name);
   constructor(
     @Inject(PRISMA) private readonly db: PrismaClient,
     private readonly audit: AuditService,
@@ -43,17 +44,15 @@ export class CallsService {
   }
 
   async page(me: CurrentUser, q: CallsQuery, now = new Date()): Promise<CallsPage> {
-    const canApprove = me.grants.can("calls", "approve"), canReview = me.grants.can("notactive", "approve"); // the results land in the Not Active: its approver reviews them (Manar)
+    const canApprove = me.grants.can("calls", "approve");
     if (q.tab === "approvals" && !canApprove) throw new ForbiddenException("طلبات الموافقة للي معاه «الكولز: يوافق»");
-    if (q.tab === "reviews" && !canReview) throw new ForbiddenException("المراجعة لمدير الانفنتوري");
     const today = dayStart(localDate(now));
     const scope = this.sheetScope(me, q.ownerId);
     const range = callsRange(q.from, q.to);
-    const sheetWhere: Prisma.CallSheetWhereInput | null = q.tab === "approvals" ? { source: "own", status: "pending" } : q.tab === "drafts" || q.tab === "reviews" ? null : { AND: [scope, { source: q.tab }] };
-    const [calls, pending, reviews, sheetRows, people, periodCalls] = await Promise.all([
+    const sheetWhere: Prisma.CallSheetWhereInput | null = q.tab === "approvals" ? { source: "own", status: "pending" } : q.tab === "drafts" ? null : { AND: [scope, { source: q.tab }] };
+    const [calls, pending, sheetRows, people, periodCalls] = await Promise.all([
       this.db.leadCall.count({ where: { byUserId: me.id, at: { gte: today } } }),
       this.db.callSheet.count({ where: canApprove ? { source: "own", status: "pending" } : { AND: [scope, { source: "own", status: "pending" }] } }),
-      canReview ? this.db.callRow.count({ where: { review: "pending" } }) : 0,
       sheetWhere ? this.db.callSheet.findMany({ where: sheetWhere, orderBy: { createdAt: "desc" }, take: 200 }) : [],
       this.people(me),
       range ? this.periodCalls(me, q.ownerId, range) : null,
@@ -65,17 +64,16 @@ export class CallsService {
       id: s.id, title: s.title, channel: s.channel, source: s.source === "own" ? "own" : "inventory", status: s.status as CallSheetStatus, reason: s.reason,
       owner: person(s.ownerId), createdAt: s.createdAt.toISOString(), done: progress.get(s.id)?.done ?? 0, total: progress.get(s.id)?.total ?? 0,
     }));
-    const base = { today: calls, canApprove, pending, canReview, reviews, canSend: canReview || me.grants.can("inventory", "approve"), periodCalls, sheets, people };
+    const base = { today: calls, canApprove, pending, canSend: me.grants.can("notactive", "approve") || me.grants.can("inventory", "approve"), periodCalls, sheets, people };
     if (q.tab === "drafts") return { ...base, rows: null, drafts: await this.drafts(me, q, range) };
-    // the rows of the approved sheets (on «طلبات موافقة», those of the waiting sheet picked; on «مراجعة», the results waiting for Manar)
+    // the rows of the approved sheets (on «طلبات موافقة», those of the waiting sheet picked)
     const rowSheet: Prisma.CallSheetWhereInput = q.tab === "approvals" ? { source: "own", status: "pending", id: q.sheetId ?? "" }
-      : q.tab === "reviews" ? { AND: [this.sheetScope(me, q.ownerId), q.sheetId ? { id: q.sheetId } : {}] }
-        : { AND: [scope, { source: q.tab, status: "approved" }, q.sheetId ? { id: q.sheetId } : {}] };
+      : { AND: [scope, { source: q.tab, status: "approved" }, q.sheetId ? { id: q.sheetId } : {}] };
     const when: Prisma.CallRowWhereInput = !range ? {} : q.dateBy === "sent" ? { sheet: { createdAt: range } } : { actedAt: range };
-    const where: Prisma.CallRowWhereInput = { AND: [{ sheet: rowSheet }, when, q.tab === "reviews" ? { review: "pending" } : {},
+    const where: Prisma.CallRowWhereInput = { AND: [{ sheet: rowSheet }, when,
       q.status === "done" ? { actedAt: { not: null } } : q.status === "todo" ? { actedAt: null } : {}] };
     const [rows, total] = await Promise.all([
-      this.db.callRow.findMany({ where, orderBy: q.tab === "reviews" ? [{ actedAt: "asc" }] : [{ sheet: { createdAt: "desc" } }, { line: "asc" }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { sheet: { select: { title: true, ownerId: true, createdAt: true, source: true } } } }),
+      this.db.callRow.findMany({ where, orderBy: [{ sheet: { createdAt: "desc" } }, { line: "asc" }], skip: (q.page - 1) * q.pageSize, take: q.pageSize, include: { sheet: { select: { title: true, ownerId: true, createdAt: true, source: true } } } }),
       this.db.callRow.count({ where }),
     ]);
     const owners = await this.names(rows.map((r) => r.sheet.ownerId));
@@ -240,51 +238,49 @@ export class CallsService {
     return { id: sheet.id };
   }
 
-  /** His answer on a number from the inventory (like Marwa's); one call that day; it waits for Manar's review. */
+  /**
+   * His answer on a number from the inventory (like Marwa's); one call that day. Nancy 16/12 «شيلها نهائي»: no review by
+   * Manar any more — the answer lands in the Not Active at once, and a later answer on the same number updates that row.
+   */
   async result(me: CurrentUser, id: string, a: CallResultInput, now = new Date()): Promise<{ counted: boolean }> {
-    const out = await this.db.$transaction(async (tx) => {
+    return this.db.$transaction(async (tx) => {
       const r = await this.ownRow(me, id, tx);
       const sheet = await tx.callSheet.findUnique({ where: { id: r.sheetId }, select: { source: true } });
       if (sheet?.source !== "inventory") throw new BadRequestException("النتيجة دي لأرقام الانفنتوري بس");
-      if (r.review === "approved") throw new BadRequestException("منار راجعت النتيجة دي خلاص");
-      await tx.callRow.update({ where: { id }, data: { result: a.result, comment: a.feedback || r.comment, actedAt: now, review: "pending", reviewReason: null, reviewedById: null, reviewedAt: null } });
+      const comment = a.feedback || r.comment;
+      const landed = await this.land(tx, me.id, { ...r, result: a.result, comment }, me.name);
+      await tx.callRow.update({ where: { id }, data: { result: a.result, comment, actedAt: now, review: "approved", reviewReason: null, reviewedById: null, reviewedAt: now, notActiveRowId: landed } });
       const counted = await this.count(tx, me, id, now);
       await this.audit.record({ module: "calls", entity: "CallRow", entityId: id, action: "update", userId: me.id,
-        before: { result: r.result, comment: r.comment }, after: { result: a.result, feedback: a.feedback ?? null, review: "pending", counted } }, tx);
-      return { counted, phone: r.phone };
+        before: { result: r.result, comment: r.comment }, after: { result: a.result, feedback: a.feedback ?? null, notActiveRowId: landed, counted } }, tx);
+      return { counted };
     });
-    await this.notifications.notify({ event: "calls.review", text: `${me.name}: ${a.result} على ${out.phone || "رقم"} من الانفنتوري · مستني مراجعتك`, link: `${LINK}?tab=reviews` });
-    return { counted: out.counted };
   }
 
-  /** Client 14/12 · Manar's «نتايج الكولز» on her Not Active page: the salespeople's results waiting for her, oldest first. */
-  async reviewsList(me: CurrentUser) {
-    const rows = await this.db.callRow.findMany({ where: { review: "pending" }, orderBy: { actedAt: "asc" }, take: 500, include: { sheet: { select: { title: true, ownerId: true, createdAt: true, source: true } } } });
-    const owners = await this.names(rows.map((r) => r.sheet.ownerId));
-    return rows.map((r): CallRowView => ({
-      id: r.id, sheetId: r.sheetId, sheetTitle: r.sheet.title, phone: r.phone, name: r.name, company: r.company, outcome: r.outcome as CallOutcome | null, comment: r.comment,
-      actedAt: r.actedAt?.toISOString() ?? null, leadId: r.leadId, sentAt: r.sheet.createdAt.toISOString(), countsToday: false, mine: r.sheet.ownerId === me.employeeId,
-      fromInventory: true, result: r.result, review: "pending", reviewReason: null, owner: { id: r.sheet.ownerId, name: owners.get(r.sheet.ownerId) ?? "—" },
-    }));
+  /** The answer into the Not Active (NotActiveService.fromCalls): the row it came from, or a new one in the calls' sheet. */
+  private async land(tx: Prisma.TransactionClient, byUserId: string, r: { notActiveRowId: string | null; unitId: string | null; phone: string; name: string | null; result: string; comment: string | null }, sales: string) {
+    const unit = r.unitId ? (await this.notActive.unitsCodes([r.unitId]))[0] ?? null : null;
+    return this.notActive.fromCalls(tx, byUserId, { notActiveRowId: r.notActiveRowId, unitId: r.unitId, phone: r.phone, name: r.name, unit, sales, status: r.result, feedback: r.comment });
   }
 
-  /** Manar's review: approved, the result lands in the Not Active (NotActiveService.fromCalls); refused, he hears why. */
-  async review(me: CurrentUser, id: string, d: CallReviewInput): Promise<void> {
-    const ownerUser = await this.db.$transaction(async (tx) => {
-      const r = await tx.callRow.findFirst({ where: { id, review: "pending" }, include: { sheet: { select: { ownerId: true } } } });
-      if (!r) throw new NotFoundException("مفيش نتيجة مستنية مراجعة هنا");
-      const owner = await tx.employee.findUnique({ where: { id: r.sheet.ownerId }, select: { name: true, userId: true } });
-      const done = await tx.callRow.updateMany({ where: { id, review: "pending" }, data: { review: d.approve ? "approved" : "rejected", reviewReason: d.approve ? null : d.reason!, reviewedById: me.id, reviewedAt: new Date() } });
-      if (!done.count) throw new BadRequestException("المراجعة دي اتعملت قبل كده");
-      if (d.approve) {
-        const unit = r.unitId ? (await this.notActive.unitsCodes([r.unitId]))[0] ?? null : null;
-        await this.notActive.fromCalls(tx, me, { notActiveRowId: r.notActiveRowId, unitId: r.unitId, phone: r.phone, name: r.name, unit, sales: owner?.name ?? "—", status: r.result!, feedback: r.comment });
+  /**
+   * Results left waiting for Manar's review when it was removed (Nancy 16/12) land in the Not Active as they are, in
+   * the name of the salesperson who answered — nothing stays stuck.
+   */
+  async onApplicationBootstrap() {
+    try {
+      const rows = await this.db.callRow.findMany({ where: { review: "pending", result: { not: null } }, include: { sheet: { select: { ownerId: true } } }, take: 2000 });
+      for (const r of rows) {
+        // one that can't land (its Not Active row was deleted since) is said in the log and doesn't stop the others
+        await this.db.$transaction(async (tx) => {
+          const owner = await tx.employee.findUnique({ where: { id: r.sheet.ownerId }, select: { name: true, userId: true } });
+          const landed = await this.land(tx, owner?.userId ?? r.sheet.ownerId, { ...r, result: r.result! }, owner?.name ?? "—");
+          await tx.callRow.update({ where: { id: r.id }, data: { review: "approved", reviewedAt: new Date(), notActiveRowId: landed } });
+        }).catch((e: Error) => this.log.warn(`call ${r.id} left waiting for review: ${e.message}`));
       }
-      await this.audit.record({ module: "calls", entity: "CallRow", entityId: id, action: d.approve ? "approve" : "reject", userId: me.id, before: { review: "pending" }, after: { review: d.approve ? "approved" : "rejected", reason: d.reason ?? null } }, tx);
-      return { user: owner?.userId ?? null, phone: r.phone, result: r.result };
-    });
-    if (ownerUser.user) await this.notifications.notify({ event: "calls.reviewed", link: `${LINK}?tab=inventory`, userIds: [ownerUser.user],
-      text: d.approve ? `منار وافقت على ${ownerUser.result} على ${ownerUser.phone || "الرقم"}` : `منار رفضت ${ownerUser.result} على ${ownerUser.phone || "الرقم"}: ${d.reason}` });
+    } catch (e) {
+      this.log.warn(`calls left waiting for review: ${(e as Error).message}`);
+    }
   }
 
   /** The inventory team answers a List request with numbers: they land in the requester's Calls, approved as they come. */

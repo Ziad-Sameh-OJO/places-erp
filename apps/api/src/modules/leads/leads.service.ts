@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
-import type { DraftKind, LeadBulkFields, TrashLeadView, VisitUnitQuery, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
-import { LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel, callOnceKey } from "@places/domain";
+import type { DraftKind, LeadBulkFields, TrashLeadView, VisitUnitQuery, TlComment, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
+import { TL_COMMENT, seesTlComments, LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, stageLabel, callOnceKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { AuditService } from "../../core/audit/audit.service";
@@ -166,7 +166,8 @@ export class LeadsService {
     const found = await this.repo.detail(leadScope(me) as never, id);
     if (!found) throw new NotFoundException(NO_LEAD);
     const { commentsFrom, ...lead } = found;
-    lead.activities = lead.activities.filter((a) => commentVisible(a, commentsFrom, me.roles)); // 14.7
+    const tlSide = seesTlComments(me.roles, me.grants.can("leads", "approve"), !!lead.assignedToId && lead.assignedToId === me.employeeId);
+    lead.activities = lead.activities.filter((a) => commentVisible(a, commentsFrom, me.roles) && (a.kind !== TL_COMMENT || tlSide)); // 14.7 · Nancy 16/12
     const [salespeople, people, sla, { leadLogRoles }] = await Promise.all([
       this.salespeopleNames([lead.assignedToId]),
       this.repo.userNames([...new Set([...lead.activities.map((a) => a.byUserId), lead.tlNoteById, lead.createdById].filter(isId))]),
@@ -226,12 +227,15 @@ export class LeadsService {
     const lead = await this.repo.detail(leadScope(me) as never, id);
     if (!lead) throw new NotFoundException(NO_LEAD);
     // 14.7: the comments hidden on a transfer stay hidden here too (their Activity lines and their audit entries)
-    lead.activities = lead.activities.filter((a) => commentVisible(a, lead.commentsFrom, me.roles));
-    const audits = (await this.repo.auditFor(id)).filter((a) => a.entity !== "LeadActivity" || a.action !== "comment" || commentVisible({ kind: "comment", at: a.at }, lead.commentsFrom, me.roles));
+    // Nancy 16/12: the Team Leader's comments stay off the salesperson's Logs too, with their audit lines
+    const tlSide = seesTlComments(me.roles, me.grants.can("leads", "approve"), !!lead.assignedToId && lead.assignedToId === me.employeeId);
+    lead.activities = lead.activities.filter((a) => commentVisible(a, lead.commentsFrom, me.roles) && (a.kind !== TL_COMMENT || tlSide));
+    const audits = (await this.repo.auditFor(id)).filter((a) => (a.action !== TL_COMMENT || tlSide)
+      && (a.entity !== "LeadActivity" || a.action !== "comment" || commentVisible({ kind: "comment", at: a.at }, lead.commentsFrom, me.roles)));
     const names = new Map((await this.repo.userNames([...new Set([...lead.activities.map((a) => a.byUserId), ...audits.map((a) => a.userId)].filter(isId))])).map((p) => [p.userId, p.name]));
     const by = (userId: string | null) => (userId ? { id: userId, name: names.get(userId) ?? "" } : null);
     const rows: LeadLogRow[] = [
-      ...lead.activities.map((a) => ({ id: a.id, source: a.kind === "comment" ? "comment" as const : "auto" as const, text: a.text, by: by(a.byUserId), at: a.at.toISOString() })),
+      ...lead.activities.map((a) => ({ id: a.id, source: a.kind === "comment" || a.kind === TL_COMMENT ? "comment" as const : "auto" as const, text: a.text, by: by(a.byUserId), at: a.at.toISOString() })),
       ...audits.map((a) => ({ id: `audit-${a.id}`, source: "audit" as const, text: auditText(a), by: by(a.userId), at: a.at.toISOString() })),
     ];
     return rows.sort((x, y) => y.at.localeCompare(x.at));
@@ -247,6 +251,33 @@ export class LeadsService {
       await this.audit.record({ module: "leads", entity: "LeadActivity", entityId: activity.id, action: "comment", userId: me.id, after: { leadId: id, text: input.text } }, tx);
     });
     return this.get(me, id);
+  }
+
+  /**
+   * Nancy 16/12: a comment for the salesperson's Team Leader, from whoever moves leads. It isn't the salesperson's
+   * action, so the SLA clock keeps running; the TL is told, the salesperson isn't and never sees it (seesTlComments).
+   */
+  async addTlComment(me: CurrentUser, id: string, input: TlComment) {
+    if (!transfersLeads(me.roles, me.grants.can("leads", "approve"))) throw new ForbiddenException("الكومنت للتيم ليدر بيكتبه اللي بيحوّل الليدز بس");
+    const lead = await this.db.$transaction(async (tx) => {
+      const found = await this.repo.findInScope(leadScope(me) as never, id, tx);
+      if (!found) throw new NotFoundException(NO_LEAD);
+      await this.writeTlComment(tx, me, id, input.text);
+      return found;
+    });
+    await this.tellTeamLeader(me, lead.assignedToId, lead.name, id, input.text);
+    return this.get(me, id);
+  }
+
+  private async writeTlComment(tx: Prisma.TransactionClient, me: CurrentUser, id: string, text: string) {
+    const activity = await this.repo.addActivity(tx, id, TL_COMMENT, text, me.id);
+    await this.audit.record({ module: "leads", entity: "LeadActivity", entityId: activity.id, action: TL_COMMENT, userId: me.id, after: { leadId: id, text } }, tx);
+  }
+
+  /** The Team Leader of whoever holds the lead (not the one writing): «كومنت ليك على ليد …». */
+  private async tellTeamLeader(me: CurrentUser, holderId: string | null, leadName: string, id: string, text: string) {
+    const tl = holderId ? (await this.repo.ownerAccounts(holderId))?.teamLeader?.userId : null;
+    if (tl && tl !== me.id) await this.notifications.notify({ event: "lead.tl_comment", text: `كومنت ليك على ${leadName}: ${text}`, link: `/leads?open=${id}`, to: [tl] });
   }
 
   /**
@@ -540,6 +571,7 @@ export class LeadsService {
       await tx.leadDraft.updateMany({ where: { leadId: id, decidedAt: null }, data: { decidedAt: new Date(), decidedById: me.id, decision: "hand", toId: to.id } });
       const text = from ? `اتسحب يدوي من ${from.name} واتحوّل لـ ${to.name}` : `اتحوّل يدوي لـ ${to.name}`;
       await this.repo.addActivity(tx, id, "assign", text, me.id);
+      if (input.tlComment) await this.writeTlComment(tx, me, id, input.tlComment); // Nancy 16/12: for the new salesperson's TL
       await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "reassign", userId: me.id,
         before: { assignedToId: lead.assignedToId, name: from?.name ?? null, commentsFrom: iso(lead.commentsFrom) }, after: { assignedToId: to.id, name: to.name, commentsFrom: iso(commentsFrom), ...(batch ? { batch } : {}) } }, tx);
       return { name: lead.name, from: from?.name ?? null };
@@ -549,6 +581,7 @@ export class LeadsService {
       await this.notifications.notify({ event: "lead.assigned", text: moved.from ? `ليد ${moved.name} اتحوّلك من ${moved.from}` : `ليد ${moved.name} اتحوّلك`,
         link: `/leads?open=${id}`, to: [owner.userId], channels: [...rules.newLead.ch] });
     }
+    if (input.tlComment) await this.tellTeamLeader(me, to.id, moved.name, id, input.tlComment);
     return this.get(me, id);
   }
 
@@ -999,6 +1032,7 @@ function auditText(a: { entity: string; action: string; before: unknown; after: 
     case "Lead:duplicate-decision": return "قرار الأوبريشن في التكرار";
     case "Lead:reassign": return field(a.before, "name") && field(a.before, "name") !== "null" ? `اتسحب يدوي من ${field(a.before, "name")} لـ ${field(a.after, "name")}` : `اتحوّل يدوي لـ ${field(a.after, "name")}`;
     case "LeadActivity:comment": return `كومنت: ${field(a.after, "text")}`;
+    case "LeadActivity:tl_comment": return `كومنت للتيم ليدر: ${field(a.after, "text")}`; // Nancy 16/12
     case "LeadCall:call": return "مكالمة اتسجّلت";
     case "LeadVisit:create": return `اتحدد ${stageLabel(field(a.after, "kind"))}`;
     case "LeadVisit:update": return `اتعدّل ميعاد الـ ${stageLabel(field(a.after, "kind"))}`;

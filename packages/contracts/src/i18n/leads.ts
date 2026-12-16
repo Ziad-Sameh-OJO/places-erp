@@ -63,6 +63,8 @@ export default [
   ["اتسحب يدوي من {from} لـ {to}", "Taken manually from {from} to {to}"],
   ["اتحوّل يدوي لـ {to}", "Reassigned manually to {to}"],
   ["كومنت: {text}", "Comment: {text}"],
+  ["كومنت للتيم ليدر: {text}", "Comment for the Team Leader: {text}"],
+  ["كومنت ليك على {lead}: {text}", "A comment for you on {lead}: {text}"],
   ["اتحدد {kind}", "{kind} scheduled"],
   ["اتعدّل ميعاد الـ {kind}", "{kind} time edited"],
   ["الميعاد اتعلّم Done", "Appointment marked Done"],
@@ -94,7 +96,7 @@ export default [
   // companies sheet
   ["شركات عقدها قرّب يخلص.xlsx", "Companies with contracts ending soon.xlsx"],
   ["شيت الشركات.xlsx", "Companies sheet.xlsx"],
-  ["شيت الشركات بتضيف فيه Telesales بس", "Only Telesales add to the companies sheet"],
+  ["شيت الشركات بيضيف فيه ويعدّله Telesales والـ Office Manager بس", "Only Telesales and the Office Manager add to and edit the companies sheet"],
   ["الشركة دي موجودة في الشيت", "This company is already in the sheet"],
   ["الشركة دي اتضافت خلاص", "This company has already been added"],
   ["شركة جديدة «{name}» اتضافت في ليد {code} · محتاجة تتضاف لشيت الشركات", "New company «{name}» was added on lead {code} · it needs adding to the companies sheet"],

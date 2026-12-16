@@ -256,6 +256,8 @@ test("Lists (M-12 Marwa): a Team Leader asks, and a salesperson since 2/12 («ا
   assert.equal(asksForLists(["sales"], can("tickets:create")), true);
   assert.equal(asksForLists(["telesales"], can("tickets:create")), false);
   assert.equal(asksForLists(["admin"], can("tickets:approve")), true);
+  assert.equal(asksForLists(["ops"], can("tickets:create", "calls:edit")), true); // client 16/12: everyone on the Calls page
+  assert.equal(asksForLists(["ops"], can("tickets:create")), false);
   const now = new Date("2026-11-08T10:00:00Z"), daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
   // U-101 updated 3 days ago, U-104 41 days ago (demo data.js): only U-104 counts against the List
   assert.deepEqual(unconfirmedUnits([{ code: "U-101", lastOwnerUpdateAt: daysAgo(3) }, { code: "U-104", lastOwnerUpdateAt: daysAgo(41) }], now), ["U-104"]);

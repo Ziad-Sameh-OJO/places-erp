@@ -6,8 +6,7 @@
   "tabs": {
     "inventory": "From inventory",
     "own": "Added by me",
-    "approvals": "Approval requests",
-    "reviews": "Manar's review"
+    "approvals": "Approval requests"
   },
   "sheet": "Sheet",
   "allSheets": "All sheets",
@@ -98,21 +97,12 @@
   "moveNow": "Move now",
   "movedDone": "Moved to your leads",
   "draftActNote": "Any action or feedback here counts as a call (once a day per lead) and is logged on the lead's activity.",
-  "resultNote": "The result goes to Manar for review, then lands in the Not Active",
-  "review": {
-    "pending": "Waiting for Manar's review",
-    "approved": "Manar approved",
-    "rejected": "Manar refused"
-  },
-  "noReviews": "No results waiting for your review",
-  "reviewApproved": "Approved · it's in the Not Active",
+  "resultNote": "The result goes straight into the Not Active",
   "toCalls": {
     "picked": "{count, plural, one {One number} other {# numbers}} picked",
     "to": "Send to which salesperson?",
     "title": "Sheet name (e.g. Fifth Settlement owners)",
     "send": "Send to Calls",
-    "sent": "Sent {count} to {name} in Calls",
-    "reviewsTitle": "Calls results",
-    "reviewsSub": "What the salespeople answered on the numbers you sent · approved, it lands in the Not Active"
+    "sent": "Sent {count} to {name} in Calls"
   }
 }

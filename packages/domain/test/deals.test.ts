@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { egp, formatEGP } from "../src/money.ts";
 import { type DealMoney, NO_DEDUCTIONS, allocateBy, asksRest, awaitsCollection, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, deductionsProblem, payoutDue, payoutProblem, payoutState, tcrPaid, collectionStatus, remaining, restProblem, splitDeal, targetAchieved, effectiveTlPct, tlCuts, tlParts, tlYearEnd, transactionsOf } from "../src/commission.ts";
 import { teamResult, tlAdjustment } from "../src/team-leader.ts";
-import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, sellerSideOf, execState, executeProblem, expectsCommission, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
+import { cancelProblem, changes, closedTooSoon, collectionDateProblem, dealCode, dealSides, sellerSideOf, execState, executeProblem, commissionsValid, papersProblem, reviewProblem, sellerApprovalProblem, signProblem, takesNote, tcrCode } from "../src/deals.ts";
 
 test("5.12: the TCR code comes from one sequence (T180…), and each salesperson on it signs once", () => {
   assert.equal(tcrCode(181n), "T181");
@@ -106,9 +106,9 @@ test("«حد معاك في الديل Buyer؟»: the closer plus the others on t
 });
 
 test("a deal expects some commission from the Owner or the Client", () => {
-  assert.equal(expectsCommission(egp(50_000), 0), true);
-  assert.equal(expectsCommission(0, 0), false);
-  assert.equal(expectsCommission(egp(-1), egp(10)), false);
+  assert.equal(commissionsValid(egp(50_000), 0), true);
+  assert.equal(commissionsValid(0, 0), true); // Nancy 16/12: not required
+  assert.equal(commissionsValid(egp(-1), egp(10)), false);
   assert.equal(dealCode(301n), "D-301");
 });
 

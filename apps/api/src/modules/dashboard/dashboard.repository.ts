@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { BIG_DEAL_SPACE, LEAD_LIST_STAGES, OPEN_TICKET_STATUSES } from "@places/domain";
+import { BIG_DEAL_SPACE, LEAD_LIST_STAGES, OPEN_TICKET_STATUSES, TL_COMMENT } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** A lead as the list counts it (1.26 · 1.28): not archived, not in a Draft tab, the «الليدز» tab (not the brokers'). */
@@ -258,7 +258,7 @@ export class DashboardRepository {
 
   /** client 29/11 · Near to Close with no action at all (a comment, a call, a stage…) since `before`: how many, and the first 100. */
   staleNearClose(scope: Prisma.LeadWhereInput, before: Date) {
-    const where = listed({ AND: [scope, { stage: "NEAR_TO_CLOSE", activities: { none: { at: { gte: before } } } }] });
+    const where = listed({ AND: [scope, { stage: "NEAR_TO_CLOSE", activities: { none: { at: { gte: before }, kind: { not: TL_COMMENT } } } }] });
     return Promise.all([this.db.lead.count({ where }), this.db.lead.findMany({ where, ...LINE, orderBy: { updatedAt: "asc" } })]);
   }
 
@@ -268,7 +268,7 @@ export class DashboardRepository {
    */
   idleLeads(scope: Prisma.LeadWhereInput, before: Date, skipped: readonly string[]) {
     const where = listed({ AND: [scope, {
-      stage: { notIn: skipped as never }, assignedToId: { not: null }, assignedAt: { lt: before }, activities: { none: { at: { gte: before }, byUserId: { not: null } } },
+      stage: { notIn: skipped as never }, assignedToId: { not: null }, assignedAt: { lt: before }, activities: { none: { at: { gte: before }, byUserId: { not: null }, kind: { not: TL_COMMENT } } }, // a comment for the TL isn't an action on the lead
     }] });
     return Promise.all([this.db.lead.count({ where }), this.db.lead.findMany({ where, ...LINE, orderBy: { assignedAt: "asc" } })]);
   }

@@ -1,5 +1,5 @@
 "use client";
-import { CallResultsReview, SendToCalls } from "../calls/send-to-calls";
+import { SendToCalls } from "../calls/send-to-calls";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
@@ -40,7 +40,6 @@ export function NotActivePage() {
   return (
     <>
       {/* client 14/12: what the salespeople answered on the numbers she sent, waiting for her */}
-      {manager && !open && <CallResultsReview />}
       {open ? <FileView key={open.id} sheet={open} sheets={all} manager={manager} canFile={canFile} first={first} onBack={() => setOpenId(null)} onUploaded={(id) => { setFirst(null); if (id) setOpenId(id); }} />
         : <FilesView files={all} manager={manager} canFile={canFile} onOpen={setOpenId} onNew={() => setMaking(true)} onUpload={() => setUploading(true)} />}
       {uploading && <UploadSheet sheets={all} onClose={() => setUploading(false)} onDone={(id) => { setUploading(false); setOpenId(id); }} />}

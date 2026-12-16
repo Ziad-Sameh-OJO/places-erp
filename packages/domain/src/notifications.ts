@@ -34,6 +34,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "lead.bulk_decided", label: "قرار الإدخال الجماعي", to: "اللي بعت الشيت", toRoles: [], channels: ["app", "push"], important: false }, // 1.19: approved or rejected with its reason
   { key: "lead.new_company", label: "شركة جديدة في ليد", to: "Telesales", toRoles: ["telesales"], channels: ["app", "push"], important: false }, // M-01 2.1 · 6.1 (1.20)
   { key: "lead.tl_note", label: "ملاحظة الـ Team Leader على ليد", to: "السيلز المسؤول", toRoles: [], channels: ["app", "push"], important: false }, // M-01 · 1.33
+  { key: "lead.tl_comment", label: "كومنت للتيم ليدر على ليد", to: "التيم ليدر بتاع السيلز", toRoles: [], channels: ["app", "push"], important: false }, // Nancy 16/12
   { key: "deal.done", label: "Done Deal جديدة / Alarm", to: "الـ Office Manager", toRoles: ["officemgr"], channels: ["app", "push", "email"], important: true },
   // M-02 Q9 · 4 Nov meeting: on approval the accountant is told to collect the commission; a rejection goes back to the salesperson
   { key: "deal.approved", label: "صفقة اتوافق عليها · حصّل عمولة", to: "المحاسب · سيلز الصفقة", toRoles: ["accountant"], channels: ["app", "push"], important: false },
@@ -111,8 +112,6 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "calls.decided", label: "الموافقة على شيت الأرقام / رفضه", to: "السيلز اللي زوّده", toRoles: [], channels: ["app", "push"], important: false },
   // client 14/12 «From inventory»: Manar sends numbers straight to a salesperson; his result waits for her review
   { key: "calls.sent", label: "أرقام من الانفنتوري وصلتك في الكولز", to: "السيلز اللي اتبعتله", toRoles: [], channels: ["app", "push"], important: false },
-  { key: "calls.review", label: "نتيجة مكالمة على رقم من الانفنتوري مستنية مراجعتك", to: "مدير الانفنتوري", toRoles: ["inventory"], channels: ["app"], important: false },
-  { key: "calls.reviewed", label: "مراجعة منار لنتيجة مكالمتك", to: "السيلز", toRoles: [], channels: ["app"], important: false },
   { key: "kpi.changed", label: "تغيير في الـ KPIs", to: "مسؤول الـ KPIs", toRoles: [], channels: ["app"], important: false }, // 11.14: never about money
   { key: "report.sent", label: "تقرير متجدول اتبعت", to: "مستلمين التقرير", toRoles: [], channels: ["app"], important: false }, // 11.10
   { key: "report.remind", label: "تذكير بتسليم تقرير", to: "اللي بيسلّمه", toRoles: [], channels: ["app"], important: false }, // 11.10
@@ -210,6 +209,6 @@ export function isPublicPushUrl(raw: string): boolean {
 export const REQUEST_EVENTS: readonly string[] = [
   "task.new", "task.changed", "task.review", "inventory.team_task", "notactive.task", "deal.marketing", "deal.done", "unit.close",
   "paper.request", "paper.prepare", "contract.request", "contract.value", "ticket.new", "procurement.request", "marketing.broadcast",
-  "lead.tag_request", "lead.bulk", "calls.approval", "calls.review", "hr.leave_request", "hr.excuse", "hr.penalty", "finance.claim",
+  "lead.tag_request", "lead.bulk", "calls.approval", "hr.leave_request", "hr.excuse", "hr.penalty", "finance.claim",
 ];
 export const isRequestEvent = (event: string | null | undefined): boolean => !!event && REQUEST_EVENTS.includes(event);

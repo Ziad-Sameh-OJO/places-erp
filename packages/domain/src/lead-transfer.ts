@@ -16,6 +16,14 @@ export function commentVisible(c: { readonly kind: string; readonly at: Date }, 
   return c.kind !== "comment" || !commentsFrom || c.at >= commentsFrom || roles.includes(SUPER_ADMIN_ROLE);
 }
 
+/**
+ * Nancy 16/12 «كومنت نقدر نكتبه للتيم ليدر بتاعه ويظهر للتيم ليدر مش السيلز»: a line on the lead for its salesperson's
+ * Team Leader. Whoever moves leads writes it and sees it (Operations, the Sales Director, the admin, the TLs); the
+ * salesperson holding the lead never does, whatever his roles.
+ */
+export const TL_COMMENT = "tl_comment";
+export const seesTlComments = (roles: readonly string[], approvesLeads: boolean, holdsLead: boolean): boolean => !holdsLead && transfersLeads(roles, approvesLeads);
+
 /** Who moves a lead by hand: whoever approves leads (Operations, the Sales Director, the admin) and the Team Leader. */
 export const transfersLeads = (roles: readonly string[], approvesLeads: boolean): boolean => approvesLeads || roles.includes("tl");
 

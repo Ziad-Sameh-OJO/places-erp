@@ -1,6 +1,6 @@
 "use client";
 import { CloseCompanies } from "./company-names";
-import { type FormEvent, useDeferredValue, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { CompanyUpdate, type AddedCompany, type CompanyRow, type CompanySheet, type PendingCompany } from "@places/contracts";
@@ -37,9 +37,10 @@ export function CompaniesSheet() {
   const t = useTranslations("leads.companies");
   const { me } = useMe();
   const keeper = keepsCompaniesSheet(me?.roles ?? []); // comfort only: the API decides
+  const telesales = !!me?.roles.includes("telesales"); // her Outbound count (15 a week)
   const [category, setCategory] = useState("");
   const [soon, setSoon] = useState(false); // 1.21 «عقدهم بيخلص خلال 90 يوم»
-  const [editing, setEditing] = useState<CompanyRow | null>(null);
+  const [editing, setEditing] = useState<CompanyRow | "new" | null>(null); // «+ شركة جديدة» or a company opened from the sheet
   // «بحث» by name (any spelling, #588) or number: only the first 100 rows show, so the rest are reached by searching
   const [q, setQ] = useState("");
   const query = useDeferredValue(q.trim());
@@ -52,7 +53,6 @@ export function CompaniesSheet() {
   return (
     <>
       {keeper && <PendingList categories={s?.categories.map((c) => c.name) ?? []} />}
-      {keeper && s && <AddRow categories={s.categories.map((c) => c.name)} outbound={s.outboundThisWeek} />}
       <div className="toolbar">
         <label className="search"><Icon name="search" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} maxLength={120} placeholder={t("search")} aria-label={t("search")} /></label>
         <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t("category")}>
@@ -60,7 +60,8 @@ export function CompaniesSheet() {
           {(s?.categories ?? []).map((c) => <option key={c.name} value={c.name}>{serverText(c.name)} · {c.count}</option>)}
         </select>
         <label className="tog"><input type="checkbox" checked={soon} onChange={(e) => setSoon(e.target.checked)} /><span>{t("endingSoon", { days: CONTRACT_ENDING_DAYS })}</span></label>
-        <span className="hint spacer">{t("count", { count: s?.total ?? 0 })}</span>
+        <span className="hint spacer">{t("count", { count: s?.total ?? 0 })}{telesales && s && <> · {t.rich("outbound", { count: s.outboundThisWeek, target: OUTBOUND_WEEKLY_TARGET, b: (c) => <b>{c}</b> })}</>}</span>
+        {keeper && <button className="btn sm" onClick={() => setEditing("new")}><Icon name="plus" />{t("newButton")}</button>}
         {keeper && <OldDataImport kind="companies" label={t("import")} />}
         <ExportButton module="leads" path="/companies/export" query={filters} filename={soon ? t("fileEnding") : t("file")} label={t("export")} />
       </div>
@@ -68,7 +69,7 @@ export function CompaniesSheet() {
         rows={(s?.items ?? []).map((c) => [...COLS.map(([k]) => k === "contractEnd" && soon ? <span key={k} className="bad-t">{cell(c, k)}</span> : cell(c, k)), ...(category ? [] : [serverText(c.category)])])} empty={t("empty")}
         {...(keeper ? { onRow: (i: number) => setEditing(s?.items[i] ?? null) } : {})} />
       {keeper && (s?.items.length ?? 0) > 0 && <p className="hint">{t("editHint")}</p>}
-      {editing && s && <EditCompany company={editing} categories={s.categories.map((c) => c.name)} onClose={() => setEditing(null)} />}
+      {editing && s && <CompanyForm company={editing === "new" ? null : editing} categories={s.categories.map((c) => c.name)} onClose={() => setEditing(null)} />}
       {s && s.total > s.items.length && <p className="hint">{t("shownFirst", { shown: s.items.length, total: s.total })}</p>}
     </>
   );
@@ -100,42 +101,19 @@ function PendingList({ categories }: { categories: string[] }) {
   );
 }
 
-/** Demo's Outbound row: name · category · number, and this week's count of 15. */
-function AddRow({ categories, outbound }: { categories: string[]; outbound: number }) {
+/**
+ * A company's card: clicking it in the sheet opens every column, in the sheet's order, to change (an empty box clears
+ * it); «+ شركة جديدة» opens the same form empty (Nancy 16/12). The sheet's keepers only (M-01 2.1).
+ */
+const NO_COMPANY: CompanyRow = { id: "", name: "", category: "", number: null, contactName: null, contactTitle: null, email: null, currentLocation: null, currentSpace: null,
+  contractStart: null, contractEnd: null, averageRent: null, annualEscalation: null, feedback: null, outbound: false, date: "" };
+function CompanyForm({ company, categories, onClose }: { company: CompanyRow | null; categories: string[]; onClose: () => void }) {
   const t = useTranslations("leads.companies");
   const run = useAction();
   const toast = useToast();
   const qc = useQueryClient();
-  const [name, setName] = useState(""); // «فيه شركة اسمها قريب» while typing (client, 22 Nov)
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget, f = new FormData(form);
-    return run(async () => {
-      const c = await api.post<AddedCompany>("/companies", { name: f.get("name"), category: f.get("category"), number: f.get("number") });
-      toast(c.leadCode ? t("addedInLead", { code: c.leadCode }) : t("addedOutbound"));
-      form.reset(); setName(""); // only once it was added: a refused one keeps what was typed
-      await qc.invalidateQueries({ queryKey: KEY });
-    });
-  };
-  return (
-    <>
-    <form className="row" onSubmit={submit}>
-      <input name="name" required maxLength={160} placeholder={t("newCompany")} aria-label={t("companyName")} value={name} onChange={(e) => setName(e.target.value)} />
-      <select name="category" required defaultValue="" aria-label={t("category")} style={{ maxWidth: 160 }}><option value="" disabled>{t("pickCategory")}</option>{categories.map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select>
-      <input name="number" required maxLength={40} placeholder={t("number")} style={{ maxWidth: 130 }} aria-label={t("number")} />
-      <button className="btn sm"><Icon name="plus" />{t("add")}</button>
-      <span className="hint">{t.rich("outbound", { count: outbound, target: OUTBOUND_WEEKLY_TARGET, b: (c) => <b>{c}</b> })}</span>
-    </form>
-    <CloseCompanies name={name} onPick={setName} />
-    </>
-  );
-}
-
-/** «عدّل»: every column of the sheet, in its order; an empty box clears it. The sheet's keepers only (M-01 2.1). */
-function EditCompany({ company: c, categories, onClose }: { company: CompanyRow; categories: string[]; onClose: () => void }) {
-  const t = useTranslations("leads.companies");
-  const run = useAction();
-  const qc = useQueryClient();
+  const c = company ?? NO_COMPANY;
+  const [name, setName] = useState(c.name); // a new one: «فيه شركة اسمها قريب» while typing (client, 22 Nov)
   const save = (f: FormData) => run(async () => {
     const text = (k: string) => { const v = String(f.get(k) ?? "").trim(); return v || null; };
     const number = (k: string) => { const v = text(k); return v === null ? null : Number(v); };
@@ -146,16 +124,29 @@ function EditCompany({ company: c, categories, onClose }: { company: CompanyRow;
     });
     // the field's own words («الإيميل غلط»), not the whole ZodError as JSON
     if (!check.success) throw new Error(check.error.issues[0]!.message);
-    await api.patch(`/companies/${c.id}`, check.data);
+    if (company) {
+      await api.patch(`/companies/${c.id}`, check.data);
+      toast(t("saved", { name: check.data.name }));
+    } else {
+      const added = await api.post<AddedCompany>("/companies", check.data);
+      toast(added.leadCode ? t("addedInLead", { code: added.leadCode }) : t("addedNew", { name: added.name }));
+    }
     await qc.invalidateQueries({ queryKey: KEY });
     onClose();
-  }, t("saved", { name: String(f.get("name") ?? "") }));
+  });
   const v = (x: string | number | null) => (x === null ? "" : String(x));
   return (
-    <Modal title={t("editTitle", { name: c.name })} onClose={onClose}>
+    <Modal title={company ? t("editTitle", { name: c.name }) : t("newTitle")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>
+        <Field label="company name" req><input name="name" required maxLength={160} value={name} onChange={(e) => setName(e.target.value)} autoFocus={!company} /></Field>
+        <Field label={t("category")} req>
+          <select name="category" required defaultValue={c.category}>
+            {!company && <option value="" disabled>{t("pickCategory")}</option>}
+            {(!c.category || categories.includes(c.category) ? categories : [c.category, ...categories]).map((x) => <option key={x} value={x}>{serverText(x)}</option>)}
+          </select>
+        </Field>
+        {!company && <div className="wide"><CloseCompanies name={name} onPick={setName} /></div>}
         <Field label="feedback" wide><textarea name="feedback" defaultValue={v(c.feedback)} maxLength={2000} /></Field>
-        <Field label="company name" req><input name="name" required maxLength={160} defaultValue={c.name} /></Field>
         <Field label="number" req><input name="number" required maxLength={40} defaultValue={v(c.number)} /></Field>
         <Field label="name"><input name="contactName" maxLength={120} defaultValue={v(c.contactName)} /></Field>
         <Field label="title"><input name="contactTitle" maxLength={120} defaultValue={v(c.contactTitle)} /></Field>
@@ -165,14 +156,11 @@ function EditCompany({ company: c, categories, onClose }: { company: CompanyRow;
         <Field label="start contract date"><DateInput name="contractStart" defaultValue={v(c.contractStart)} /></Field>
         <Field label="end contract date"><DateInput name="contractEnd" defaultValue={v(c.contractEnd)} /></Field>
         <Field label="average current price rent"><MoneyInput name="averageRent" defaultValue={c.averageRent ? String(Number(c.averageRent)) : ""} /></Field>
-        <Field label={t("date")}><DateInput name="contactedOn" defaultValue={c.date} /></Field>
+        <Field label={t("date")}><DateInput name="contactedOn" defaultValue={c.date || undefined} /></Field>
         <Field label="annual escalation (%)"><input name="annualEscalation" type="number" min={0} max={100} step="0.01" defaultValue={c.annualEscalation ? String(Number(c.annualEscalation)) : ""} /></Field>
-        <Field label={t("category")} req>
-          <select name="category" required defaultValue={c.category}>{(categories.includes(c.category) ? categories : [c.category, ...categories]).map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select>
-        </Field>
         <div className="row end wide">
           <button type="button" className="btn ghost" onClick={onClose}>{t("cancel")}</button>
-          <button className="btn"><Icon name="check" />{t("save")}</button>
+          <button className="btn"><Icon name={company ? "check" : "plus"} />{company ? t("save") : t("add")}</button>
         </div>
       </form>
     </Modal>

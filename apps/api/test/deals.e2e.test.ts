@@ -88,8 +88,8 @@ test("«سجّل صفقة»: the salesperson's own leads with their company, ope
   assert.equal((await register(hr, dealBody())).status, 403);
 });
 
-test("the deal needs an expected commission, an open unit and real salespeople", async () => {
-  assert.equal((await register(mohsen, dealBody({ commissionOwner: "0", commissionClient: "0" }))).status, 400);
+test("the deal needs an open unit and real salespeople; the expected commission may be left at 0, never negative", async () => {
+  assert.equal((await register(mohsen, dealBody({ commissionOwner: "-1", commissionClient: "0" }))).status, 400);
   assert.equal((await register(mohsen, dealBody({ unitId: draftUnitId }))).status, 400);
   assert.equal((await register(mohsen, dealBody({ withMe: [emp.basant!.id] }))).status, 400); // HR isn't a salesperson
   assert.equal((await register(omar, dealBody())).status, 404); // someone else's lead
