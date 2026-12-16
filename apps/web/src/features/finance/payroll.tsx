@@ -26,7 +26,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/C
  */
 export function Payroll() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = usePayroll(), cash = useCash();
   const run = useAction();
   const refresh = useRefreshFinance();
@@ -35,7 +35,8 @@ export function Payroll() {
   const [ledger, setLedger] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ r: PayrollRowView; f: PayrollField } | null>(null);
   if (!q.data || !cash.data) return <Empty text={t("common.loading")} icon="clock" />;
-  const p = q.data, canPost = can("finance", "create"), canEdit = can("finance", "edit");
+  // client 16/12 (Nancy): «تشغيل المرتبات…» and «تعديل … المرتبات» are parts of their own (the API says the same)
+  const p = q.data, canPost = can("finance", "create") && part("finance", "btnPayroll"), canEdit = can("finance", "edit") && part("finance", "btnEdit");
   const label = serverText(p.label);
   const people = { count: p.totals.people, n: String(p.totals.people) };
   const plan = (r: PayrollRowView, v: string) => run(async () => { await api.put(`/finance/payroll/advances/${r.userId}`, { amount: v || "0" }); await refresh(); }, t("payroll.planned", { name: r.name, amount: money(v || "0") }));

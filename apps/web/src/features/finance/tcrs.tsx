@@ -7,7 +7,7 @@ import { localDate } from "@places/domain";
 import { KpiTile } from "@/components/blocks";
 import { Chip, DateInput, Empty, ExportButton, Icon, Note, Table } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useFields } from "@/lib/me";
+import { useFields, useMe } from "@/lib/me";
 import { num } from "@/lib/format";
 import { DealDrawer } from "../deals/deal-drawer";
 import { useDealSheetRow } from "../deals/use-deals";
@@ -20,6 +20,7 @@ const TONE = { paid: "ok", partial: "warn", none: "" } as const;
 export function Tcrs() {
   const t = useTranslations("finance.tcrs");
   const tc = useTranslations("finance.common");
+  const { part } = useMe(); // client 16/12 (Nancy): «التصدير» is a part of its own
   const fields = useFields("finance"); // M-09: a hidden «المبلغ» has no money columns or totals
   const [f, setF] = useState<Filters>({});
   const [page, setPage] = useState(1);
@@ -44,7 +45,7 @@ export function Tcrs() {
         <label className="date-f"><span>{tc("from")}</span><DateInput value={f.from ?? ""} onChange={set("from")} /></label>
         <label className="date-f"><span>{tc("until")}</span><DateInput value={f.to ?? ""} onChange={set("to")} /></label>
         <span className="spacer" />
-        <ExportButton module="finance" path="/finance/tcrs/export" query={params} filename={t("file")} label={tc("exportExcel")} />
+        {part("finance", "btnExport") && <ExportButton module="finance" path="/finance/tcrs/export" query={params} filename={t("file")} label={tc("exportExcel")} />}
       </div>
       {q.error && <Note kind="warn">{q.error.message}</Note>}
       {!v ? !q.error && <Empty text={tc("loading")} icon="clock" /> : <>

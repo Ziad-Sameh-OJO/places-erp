@@ -21,11 +21,14 @@ const TONE: Record<NotActiveStatus, "warn" | "bad" | "ok"> = { "No Answer": "war
  * it's made; inside a file its sheet (2.14), the numbers already in the inventory for Manar to decide, the rows she
  * sends to Marwa, and Marwa's classification — No Answer, Not True with its reason, Done with the new unit's form
  * (2.15). Marwa only gets the files with rows sent to her (the API decides). A sheet's columns are its own.
+ * Client 16/12 (Nancy): the files, the sheet's tabs and each button are parts of the page of their own, on top of
+ * today's checks (the API checks the same parts).
  */
 export function NotActivePage() {
   const t = useTranslations("inventory");
-  const { can } = useMe();
-  const sheets = useQuery({ queryKey: ["not-active", "sheets"], queryFn: () => api.get<NotActiveSheetView[]>("/not-active/sheets") });
+  const { me, can, part } = useMe();
+  const files = part("notactive", "secFiles");
+  const sheets = useQuery({ queryKey: ["not-active", "sheets"], queryFn: () => api.get<NotActiveSheetView[]>("/not-active/sheets"), enabled: files });
   const [openId, setOpenId] = useState<string | null>(null);
   const [making, setMaking] = useState(false);
   const [uploading, setUploading] = useState(false); // client 10/12: «ارفع شيت» from the files: a new sheet or into one
@@ -33,8 +36,11 @@ export function NotActivePage() {
   const all = sheets.data ?? [];
   const open = all.find((s) => s.id === openId);
   const manager = can("notactive", "approve");
-  // the demo's canFile: whoever manages the inventory makes files and uploads sheets into them (the API checks it again)
-  const canFile = can("notactive", "import") || can("inventory", "edit");
+  // the demo's canFile: whoever manages the inventory makes files and uploads sheets into them (the API checks it again).
+  // Its part rides on Not Active «import»: whoever has that action goes by the part, the inventory's editors without it
+  // keep today's way in
+  const canFile = part("notactive", "btnFile") || (can("inventory", "edit") && !can("notactive", "import"));
+  if (me && !files) return <Note>{t("notActive.noFiles")}</Note>;
   if (sheets.error) return <Note kind="warn">{sheets.error.message}</Note>;
   if (!sheets.data) return <p className="hint">{t("common.loading")}</p>;
   return (
@@ -52,6 +58,8 @@ export function NotActivePage() {
 function FilesView({ files, manager, canFile, onOpen, onNew, onUpload }: { files: NotActiveSheetView[]; manager: boolean; canFile: boolean; onOpen: (id: string) => void; onNew: () => void; onUpload: () => void }) {
   const t = useTranslations("inventory.notActive");
   const [q, setQ] = useState("");
+  const { part } = useMe();
+  const assigns = manager && part("notactive", "btnAssign");
   // client 10/12: Manar ticks whole files and sends them as one task
   const [picked, setPicked] = useState<string[]>([]);
   const tick = (id: string, on: boolean) => setPicked((x) => (on ? [...x, id] : x.filter((y) => y !== id)));
@@ -66,12 +74,12 @@ function FilesView({ files, manager, canFile, onOpen, onNew, onUpload }: { files
         {canFile && <button className="btn ghost" onClick={onUpload}><Icon name="upload" />{t("files.uploadSheet")}</button>}
         {canFile && <button className="btn" onClick={onNew}><Icon name="plus" />{t("files.new")}</button>}
       </div>
-      {manager && picked.length > 0 && <AssignBar files={picked} onDone={() => setPicked([])} />}
+      {assigns && picked.length > 0 && <AssignBar files={picked} onDone={() => setPicked([])} />}
       {shown.length ? folders.map((folder) => {
         const inIt = shown.filter((f) => (f.folder ?? "") === folder);
         return <section key={folder || "-"} className="na-folder">
           <h3 className="na-folder-h"><Icon name="folder" />{folder || t("files.noFolder")} <span className="tab-n">{inIt.length}</span></h3>
-          <div className="drive">{inIt.map((f) => <FileCard key={f.id} f={f} onOpen={() => onOpen(f.id)} {...(manager ? { picked: picked.includes(f.id), onPick: (on: boolean) => tick(f.id, on) } : {})} />)}</div>
+          <div className="drive">{inIt.map((f) => <FileCard key={f.id} f={f} onOpen={() => onOpen(f.id)} {...(assigns ? { picked: picked.includes(f.id), onPick: (on: boolean) => tick(f.id, on) } : {})} />)}</div>
         </section>;
       }) : <Empty text={q.trim() ? t("files.noMatch") : t("files.none")} icon="layers" />}
     </>
@@ -162,7 +170,11 @@ function FileForm({ file, onClose, onSaved }: { file?: NotActiveSheetView; onClo
 
 function SheetView({ sheet, manager, canFile }: { sheet: NotActiveSheetView; manager: boolean; canFile: boolean }) {
   const t = useTranslations("inventory");
-  const { can } = useMe();
+  const { me, can, part } = useMe();
+  // client 16/12 (Nancy): the sheet's tabs (All Sheet and each status) are one part; sending rows as a task, to the
+  // Calls, and changing a row's status each a part of their own
+  const tabsOpen = part("notactive", "tabSheets");
+  const assigns = manager && part("notactive", "btnAssign"), toCalls = manager && part("notactive", "btnToCalls");
   const qc = useQueryClient();
   const run = useAction();
   const [tab, setTab] = useState<NotActiveTab>("all");
@@ -172,10 +184,11 @@ function SheetView({ sheet, manager, canFile }: { sheet: NotActiveSheetView; man
   const [done, setDone] = useState<NotActiveRowView | null>(null);
   const [dup, setDup] = useState<"" | "any" | "none">(""); // 2.40 · «التكرار»
   const [dedupe, setDedupe] = useState(false);
-  const counts = useQuery({ queryKey: ["not-active", "counts", sheet.id], queryFn: () => api.get<NotActiveCounts>(`/not-active/sheets/${sheet.id}/counts`) });
+  const counts = useQuery({ queryKey: ["not-active", "counts", sheet.id], queryFn: () => api.get<NotActiveCounts>(`/not-active/sheets/${sheet.id}/counts`), enabled: tabsOpen });
   const rows = useQuery({
     queryKey: ["not-active", "rows", sheet.id, tab, page, dup],
     queryFn: () => api.get<Paged<NotActiveRowView>>(`/not-active/sheets/${sheet.id}/rows?page=${page}&pageSize=${PAGE}&tab=${encodeURIComponent(tab)}&dup=${dup}`),
+    enabled: tabsOpen,
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["not-active"] });
   const classify = (r: NotActiveRowView, status: NotActiveStatus, feedback?: string) =>
@@ -184,14 +197,16 @@ function SheetView({ sheet, manager, canFile }: { sheet: NotActiveSheetView; man
   const c = counts.data;
   const list = rows.data?.items ?? [];
   const pages = Math.max(1, Math.ceil((rows.data?.total ?? 0) / PAGE));
-  const edit = can("notactive", "edit");
+  const edit = can("notactive", "edit") && part("notactive", "btnStatus");
   // M-09 field permissions: a hidden number column or feedback is left out (the API blanks them anyway)
   const fields = useFields("notactive"), fb = fields.shows("feedback");
   const columns = sheet.columns.filter((col) => col !== sheet.numberBy || fields.shows("number"));
   // the headers are the table's keys, so the pick column has a name of its own
   const by = sheet.dedupeBy.join(" + ");
   const showDup = (d: "" | "any" | "none") => { setDup(d); setPage(1); setPick([]); };
-  const head = [...(manager ? [t("notActive.pick")] : []), ...columns, t("notActive.status"), ...(fb ? ["Feedback"] : []), t("notActive.with"), ""];
+  const picks = assigns || toCalls;
+  const head = [...(picks ? [t("notActive.pick")] : []), ...columns, t("notActive.status"), ...(fb ? ["Feedback"] : []), t("notActive.with"), ""];
+  if (me && !tabsOpen) return <Note>{t("notActive.noSheet")}</Note>;
   return (
     <>
       <div className="kpis">
@@ -217,11 +232,11 @@ function SheetView({ sheet, manager, canFile }: { sheet: NotActiveSheetView; man
         <span className="hint">{t("notActive.dupRule", { all: sheet.dedupeBy.length > 1 ? "true" : "false" })}{sheet.numberBy ? ` · ${t("notActive.compare", { column: sheet.numberBy })}` : ""}</span>
         {canFile && <button className="btn ghost sm" onClick={() => setDedupe(true)}>{t("notActive.dupChange")}</button>}
       </div>
-      {manager && pick.length > 0 && <AssignBar sheetId={sheet.id} rowIds={pick} onDone={() => { setPick([]); void refresh(); }} />}
-      {manager && pick.length > 0 && <SendToCalls kind="notactive" ids={pick} onDone={() => setPick([])} />}
+      {assigns && pick.length > 0 && <AssignBar sheetId={sheet.id} rowIds={pick} onDone={() => { setPick([]); void refresh(); }} />}
+      {toCalls && pick.length > 0 && <SendToCalls kind="notactive" ids={pick} onDone={() => setPick([])} />}
       {rows.error ? <Note kind="warn">{rows.error.message}</Note> : (
         <Table head={head} empty={rows.data ? t("notActive.noRows") : t("common.loading")} rows={list.map((r) => [
-          ...(manager ? [<input key="p" type="checkbox" aria-label={t("notActive.pickOne")} disabled={r.status === "Done"} checked={pick.includes(r.id)}
+          ...(picks ? [<input key="p" type="checkbox" aria-label={t("notActive.pickOne")} disabled={r.status === "Done"} checked={pick.includes(r.id)}
             onChange={(e) => setPick(e.target.checked ? [...pick, r.id] : pick.filter((x) => x !== r.id))} />] : []),
           // 2.40 · a repeat's picked cells in red
           ...columns.map((col) => (r.dupes && sheet.dedupeBy.includes(col) ? <span key={col} className="na-dup">{r.data[col] || "—"}</span> : r.data[col] || "—")),

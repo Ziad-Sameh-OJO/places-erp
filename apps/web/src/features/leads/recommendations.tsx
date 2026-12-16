@@ -22,9 +22,9 @@ function useUnitFields() {
   return { shows: f.shows, parts };
 }
 
-/** The units that suit the lead's client (2.12); the drawer's tab shows how many. */
-export const useRecommendations = (id: string) =>
-  useQuery({ queryKey: key(id), queryFn: () => api.get<Recommendations>(`/leads/${id}/recommendations`) });
+/** The units that suit the lead's client (2.12); the drawer's tab shows how many. Off when that tab is closed for him (client 16/12). */
+export const useRecommendations = (id: string, enabled = true) =>
+  useQuery({ queryKey: key(id), queryFn: () => api.get<Recommendations>(`/leads/${id}/recommendations`), enabled });
 
 /**
  * Demo «الوحدات» (M-03 3.2 · 7.1): the units near the client's space and budget (± the tolerance in the settings), with
@@ -33,7 +33,7 @@ export const useRecommendations = (id: string) =>
  */
 export function RecommendedUnits({ id, name }: { id: string; name: string }) {
   const t = useTranslations("leads.units");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const toast = useToast();
   const qc = useQueryClient();
@@ -47,7 +47,7 @@ export function RecommendedUnits({ id, name }: { id: string; name: string }) {
   const c = r.client;
   const save = (answers: RecommendAnswers) => void run(async () => { qc.setQueryData(key(id), await api.put<Recommendations>(`/leads/${id}/answers`, answers)); });
   const ask = (k: keyof RecommendAnswers, v: string) => save({ ...r.answers, [k]: v || undefined });
-  const edit = can("leads", "edit");
+  const edit = can("leads", "edit") && part("leads", "btnOptions"); // client 16/12 (Nancy): the questions and «List of options» are a part
   // a narrowing answer can drop a ticked unit from the list: only the ones still shown are sent
   const chosen = r.items.filter((u) => picked.includes(u.id));
   const tick = (u: RecommendedUnit, on: boolean) => setPicked((p) => (on ? [...p, u.id] : p.filter((x) => x !== u.id)));

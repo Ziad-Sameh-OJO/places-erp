@@ -14,10 +14,13 @@ import { useCampaignActions, useCampaigns, useChannels, usePages } from "./use-c
 /** The demo's «الكامبينز» tab (marketing.js): the table, a new campaign, edit, archive. */
 export function Campaigns() {
   const t = useTranslations("marketing.campaigns");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): «كامبين جديدة» and «تعديل الكامبين وأسماء الصفحات» are parts of their own
+  const creates = can("marketing", "create") && part("marketing", "btnCampaign");
+  const edits = can("marketing", "edit") && part("marketing", "btnCampaignEdit");
   const list = useCampaigns();
   const [editing, setEditing] = useState<CampaignRow | "new" | null>(null);
-  useNewParam("campaign", () => setEditing("new"), can("marketing", "create")); // «جديد ← كامبين» (0.16)
+  useNewParam("campaign", () => setEditing("new"), creates); // «جديد ← كامبين» (0.16)
   const [pages, setPages] = useState(false);
   const items = list.data ?? [];
   // M-09 field permissions: a hidden field's column is left out (the API blanks its value anyway)
@@ -37,17 +40,17 @@ export function Campaigns() {
     ["", (c) => (
       <span key="a" className="row">
         {c.adUrls.map((u, i) => <a key={u} className="lnk mono" href={u} target="_blank" rel="noreferrer">{c.adUrls.length > 1 ? `${t("adLink")} ${i + 1}` : t("adLink")}</a>)}
-        {can("marketing", "edit") && <button className="btn ghost sm" onClick={() => setEditing(c)}>{t("edit")}</button>}
+        {edits && <button className="btn ghost sm" onClick={() => setEditing(c)}>{t("edit")}</button>}
       </span>
     )],
   ];
   const shown = cols.filter(([, , k]) => !k || fields.shows(k));
   return (
     <>
-      {(can("marketing", "create") || can("marketing", "edit")) && (
+      {(creates || edits) && (
         <div className="row end">
-          {can("marketing", "edit") && <button className="btn ghost" onClick={() => setPages(true)}><Icon name="list" />{t("pageNames")}</button>}
-          {can("marketing", "create") && <button className="btn" onClick={() => setEditing("new")}><Icon name="plus" />{t("new")}</button>}
+          {edits && <button className="btn ghost" onClick={() => setPages(true)}><Icon name="list" />{t("pageNames")}</button>}
+          {creates && <button className="btn" onClick={() => setEditing("new")}><Icon name="plus" />{t("new")}</button>}
         </div>
       )}
       {list.error && <Note kind="warn">{list.error.message}</Note>}
@@ -150,7 +153,7 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
   const t = useTranslations("marketing.campaigns.form");
   const run = useAction();
   const ask = useConfirm();
-  const { can } = useMe();
+  const { can, part } = useMe();
   const channels = useChannels().data ?? [];
   const { save, archive, addPage } = useCampaignActions();
   const pages = (usePages().data ?? []).map((p) => p.name);
@@ -232,7 +235,7 @@ function CampaignForm({ campaign: c, onClose }: { campaign: CampaignRow | null; 
         </Field>)}
         {only("note", <Field label={t("note")} wide><textarea name="note" defaultValue={c?.note ?? ""} /></Field>)}
         <div className="row end wide">
-          {c && can("marketing", "delete") && (
+          {c && can("marketing", "delete") && part("marketing", "btnDelete") && (
             <button type="button" className="btn ghost" onClick={async () => (await ask({ verb: "archive", what: c.name })) && void run(async () => { await archive(c.id); onClose(); }, t("archived"))}>{t("archive")}</button>
           )}
           <span className="spacer" />

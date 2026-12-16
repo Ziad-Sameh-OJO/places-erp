@@ -17,17 +17,19 @@ import { useLeadOptions } from "./use-leads";
  */
 export function OperationsQueue() {
   const t = useTranslations("leads.queue");
-  const { can } = useMe();
-  const dupes = useDuplicates(can("leads", "approve"));
-  const bulks = useBulkPending(can("leads", "approve"));
-  const newLeads = useNewLeads(can("leads", "approve"));
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): the queue is a section of the page of its own (the API checks the same)
+  const on = can("leads", "approve") && part("leads", "secQueue");
+  const dupes = useDuplicates(on);
+  const bulks = useBulkPending(on);
+  const newLeads = useNewLeads(on);
   const [open, setOpen] = useState<DuplicateRow | null>(null);
   const [review, setReview] = useState<string | null>(null);
   const [routing, setRouting] = useState<NewLeadRequestRow | null>(null);
   const items = dupes.data ?? [], fresh = newLeads.data ?? [];
   const pendBulk = bulks.data ?? [];
   const reviewing = pendBulk.find((b) => b.id === review);
-  if (!items.length && !pendBulk.length && !fresh.length) return null;
+  if (!on || (!items.length && !pendBulk.length && !fresh.length)) return null; // «!on»: the home page may have cached the bulk entries
   return (
     <Card className="attn" title={t("title")} icon="alert" extra={<Chip tone="warn">{items.length + pendBulk.length + fresh.length}</Chip>}>
       {pendBulk.map((b) => (

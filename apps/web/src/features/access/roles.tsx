@@ -20,7 +20,10 @@ export function RolesTab() {
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
-  const { me, can } = useMe();
+  const { me, part: partOpen } = useMe();
+  // client 16/12 (Nancy): «تعديل دور» (new / copy / edit) and «مسح دور» are parts (open only with their action; the
+  // API checks the same parts)
+  const edits = partOpen("access", "btnRoleEdit"), removes = partOpen("access", "btnRoleDelete");
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleRow[]>("/access/roles") });
   const [pick, setPick] = useState<string | null>(null);
   const [form, setForm] = useState<{ mode: "new" | "edit" | "copy"; role?: RoleRow } | null>(null);
@@ -28,7 +31,7 @@ export function RolesTab() {
   const [part, setPart] = useState<"pages" | "perms" | "fields">("pages"); // client 14/12: the pages as they look come first
   const role = roles.data?.find((r) => r.key === pick) ?? roles.data?.[0];
   // the Super Admin role is changed by a Super Admin only (the API refuses anyone else)
-  const editable = can("access", "edit") && (role?.key !== "admin" || !!me?.roles.includes("admin"));
+  const editable = edits && (role?.key !== "admin" || !!me?.roles.includes("admin"));
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["roles"] }), qc.invalidateQueries({ queryKey: ["me"] })]);
 
   const save = (changes: MatrixValue) => run(async () => { await api.patch(`/access/roles/${role!.key}/permissions`, changes); await refresh(); }, t("savedNow"));
@@ -37,7 +40,7 @@ export function RolesTab() {
   if (!roles.data) return <p className="hint">{t("loading")}</p>;
   return (
     <div className="access-grid">
-      <Card title={t("title")} icon="users" extra={can("access", "edit") && <button className="btn sm" onClick={() => setForm({ mode: "new" })}>{t("newRole")}</button>}>
+      <Card title={t("title")} icon="users" extra={edits && <button className="btn sm" onClick={() => setForm({ mode: "new" })}>{t("newRole")}</button>}>
         <div className="role-list">
           {roles.data.map((r) => (
             <button key={r.key} aria-pressed={r.key === role?.key} onClick={() => setPick(r.key)}>
@@ -50,8 +53,8 @@ export function RolesTab() {
         <Card title={serverText(role.label)} icon="lock" sub={`${role.tier} · ${t("people", { count: role.users })}${role.builtIn ? t("builtIn") : ""}`}
           extra={<div className="matrix-tools">
             {editable && <button className="btn ghost sm" onClick={() => setForm({ mode: "edit", role })}>{t("edit")}</button>}
-            {can("access", "edit") && <button className="btn ghost sm" onClick={() => setForm({ mode: "copy", role })}>{t("copy")}</button>}
-            {can("access", "delete") && !role.builtIn && <button className="btn danger sm" disabled={role.users > 0} title={role.users ? t("hasPeople") : ""}
+            {edits && <button className="btn ghost sm" onClick={() => setForm({ mode: "copy", role })}>{t("copy")}</button>}
+            {removes && !role.builtIn && <button className="btn danger sm" disabled={role.users > 0} title={role.users ? t("hasPeople") : ""}
               onClick={async () => (await ask({ verb: "delete", text: t("confirmDelete", { label: serverText(role.label) }) })) && run(async () => { await api.del(`/access/roles/${role.key}`); setPick(null); await refresh(); }, t("deleted"))}>{t("delete")}</button>}
           </div>}>
           <Tabs value={part} onChange={setPart} items={[["pages", t("partPages")], ["perms", t("partPerms")], ["fields", t("partFields")]]} />

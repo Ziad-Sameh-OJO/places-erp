@@ -6,6 +6,7 @@ import { UNIT_TYPES, canChangeList, defaultListEditors, type ListAction, type Li
 import { Card, Chip, Icon, Note, onFormSubmit, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
+import { useCanSet } from "./can-set";
 import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
 
@@ -18,7 +19,8 @@ interface EditorOptions { roles: { key: string; label: string }[]; people: { id:
  */
 export function ListsTab({ settings }: { settings: Settings }) {
   const t = useTranslations("settings.lists");
-  const { me, can, canSet } = useMe();
+  const { me, can } = useMe();
+  const canSet = useCanSet(); // client 16/12: «master: edit»'s share goes through «تعديل الإعدادات»
   // who may add / switch off in each list (#186), its department until it's set up (M-13 4.1); the API checks the same rule
   const may = (key: ListKey, a: ListAction) => !!me && canChangeList(settings.listEditors[key], a, { id: me.id, roles: me.roles, masterEdit: canSet(key) });
   return (

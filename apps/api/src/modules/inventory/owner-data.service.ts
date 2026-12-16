@@ -6,6 +6,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 
 /**
  * Client 29/11: «منار فقط اللي بتشوف [بيانات الملاك] وهي بتتحكم في البرميشن مين يشوفها تاني». Manar (and the Super
@@ -17,6 +18,9 @@ export class OwnerDataService {
 
   private grantor(me: CurrentUser) {
     if (!grantsOwnerData(me.roles)) throw new ForbiddenException("ده لمنار بس");
+    // client 16/12 (Nancy): the sheet's «مين يشوف بيانات الملاك» is a part on «inventory: view». The gate stays the role
+    // (the endpoint has no action of its own), so the part closes it only where that action is open to close it under
+    if (me.grants.can("inventory", "view")) needPart(me, "inventory", "btnOwnerAccess");
   }
 
   /**

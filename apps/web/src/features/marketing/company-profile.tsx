@@ -31,13 +31,13 @@ async function uploadOne(file: File, purpose?: "profile"): Promise<string> {
  */
 export function CompanyProfileCard() {
   const t = useTranslations("marketing.profile");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState(false);
   const data = useCompanyProfileAdmin().data;
-  const edit = can("marketing", "approve");
+  const edit = can("marketing", "approve") && part("marketing", "btnProfile"); // client 16/12: a part of its own
   const latest = data?.versions[0];
   const c = data?.changes;
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ADMIN }), qc.invalidateQueries({ queryKey: LATEST })]);
@@ -111,11 +111,11 @@ export function CompanyProfileCard() {
 /** A Done Deal's logo on «الصفقات»: upload (or replace), then Done = on «عملاؤنا» at the next Update; «شيل» takes it back. */
 export function DealLogoCell({ dealId, logo, company }: { dealId: string; logo: DealLogoView | undefined; company: string }) {
   const t = useTranslations("marketing.profile.logo");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const edit = can("marketing", "approve");
+  const edit = can("marketing", "approve") && part("marketing", "btnProfile"); // client 16/12: a part of its own
   const go = (fn: () => Promise<unknown>, done: string) => { setBusy(true); void run(async () => { await fn(); await qc.invalidateQueries({ queryKey: ADMIN }); }, done).finally(() => setBusy(false)); };
   const upload = (f: File | undefined) => f && go(async () => {
     if (!f.type.startsWith("image/")) throw new Error(t("onlyImage"));

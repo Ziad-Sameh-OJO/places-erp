@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import type { SheetColumnView, SheetFileView, SheetFolderView, SheetGrid, SheetProfileView, SheetRowView } from "@places/contracts";
 import { SEAT_DUE_KINDS, SEAT_PROFIT_ROLES, SEAT_PROFIT_ROLE_TYPE, SEAT_REPEATS, SEAT_STATUSES, SHEET_COLUMN_TYPES, defaultAlertDays, defaultRepeat, nextSort, sortOrder, type SortDir } from "@places/domain";
-import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
+import { Card, DateInput, Empty, ExportButton, Field, Icon, Modal, Note, SortTh, Table, onFormSubmit, useAction, useConfirm } from "@/components/ui";
 import { FileUpload } from "@/components/file-upload";
 import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
@@ -32,14 +32,19 @@ const size = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 102
  * Profile last — each only for whoever has its part in the matrix (the API checks every call).
  */
 export function SheetsPage() {
-  const { can } = useMe();
+  const t = useTranslations("sheets");
+  const { me, part } = useMe();
+  // client 16/12 (Nancy): each section is a part of its module (open only with the module's «view»; the API checks it too)
+  const grid = part("sheets_accounts", "secGrid"), profit = part("sheets_accounts", "secProfit"), folders = part("sheets_folders", "secFolders");
+  const profile = part("sheets_profile", "secProfile"), availability = part("sheets_profile", "secAvailability");
+  if (me && !grid && !profit && !folders && !profile && !availability) return <Note>{t("noParts")}</Note>;
   return (
     <>
-      {can("sheets_accounts") && <AccountsCard />}
-      {can("sheets_accounts") && <ProfitCard />}
-      {can("sheets_folders") && <FoldersCard />}
-      {can("sheets_profile") && <ProfileCard path="profile" />}
-      {can("sheets_profile") && <ProfileCard path="availability" />}
+      {grid && <AccountsCard />}
+      {profit && <ProfitCard />}
+      {folders && <FoldersCard />}
+      {profile && <ProfileCard path="profile" />}
+      {availability && <ProfileCard path="availability" />}
     </>
   );
 }
@@ -50,7 +55,7 @@ const shown = (c: SheetColumnView, v: string | undefined) => (!v ? "" : c.type =
 
 function AccountsCard() {
   const t = useTranslations("sheets.accounts");
-  const { can } = useMe();
+  const { part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
@@ -61,7 +66,8 @@ function AccountsCard() {
   const [tools, setTools] = useState<SheetColumnView | null>(null);
   const [editing, setEditing] = useState<{ row: string; col: string } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: GRID });
-  const edits = can("sheets_accounts", "edit"), removes = can("sheets_accounts", "delete");
+  // client 16/12 (Nancy): the buttons are parts (open only with their action; the API checks the same parts)
+  const adds = part("sheets_accounts", "btnAdd"), edits = part("sheets_accounts", "btnEdit"), removes = part("sheets_accounts", "btnDelete");
   const cols = q.data?.columns ?? [];
   const needle = search.trim().toLowerCase();
   const rows = (q.data?.rows ?? []).filter((r) => !needle || cols.some((c) => shown(c, r.cells[c.id]).toLowerCase().includes(needle) || (r.cells[c.id] ?? "").includes(needle)));
@@ -78,9 +84,9 @@ function AccountsCard() {
   return (
     <Card title={t("title")} icon="list" sub={t("sub")} extra={
       <div className="row">
-        {can("sheets_accounts", "create") && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" />{t("newColumn")}</button>}
-        {can("sheets_accounts", "create") && cols.length > 0 && <button className="btn sm" onClick={addRow}><Icon name="plus" />{t("newRow")}</button>}
-        <ExportButton module="sheets_accounts" path="/sheets/accounts/export" filename="الحسابات.xlsx" />
+        {adds && <button className="btn ghost sm" onClick={() => setAdding(true)}><Icon name="plus" />{t("newColumn")}</button>}
+        {adds && cols.length > 0 && <button className="btn sm" onClick={addRow}><Icon name="plus" />{t("newRow")}</button>}
+        {part("sheets_accounts", "btnExport") && <ExportButton module="sheets_accounts" path="/sheets/accounts/export" filename="الحسابات.xlsx" />}
       </div>}>
       {!q.data ? <Empty text={t("loading")} icon="clock" /> : !cols.length ? <Empty text={t("noColumns")} icon="list" /> : (
         <>
@@ -171,7 +177,8 @@ function NewColumn({ onClose, onSaved }: { onClose: () => void; onSaved: () => P
 /** Rename, move one step, or delete (after a confirm) a column. Its type stays: the cells were checked against it. */
 function ColumnTools({ column, numbers, first, last, onClose, onSaved }: { column: SheetColumnView; numbers: SheetColumnView[]; first: boolean; last: boolean; onClose: () => void; onSaved: () => Promise<unknown> }) {
   const t = useTranslations("sheets.accounts");
-  const { can } = useMe();
+  const { part } = useMe();
+  const edits = part("sheets_accounts", "btnEdit"), removes = part("sheets_accounts", "btnDelete"); // client 16/12: parts
   const run = useAction();
   const ask = useConfirm();
   const rename = (d: FormData) => void run(async () => { await api.patch(`/sheets/accounts/columns/${column.id}`, { name: String(d.get("name") ?? "") }); await onSaved(); onClose(); }, t("saved"));
@@ -179,7 +186,7 @@ function ColumnTools({ column, numbers, first, last, onClose, onSaved }: { colum
   const remove = async () => (await ask({ verb: "delete", text: t("confirmColumn", { name: column.name }) })) && void run(async () => { await api.del(`/sheets/accounts/columns/${column.id}`); await onSaved(); onClose(); }, t("deleted"));
   return (
     <Modal title={t("columnTitle", { name: column.name })} onClose={onClose}>
-      {can("sheets_accounts", "edit") && (
+      {edits && (
         <form className="grid" onSubmit={onFormSubmit(rename)}>
           <Field label={t("columnName")} req wide><input name="name" required maxLength={60} defaultValue={column.name} /></Field>
           <div className="row end wide">
@@ -190,9 +197,9 @@ function ColumnTools({ column, numbers, first, last, onClose, onSaved }: { colum
           </div>
         </form>
       )}
-      {column.type === "date" && can("sheets_accounts", "edit") && <DueSettings column={column} numbers={numbers} onSaved={async () => { await onSaved(); onClose(); }} />}
-      {can("sheets_accounts", "edit") && <RoleSetting column={column} onSaved={async () => { await onSaved(); onClose(); }} />}
-      {can("sheets_accounts", "delete") && <div className="row end"><button className="btn ghost" onClick={remove}><Icon name="x" />{t("deleteColumn")}</button></div>}
+      {column.type === "date" && edits && <DueSettings column={column} numbers={numbers} onSaved={async () => { await onSaved(); onClose(); }} />}
+      {edits && <RoleSetting column={column} onSaved={async () => { await onSaved(); onClose(); }} />}
+      {removes && <div className="row end"><button className="btn ghost" onClick={remove}><Icon name="x" />{t("deleteColumn")}</button></div>}
     </Modal>
   );
 }
@@ -270,7 +277,7 @@ function DueSettings({ column, numbers, onSaved }: { column: SheetColumnView; nu
 
 function FoldersCard() {
   const t = useTranslations("sheets.folders");
-  const { can } = useMe();
+  const { part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const q = useQuery({ queryKey: FOLDERS, queryFn: () => api.get<SheetFolderView[]>("/sheets/folders") });
@@ -286,7 +293,7 @@ function FoldersCard() {
     <Card title={t("title")} icon="folder" sub={t("sub")}>
       <Table head={[t("name"), t("files")]} empty={q.isPending ? t("loading") : t("none")} onRow={(i) => setOpen(folders[i] ?? null)}
         rows={folders.map((f) => [<span key="n"><Icon name="folder" /> {f.name}</span>, t("count", { n: f.files })])} />
-      {can("sheets_folders", "create") && (
+      {part("sheets_folders", "btnAdd") && (
         <form key={formKey} className="row" onSubmit={onFormSubmit(add)}>
           <input name="name" required maxLength={80} placeholder={t("name")} aria-label={t("name")} />
           <button className="btn ghost sm"><Icon name="plus" />{t("new")}</button>
@@ -300,7 +307,9 @@ function FoldersCard() {
 /** One folder: its files (download, delete), upload into it, rename it, delete it once it's empty. */
 function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: () => void }) {
   const t = useTranslations("sheets.folders");
-  const { can } = useMe();
+  const { part } = useMe();
+  // client 16/12 (Nancy): «فولدر جديد» (and uploading into one), «تعديل الفولدر» and «المسح» are parts
+  const adds = part("sheets_folders", "btnAdd"), edits = part("sheets_folders", "btnEdit"), removes = part("sheets_folders", "btnDelete");
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
@@ -321,19 +330,19 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
           <span key="s" dir="ltr">{size(f.size)}</span>, f.by || "—", day(f.at),
           <div key="a" className="row">
             <button className="btn ghost sm" onClick={() => void run(() => download(`${base}/files/${f.id}`))}><Icon name="download" />{t("download")}</button>
-            {can("sheets_folders", "delete") && <button className="icon-btn" onClick={() => removeFile(f)} aria-label={t("deleteFile")} title={t("deleteFile")}>✕</button>}
+            {removes && <button className="icon-btn" onClick={() => removeFile(f)} aria-label={t("deleteFile")} title={t("deleteFile")}>✕</button>}
           </div>])} />
-      {can("sheets_folders", "create") && (
+      {adds && (
         // client 14/12: several files picked at once go in together
         <FileUpload kind="pdf" sheets label={t("upload")} onUploadedAll={(all) => void run(async () => { await api.post(`${base}/files`, { fileIds: all.map((f) => f.id) }); await refresh(); }, t("uploadedMany", { count: all.length }))} />
       )}
-      {can("sheets_folders", "edit") && (
+      {edits && (
         <form className="row" onSubmit={onFormSubmit(rename)}>
           <input name="name" required maxLength={80} defaultValue={folder.name} aria-label={t("name")} />
           <button className="btn ghost sm">{t("rename")}</button>
         </form>
       )}
-      {can("sheets_folders", "delete") && (
+      {removes && (
         <div className="row end">
           <button className="btn ghost" disabled={files.length > 0} title={files.length ? t("emptyFirst") : undefined} onClick={removeFolder}><Icon name="x" />{t("deleteFolder")}</button>
         </div>
@@ -347,7 +356,7 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
 function ProfileCard({ path }: { path: "profile" | "availability" }) {
   const t = useTranslations("sheets.profile");
   const PROFILE = ["sheets", path];
-  const { can } = useMe();
+  const { part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const q = useQuery({ queryKey: PROFILE, queryFn: () => api.get<SheetProfileView>(`/sheets/${path}`) });
@@ -361,7 +370,7 @@ function ProfileCard({ path }: { path: "profile" | "availability" }) {
         </div>
       )}
       {q.data && q.data.previous > 0 && <p className="hint">{t("previous", { n: q.data.previous })}</p>}
-      {can("sheets_profile", "edit") && (
+      {part("sheets_profile", "btnUpload") && (
         <FileUpload kind="pdf" sheets label={t("upload")} onUploaded={(f) => void run(async () => { await api.put(`/sheets/${path}`, { fileId: f.id }); await qc.invalidateQueries({ queryKey: PROFILE }); }, t("uploaded"))} />
       )}
     </Card>

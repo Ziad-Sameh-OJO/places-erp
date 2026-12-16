@@ -125,7 +125,13 @@ export class DealsService {
     // client 2/12: finance sees who has no commission % yet (the TCR would say 0%)
     const noPct = finance ? (await this.repo.schemes(ids)).filter((e) => !Number(e.commissionPct ?? 0)).map((e) => ({ id: e.id, name: e.name })) : [];
     const detail = toDetail(d, d.reviewedById ? await this.repo.userName(d.reviewedById) : null, { all: seesAllTcrs(me), me: me.employeeId, finance });
-    return waitingSellers(hideDetail({ ...detail, noPct }, me.fields.hidden("deals")), me);
+    // client 16/12 (Nancy): the drawer's sections are parts of the page — a closed one comes empty
+    const open = (k: string) => me.parts.open("deals", k), notes = open("drawerNotes");
+    const shown: DealDetail = {
+      ...detail, noPct: notes ? noPct : [], reviewNote: notes ? detail.reviewNote : null,
+      collections: open("drawerCollections") ? detail.collections : [], tcrs: open("drawerTcr") ? detail.tcrs : [],
+    };
+    return waitingSellers(hideDetail(shown, me.fields.hidden("deals")), me);
   }
 
   /** M-11 2.1: the deal a contract is uploaded on — in the caller's scope and on the sheet (approved, collected or not). */

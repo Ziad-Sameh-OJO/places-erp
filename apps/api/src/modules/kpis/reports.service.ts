@@ -15,6 +15,7 @@ import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { KpisRepository } from "./kpis.repository";
 import { KpisService } from "./kpis.service";
 import { ReportsRepository } from "./reports.repository";
+import { homePartOpen } from "../dashboard/home-parts";
 
 const MODULE = "reports";
 const LINK = "/reports";
@@ -62,7 +63,8 @@ export class ReportsService {
   async list(me: CurrentUser): Promise<ReportsPage> {
     const [w, rows, users, cal, q] = await Promise.all([this.kpis.who(me), this.repo.reports(), this.repo.users(), this.time.calendar(), this.quarter()]);
     const items = q ? await this.repo.reportItems(q) : [];
-    const now = new Date(), edit = me.grants.can("reports", "edit");
+    // client 16/12 (Nancy): «إضافة وتعديل مواعيد التقارير» is a part of the page (the endpoints check it too)
+    const now = new Date(), edit = me.parts.open("reports", "btnSchedules");
     const reports = await Promise.all(rows.filter((r) => !(w.noMoney && r.money)).map(async (r): Promise<ScheduledReportView> => {
       const s = schedule(r), { period } = dueOf(s, now, cal);
       const handed = r.kind === "handin" ? { got: (await this.repo.handIns(r.id, period)).length, of: pickPeople(r.preparedBy, users).length } : null;
@@ -183,6 +185,8 @@ export class ReportsService {
 
   /** The home's «سلّم» tasks: what's due today and not handed in (demo «reportInbox»). */
   async mine(me: CurrentUser): Promise<MyHandIn[]> {
+    // client 16/12 (Nancy): the «سلّم» card is one of the home's «سطور مهامي النهارده»: closed there, nothing to show
+    if (!homePartOpen(me, "secInbox")) return [];
     const [rows, users, cal, q] = await Promise.all([this.repo.reports(), this.repo.users(), this.time.calendar(), this.quarter()]);
     const now = new Date(), today = localDate(now, cal);
     // client 14/12: the Daily Report is gone — never on the home's «سلّم»

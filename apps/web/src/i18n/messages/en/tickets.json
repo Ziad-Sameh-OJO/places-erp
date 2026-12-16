@@ -68,6 +68,7 @@
     "rowMeta": "{code} · from {from} → {department} · {ago} · {events} updates",
     "lateEscalated": "Late · escalated",
     "empty": "No tickets here",
+    "tabsClosed": "All the ticket tabs are closed for you. Ask whoever manages permissions if you need them.",
     "prev": "Previous",
     "next": "Next",
     "filters": { "assignee": "Assignee", "anyAssignee": "All assignees", "department": "Department", "anyDepartment": "All departments" },

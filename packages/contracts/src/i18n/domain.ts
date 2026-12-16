@@ -517,6 +517,7 @@ export default [
   ["غيّر الباسورد (لينك)", "Changed the password (link)"],
   ["غيّر الباسورد", "Changed the password"],
   ["تعديل المصفوفة", "Matrix edit"],
+  ["تعديل أجزاء الصفحات", "Page parts edit"],
   ["إعادة إيميل التفعيل", "Resent activation email"],
   ["إرسال لينك تغيير الباسورد", "Sent password reset link"],
   ["تصدير", "Export"],

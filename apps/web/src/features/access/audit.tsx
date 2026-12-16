@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { Paged } from "@places/contracts";
 import { AUDIT_ACTION_LABEL } from "@places/domain";
 import { api } from "@/lib/api";
+import { useMe } from "@/lib/me";
 import { MODULE_LABEL } from "@/lib/nav";
 import { DateInput, ExportButton, Table } from "@/components/ui";
 import { useTranslations } from "next-intl";
@@ -24,6 +25,7 @@ const device = (ua: string | null) => {
 /** Q50 · M-09 5.2 · 6.1: who changed what, when and from which device, newest first; by module, person and days; to Excel. */
 export function AuditTab() {
   const t = useTranslations("access.audit");
+  const { part } = useMe();
   const [module, setModule] = useState("");
   const [userId, setUserId] = useState("");
   const [from, setFrom] = useState("");
@@ -50,7 +52,8 @@ export function AuditTab() {
         <label className="date-f"><span>{t("to")}</span><DateInput value={to} min={from || undefined} onChange={set(setTo)} /></label>
         <span className="spacer" />
         <span className="hint">{t("count", { count: log.data?.total ?? 0 })}</span>
-        <ExportButton module="access" path="/access/audit/export" query={new URLSearchParams(filters)} filename="Audit Log.xlsx" />
+        {/* client 16/12 (Nancy): «تصدير» is a part (GET /access/audit/export checks it) */}
+        {part("access", "btnExport") && <ExportButton module="access" path="/access/audit/export" query={new URLSearchParams(filters)} filename="Audit Log.xlsx" />}
       </div>
       <section className="card">
       <Table head={[t("head.time"), t("head.who"), t("head.module"), t("head.change"), t("head.on"), t("head.device")]} empty={t("empty")}

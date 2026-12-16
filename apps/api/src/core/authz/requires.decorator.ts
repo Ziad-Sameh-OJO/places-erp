@@ -10,3 +10,10 @@ export const REQUIRES = "requires";
 export const Requires = (module: ModuleKey | readonly ModuleKey[], action: Action) => SetMetadata(REQUIRES, { module, action });
 /** For what belongs to the person themself (my notifications, my password): a session is enough. Still explicit. */
 export const SignedIn = () => SetMetadata(REQUIRES, "signed-in");
+
+export const PART = "part";
+/**
+ * Client 16/12 (Nancy): the endpoint behind one part of a page (a tab, a section, a button) also needs that part open
+ * for the person, on top of @Requires. Several keys = any of them (one endpoint behind two buttons).
+ */
+export const Part = (module: ModuleKey, ...keys: [string, ...string[]]) => SetMetadata(PART, { module, keys });

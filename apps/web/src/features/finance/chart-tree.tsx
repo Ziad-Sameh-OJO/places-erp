@@ -20,7 +20,7 @@ import { useSafeBalance } from "./safe-balance";
 export function ChartTree() {
   const t = useTranslations("finance");
   const safe = useSafeBalance(); // client 2/12: «خزنة الدولار» in dollars
-  const { can } = useMe();
+  const { can, part } = useMe();
   const chart = useChart();
   const [adding, setAdding] = useState<string | null | undefined>(undefined); // undefined = closed, null = no parent picked
   const [ledger, setLedger] = useState<string | null>(null);
@@ -28,7 +28,10 @@ export function ChartTree() {
   const run = useAction();
   const ask = useConfirm();
   const refresh = useRefreshFinance();
-  const canAdd = can("finance", "create"), canEdit = can("finance", "edit");
+  // client 16/12 (Nancy): «إضافة ومسح الحسابات» and «الافتتاحي» (under «حركات الخزنة») are parts of their own; removing
+  // rides on «edit», so it goes only when a rule closed the part for someone who has «create» (the API says the same)
+  const canAdd = can("finance", "create") && part("finance", "btnAccounts"), canOpen = can("finance", "create") && part("finance", "btnMoves");
+  const canEdit = can("finance", "edit") && (!can("finance", "create") || part("finance", "btnAccounts"));
   if (chart.isPending) return <Empty text={t("common.loading")} icon="clock" />;
   if (!chart.data) return <Empty text={t("tree.loadFailed")} />;
   const { roots, check } = chart.data;
@@ -53,11 +56,11 @@ export function ChartTree() {
 
   return (
     <>
-      {(canAdd || canEdit) && (
+      {(canAdd || canOpen) && (
         <div className="row">
           {canAdd && <button className="btn" onClick={() => setAdding(null)}><Icon name="plus" />{t("accountForm.title")}</button>}
           <span className="spacer" />
-          {canAdd && <button className="btn ghost" onClick={() => setOpening(true)}><Icon name="layers" />{t("opening.title")}</button>}
+          {canOpen && <button className="btn ghost" onClick={() => setOpening(true)}><Icon name="layers" />{t("opening.title")}</button>}
         </div>
       )}
       <Note kind={check.balanced ? "ok" : "warn"}>

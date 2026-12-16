@@ -26,7 +26,9 @@ export function LeadsBoard({ board, canMove, onOpen, onVisit }: {
   board: LeadBoard | undefined; canMove: boolean; onOpen: (id: string) => void; onVisit: (id: string, kind: "Visit" | "Meeting") => void;
 }) {
   const t = useTranslations("leads");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  // client 16/12 (Nancy): a drop on Done Deal opens «سجّل الصفقة» only with the list's «Done Deal» button open
+  const deals = can("deals", "create") && part("leads", "btnDoneDeal");
   const qc = useQueryClient();
   const [deal, setDeal] = useState<string | null>(null); // «سجّل الصفقة» on the lead dropped on Done Deal
   const run = useAction();
@@ -44,12 +46,12 @@ export function LeadsBoard({ board, canMove, onOpen, onVisit }: {
     if (stage === "Visit" || stage === "Meeting") { onVisit(l.id, stage); toast(t("drawer.setVisit", { kind: stageLabel(stage) })); return; }
     // Done Deal opens «سجّل الصفقة» on this lead; registering it moves the stage (deals.service markDoneDeal), cancelling
     // doesn't. A lead that was never Interested isn't in the deal form (M-02), so it moves first, as in the demo.
-    if (stage === "Done Deal" && can("deals", "create") && l.qualified) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); return; }
+    if (stage === "Done Deal" && deals && l.qualified) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); return; }
     const willQualify = !l.qualified && isQualifiedAfter(false, stage as LeadStage); // the toast says so, like the demo
     void run(async () => {
       await changeStage(l.id, stage, extra);
       if (stage === "No Answer") setAsk(l);
-      if (stage === "Done Deal" && can("deals", "create")) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); }
+      if (stage === "Done Deal" && deals) { void qc.invalidateQueries({ queryKey: ["deals", "form"] }); setDeal(l.id); }
     },
       willQualify ? t("board.movedQualified", { name: l.name, stage: serverText(stageLabel(stage)) }) : t("board.moved", { name: l.name, stage: serverText(stageLabel(stage)) }));
   };

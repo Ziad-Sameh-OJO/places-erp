@@ -163,7 +163,7 @@ export const ACTION_LABEL: Record<Action, string> = { view: "يشوف", create: 
 /** The Audit Log's actions in words (screen and Excel). */
 export const AUDIT_ACTION_LABEL: Record<string, string> = {
   create: "إضافة", update: "تعديل", delete: "مسح", login: "دخول", locked: "اتقفل (5 محاولات غلط)", unlock: "فتح الحساب", disable: "إيقاف",
-  enable: "تفعيل", activated: "فعّل حسابه", "password-reset": "غيّر الباسورد (لينك)", "password-changed": "غيّر الباسورد", permissions: "تعديل المصفوفة",
+  enable: "تفعيل", activated: "فعّل حسابه", "password-reset": "غيّر الباسورد (لينك)", "password-changed": "غيّر الباسورد", permissions: "تعديل المصفوفة", parts: "تعديل أجزاء الصفحات",
   "invite-resent": "إعادة إيميل التفعيل", "reset-sent": "إرسال لينك تغيير الباسورد", export: "تصدير", import: "استيراد",
   "handover-asked": "طلب نقل شغل", "handover-approved": "موافقة على نقل شغل", "handover-rejected": "رفض نقل شغل", reassign: "نقل",
 };

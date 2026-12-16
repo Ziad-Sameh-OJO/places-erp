@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, HttpCode, Param, Post } from "@nestjs/common";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { InventoryService } from "../inventory/inventory.service";
 
@@ -14,6 +14,7 @@ export class NewUnitsController {
 
   @Get()
   @Requires("marketing", "view")
+  @Part("marketing", "tabNewUnits")
   list() {
     return this.inventory.forMarketing();
   }
@@ -21,12 +22,14 @@ export class NewUnitsController {
   @Post(":id/done")
   @HttpCode(200)
   @Requires("marketing", "edit")
+  @Part("marketing", "btnUnitDone")
   done(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.inventory.marketingDone(me, id, true);
   }
 
   @Delete(":id/done")
   @Requires("marketing", "edit")
+  @Part("marketing", "btnUnitDone")
   undo(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.inventory.marketingDone(me, id, false);
   }

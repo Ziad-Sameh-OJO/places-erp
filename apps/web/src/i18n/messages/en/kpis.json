@@ -342,5 +342,6 @@
     "groupAvg": "average {v}%",
     "belowN": "{count} items",
     "noMatch": "Nobody matches this search"
-  }
+  },
+  "noTabs": "Every tab of this page is closed for you · ask your manager if you need one."
 }

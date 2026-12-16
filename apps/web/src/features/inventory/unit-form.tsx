@@ -144,7 +144,10 @@ export function UnitForm({ unit, options, tabs, rentedTabs = [], onClose, onSave
   const agents = [...(options?.agents ?? []), ...(unit?.agent && !unit.agent.outside && !options?.agents.some((a) => a.id === unit.agent!.id) ? [{ ...unit.agent, name: t("form.leftCompany", { name: unit.agent.name }) }] : [])];
   // client 14/12: Manar's outside agents (and the unit's own, if she removed it from the list since)
   const outside = [...(options?.outsideAgents ?? []), ...(unit?.agent?.outside && !options?.outsideAgents.some((a) => a.id === unit.agent!.id) ? [{ id: unit.agent.id, name: t("form.agentRemoved", { name: unit.agent.name }) }] : [])];
-  const manages = useMe().can("inventory", "approve");
+  const { can, part } = useMe();
+  const manages = can("inventory", "approve");
+  // client 16/12 (Nancy): the Layout files go up through «رفع ومسح الصور والـ Layout» (the API checks that part)
+  const uploads = part("inventory", "btnPhotosUpload");
   const [agentsOpen, setAgentsOpen] = useState(false);
 
   /** 2.31: the uploaded Agreement goes on the unit once it's saved (an Income unit only). */
@@ -264,7 +267,7 @@ export function UnitForm({ unit, options, tabs, rentedTabs = [], onClose, onSave
         {only("lastOwnerUpdateAt", <Field label={t("form.lastUpdate")}><DateInput name="lastOwnerUpdateAt" value={f.lastOwnerUpdateAt} onChange={set("lastOwnerUpdateAt")} /></Field>)}
         {TYPE_FIELDS[type].map((x) => (type === "Income" && x[0] === "commission" ? [agreementField, input(x)] : input(x)))}
         {/* 2.35 · «Layout file»: files for the unit's Layout folder instead of Yes / No */}
-        {only("layout", <Field label={unit ? t("layout.formAdd") : t("layout.formLabel")}>
+        {uploads && only("layout", <Field label={unit ? t("layout.formAdd") : t("layout.formLabel")}>
           {/* the field's own label names the file types: the button stays short and the field's width (client 14/12) */}
           <FolderUpload layout className="btn ghost upload-field" left={20 - layouts.length} label={<><Icon name="upload" />{t("layout.uploadShort")}</>} onDone={async (ids) => setLayouts((x) => [...x, ...ids])} />
           {layouts.length > 0 && <span className="hint">{t("layout.picked", { count: layouts.length })}</span>}

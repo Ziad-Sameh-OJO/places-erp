@@ -7,6 +7,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import { SettingsService } from "../settings/settings.service";
 import { CompaniesRepository } from "./companies.repository";
 
@@ -45,6 +46,7 @@ export class CompaniesService implements OnApplicationBootstrap {
   async exportRows(me: CurrentUser, f: CompanyFilters) {
     // the sheet is for whoever may see it («leads: import», the controller's GET): «leads: export» alone isn't a way around that
     if (!me.grants.can("leads", "import")) throw new ForbiddenException("شيت الشركات مش من حقك تشوفه");
+    needPart(me, "leads", "companiesSheet"); // client 16/12 (Nancy): nor with the sheet's page closed for him
     const rows = await this.repo.all(f, ending(f), await this.matching(f.q), EXPORT_LIMIT);
     await this.audit.record({ module: "leads", entity: "Company", entityId: "report", action: "export", userId: me.id, after: { rows: rows.length, category: f.category ?? null, endingWithin: f.endingWithin ?? null } });
     return rows.map(toRow);

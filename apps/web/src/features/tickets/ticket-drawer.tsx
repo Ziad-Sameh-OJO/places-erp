@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
 import { useRefreshTickets, useTicket, useTicketOptions } from "./use-tickets";
 import { useRecent } from "@/lib/quick";
+import { useMe } from "@/lib/me";
 import { PeoplePicker } from "./people-picker";
 
 /** Demo «KIND»: what each line of the Audit Trail is (keys of tickets.drawer.kind). */
@@ -22,6 +23,8 @@ export function TicketDrawer({ id, onClose }: { id: string; onClose: () => void 
   const tr = useTranslations("tickets.drawer");
   const priority = usePriority();
   const q = useTicket(id);
+  // client 16/12 (Nancy): «الرد والتحويل والقفل» is a part of its own (the API refuses those calls when it's closed)
+  const handles = useMe().part("tickets", "btnHandle");
   useRecent("ticket", id, q.data?.title); // 0.14
   if (q.error) return <Drawer title={tr("notFound")} onClose={onClose}><Empty text={q.error.message} /></Drawer>;
   const t = q.data;
@@ -46,11 +49,11 @@ export function TicketDrawer({ id, onClose }: { id: string; onClose: () => void 
           </div>
         ))}
       </div>
-      {t.can.take && <TakeButton t={t} />}
-      {t.can.reply && <ReplyForm t={t} />}
-      {t.can.assign && <AssignForm t={t} onClose={onClose} />}
-      {t.can.transfer && <TransferForm t={t} onClose={onClose} />}
-      {t.can.close && <CloseButton t={t} />}
+      {handles && t.can.take && <TakeButton t={t} />}
+      {handles && t.can.reply && <ReplyForm t={t} />}
+      {handles && t.can.assign && <AssignForm t={t} onClose={onClose} />}
+      {handles && t.can.transfer && <TransferForm t={t} onClose={onClose} />}
+      {handles && t.can.close && <CloseButton t={t} />}
     </Drawer>
   );
 }

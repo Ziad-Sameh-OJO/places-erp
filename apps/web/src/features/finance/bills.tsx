@@ -44,7 +44,7 @@ function useBillActions(cash: CashView | undefined, label: string) {
 /** The card in «الخزن والحركات» (demo billCard): only the bills whose day came. */
 export function DueBillsCard({ cash }: { cash: CashView }) {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useBills();
   const a = useBillActions(cash, q.data?.label ?? "");
   const due = q.data?.items.filter((b) => b.state === "due") ?? [];
@@ -54,7 +54,7 @@ export function DueBillsCard({ cash }: { cash: CashView }) {
       <Card title={t("bills.dueTitle")} icon="calendar" sub={t("bills.dueSub")} className="attn" extra={<Chip tone="warn">{due.length}</Chip>}>
         <Table head={[t("bills.bill"), t("common.item"), t("bills.due"), t("bills.usualAmount"), ""]} rows={due.map((b) => [
           <span key="n"><b>{b.name}</b><span className="sub">{b.vendor}</span></span>, serverText(b.account.name), t("bills.dayOf", { day: String(b.day) }), <b key="a">{money(b.amount)}</b>,
-          can("finance", "create") ? <span key="x" className="row"><button className="btn sm" onClick={() => a.open(b)}>{t("bills.approvePay")}</button><button className="btn ghost sm" onClick={() => a.skip(b)}>{t("bills.notThisMonth")}</button></span> : "",
+          can("finance", "create") && part("finance", "btnPay") ? <span key="x" className="row"><button className="btn sm" onClick={() => a.open(b)}>{t("bills.approvePay")}</button><button className="btn ghost sm" onClick={() => a.skip(b)}>{t("bills.notThisMonth")}</button></span> : "",
         ])} />
       </Card>
       {a.ui}
@@ -65,7 +65,7 @@ export function DueBillsCard({ cash }: { cash: CashView }) {
 /** M-07 · «الفواتير الثابتة» (9.16): every bill, its state this month, its voucher or reason, stop / start, and a new one. */
 export function Bills() {
   const t = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const q = useBills();
   const cash = useCash();
   const run = useAction();
@@ -74,7 +74,8 @@ export function Bills() {
   const [voucher, setVoucher] = useState<string | null>(null);
   const fields = useFields("finance");
   if (!q.data || !cash.data) return <Empty text={t("common.loading")} icon="clock" />;
-  const canPost = can("finance", "create") && fields.edits("amount"), canEdit = can("finance", "edit");
+  // client 16/12 (Nancy): «دفع الفواتير» and «تعديل … الفواتير» are parts of their own (the API says the same)
+  const canPost = can("finance", "create") && part("finance", "btnPay") && fields.edits("amount"), canEdit = can("finance", "edit") && part("finance", "btnEdit");
   const toggle = (b: BillView) => run(async () => { await api.patch(`/finance/bills/${b.id}`, { active: !b.active }); await refresh(); }, b.active ? t("bills.stopped") : t("bills.started"));
   const add = onFormSubmit(async (d) => run(async () => {
     await api.post("/finance/bills", { name: d.get("name"), vendor: fields.edits("vendor") ? d.get("vendor") : "—", /* a read-only vendor: the API saves it empty */ accountId: d.get("accountId"), fromId: d.get("fromId"), amount: d.get("amount"), day: Number(d.get("day")) });

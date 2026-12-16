@@ -13,6 +13,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import { SettingsService } from "../settings/settings.service";
 import { ClientsService } from "../clients/clients.service";
 import { InventoryRepository, type ListFilters, type UnitRecord, type UnitRowRecord, type UnitScope } from "./inventory.repository";
@@ -172,6 +173,7 @@ export class InventoryService {
   }
 
   async list(me: CurrentUser, filters: UnitFilters): Promise<Paged<UnitRow>> {
+    needSheetTab(me, filters);
     const s = this.scope(me), hidden = me.fields.hidden("inventory"), f = webAdFilter(shownFilters(filters, hidden), me);
     const [rows, total] = await this.repo.list(s, await withMissing(this.repo, s, f), f.tabId ? await this.repo.areaTabs() : []);
     const [agents, links] = await Promise.all([this.names(rows.map((r) => r.agentId)), this.photos.links(rows.flatMap((r) => r.photos.map((p) => p.fileId)))]);
@@ -212,6 +214,7 @@ export class InventoryService {
    * scope (sales: confirmed units only, Q15) and with the same hidden fields blank (M-09). Audited.
    */
   async exportRows(me: CurrentUser, filters: UnitFilters): Promise<UnitRow[]> {
+    needSheetTab(me, filters); // the file is the sheet's tab as filtered on the screen
     const s = this.scope(me), hidden = me.fields.hidden("inventory"), f = { ...webAdFilter(shownFilters(filters, hidden), me), page: 1, pageSize: EXPORT_LIMIT };
     const [rows] = await this.repo.list(s, await withMissing(this.repo, s, f), f.tabId ? await this.repo.areaTabs() : []);
     const agents = await this.names(rows.map((r) => r.agentId));
@@ -252,6 +255,19 @@ export class InventoryService {
   async missingToday(me: CurrentUser): Promise<MissingUnitsToday> {
     const mine = (await missingUnits(this.repo, this.scope(me))).filter((u) => seesMissingOf(me.roles, u.type));
     return { units: mine.slice(0, 5).map(({ id, code, missing }) => ({ id, code, missing })), total: mine.length };
+  }
+
+  /**
+   * The sheet's tab counts on «مخزون الوحدات»: a tab closed for the person (client 16/12, Nancy) counts 0, as its
+   * button isn't there. The dashboard's overview reads `tabs` itself, untouched.
+   */
+  async sheetTabs(me: CurrentUser, filters: UnitFilters): Promise<UnitTabCounts> {
+    const n = await this.tabs(me, filters);
+    const open = (k: string) => me.parts.open("inventory", k);
+    return {
+      all: open("tabAll") ? n.all : 0, Rent: open("tabRent") ? n.Rent : 0, Resale: open("tabResale") ? n.Resale : 0, Income: open("tabIncome") ? n.Income : 0,
+      Primary: open("tabPrimary") ? n.Primary : 0, rented: open("tabRented") ? n.rented : 0, sold: open("tabSold") ? n.sold : 0, closed: open("tabRented") && open("tabSold") ? n.closed : 0,
+    };
   }
 
   async tabs(me: CurrentUser, filters: UnitFilters): Promise<UnitTabCounts> {
@@ -766,6 +782,19 @@ function keepFixed(input: UnitInput, before: UnitRecord | null, fixed: ReadonlyS
  * 2.20 · the units the person can see (archived aside) that miss data (domain missingFields), newest first.
  * shortcut: checks every unit in memory (one light query), move to SQL if the inventory passes ~20k units.
  */
+/**
+ * Client 16/12 (Nancy): each tab of the sheet (الكل · Rent · Resale · Income · Primary · Rented · Sold) is a part of the
+ * page of its own. One list serves them all through `view` / `type`, so the asked tab must be open: «closed» (an older
+ * saved filter, Rented and Sold together) needs both. A closed sheet's own `type` filter is not a tab.
+ */
+const SHEET_TAB: Record<UnitType, string> = { Rent: "tabRent", Resale: "tabResale", Income: "tabIncome", Primary: "tabPrimary" };
+function needSheetTab(me: CurrentUser, f: UnitFilters): void {
+  if (f.view === "rented") return needPart(me, "inventory", "tabRented");
+  if (f.view === "sold") return needPart(me, "inventory", "tabSold");
+  if (f.view === "closed") { needPart(me, "inventory", "tabRented"); return needPart(me, "inventory", "tabSold"); }
+  needPart(me, "inventory", f.type ? SHEET_TAB[f.type] : "tabAll");
+}
+
 async function missingUnits(repo: InventoryRepository, s: UnitScope, agentIds?: readonly string[]) {
   return (await repo.forMissingCheck(s, agentIds))
     .map((u) => ({ id: u.id, code: u.code, type: u.type, missing: missingFields({ ...u, photoCount: u._count.photos }, s.hidden) }))

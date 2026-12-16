@@ -16,7 +16,7 @@ type Filter = "" | "yes" | "no";
 /** M-05 · «التأمينات» (HR, 15 Nov): everyone with their insurance; HR edits (hr: edit), Finance hears of each change. */
 export function Insurance() {
   const t = useTranslations("hr");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const [filter, setFilter] = useState<Filter>("");
   const [editing, setEditing] = useState<InsuranceRow | null>(null);
   const run = useAction();
@@ -31,7 +31,7 @@ export function Insurance() {
           <option value="">{t("insurance.all")}</option><option value="yes">{t("insurance.insured")}</option><option value="no">{t("insurance.notInsured")}</option>
         </select>
         <span className="spacer" />
-        <ExportButton module="hr" path="/hr/insurance/export" query={query} filename={t("insurance.file")} />
+        {part("hr", "btnExport") && <ExportButton module="hr" path="/hr/insurance/export" query={query} filename={t("insurance.file")} />}
       </div>
       {!d ? <Empty text={t("common.loading")} icon="clock" /> : (
         <>
@@ -47,7 +47,7 @@ export function Insurance() {
               r.provider ? serverText(r.provider) : "—", r.since ?? "—",
               r.insured ? money(r.monthly) : "—", r.companyShare && r.insured ? money(r.companyShare) : "—",
               r.files.length ? <span key="f">{r.files.map((f) => <button key={f.id} type="button" className="btn ghost sm" onClick={() => void open(r.userId, f.id)}><Icon name="file" />{f.name}</button>)}</span> : "—",
-              can("hr", "edit") ? <button key="e" type="button" className="btn ghost sm" onClick={() => setEditing(r)}>{t("common.edit")}</button> : "",
+              can("hr", "edit") && part("hr", "btnCareerEdit") ? <button key="e" type="button" className="btn ghost sm" onClick={() => setEditing(r)}>{t("common.edit")}</button> : "",
             ])} />
         </>
       )}

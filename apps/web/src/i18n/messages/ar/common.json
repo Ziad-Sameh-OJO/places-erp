@@ -28,7 +28,9 @@
       "purchase": "طلب شراء"
     },
     "searchPill": "دوّر على ليد، وحدة، موظف…",
-    "searchLabel": "بحث في السيستم"
+    "searchLabel": "بحث في السيستم",
+    "pageClosed": "الصفحة دي مقفولة عندك.",
+    "pageClosedHint": "لو محتاجها، اطلب من الـ Office Manager أو الـ Super Admin يفتحهالك من «الصلاحيات»."
   },
   "language": {
     "switchTo": "English",

@@ -67,7 +67,7 @@ export class CareerService {
       return { ...base, trackId: at.l.trackId, level, next: { id: at.next.id, name: at.next.name }, status: c.status, rule, monthsInLevel,
         check: { kpi: c.kpi, target: c.target, months: c.months, streak: c.streak, quarters: c.quarters.map((q) => ({ ...q })) } };
     });
-    return { tracks: tracks.map((t) => this.trackView(t)), rows, lastClosed: closed[0]?.quarter ?? null, canEdit: this.isHr(me) };
+    return { tracks: tracks.map((t) => this.trackView(t)), rows, lastClosed: closed[0]?.quarter ?? null, canEdit: this.isHr(me) && me.parts.open("hr", "btnCareerEdit") }; // client 16/12: «تعديل المسار الوظيفي…» is a part of its own
   }
 
   /** «مهامي النهارده»: the people due a promotion after the latest closed quarter (HR). */

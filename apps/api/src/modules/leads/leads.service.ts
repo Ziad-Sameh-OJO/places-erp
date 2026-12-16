@@ -111,11 +111,17 @@ export class LeadsService {
       this.repo.stageCounts(leadScope(me) as never, on), this.rules.get(), this.time.isHolidayToday(),
     ]);
     const stages = Object.fromEntries(byStage.map((c) => [STAGE_LABEL.get(c.stage) ?? c.stage, c._count._all]));
-    return { total, fresh, qualified, noAnswer, interested, stages, thisWeek, lastWeek, holidayMode, slaRules: slaRulesOf(rules), slaOn: rules.sla.on,
+    // client 16/12 (Nancy): the tiles, the stages dashboard and the archive tab are parts of the page — a closed one
+    // comes empty; so does a closed tab's (the «البروكرز» / «Safwat Deals» tiles). The rules below serve every reader.
+    const tabOpen = q.channel === SAFWAT_DEALS_CHANNEL ? me.parts.open("leads", "tabSafwat") : q.kind !== "broker" || me.parts.open("leads", "tabBrokers");
+    const tiles = tabOpen && me.parts.open("leads", "secKpis"), dash = tabOpen && me.parts.open("leads", "secStages");
+    const archive = me.parts.open("leads", "tabArchive");
+    return { total: tiles || dash ? total : 0, fresh: tiles ? fresh : 0, qualified: tiles ? qualified : 0, noAnswer: tiles ? noAnswer : 0, interested: tiles ? interested : 0,
+      stages: dash ? stages : {}, thisWeek: tiles ? thisWeek : 0, lastWeek: tiles ? lastWeek : 0, holidayMode, slaRules: slaRulesOf(rules), slaOn: rules.sla.on,
       noAnswerRules: { hours: rules.noAnswer.hours, remindH: rules.noAnswer.remindH },
-      drafts: isNamedIn(rules.draft.see, { userId: me.id, roles: me.roles }) ? await this.repo.openDrafts("draft") : null,
+      drafts: archive && isNamedIn(rules.draft.see, { userId: me.id, roles: me.roles }) ? await this.repo.openDrafts("draft") : null,
       draftRules: { days: rules.draft.days, holdDays: rules.draft.holdDays },
-      draftAdmin: isNamedIn(rules.draftAdmin.see, { userId: me.id, roles: me.roles }) ? await this.draftAdminCounts() : null };
+      draftAdmin: archive && isNamedIn(rules.draftAdmin.see, { userId: me.id, roles: me.roles }) ? await this.draftAdminCounts() : null };
   }
 
   /** The Draft Admin tab's count and its Alarm (demo: «Alarm: n Not Interested / Cancellation مستنيين قرارك · m النهارده»). */
@@ -129,7 +135,8 @@ export class LeadsService {
   async tabs(me: CurrentUser, f: LeadFilters): Promise<LeadTabCounts> {
     const [byKind, safwat, doneDeal] = await this.repo.tabCounts(leadScope(me) as never, await this.query(f, me.fields.hidden("leads")), SAFWAT_DEALS_CHANNEL);
     const counts = new Map(byKind.map((c) => [c.kind, c._count._all]));
-    return { client: counts.get("CLIENT") ?? 0, broker: counts.get("BROKER") ?? 0, safwat, doneDeal };
+    const shown = (part: string, n: number) => (me.parts.open("leads", part) ? n : 0); // client 16/12 (Nancy): a closed tab has no count
+    return { client: shown("tabLeads", counts.get("CLIENT") ?? 0), broker: shown("tabBrokers", counts.get("BROKER") ?? 0), safwat: shown("tabSafwat", safwat), doneDeal: shown("tabDoneDeal", doneDeal) };
   }
 
   /** The filters' choices: campaigns, and the salespeople a person may filter by (a TL their team; sales nobody). */
@@ -174,7 +181,8 @@ export class LeadsService {
       this.slaClock(),
       this.settings.all(),
     ]);
-    const canSeeLogs = canSeeLeadLogs(me.roles, leadLogRoles);
+    // client 16/12 (Nancy): the drawer's «Logs» tab is a part of its own too
+    const canSeeLogs = canSeeLeadLogs(me.roles, leadLogRoles) && me.parts.open("leads", "drawerLogs");
     // the same lines the Logs tab lists: the lead's own records plus its audit trail
     const logCount = canSeeLogs ? lead.activities.length + (await this.repo.auditCount(id)) : null;
     const detail = toDetail(lead, salespeople, new Map(people.map((p) => [p.userId, p.name])), sla, me.fields.hidden("inventory"));
@@ -182,6 +190,9 @@ export class LeadsService {
     if (lead.assignedToId && detail.visits.some((v) => v.postpone?.status === "pending") && (await this.canDecidePostpone(me, lead.assignedToId))) for (const v of detail.visits) if (v.postpone) v.postpone.canDecide = v.postpone.status === "pending";
     // 1.33: the salesperson opening it has seen the Team Leader's note (off «مهامي النهارده»)
     if (lead.tlNoteAt && lead.assignedToId && lead.assignedToId === me.employeeId) await this.repo.markTlNoteSeen(lead.id, lead.tlNoteAt);
+    // client 16/12 (Nancy): the Showings and the Activity come with the lead; a tab closed for him comes empty
+    if (!me.parts.open("leads", "drawerShowings")) detail.visits = [];
+    if (!me.parts.open("leads", "drawerActivity")) detail.activities = [];
     return { ...hideLeadDetail(detail, me.fields.hidden("leads")), canSeeLogs, logCount, canWriteTlNote: writesTlNote(me.roles) && me.grants.can("leads", "edit"), canTransfer: transfersLeads(me.roles, me.grants.can("leads", "approve")) };
   }
 

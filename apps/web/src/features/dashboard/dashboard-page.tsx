@@ -11,6 +11,7 @@ import { Card, Chip, Empty, Modal } from "@/components/ui";
 import { KpiTile } from "@/components/blocks";
 import { dateLocale, money, num } from "@/lib/format";
 import { useMe } from "@/lib/me";
+import { useHomePart } from "@/features/home/parts";
 import { MyKpisCard } from "@/features/kpis/today";
 import { Dashboard as FinanceDashboard } from "@/features/finance/dashboard";
 import { AhmedPage } from "./ahmed-dashboard";
@@ -119,6 +120,7 @@ function RoleDashboard() {
   const t = useTranslations("dashboard.mine");
   const { data: d } = useMyDashboard(true);
   const { can, me } = useMe();
+  const card = useHomePart(); // client 16/12 (Nancy): each card is a part of «home»; a closed one isn't there (nor its data)
   const roles = me?.roles ?? [];
   const router = useRouter();
   const [shown] = useMoneyShown();
@@ -126,12 +128,12 @@ function RoleDashboard() {
   if (!d) return <Empty text={t("loading")} icon="clock" />;
   return (
     <>
-      <Hero sub={t(leads ? "sub" : "financeSub")} slim={!leads} />
+      {card("dashMine") && <Hero sub={t(leads ? "sub" : "financeSub")} slim={!leads} />}
       {/* client 14/12: Rahma's dashboard starts with the running campaigns and the old-vs-new comparison */}
-      {roles.includes("marketing") && can("marketing") && <CampaignsOverview />}
+      {roles.includes("marketing") && can("marketing") && card("dashMarketing") && <CampaignsOverview />}
       {/* client 3/12: finance has no leads — its dashboard is the money (safes, P&L, what waits), not empty lead tiles */}
-      {!leads && can("finance") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
-      {leads && <><div className="kpis">
+      {!leads && can("finance") && card("dashMoney") && <FinanceDashboard go={(tab) => router.push(`/finance?tab=${tab}`)} />}
+      {leads && card("dashLeads") && <><div className="kpis">
         <Tile label={t("leads")} value={num(d.today.leads)} icon="users" href={leadsOn(d.day)} />
         <Tile label={t("visits")} value={num(d.today.visits)} icon="pin" />
         <Tile label={t("meetings")} value={num(d.today.meetings)} icon="users" />
@@ -146,10 +148,10 @@ function RoleDashboard() {
         </Card>}
       </div></>}
       {/* client 14/12 · Manar: a summary of the whole inventory on her dashboard */}
-      {seesInventoryTiles(roles) && <InventoryOverview />}
-      <MyKpisCard />
+      {seesInventoryTiles(roles) && card("dashInventory") && <InventoryOverview />}
+      {card("dashMine") && <MyKpisCard />}
       {/* finance, client 2/12: the Seats sheet's dates on the accountant's own page too, money behind the eye */}
-      {can("sheets_accounts") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}
+      {can("sheets_accounts") && card("dashSeats") && <MoneyShown value={shown}><MoneyCell><SeatsDueCard /></MoneyCell></MoneyShown>}
     </>
   );
 }

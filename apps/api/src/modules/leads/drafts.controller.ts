@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { DraftDecision, DraftDelete, DraftQuery, LeadFilters } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { DraftsService } from "./drafts.service";
 
@@ -10,6 +10,7 @@ import { DraftsService } from "./drafts.service";
  * admin) in (403 otherwise). Registered before LeadsController so `drafts` isn't read as `:id`.
  */
 @Controller("leads/drafts")
+@Part("leads", "tabArchive") // client 16/12 (Nancy): the archive tab (Taken back · Draft Admin) is its only reader
 export class DraftsController {
   constructor(private readonly drafts: DraftsService) {}
 

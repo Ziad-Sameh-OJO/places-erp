@@ -10,7 +10,8 @@ import { AdvancePlan, OpsBonusQuery, RewardsQuery, BudgetPatch, type BudgetRow, 
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
+import { partClosed } from "../../core/authz/parts";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { LedgerService } from "./ledger.service";
 import { VouchersService } from "./vouchers.service";
@@ -23,7 +24,13 @@ const hidden = (me: CurrentUser) => me.fields.hidden("finance");
 const fixed = (me: CurrentUser) => me.fields.fixed("finance");
 const show = <T>(me: CurrentUser, v: T): T => blankHidden(v, hidden(me));
 
-/** HTTP only: validate input, check the permission, call the service. M-07 · the chart (9.1), the journal (9.5), vouchers (9.2 · 9.3 · 9.11) and the budget. */
+/**
+ * HTTP only: validate input, check the permission, call the service. M-07 · the chart (9.1), the journal (9.5), vouchers (9.2 · 9.3 · 9.11) and the budget.
+ * Client 16/12 (Nancy): each tab and button of «المالية» can be closed on its own (`@Part`). Reads that other screens share
+ * stay on the module's grant alone: the chart, a ledger, the cash, the accrued, the periods, the income statement, the
+ * bills, the budget and the payroll also feed the finance Dashboard on /dashboard, the home page's «مستنيك النهارده»,
+ * the tab badges and every voucher.
+ */
 @Controller("finance")
 export class FinanceController {
   constructor(private readonly ledger: LedgerService, private readonly vouchers: VouchersService, private readonly bills: BillsService, private readonly payroll: PayrollService, private readonly docs: DocumentsService, @Inject(PRISMA) private readonly db: PrismaClient) {}
@@ -44,6 +51,7 @@ export class FinanceController {
 
   @Post("accounts")
   @Requires("finance", "create")
+  @Part("finance", "btnAccounts")
   addAccount(@Me() me: CurrentUser, @Body(new ZodPipe(NewAccount)) body: NewAccount) {
     // a read-only «المبلغ»: the account opens without an opening balance
     const { opening, ...rest } = body;
@@ -54,11 +62,15 @@ export class FinanceController {
   @Delete("accounts/:id")
   @Requires("finance", "edit")
   removeAccount(@Me() me: CurrentUser, @Param("id") id: string) {
+    // «إضافة ومسح الحسابات» rides on «create» while this rides on «edit»: refuse it only when a rule closed that part for
+    // someone who has «create», so a role with «edit» alone keeps what it has today (client 16/12)
+    if (me.grants.can("finance", "create") && !me.parts.open("finance", "btnAccounts")) throw partClosed();
     return this.ledger.removeAccount(me, id, this.run);
   }
 
   @Get("journal")
   @Requires("finance", "view")
+  @Part("finance", "tabJournal")
   async journal(@Me() me: CurrentUser, @Query(new ZodPipe(JournalFilters)) f: JournalFilters) {
     // searching a hidden «البيان» would tell what it says
     const { q, ...rest } = f;
@@ -73,6 +85,7 @@ export class FinanceController {
 
   @Post("opening")
   @Requires("finance", "create")
+  @Part("finance", "btnMoves")
   opening(@Me() me: CurrentUser, @Body(new ZodPipe(OpeningBalances)) body: OpeningBalances) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.ledger.opening(me, body, this.run);
@@ -87,6 +100,7 @@ export class FinanceController {
   /** client 14/12 (Ahmed Ashraf): every reward of a year, by employee and kind («صرف مكافأة» + the KPI reward with the salary). */
   @Get("rewards")
   @Requires("finance", "view")
+  @Part("finance", "tabPayroll")
   rewards(@Query(new ZodPipe(RewardsQuery)) q: RewardsQuery) {
     return this.vouchers.rewards(q);
   }
@@ -94,6 +108,7 @@ export class FinanceController {
   /** client 14/12: the operations' fixed bonus due for a quarter, paid and left. */
   @Get("ops-bonus")
   @Requires("finance", "view")
+  @Part("finance", "tabPayroll")
   opsBonus(@Query(new ZodPipe(OpsBonusQuery)) q: OpsBonusQuery) {
     return this.vouchers.opsBonus(q);
   }
@@ -106,6 +121,7 @@ export class FinanceController {
 
   @Get("moves")
   @Requires("finance", "view")
+  @Part("finance", "tabCash")
   async moves(@Me() me: CurrentUser, @Query(new ZodPipe(MoveFilters)) f: MoveFilters) {
     return show(me, await this.vouchers.list(f));
   }
@@ -125,6 +141,7 @@ export class FinanceController {
 
   @Post("moves")
   @Requires("finance", "create")
+  @Part("finance", "btnMoves", "btnPay", "btnPayroll") // the voucher form: cash moves, a bill paid, a reward paid
   async addMove(@Me() me: CurrentUser, @Body(new ZodPipe(NewMove)) body: NewMove) {
     const f = fixed(me);
     if (f.has("amount")) throw notYours(AMOUNT);
@@ -143,6 +160,7 @@ export class FinanceController {
   // before budget/:accountId
   @Get("budget/export")
   @Requires("finance", "export")
+  @Part("finance", "btnExport")
   async exportBudget(@Me() me: CurrentUser, @Res() res: Response) {
     const PERIOD: Record<string, string> = { month: "شهري", quarter: "ربع سنوي", year: "سنوي" };
     const money = !hidden(me).has("amount"); // a hidden «المبلغ»: no money columns at all
@@ -156,6 +174,7 @@ export class FinanceController {
 
   @Post("budget")
   @Requires("finance", "edit")
+  @Part("finance", "btnEdit")
   newBudgetLine(@Me() me: CurrentUser, @Body(new ZodPipe(NewBudgetLine)) body: NewBudgetLine) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.vouchers.newBudgetLine(me, body, this.run);
@@ -163,6 +182,7 @@ export class FinanceController {
 
   @Patch("budget/:accountId")
   @Requires("finance", "edit")
+  @Part("finance", "btnEdit")
   setBudget(@Me() me: CurrentUser, @Param("accountId") accountId: string, @Body(new ZodPipe(BudgetPatch)) body: BudgetPatch) {
     const { budget, ...rest } = body; // a read-only «المبلغ» keeps the budget as it is
     return this.vouchers.setBudget(me, accountId, fixed(me).has("amount") || budget === undefined ? rest : { ...rest, budget }, this.run);
@@ -170,6 +190,7 @@ export class FinanceController {
 
   @Post("journal")
   @Requires("finance", "create")
+  @Part("finance", "btnJournal")
   async manual(@Me() me: CurrentUser, @Body(new ZodPipe(ManualEntry)) body: ManualEntry) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return show(me, await this.ledger.manual(me, fixed(me).has("memo") ? { ...body, memo: "" } : body, this.run));
@@ -178,6 +199,7 @@ export class FinanceController {
   /** M-07 (43): editing a posted manual entry is for whoever holds finance «approve». */
   @Put("journal/:id")
   @Requires("finance", "approve")
+  @Part("finance", "btnPost") // re-posting a manual entry: the same «approve» as posting and closing
   async editManual(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(ManualEntry)) body: ManualEntry) {
     const f = fixed(me);
     const input = f.has("amount") || f.has("memo") ? keepFixedEntry(body, await this.ledger.entry(id), f) : body;
@@ -187,6 +209,7 @@ export class FinanceController {
   /** «اتراجع» on an automatic entry (client 2/12): the accountant's finance «edit». */
   @Put("journal/:id/reviewed")
   @Requires("finance", "edit")
+  @Part("finance", "btnReview")
   async review(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(ReviewEntry)) body: ReviewEntry) {
     return show(me, await this.ledger.review(me, id, body.reviewed, this.run));
   }
@@ -199,6 +222,7 @@ export class FinanceController {
 
   @Post("periods/close")
   @Requires("finance", "approve")
+  @Part("finance", "btnPost")
   closePeriod(@Me() me: CurrentUser, @Body(new ZodPipe(ClosePeriod)) body: ClosePeriod) {
     return this.ledger.closePeriod(me, body.kind, this.run);
   }
@@ -206,12 +230,14 @@ export class FinanceController {
   /** «إقفال السنة» (client 29/11): the accountant (finance «approve», like closing a month). */
   @Get("years")
   @Requires("finance", "view")
+  @Part("finance", "tabJournal")
   years() {
     return this.ledger.years();
   }
 
   @Post("years/close")
   @Requires("finance", "approve")
+  @Part("finance", "btnPost")
   closeYear(@Me() me: CurrentUser, @Body(new ZodPipe(CloseYear)) body: CloseYear) {
     return this.ledger.closeYear(me, body.year, this.run);
   }
@@ -219,12 +245,14 @@ export class FinanceController {
   /** «خزنة الدولار» (client 29/11). */
   @Get("usd")
   @Requires("finance", "view")
+  @Part("finance", "tabCash")
   async usdBox(@Me() me: CurrentUser) {
     return show(me, await this.vouchers.usdBox());
   }
 
   @Post("usd")
   @Requires("finance", "create")
+  @Part("finance", "btnMoves")
   addUsdMove(@Me() me: CurrentUser, @Body(new ZodPipe(NewUsdMove)) body: NewUsdMove) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.vouchers.addUsdMove(me, body, this.run);
@@ -238,6 +266,7 @@ export class FinanceController {
 
   @Post("bills")
   @Requires("finance", "create")
+  @Part("finance", "btnPay") // a new fixed bill is set up where it gets paid («create»)
   addBill(@Me() me: CurrentUser, @Body(new ZodPipe(NewBill)) body: NewBill) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.bills.create(me, fixed(me).has("vendor") ? { ...body, vendor: "" } : body, this.run);
@@ -245,12 +274,14 @@ export class FinanceController {
 
   @Patch("bills/:id")
   @Requires("finance", "edit")
+  @Part("finance", "btnEdit")
   toggleBill(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(z.object({ active: z.boolean() }))) body: { active: boolean }) {
     return this.bills.setActive(me, id, body.active, this.run);
   }
 
   @Post("bills/:id/skip")
   @Requires("finance", "create")
+  @Part("finance", "btnPay")
   skipBill(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(SkipBill)) body: SkipBill) {
     return this.bills.skip(me, id, body, this.run);
   }
@@ -269,12 +300,14 @@ export class FinanceController {
 
   @Patch("payroll/day")
   @Requires("finance", "edit")
+  @Part("finance", "btnEdit")
   payDay(@Me() me: CurrentUser, @Body(new ZodPipe(PayDay)) body: { day: number }) {
     return this.payroll.setPayDay(me, body.day, this.run);
   }
 
   @Put("payroll/advances/:userId")
   @Requires("finance", "create")
+  @Part("finance", "btnPayroll")
   planAdvance(@Me() me: CurrentUser, @Param("userId") userId: string, @Body(new ZodPipe(AdvancePlan)) body: { amount: string }) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.payroll.planAdvance(me, userId, body.amount, this.run);
@@ -283,6 +316,7 @@ export class FinanceController {
   /** Client 2/12: the accountant edits one figure of a person's line before paying (finance: edit; HR doesn't). */
   @Put("payroll/adjust/:userId/:field")
   @Requires("finance", "edit")
+  @Part("finance", "btnEdit")
   payrollAdjust(@Me() me: CurrentUser, @Param("userId") userId: string, @Param("field", new ZodPipe(PayrollFieldParam)) field: PayrollField, @Body(new ZodPipe(PayrollAdjust)) body: PayrollAdjust) {
     if (fixed(me).has("amount")) throw notYours(AMOUNT);
     return this.payroll.adjust(me, userId, field, body, this.run);
@@ -290,6 +324,7 @@ export class FinanceController {
 
   @Post("payroll/run")
   @Requires("finance", "create")
+  @Part("finance", "btnPayroll")
   payrollRun(@Me() me: CurrentUser, @Body(new ZodPipe(PayrollRunInput)) body: PayrollRunInput) {
     return this.payroll.run(me, body, this.run);
   }

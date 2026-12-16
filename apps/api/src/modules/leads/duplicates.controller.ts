@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from "@nestjs/common";
 import { DuplicateDecision } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { LeadDuplicatesService } from "./duplicates.service";
 
@@ -10,6 +10,7 @@ import { LeadDuplicatesService } from "./duplicates.service";
  * Operations, the sales director and the admin. Registered before LeadsController so `duplicates` isn't read as `:id`.
  */
 @Controller("leads/duplicates")
+@Part("leads", "secQueue") // client 16/12 (Nancy): Operations' queue on the leads page
 export class LeadDuplicatesController {
   constructor(private readonly duplicates: LeadDuplicatesService) {}
 

@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { day, dayTime, money, num } from "@/lib/format";
 import { serverText } from "@/lib/server-text";
-import { KindChips } from "./client-bits";
+import { KindChips, useSide } from "./client-bits";
 import { SuggestMergeForm } from "./merges";
 import { PrivacyBits } from "./privacy";
 import { useRecent } from "@/lib/quick";
@@ -27,6 +27,7 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
   const tk = useTranslations("clients.kind");
   const fields = useFields("clients"), inv = useFields("inventory");
   const { can } = useMe();
+  const side = useSide(file?.kind ?? "both");
   const router = useRouter();
   useRecent("client", id, file?.name); // 0.14
   const at = ids.indexOf(id);
@@ -50,7 +51,8 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
       {...(prev ? { onPrev: () => onGo(prev) } : {})} {...(next ? { onNext: () => onGo(next) } : {})}
       {...(ids.length > 1 && at >= 0 ? { position: `${at + 1}/${ids.length}` } : {})}>
       <dl className="kv">{kv.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {p.units.length > 0 && (
+      {/* client 16/12 (Nancy): the units card and the history are parts of the file's side (the API leaves them empty) */}
+      {p.units.length > 0 && side("drawerUnits") && (
         <Card className="flat" title={t("unitsTitle")} icon="building">
           {p.units.map((u) => (
             <div key={u.id} className="line-item">
@@ -74,8 +76,8 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
       <PrivacyBits file={p} />
       <LogForm file={p} />
       <SuggestMergeForm file={p} />
-      {fields.shows("timeline") && <h4 className="mini-h">{t("history")}</h4>}
-      {!fields.shows("timeline") ? null : p.timeline.length
+      {fields.shows("timeline") && side("drawerHistory") && <h4 className="mini-h">{t("history")}</h4>}
+      {!fields.shows("timeline") || !side("drawerHistory") ? null : p.timeline.length
         ? <div className="timeline">{p.timeline.map((x, i) => <div key={i}>{serverText(x.text)}<small>{x.by ?? t("system")} · {dayTime(x.at)}</small></div>)}</div>
         : <Empty text={t("nothing")} icon="clock" />}
     </Drawer>
@@ -86,10 +88,11 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
 function LogForm({ file }: { file: ClientFile }) {
   const t = useTranslations("clients.log");
   const me = useMe();
+  const side = useSide(file.kind);
   const run = useAction();
   const qc = useQueryClient();
   const fields = useFields("clients"); // M-09: logging writes the history, so a read-only history has no form
-  if (!me.can("clients", "create") || !fields.edits("timeline")) return null;
+  if (!me.can("clients", "create") || !side("btnLog") || !fields.edits("timeline")) return null; // client 16/12: a part of the file's side
   const save = onFormSubmit((d) => run(async () => {
     await api.post(`/clients/${file.id}/interactions`, { kind: d.get("kind"), text: d.get("text") });
     await Promise.all([qc.invalidateQueries({ queryKey: ["client", file.id] }), qc.invalidateQueries({ queryKey: ["clients"] })]);

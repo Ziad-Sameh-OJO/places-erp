@@ -104,5 +104,6 @@
     "title": "Sheet name (e.g. Fifth Settlement owners)",
     "send": "Send to Calls",
     "sent": "Sent {count} to {name} in Calls"
-  }
+  },
+  "noTabs": "Every Calls tab is closed for you · ask your manager for the one you need."
 }

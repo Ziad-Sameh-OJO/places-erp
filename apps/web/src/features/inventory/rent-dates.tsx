@@ -77,14 +77,15 @@ export function RentConfirmModal({ code, label, onConfirm, onClose }: { code: st
  */
 export function RentStatus({ u }: { u: UnitDetail }) {
   const t = useTranslations("inventory.rent");
-  const { me } = useMe();
+  const { me, part } = useMe();
   const fields = useFields("inventory");
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
   const [open, setOpen] = useState<"rented" | "edit" | null>(null);
   if (!sideFor(u, "Rent") || !fields.shows("rentedUntil")) return null;
-  const keeper = !!me && confirmsClose(me.roles, "Rent") && fields.edits("rentedUntil");
+  // client 16/12 (Nancy): «اتأجرت · اتباعت من برّه ومعاد الإيجار» is a part of the drawer on top of Manar's role
+  const keeper = !!me && confirmsClose(me.roles, "Rent") && fields.edits("rentedUntil") && part("inventory", "btnMarkClosed");
   const rented = rentRented(u);
   const dealHeld = u.locks.some((l) => l.type === "Rent");
   const done = async (toast: string, call: () => Promise<unknown>) => run(async () => { await call(); setOpen(null); await refresh(qc); }, toast);
@@ -121,14 +122,15 @@ export function RentStatus({ u }: { u: UnitDetail }) {
  */
 export function PickedClose({ u, onDone }: { u: UnitRow; onDone: () => void }) {
   const t = useTranslations("inventory.rent");
-  const { me } = useMe();
+  const { me, part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
   const [renting, setRenting] = useState(false);
   const free = (side: "type" | "also" | null) => !!side && (side === "type" ? u.status : u.alsoStatus) === "available";
-  const rent = me && confirmsClose(me.roles, "Rent") && free(sideFor(u, "Rent"));
-  const sell = me && marksSold(me.roles) && free(sideFor(u, "Resale"));
+  const marks = part("inventory", "btnMarkClosed"); // client 16/12: the same part as the drawer's
+  const rent = me && marks && confirmsClose(me.roles, "Rent") && free(sideFor(u, "Rent"));
+  const sell = me && marks && marksSold(me.roles) && free(sideFor(u, "Resale"));
   const done = (toast: string, call: () => Promise<unknown>) => run(async () => { await call(); setRenting(false); await refresh(qc); onDone(); }, toast);
   const sold = async () => {
     if (!(await ask({ verb: "apply", text: t("soldConfirm", { code: u.code }) }))) return;

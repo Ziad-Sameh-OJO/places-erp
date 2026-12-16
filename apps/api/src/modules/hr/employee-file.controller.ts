@@ -5,7 +5,7 @@ import { EmployeeDocTypes, MonthQuery, NewEmployeeDocument, OneOnOneRange } from
 import { sendXlsx } from "../../core/http/excel";
 import { PRISMA } from "../../core/database/database.module";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { EmployeeFileService } from "./employee-file.service";
 import type { Tx } from "./hr.repository";
@@ -19,54 +19,63 @@ export class EmployeeFileController {
 
   @Get("employee-docs/types")
   @Requires("hr", "view")
+  @Part("hr", "tabCoverage") // «الأوراق المطلوبة» on the coverage tab (the file itself reads them with its documents)
   types() {
     return this.file.docTypes();
   }
 
   @Put("employee-docs/types")
   @Requires("hr", "edit")
+  @Part("hr", "btnEmployeeData")
   setTypes(@Me() me: CurrentUser, @Body(new ZodPipe(EmployeeDocTypes)) b: { types: string[] }) {
     return this.file.setDocTypes(me, b.types, this.run);
   }
 
   @Get("employee-docs/missing")
   @Requires("hr", "view")
+  @Part("hr", "tabEmployees")
   missing(@Me() me: CurrentUser) {
     return this.file.missingCounts(me);
   }
 
   @Get("employees/:id/documents")
   @Requires("hr", "view")
+  @Part("hr", "tabEmployees")
   documents(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.file.file(me, id);
   }
 
   @Post("employees/:id/documents")
   @Requires("hr", "edit")
+  @Part("hr", "btnEmployeeData")
   upload(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(NewEmployeeDocument)) b: NewEmployeeDocument) {
     return this.file.upload(me, id, b, this.run);
   }
 
   @Get("employee-docs/:id/url")
   @Requires("hr", "view")
+  @Part("hr", "tabEmployees")
   url(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.file.downloadUrl(me, id);
   }
 
   @Delete("employee-docs/:id")
   @Requires("hr", "delete")
+  @Part("hr", "btnDelete")
   remove(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.file.remove(me, id, this.run);
   }
 
   @Get("one-on-one/coverage")
   @Requires("hr", "view")
+  @Part("hr", "tabCoverage")
   coverage(@Me() me: CurrentUser, @Query(new ZodPipe(MonthQuery)) q: { month?: string }) {
     return this.file.coverage(me, q.month);
   }
 
   @Get("one-on-one/report")
   @Requires("hr", "view")
+  @Part("hr", "tabCoverage")
   report(@Me() me: CurrentUser, @Query(new ZodPipe(OneOnOneRange)) r: OneOnOneRange) {
     return this.file.report(me, r);
   }
@@ -74,6 +83,7 @@ export class EmployeeFileController {
   /** 0.11: the report as Excel, the columns on the screen. */
   @Get("one-on-one/report/export")
   @Requires("hr", "export")
+  @Part("hr", "btnExport")
   async exportReport(@Me() me: CurrentUser, @Query(new ZodPipe(OneOnOneRange)) r: OneOnOneRange, @Res() res: Response) {
     const rows = await this.file.report(me, r);
     await sendXlsx(res, `تقرير الـ 1-to-1 ${r.from} - ${r.to}.xlsx`, [ // ar-only: the Excel file name

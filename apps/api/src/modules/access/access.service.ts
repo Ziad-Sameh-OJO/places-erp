@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, RoleFieldsInput, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
+import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, PersonPartsInput, PersonPartsView, RoleFieldsInput, RolePartsInput, RolePartsView, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
-  ACTIONS, ACTION_LABEL, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
+  ACTIONS, ACTION_LABEL, PARTS, partDef, partNeeds, partsRidingOn, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
   type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, mergeFieldRules, normalizeActions, withPersonFields, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -232,6 +232,12 @@ export class AccessService {
         const norm = actions === null ? null : normalizeActions(actions);
         if (norm === null || norm.join() === (fromRoles[module] ?? []).join()) await tx.permissionOverride.deleteMany({ where: { userId: id, module } });
         else await tx.permissionOverride.upsert({ where: { userId_module: { userId: id, module } }, create: { userId: id, module, actions: norm }, update: { actions: norm } });
+        // client 16/12: an action he loses takes his own closed parts on it along (what «open by name» closed)
+        const now = norm ?? (fromRoles[module] ?? []);
+        for (const a of ((effective[module] ?? []) as Action[]).filter((x) => !now.includes(x))) {
+          const riding = partsRidingOn(module as ModuleKey, a);
+          if (riding.length) await tx.partOverride.deleteMany({ where: { userId: id, open: false, OR: riding } });
+        }
       }
       // Q50: the old value too — the modules' exceptions before the change (null = none)
       const was = Object.fromEntries(Object.keys(changes).map((m) => [m, overrides[m] ?? null]));
@@ -303,6 +309,8 @@ export class AccessService {
       // a copy hides what the original hides; a new role starts from the defaults (2.36: the unit's owner and agent stay hidden)
       const rules = from ? from.fieldRules.map(({ module, field, mode }) => ({ module, field, mode })) : defaultFieldRules(key);
       if (rules.length) await tx.roleFieldRule.createMany({ data: rules.map((f) => ({ roleId: r.id, ...f })) });
+      // client 16/12: and closes the same parts of the pages
+      if (from?.partRules.length) await tx.rolePartRule.createMany({ data: from.partRules.map(({ module, part }) => ({ roleId: r.id, module, part })) });
       await this.audit.record({ module: "access", entity: "Role", entityId: r.id, action: "create", userId: me.id, after: b }, tx);
       return r;
     });
@@ -331,6 +339,11 @@ export class AccessService {
       for (const [module, actions] of Object.entries(matrix)) {
         const norm = normalizeActions(actions);
         await tx.rolePermission.upsert({ where: { roleId_module: { roleId: r.id, module } }, create: { roleId: r.id, module, actions: norm }, update: { actions: norm } });
+        // client 16/12: an action the role loses takes its closed parts along: switched on again, it opens with all of them
+        for (const a of ((before[module] ?? []) as Action[]).filter((x) => !norm.includes(x))) {
+          const riding = partsRidingOn(module as ModuleKey, a);
+          if (riding.length) await tx.rolePartRule.deleteMany({ where: { roleId: r.id, OR: riding } });
+        }
       }
       await this.audit.record({ module: "access", entity: "Role", entityId: r.id, action: "permissions", userId: me.id, before, after: matrix }, tx);
       await this.keepSelfAdmin(me, tx);
@@ -369,6 +382,121 @@ export class AccessService {
       }, tx);
     });
     await this.tellSuperAdmin(me, `حقول دور «${r.label}» في ${MODULE_LABEL[b.module] ?? b.module} اتعدّلت`);
+  }
+
+  /* ---------------- the pages' parts (client 16/12) ---------------- */
+
+  /** The role's closed parts, module by module (a part not listed is open with its action). */
+  async roleParts(key: string): Promise<RolePartsView> {
+    const r = await this.role(key);
+    const closed: Partial<Record<string, string[]>> = {};
+    for (const p of await this.db.rolePartRule.findMany({ where: { roleId: r.id } })) (closed[p.module] ??= []).push(p.part);
+    return { closed };
+  }
+
+  /**
+   * Opens or closes parts of one page for the role. A part opened while its action is closed opens the action with that
+   * part alone: every other part riding on the newly opened action starts closed (Nancy 16/12 «كل حاجة متفصلة»).
+   * The Super Admin's role is the Super Admin's; nobody closes their own way into «الصلاحيات».
+   */
+  async setRoleParts(me: CurrentUser, key: string, b: RolePartsInput) {
+    const r = await this.role(key);
+    if (key === ADMIN && !me.roles.includes(ADMIN)) throw new ForbiddenException("دور الـ Super Admin بيتعدّل من Super Admin بس");
+    const unknown = Object.keys(b.parts).filter((k) => !partDef(b.module, k));
+    if (unknown.length) throw new BadRequestException(`أجزاء مش معروفة: ${unknown.join("، ")}`);
+    await this.db.$transaction(async (tx) => {
+      const perms = new Map((await tx.rolePermission.findMany({ where: { roleId: r.id } })).map((p) => [p.module, p.actions as Action[]]));
+      const before = (await tx.rolePartRule.findMany({ where: { roleId: r.id, module: b.module } })).map((p) => p.part);
+      const opened = new Set<string>(); // «module.action» newly given to the role by this change
+      for (const [part, open] of Object.entries(b.parts)) {
+        const need = partNeeds(b.module, partDef(b.module, part)!);
+        const has = (perms.get(need.module) ?? []).includes(need.action);
+        if (open && !has) {
+          const was = perms.get(need.module) ?? [];
+          const next = normalizeActions([...was, need.action]);
+          for (const a of next.filter((x) => !was.includes(x))) opened.add(`${need.module}.${a}`);
+          perms.set(need.module, next);
+          await tx.rolePermission.upsert({ where: { roleId_module: { roleId: r.id, module: need.module } }, create: { roleId: r.id, module: need.module, actions: next }, update: { actions: next } });
+        }
+      }
+      // by name: what rides on a newly opened action starts closed, except what this change opens
+      const closeIds = new Map<string, { module: string; part: string }>();
+      for (const m of MODULES) for (const p of PARTS[m]) {
+        const need = partNeeds(m, p);
+        if (opened.has(`${need.module}.${need.action}`) && !(m === b.module && b.parts[p.key] === true)) closeIds.set(`${m}.${p.key}`, { module: m, part: p.key });
+      }
+      for (const [part, open] of Object.entries(b.parts)) if (!open) closeIds.set(`${b.module}.${part}`, { module: b.module, part });
+      const reopen = Object.entries(b.parts).filter(([, open]) => open).map(([part]) => part);
+      if (reopen.length) await tx.rolePartRule.deleteMany({ where: { roleId: r.id, module: b.module, part: { in: reopen } } });
+      if (closeIds.size) await tx.rolePartRule.createMany({ data: [...closeIds.values()].map((c) => ({ roleId: r.id, ...c })), skipDuplicates: true });
+      await this.audit.record({
+        module: "access", entity: "Role", entityId: r.id, action: "parts", userId: me.id,
+        before: { module: b.module, closed: before }, after: { module: b.module, parts: b.parts, actionsOpened: [...opened] },
+      }, tx);
+      await this.keepSelfAdmin(me, tx);
+    });
+    await this.tellSuperAdmin(me, `أجزاء صفحة ${MODULE_LABEL[b.module] ?? b.module} لدور «${r.label}» اتعدّلت`);
+  }
+
+  /** One person's parts: what their roles open, their own exceptions, the open result, and whether `me` may change them. */
+  async personParts(me: CurrentUser, id: string): Promise<PersonPartsView> {
+    await this.getUser(id);
+    const [withOwn, rolesOnly, own] = await Promise.all([this.grants.currentUser(id), this.grants.currentUser(id, this.db, { ownParts: false }), this.db.partOverride.findMany({ where: { userId: id } })]);
+    const opens = (u: CurrentUser) => Object.fromEntries(MODULES.map((m) => [m, u.parts.openIn(m)]));
+    const mine: Partial<Record<string, Record<string, boolean>>> = {};
+    for (const o of own) (mine[o.module] ??= {})[o.part] = o.open;
+    const editable = !(await this.isProtected(me, id)) && (await this.editReach(me, id)) !== null;
+    return { fromRoles: opens(rolesOnly), own: mine, effective: opens(withOwn), editable };
+  }
+
+  /**
+   * Sets (or, null, drops) the person's own exception on parts of one page; one equal to what the roles give is dropped.
+   * A part opened while the person's action is closed opens the action for them (their exception) with that part alone.
+   * The Operations Head reaches his team only, inside what is open for himself (M-09 2.2 · 4.1). Audited.
+   */
+  async setPersonParts(me: CurrentUser, id: string, b: PersonPartsInput): Promise<PersonPartsView> {
+    await this.guardSuperAdmin(me, id);
+    const reach = await this.editReach(me, id);
+    if (!reach) throw new ForbiddenException(me.roles.includes(OPS_HEAD) ? "بتعدّل صلاحيات فريقك بس" : undefined);
+    const unknown = Object.keys(b.parts).filter((k) => !partDef(b.module, k));
+    if (unknown.length) throw new BadRequestException(`أجزاء مش معروفة: ${unknown.join("، ")}`);
+    if (reach === "team") {
+      const outside = Object.keys(b.parts).filter((k) => !me.parts.open(b.module, k));
+      if (outside.length) throw new ForbiddenException(`مش في حدود صلاحياتك: ${outside.map((k) => partDef(b.module, k)!.ar).join("، ")}`);
+    }
+    const target = await this.getUser(id);
+    const view = await this.personParts(me, id);
+    const { effective: actions } = await this.permissionsOf(id);
+    await this.db.$transaction(async (tx) => {
+      const opened = new Set<string>();
+      for (const [part, open] of Object.entries(b.parts)) {
+        const need = partNeeds(b.module, partDef(b.module, part)!);
+        const was = (actions[need.module] ?? []) as Action[];
+        if (open && !was.includes(need.action)) {
+          const next = normalizeActions([...was, need.action]);
+          for (const a of next.filter((x) => !was.includes(x))) opened.add(`${need.module}.${a}`);
+          actions[need.module] = next;
+          await tx.permissionOverride.upsert({ where: { userId_module: { userId: id, module: need.module } }, create: { userId: id, module: need.module, actions: next }, update: { actions: next } });
+        }
+      }
+      const set = async (module: string, part: string, open: boolean | null) => {
+        const roles = (view.fromRoles[module] ?? []).includes(part);
+        if (open === null || (open === roles && !opened.size)) await tx.partOverride.deleteMany({ where: { userId: id, module, part } });
+        else await tx.partOverride.upsert({ where: { userId_module_part: { userId: id, module, part } }, create: { userId: id, module, part, open }, update: { open } });
+      };
+      for (const m of MODULES) for (const p of PARTS[m]) {
+        const need = partNeeds(m, p);
+        if (opened.has(`${need.module}.${need.action}`) && !(m === b.module && b.parts[p.key] === true)) await set(m, p.key, false);
+      }
+      for (const [part, open] of Object.entries(b.parts)) await set(b.module, part, open);
+      await this.audit.record({
+        module: "access", entity: "PartOverride", entityId: id, action: "update", userId: me.id,
+        before: { module: b.module, own: view.own[b.module] ?? {} }, after: { module: b.module, parts: b.parts, actionsOpened: [...opened] },
+      }, tx);
+      if (reach === "all") await this.keepSelfAdmin(me, tx);
+    });
+    await this.tellSuperAdmin(me, `أجزاء صفحة ${MODULE_LABEL[b.module] ?? b.module} لـ ${target.employee?.name ?? target.email} اتعدّلت`);
+    return this.personParts(me, id);
   }
 
   async deleteRole(me: CurrentUser, key: string) {
@@ -477,7 +605,8 @@ export class AccessService {
   /** Runs inside the transaction: if the change would take «edit permissions» away from whoever made it, roll back. */
   private async keepSelfAdmin(me: CurrentUser, tx: Tx) {
     const after = await this.grants.currentUser(me.id, tx);
-    if (!keepsAccessAdmin(after.grants)) throw new ForbiddenException("مينفعش تشيل من نفسك صلاحية تعديل الصلاحيات");
+    // client 16/12: nor close their own way to it (the roles tab and its edit button)
+    if (!keepsAccessAdmin(after.grants) || !after.parts.open("access", "tabRoles") || !after.parts.open("access", "btnRoleEdit")) throw new ForbiddenException("مينفعش تشيل من نفسك صلاحية تعديل الصلاحيات");
   }
 }
 

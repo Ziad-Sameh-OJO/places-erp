@@ -279,6 +279,31 @@
       "hide": "Hidden",
       "read": "View only",
       "show": "Edit"
+    },
+    "parts": {
+      "title": "Page parts: every tab, section and button on its own",
+      "hint": "A closed part doesn't show and doesn't work, even from a link. Opening a part whose permission is closed opens that part alone.",
+      "openAll": "Open all",
+      "closeAll": "Close all",
+      "openCount": "{open} of {all} open",
+      "kind": {
+        "tab": "Tab",
+        "section": "Section",
+        "button": "Button"
+      },
+      "action": {
+        "view": "with opening the page",
+        "create": "with «New»",
+        "edit": "with «Edit»",
+        "approve": "with «Approve»",
+        "delete": "with «Delete / archive»",
+        "import": "with «Import a sheet»",
+        "export": "with «Export Excel»"
+      },
+      "actionOf": "{action} in {page}",
+      "legendRole": "A closed part doesn't show for anyone in this role. Each part goes with one of the buttons above: closing that button closes its parts too.",
+      "legendPerson": "Marked in another colour = an exception for this person over the role."
     }
-  }
+  },
+  "noTabs": "Every tab of this page is closed for you · ask your manager if you need one."
 }

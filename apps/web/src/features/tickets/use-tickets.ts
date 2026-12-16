@@ -3,13 +3,15 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import type { Paged, SlaReport, TicketDetail, TicketOptions, TicketRow, TicketSummary, TicketView } from "@places/contracts";
 import { api } from "@/lib/api";
 
-export const useTickets = (view: TicketView, q: string, page: number, pageSize: number, f: { assignee: string; department: string }) => {
+/** `enabled`: false when every tab of the list is closed for him (client 16/12) */
+export const useTickets = (view: TicketView, q: string, page: number, pageSize: number, f: { assignee: string; department: string }, enabled = true) => {
   const qs = new URLSearchParams({
     view, page: String(page), pageSize: String(pageSize), ...(q ? { q } : {}), ...(f.assignee ? { assignee: f.assignee } : {}), ...(f.department ? { department: f.department } : {}),
   }).toString();
-  return useQuery({ queryKey: ["tickets", qs], queryFn: () => api.get<Paged<TicketRow>>(`/tickets?${qs}`), placeholderData: keepPreviousData });
+  return useQuery({ queryKey: ["tickets", qs], queryFn: () => api.get<Paged<TicketRow>>(`/tickets?${qs}`), placeholderData: keepPreviousData, enabled });
 };
-export const useTicketSummary = () => useQuery({ queryKey: ["tickets", "summary"], queryFn: () => api.get<TicketSummary>("/tickets/summary") });
+/** The number tiles; `enabled` = their part is open (client 16/12) */
+export const useTicketSummary = (enabled = true) => useQuery({ queryKey: ["tickets", "summary"], queryFn: () => api.get<TicketSummary>("/tickets/summary"), enabled });
 export const useTicketOptions = () => useQuery({ queryKey: ["ticket-options"], queryFn: () => api.get<TicketOptions>("/tickets/options"), staleTime: 60_000 });
 /** One ticket, for its drawer (only while one is open). */
 export const useTicket = (id: string | null) => useQuery({ queryKey: ["ticket", id], queryFn: () => api.get<TicketDetail>(`/tickets/${id}`), retry: false, enabled: !!id });

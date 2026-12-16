@@ -35,8 +35,9 @@ function Folder({ u }: { u: Pick<UnitDetail, "id" | "code" | "project" | "area">
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
-  const { me, can } = useMe();
-  const up = !!me && fillsUnitFolder(me.roles, { can });
+  const { me, can, part } = useMe();
+  // client 16/12 (Nancy): «رفع ومسح الصور والـ Layout» is a part of the drawer on top of who fills the folder
+  const up = !!me && fillsUnitFolder(me.roles, { can }) && part("inventory", "btnPhotosUpload");
   const photos = usePhotos(u.id).data ?? [];
   const base = `/inventory/units/${u.id}/photos`;
   const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: ["unit-photos", u.id] }), qc.invalidateQueries({ queryKey: ["units"] }), qc.invalidateQueries({ queryKey: ["unit"] })]);

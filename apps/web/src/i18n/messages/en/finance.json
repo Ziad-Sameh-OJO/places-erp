@@ -39,6 +39,7 @@
     "exportExcel": "Export to Excel"
   },
   "tabs": {
+    "allClosed": "All the finance tabs are closed for you. Ask whoever manages permissions if you need them.",
     "dash": "Dashboard",
     "cash": "Safes & moves",
     "custody": "Custody & advances",

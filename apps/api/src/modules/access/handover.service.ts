@@ -8,6 +8,7 @@ import { NotificationsService } from "../../core/notifications/notifications.ser
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { LeadsService } from "../leads/leads.service";
 import { TasksService } from "../marketing/tasks.service";
+import { homePartOpen } from "../dashboard/home-parts";
 
 const NOT_YOURS = "الطلب ده مش مستني موافقتك";
 
@@ -48,6 +49,8 @@ export class HandoverService {
 
   /** What waits for the signed-in manager, with how much work would move now. */
   async mine(me: CurrentUser): Promise<HandoverRow[]> {
+    // client 16/12 (Nancy): the card sits in the home's «المطلوب مني» block: closed there, nothing to show (deciding stays his)
+    if (!homePartOpen(me, "secAsked")) return [];
     const hs = await this.db.handover.findMany({ where: { approverId: me.id, status: "pending" }, orderBy: { createdAt: "asc" } });
     const people = await this.db.employee.findMany({ where: { userId: { in: hs.flatMap((h) => [h.fromUserId, h.toUserId, h.byUserId]) } }, select: { id: true, userId: true, name: true } });
     const by = new Map(people.map((p) => [p.userId, p]));

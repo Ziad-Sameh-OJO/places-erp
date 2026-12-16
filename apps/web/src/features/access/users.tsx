@@ -24,14 +24,19 @@ export function UsersTab() {
   const qc = useQueryClient();
   const run = useAction();
   const ask = useConfirm();
-  const { me, can } = useMe();
+  const { me, part } = useMe();
   const fields = useFields("access"); // M-09: hidden fields' columns and filters aren't there (the API blanks them)
+  // client 16/12 (Nancy): «حساب جديد» (and stopping one), «تعديل حساب» and «تصدير» are parts (open only with their
+  // action; the API checks the same parts)
+  const edit = part("access", "btnUserEdit");
+  const stop = part("access", "btnUserNew"); // M-09 4.1: HR adds and stops accounts
+  const exports = part("access", "btnExport");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [dept, setDept] = useState("");
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<UserRow | "new" | null>(null);
-  useNewParam("1", () => setForm("new"), can("access", "create")); // «جديد ← مستخدم جديد» (0.16)
+  useNewParam("1", () => setForm("new"), stop); // «جديد ← مستخدم جديد» (0.16)
   const [perms, setPerms] = useState<UserRow | null>(null);
   const [handover, setHandover] = useState<UserRow | null>(null);
   const [dash, setDash] = useState<UserRow | null>(null);
@@ -42,8 +47,6 @@ export function UsersTab() {
   const counts = useQuery({ queryKey: ["users", "counts"], queryFn: () => api.get<UserStatusCounts>("/access/users/counts") }).data;
   const refresh = () => qc.invalidateQueries({ queryKey: ["users"] });
   const act = (u: UserRow, path: string, ok: string) => run(async () => { await api.post(`/access/users/${u.id}/${path}`); await refresh(); }, ok);
-  const edit = can("access", "edit");
-  const stop = can("access", "create"); // M-09 4.1: HR adds and stops accounts
   const pages = users.data ? Math.max(1, Math.ceil(users.data.total / users.data.pageSize)) : 1;
 
   // 12.13 · demo admin.js: the four status cards; a click filters the table to that status
@@ -63,9 +66,9 @@ export function UsersTab() {
         </select>}
         <span className="spacer" />
         <span className="hint">{t("count", { count: users.data?.total ?? 0 })}</span>
-        <ExportButton module="access" path="/access/users/export" query={new URLSearchParams(filters)} filename={t("exportFile")} />
-        <ExportButton module="access" path="/access/report/permissions" filename={t("permsReportFile")} label={t("permsReport")} />
-        {can("access", "create") && <button className="btn" onClick={() => setForm("new")}>{t("newAccount")}</button>}
+        {exports && <ExportButton module="access" path="/access/users/export" query={new URLSearchParams(filters)} filename={t("exportFile")} />}
+        {exports && <ExportButton module="access" path="/access/report/permissions" filename={t("permsReportFile")} label={t("permsReport")} />}
+        {stop && <button className="btn" onClick={() => setForm("new")}>{t("newAccount")}</button>}
       </div>
       <section className="card">
       <Table head={[t("head.person"), t("head.roles"), ...(fields.shows("department") ? [t("head.department")] : []), t("head.status"), ...(fields.shows("lastLoginAt") ? [t("head.lastLogin")] : []), ""]} empty={t("empty")}

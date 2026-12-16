@@ -6,13 +6,16 @@ import {
   KpiWatchInput, KpiSheetFieldsInput, KpiBonusInput, periodOf,
 } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires, SignedIn } from "../../core/authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { KpisService } from "./kpis.service";
+import { needKpiPart } from "./kpi-parts";
 
 /**
  * HTTP only. The card endpoints are @SignedIn: who may see or change a card depends on the card itself (its owner, its
  * follower, the KPI watcher), so the service decides. Money, the bands, the watchers and the quarter close need their grant.
+ * Client 16/12 (Nancy): the page's tabs and buttons are parts too (kpi-parts.ts: a rule closes them, the owner's own
+ * card stays his — «كارتي» and the Dashboard read `scope=me` and `/home/kpis`, never closed here).
  */
 @Controller("kpis")
 export class KpisController {
@@ -21,18 +24,23 @@ export class KpisController {
   @Get("board")
   @SignedIn()
   board(@Me() me: CurrentUser, @Query(new ZodPipe(KpiScope)) q: KpiScope) {
+    // «فريقي» and «كل الشركة» are tabs; the company's cards also list who has a card when a card's items are copied
+    if (q.scope === "team") needKpiPart(me, "tabTeam");
+    if (q.scope === "all") needKpiPart(me, "tabCompany", "btnManage");
     return this.kpis.board(me, q.scope, periodOf(q));
   }
 
   @Get("company")
   @SignedIn()
   company(@Me() me: CurrentUser) {
+    needKpiPart(me, "tabCompany", "tabSettings"); // «كل الشركة» and «الإعدادات» both read it
     return this.kpis.company(me);
   }
 
   @Get("log")
   @SignedIn()
   log(@Me() me: CurrentUser) {
+    needKpiPart(me, "tabReports");
     return this.kpis.log(me);
   }
 
@@ -111,13 +119,16 @@ export class KpisController {
   @Patch("cards/:id/pay")
   @HttpCode(204)
   @Requires("kpis", "edit")
+  @Part("kpis", "btnPay")
   setPay(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(KpiPayInput)) body: KpiPayInput) {
     return this.kpis.setPay(me, id, body);
   }
 
+  // the bands, the sheet's lines and awards and the watchers live in the «الإعدادات» tab
   @Put("bands")
   @HttpCode(204)
   @Requires("kpis", "edit")
+  @Part("kpis", "tabSettings")
   setBands(@Me() me: CurrentUser, @Body(new ZodPipe(KpiBandsInput)) body: KpiBandsInput) {
     return this.kpis.setBands(me, body);
   }
@@ -126,12 +137,14 @@ export class KpisController {
   @Put("sheet/fields")
   @HttpCode(204)
   @Requires("kpis", "edit")
+  @Part("kpis", "tabSettings")
   setSheetFields(@Me() me: CurrentUser, @Body(new ZodPipe(KpiSheetFieldsInput)) body: KpiSheetFieldsInput) {
     return this.kpis.setSheetFields(me, body.fields);
   }
 
   @Post("sheet/bonuses")
   @Requires("kpis", "edit")
+  @Part("kpis", "tabSettings")
   addBonus(@Me() me: CurrentUser, @Body(new ZodPipe(KpiBonusInput)) body: KpiBonusInput) {
     return this.kpis.addBonus(me, body);
   }
@@ -139,6 +152,7 @@ export class KpisController {
   @Delete("sheet/bonuses/:id")
   @HttpCode(204)
   @Requires("kpis", "edit")
+  @Part("kpis", "tabSettings")
   removeBonus(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.kpis.removeBonus(me, id);
   }
@@ -146,6 +160,7 @@ export class KpisController {
   @Put("watchers")
   @HttpCode(204)
   @Requires("kpis", "edit")
+  @Part("kpis", "tabSettings")
   setWatchers(@Me() me: CurrentUser, @Body(new ZodPipe(KpiWatchInput)) body: KpiWatchInput) {
     return this.kpis.setWatchers(me, body.userIds);
   }
@@ -153,6 +168,7 @@ export class KpisController {
   @Post("quarter/close")
   @HttpCode(204)
   @Requires("kpis", "approve")
+  @Part("kpis", "btnClose")
   closeQuarter(@Me() me: CurrentUser) {
     return this.kpis.closeQuarter(me);
   }
@@ -160,6 +176,7 @@ export class KpisController {
   /** 11.7: the Office Manager approves the closed quarter's sheets and they're emailed. */
   @Post("quarter/sheets")
   @Requires("kpis", "approve")
+  @Part("kpis", "btnClose")
   approveSheets(@Me() me: CurrentUser) {
     return this.kpis.approveSheets(me);
   }
@@ -195,6 +212,7 @@ export class KpisController {
   @Post("quarter/next")
   @SignedIn()
   startQuarter(@Me() me: CurrentUser) {
+    needKpiPart(me, "tabSettings"); // «ابدأ ربع جديد» sits in «الإعدادات» (the watcher keeps it without «kpis: edit»)
     return this.kpis.startQuarter(me);
   }
 }

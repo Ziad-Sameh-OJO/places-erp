@@ -12,17 +12,26 @@ import { Card, Chip, Icon, ImportDialog, Note, onFormSubmit, Table, Tabs, useAct
 
 import { ListsTab } from "./lists";
 import { StampTab, TemplatesTab } from "./documents";
+import { useCanSet } from "./can-set";
+
+type Tab = "lists" | "stages" | "time" | "holidays" | "tpl" | "brand";
+/** client 16/12 (Nancy): each tab is a part of the page of its own */
+const TAB_PART: Record<Tab, string> = { lists: "tabLists", stages: "tabStages", time: "tabRules", holidays: "tabHolidays", tpl: "tabTemplates", brand: "tabStamp" };
 
 /** M-13 · الإعدادات: lists, lead stages, time rules, official holidays. Everyone reads; each department's manager changes his own (M-13 4.1). */
 export function SettingsPage() {
   const t = useTranslations("settings.page");
   const qc = useQueryClient();
   const run = useAction();
-  const { can, canSet } = useMe();
-  const [tab, setTab] = useState<"lists" | "stages" | "time" | "holidays" | "tpl" | "brand">("lists");
+  const { me, part } = useMe();
+  const canSet = useCanSet(); // «تعديل الإعدادات» is a part (client 16/12)
+  const [pick, setTab] = useState<Tab>("lists");
+  const tabs = (["lists", "stages", "time", "holidays", "tpl", "brand"] as const).filter((k) => part("master", TAB_PART[k]));
+  // a closed tab falls back to the first open one
+  const tab: Tab | undefined = tabs.includes(pick) ? pick : tabs[0];
   // M-13 4.1: each card is its department's (the HR: leave types, holidays · the marketing: the WhatsApp limit)
   const edLeave = canSet("leaveTypes"), edWa = canSet("whatsappDailyLimit"), edHol = canSet("holidays"), edTol = canSet("recommendTolerancePct"), edTiers = canSet("tlTiers"), edStale = canSet("dashboardStaleNearClose");
-  const readOnly = tab === "time" ? !edLeave && !edWa && !edTol && !edTiers && !edStale : tab === "holidays" ? !edHol : tab === "stages" || (tab === "tpl" && !can("master", "edit"));
+  const readOnly = tab === "time" ? !edLeave && !edWa && !edTol && !edTiers && !edStale : tab === "holidays" ? !edHol : tab === "stages" || (tab === "tpl" && !part("master", "btnEdit"));
   const [importing, setImporting] = useState(false);
   const s = useQuery({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings") });
   const holidays = useQuery({ queryKey: ["holidays"], queryFn: () => api.get<HolidayView[]>("/settings/holidays") });
@@ -30,11 +39,13 @@ export function SettingsPage() {
   const set = <K extends keyof Settings>(key: K, value: Settings[K], ok = t("saved")) =>
     run(async () => { await api.put(`/settings/${key}`, { value }); await qc.invalidateQueries({ queryKey: ["settings"] }); }, ok);
 
-  if (!s.data) return <p className="hint">{t("loading")}</p>;
+  if (!s.data || !me) return <p className="hint">{t("loading")}</p>;
+  if (!tab) return <Note>{t("noTabs")}</Note>;
   const d = s.data;
+  const label: Record<Tab, string> = { lists: t("tabs.lists"), stages: t("tabs.stages"), time: t("tabs.time"), holidays: t("tabs.holidays"), tpl: t("tabs.tpl"), brand: t("tabs.brand") };
   return (
     <>
-      <div className="row"><Tabs value={tab} onChange={setTab} items={[["lists", t("tabs.lists")], ["stages", t("tabs.stages")], ["time", t("tabs.time")], ["holidays", t("tabs.holidays"), holidays.data?.length], ["tpl", t("tabs.tpl")], ["brand", t("tabs.brand")]]} /></div>
+      <div className="row"><Tabs<Tab> value={tab} onChange={setTab} items={tabs.map((k) => [k, label[k], k === "holidays" ? holidays.data?.length : undefined])} /></div>
       {/* the lists have their own editors (#186): each card shows what this person may do */}
       {readOnly && <Note>{t("readOnly")}</Note>}
 

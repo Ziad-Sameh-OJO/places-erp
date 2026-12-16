@@ -46,6 +46,7 @@ export default [
   ["الحساب متفعّل بالفعل", "The account is already activated"],
   ["الحساب مش متفعّل", "The account isn't activated"],
   ["بتعدّل صلاحيات فريقك بس", "You only edit your team's permissions"],
+  ["الجزء ده من الصفحة مقفول عندك", "This part of the page is closed for you"],
   ["مش في حدود صلاحياتك: {modules}", "Outside your permissions: {modules}"],
   ["مش في حدود صلاحياتك: {roles} بيعدّل في الصلاحيات", "Outside your permissions: {roles} can change permissions"],
   ["الدور اللي بتنسخ منه مش موجود", "The role you're copying from doesn't exist"],
@@ -94,6 +95,9 @@ export default [
   ["اكتب الإيميل والقسم", "Enter the email and the department"],
   // client 14/12
   ["حقول {name} في {module} اتعدّلت", "{name}'s fields in {module} were changed"],
+  ["أجزاء صفحة {module} لدور «{role}» اتعدّلت", "The parts of page {module} for role «{role}» were changed"],
+  ["أجزاء صفحة {module} لـ {name} اتعدّلت", "The parts of page {module} for {name} were changed"],
+  ["أجزاء مش معروفة: {parts}", "Unknown parts: {parts}"],
   ["مفيش صورة", "No photo"],
   ["ارفع صورة (JPG أو PNG أو WEBP)", "Upload an image (JPG, PNG or WEBP)"],
 ] satisfies Pair[];

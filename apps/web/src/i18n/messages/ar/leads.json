@@ -188,7 +188,8 @@
     "date": "date (آخر تواصل)",
     "newButton": "شركة جديدة",
     "newTitle": "شركة جديدة في الشيت",
-    "addedNew": "«{name}» اتضافت للشيت"
+    "addedNew": "«{name}» اتضافت للشيت",
+    "closed": "صفحة شيت الشركات مقفولة عندك · لو محتاجها اطلبها من مديرك."
   },
   "drafts": {
     "confirm": "تأكيد",
@@ -389,7 +390,8 @@
     "tlNoteSave": "حفظ",
     "tlNoteSaved": "اتحفظت",
     "enteredBy": "مين دخّل الليد",
-    "propertyType": "النوع"
+    "propertyType": "النوع",
+    "allClosed": "كل تابات تفاصيل الليد مقفولة عندك · لو محتاج تاب منهم اطلبه من مديرك."
   },
   "board": {
     "movedQualified": "{name} بقى {stage} واتعلّم Qualified",
@@ -499,7 +501,8 @@
     "slaNote": ": تنبيه بعد {warn} من غير أكشن، والليد بيتسحب أوتوماتيك بعد {pull} للسيلز اللي عليه الدور.",
     "archive": "الأرشيف",
     "trash": "الـ Trash",
-    "addDoneDeal": "Done Deal"
+    "addDoneDeal": "Done Deal",
+    "allClosed": "كل تابات الليستة مقفولة عندك · لو محتاج تاب منهم اطلبه من مديرك."
   },
   "units": {
     "loading": "بيحمّل…",

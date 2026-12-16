@@ -218,7 +218,9 @@ export class SettingsService {
   }
 }
 
-const editorOf = (me: CurrentUser): SettingEditor => ({ roles: me.roles, masterEdit: me.grants.can("master", "edit"), accessEdit: me.grants.can("access", "edit") });
+// client 16/12 (Nancy): what «master: edit» lets him change goes through the part «تعديل الإعدادات» (open only while the
+// action is); a list's own editors (#186) and «access: edit»'s keys don't ride on it
+const editorOf = (me: CurrentUser): SettingEditor => ({ roles: me.roles, masterEdit: me.parts.open("master", "btnEdit"), accessEdit: me.grants.can("access", "edit") });
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 

@@ -6,6 +6,7 @@ import { Note, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
 import { day } from "@/lib/format";
+import { useSide } from "./client-bits";
 
 /**
  * M-10 3.1 «موافقة على التواصل التسويقي» (اه / لا) and M-10 2.3 «عميل عايز يمسح بياناته: الطلب بيروح للإدارة».
@@ -14,11 +15,14 @@ import { day } from "@/lib/format";
 export function PrivacyBits({ file }: { file: ClientFile }) {
   const t = useTranslations("clients.privacy");
   const { can } = useMe();
+  const side = useSide(file.kind);
   const run = useAction();
   const qc = useQueryClient();
   const fields = useFields("clients"); // M-09: hidden = gone, read only = shown, not editable
-  const editable = can("clients", "create") && fields.edits("marketingConsent");
-  const asks = can("clients", "create") && fields.edits("deletionAsked");
+  // client 16/12 (Nancy): «الموافقة وطلب المسح» is a part of the file's side of the page; read only without it
+  const writes = can("clients", "create") && side("btnConsent");
+  const editable = writes && fields.edits("marketingConsent");
+  const asks = writes && fields.edits("deletionAsked");
   const refresh = () => qc.invalidateQueries({ queryKey: ["client", file.id] });
   const setConsent = (v: string) => run(async () => {
     await api.put(`/clients/${file.id}/consent`, { consent: v === "yes" });

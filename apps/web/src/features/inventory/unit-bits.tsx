@@ -51,15 +51,21 @@ export const columnsFor = (type: UnitTypeName | "all" | "closed", insider: boole
 // English values sit in <bdi> so «1,5 Month» keeps its order in the RTL table; a value from a default list («كاش») in the reader's language
 const text = (v: unknown): ReactNode => (v == null || v === "" ? "—" : <bdi>{serverText(String(v))}</bdi>);
 
-/** One cell, as the demo's cell(): money grouped, late updates in red, the map link, Income's figures. */
-export function cell(u: UnitRow, key: string, t: InventoryT): ReactNode {
+/**
+ * One cell, as the demo's cell(): money grouped, late updates in red, the map link, Income's figures. `folders: false`
+ * (client 16/12: the drawer's «الصور والـ Layout» part closed) shows the Pic / Layout counts without opening the folders.
+ */
+export function cell(u: UnitRow, key: string, t: InventoryT, { folders = true }: { folders?: boolean } = {}): ReactNode {
   const d = u.details;
   switch (key) {
     case "code": return <><span className="mono">{u.code}</span>{u.pdfStatus === "draft" && <> <Chip tone="warn">PDF draft</Chip></>}{u.missing.length > 0 && <> <Chip tone="bad">{t("cell.missing", { count: u.missing.length })}</Chip></>}</>;
     case "type": return <TypeChip type={u.type} />;
     case "space": return !u.space ? "—" : <bdi className="num">{u.divisible && u.minSplit ? `${num(u.minSplit)} UP TO ${num(u.space)}` : num(u.space)}</bdi>;
     case "area": case "condition": return u[key] ? serverText(u[key]) : "—"; // list values: the default ones have English names
-    case "layout": return <UnitLayoutFolder u={u} label={<><Icon name="file" />{u.layoutCount ? t("cell.files", { count: u.layoutCount }) : t("cell.empty")}</>} />; // 2.35: opens the Layout folder
+    case "layout": { // 2.35: opens the Layout folder
+      const label = <><Icon name="file" />{u.layoutCount ? t("cell.files", { count: u.layoutCount }) : t("cell.empty")}</>;
+      return folders ? <UnitLayoutFolder u={u} label={label} /> : label;
+    }
     case "pricePerSqm": case "leasePerSqm": return <span className="num">{amount(u[key])}</span>;
     case "total": return <span className="num">{moneyExact(u.totalPrice)}</span>;
     case "monthly": return <span className="num">{moneyExact(u.income?.monthlyRent ?? null)}</span>;
@@ -78,7 +84,10 @@ export function cell(u: UnitRow, key: string, t: InventoryT): ReactNode {
     case "serviceUsd": return d.serviceChargeUsd != null ? <span className="num">{amount(String(d.serviceChargeUsd))}</span> : "—";
     case "link": case "tenant": case "note": return text(d[key]);
     case "agreement": return <AgreementLink u={u} t={t} />;
-    case "photos": return <UnitFolder u={u} label={<><Icon name="folder" />{u.photoCount ? t("cell.files", { count: u.photoCount }) : t("cell.empty")}</>} />; // 2.22: opens the folder
+    case "photos": { // 2.22: opens the folder
+      const label = <><Icon name="folder" />{u.photoCount ? t("cell.files", { count: u.photoCount }) : t("cell.empty")}</>;
+      return folders ? <UnitFolder u={u} label={label} /> : label;
+    }
     case "ownerPhone": return u.ownerPhone ? <span className="mono">{u.ownerPhone}</span> : "—";
     case "closedAs": return closedSides(u).map((c) => <Chip key={c.type} tone="bad">{c.type} · {c.status === "sold" ? "Sold" : "Rented"}</Chip>);
     case "closedAt": return u.closings.length ? day(u.closings.at(-1)!.at) : "—";

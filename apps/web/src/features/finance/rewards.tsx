@@ -21,7 +21,7 @@ const KINDS: RewardKindKey[] = ["bonus", "target", "gift", "ideal", "ops", "othe
 export function Rewards() {
   const t = useTranslations("finance.rewards");
   const tf = useTranslations("finance");
-  const { can } = useMe();
+  const { can, part } = useMe();
   const now = Number(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }).slice(0, 4));
   const [year, setYear] = useState(now);
   const [userId, setUserId] = useState("");
@@ -35,7 +35,7 @@ export function Rewards() {
   const shownKinds = kind ? [kind as RewardKindKey] : KINDS.filter((k) => v?.people.some((p) => p.byKind[k]));
   return (
     <Card title={t("title")} icon="gift" sub={t("sub")}
-      extra={can("finance", "create") && cash && <button className="btn" onClick={() => setPaying(true)}><Icon name="wallet" />{t("pay")}</button>}>
+      extra={can("finance", "create") && part("finance", "btnPayroll") && cash && <button className="btn" onClick={() => setPaying(true)}><Icon name="wallet" />{t("pay")}</button>}>
       <div className="toolbar">
         <select className="input" style={{ width: "auto" }} value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={t("year")}>
           {[now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}

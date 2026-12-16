@@ -9,7 +9,7 @@ import { useMe } from "@/lib/me";
 import { useTranslations } from "next-intl";
 import { serverText } from "@/lib/server-text";
 
-export const useNewUnits = () => useQuery({ queryKey: ["marketing-units"], queryFn: () => api.get<MarketingUnit[]>("/marketing/new-units") });
+export const useNewUnits = (enabled = true) => useQuery({ queryKey: ["marketing-units"], queryFn: () => api.get<MarketingUnit[]>("/marketing/new-units"), enabled });
 
 /**
  * The demo's «وحدات جديدة» tab (M-03 6.2 · 7.1): every new unit shows here right away; «الإعلان خلص · Done» takes it
@@ -17,7 +17,8 @@ export const useNewUnits = () => useQuery({ queryKey: ["marketing-units"], query
  */
 export function NewUnits() {
   const t = useTranslations("marketing.newUnits");
-  const { can } = useMe();
+  const { can, part } = useMe();
+  const marks = can("marketing", "edit") && part("marketing", "btnUnitDone"); // client 16/12: «خلصت» is a part of its own
   const run = useAction();
   const qc = useQueryClient();
   const units = useNewUnits();
@@ -29,7 +30,7 @@ export function NewUnits() {
   return (
     <>
       <Note>{t("note")}</Note>
-      {last && (
+      {last && marks && (
         <div className="row"><span className="hint spacer">{t("gone", { code: last.code })}</span><button className="btn ghost sm" onClick={() => undo(last)}><Icon name="undo" />Undo</button></div>
       )}
       {units.error && <Note kind="warn">{units.error.message}</Note>}
@@ -41,7 +42,7 @@ export function NewUnits() {
               <b>{u.project}</b>
               <small>{t("meta", { area: serverText(u.area), space: num(u.space), type: u.type })}{u.pdfStatus === "draft" ? t("pdfDraft") : ""}</small>
               <div className="row">
-                {can("marketing", "edit") && <button className="btn sm" onClick={() => done(u)}>{t("done")}</button>}
+                {marks && <button className="btn sm" onClick={() => done(u)}>{t("done")}</button>}
               </div>
             </div>
           </article>

@@ -17,7 +17,7 @@ import { useChannels } from "./use-campaigns";
 export function AdCounts() {
   const t = useTranslations("marketing.dashboard.ads");
   const ask = useConfirm();
-  const { can } = useMe();
+  const { can, part } = useMe();
   const run = useAction();
   const qc = useQueryClient();
   const channels = useChannels().data ?? [];
@@ -42,7 +42,11 @@ export function AdCounts() {
   const rows = q.data ?? [];
   // client 2/12: pick a channel or type a new one (e.g. Hot Desk); the channels already used this month are offered too
   const options = [...new Set([...channels, ...rows.map((r) => r.channel), ...(editing ? [editing.channel] : [])])];
-  const writes = can("marketing", editing ? "edit" : "create");
+  // client 16/12 (Nancy): the counts are «كامبين جديدة وأرقام الإعلانات»; changing one may also come with «تعديل الكامبين»
+  const adds = can("marketing", "create") && part("marketing", "btnCampaign");
+  const changes = can("marketing", "edit") && part("marketing", "btnCampaign", "btnCampaignEdit");
+  const removes = can("marketing", "delete") && part("marketing", "btnDelete");
+  const writes = editing ? changes : adds;
   return (
     <Card title={t("title")} icon="megaphone" sub={t("sub")}>
       <div className="row">
@@ -52,8 +56,8 @@ export function AdCounts() {
       <Table head={[t("day"), t("channel"), t("count"), ""]} empty={t("empty")} rows={rows.map((r) => [
         day(r.day), r.channel, <b key="n" className="num">{num(r.count)}</b>,
         <span key="a" className="row end">
-          {can("marketing", "edit") && <button className="btn ghost sm" onClick={() => setEditing(r)}>{t("edit")}</button>}
-          {can("marketing", "delete") && <button className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/ad-counts/${r.id}`), t("removed"))}><Icon name="x" /></button>}
+          {changes && <button className="btn ghost sm" onClick={() => setEditing(r)}>{t("edit")}</button>}
+          {removes && <button className="btn ghost sm" aria-label={t("remove")} onClick={async () => (await ask({ verb: "delete" })) && done(() => api.del(`/marketing/ad-counts/${r.id}`), t("removed"))}><Icon name="x" /></button>}
         </span>,
       ])} />
       {writes && (

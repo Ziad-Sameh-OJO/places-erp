@@ -28,7 +28,9 @@
       "purchase": "Purchase"
     },
     "searchPill": "Find a lead, unit, employee…",
-    "searchLabel": "Search the system"
+    "searchLabel": "Search the system",
+    "pageClosed": "This page is closed for you.",
+    "pageClosedHint": "If you need it, ask the Office Manager or the Super Admin to open it for you from «Permissions»."
   },
   "language": {
     "switchTo": "عربي",

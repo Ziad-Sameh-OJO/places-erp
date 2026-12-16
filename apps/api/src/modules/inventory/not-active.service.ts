@@ -9,6 +9,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
+import { needPart } from "../../core/authz/parts";
 import type { SheetTable } from "../../core/http/import";
 import { InventoryService } from "./inventory.service";
 import { NotActiveRepository, type NotActiveRowRecord, type RowScope } from "./not-active.repository";
@@ -96,9 +97,14 @@ export class NotActiveService {
     });
   }
 
-  /** The demo's canFile: Not Active «import», or whoever edits the inventory. */
+  /**
+   * The demo's canFile: Not Active «import», or whoever edits the inventory. Client 16/12 (Nancy): «رفع شيت وفايل جديد
+   * وإعادة التسمية» is a part on Not Active «import»; whoever has that action goes by the part, the inventory's editors
+   * without it keep today's way in (the part can't be opened or closed for them).
+   */
   private mayFile(me: CurrentUser) {
     if (!me.grants.can("notactive", "import") && !me.grants.can("inventory", "edit")) throw new ForbiddenException("مش مسموح لك تعمل ملفات أو ترفع شيتات في الـ Not Active");
+    if (me.grants.can("notactive", "import")) needPart(me, "notactive", "btnFile");
   }
 
   async rows(me: CurrentUser, sheetId: string, f: NotActiveRowFilters): Promise<Paged<NotActiveRowView>> {

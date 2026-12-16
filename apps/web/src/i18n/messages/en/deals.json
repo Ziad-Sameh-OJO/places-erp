@@ -267,5 +267,6 @@
     "tl": "Team Leader {pct}% {amount}",
     "charity": "Charity {pct}% {amount}",
     "ops": "Operations {amount}"
-  }
+  },
+  "noTabs": "Every Deals tab is closed for you · ask your manager for the one you need."
 }

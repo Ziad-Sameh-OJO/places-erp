@@ -3,7 +3,7 @@ import type { Response } from "express";
 import { PayCommission } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
-import { Requires } from "../../core/authz/requires.decorator";
+import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { CommissionsService } from "./commissions.service";
 import { blankHidden, notYours } from "../finance/hidden-fields";
@@ -19,6 +19,7 @@ export class CommissionsController {
 
   @Post("payouts")
   @Requires("finance", "create")
+  @Part("finance", "btnPayroll") // client 16/12 (Nancy)
   async pay(@Me() me: CurrentUser, @Body(new ZodPipe(PayCommission)) body: PayCommission) {
     if (me.fields.fixed("finance").has("amount")) throw notYours("المبلغ");
     return blankHidden(await this.commissions.pay(me, body), money(me));
@@ -46,6 +47,7 @@ export class CommissionsController {
 
   @Get(":employeeId")
   @Requires("finance", "view")
+  @Part("finance", "tabPayroll") // the list and the vouchers stay open: the home page and every voucher read them
   async statement(@Me() me: CurrentUser, @Param("employeeId") employeeId: string) {
     return blankHidden(await this.commissions.statement(employeeId), money(me));
   }

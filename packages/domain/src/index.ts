@@ -25,6 +25,8 @@ export * from "./kpi-sheet.ts";
 export * from "./ideal-employee.ts";
 export * from "./permissions.ts";
 export * from "./fields.ts";
+export * from "./parts.ts";
+export type { ModuleParts } from "./parts/define.ts";
 export * from "./notifications.ts";
 export * from "./office-assets.ts";
 export * from "./tickets.ts";

@@ -72,7 +72,10 @@ export class DealSheetService {
         lastAction: lastStep([["closed", d.closedAt], ["reviewed", d.reviewedAt], ["paid", d.payments.at(-1)?.createdAt ?? null], ["executed", d.executedAt]]),
       };
     });
-    const totals = { expected: toDecimal(t.expected), collected: toDecimal(t.collected), remaining: toDecimal(t.remaining), commission: toDecimal(t.commission), deals: t.deals };
+    // client 16/12 (Nancy): the number tiles are a part of the page («secTiles»); closed, their totals are left empty
+    const tiles = me.parts.open("deals", "secTiles");
+    const totals = tiles ? { expected: toDecimal(t.expected), collected: toDecimal(t.collected), remaining: toDecimal(t.remaining), commission: toDecimal(t.commission), deals: t.deals }
+      : { expected: "", collected: "", remaining: "", commission: "", deals: 0 };
     return { items: items.map((r) => hideSheetRow(r, hidden)), totals: hideTotals(totals, hidden) };
   }
 

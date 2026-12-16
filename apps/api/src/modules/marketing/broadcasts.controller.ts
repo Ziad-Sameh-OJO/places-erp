@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from "@nestjs/common";
 import { BroadcastDone, BroadcastInput, TaskUnitQuery } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
-import { Requires, SignedIn } from "../../core/authz/requires.decorator";
+import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { BroadcastsService } from "./broadcasts.service";
 
@@ -12,12 +12,14 @@ export class BroadcastsController {
 
   @Get()
   @Requires("marketing", "view")
+  @Part("marketing", "tabBroadcast")
   board() {
     return this.broadcasts.board();
   }
 
   @Get("hot-units")
   @Requires("marketing", "create")
+  @Part("marketing", "btnBroadcast") // the new broadcast form unit search
   hotUnits(@Me() me: CurrentUser, @Query(new ZodPipe(TaskUnitQuery)) q: TaskUnitQuery) {
     return this.broadcasts.hotUnits(me, q.q);
   }
@@ -31,6 +33,7 @@ export class BroadcastsController {
 
   @Post()
   @Requires("marketing", "create")
+  @Part("marketing", "btnBroadcast")
   create(@Me() me: CurrentUser, @Body(new ZodPipe(BroadcastInput)) body: BroadcastInput) {
     return this.broadcasts.create(me, body);
   }
@@ -38,6 +41,7 @@ export class BroadcastsController {
   @Post(":id/approve")
   @HttpCode(204)
   @Requires("marketing", "approve")
+  @Part("marketing", "btnApprove")
   approve(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.broadcasts.approve(me, id);
   }

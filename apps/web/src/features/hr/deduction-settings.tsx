@@ -17,13 +17,13 @@ const RULES = ["graceMinutes", "quarterFrom", "halfFrom", "dayFrom", "absenceDay
 export function DeductionSettings() {
   const t = useTranslations("hr.settings");
   const ask = useConfirm();
-  const { can } = useMe();
+  const { can, part } = useMe();
   const s = useHrSettings().data;
   const qc = useQueryClient();
   const run = useAction();
   const [renaming, setRenaming] = useState<number | null>(null);
   if (!s) return null;
-  const edit = can("hr", "edit");
+  const edit = can("hr", "edit") && part("hr", "btnCareerEdit"); // client 16/12: «تعديل … والتوفير»
   const save = (next: HrSettings) => run(async () => { await api.put("/hr/settings", next); await qc.invalidateQueries({ queryKey: ["hr"] }); setRenaming(null); }, t("saved"));
   const saveRules = onFormSubmit(async (f) => save({ ...s, rules: Object.fromEntries(RULES.map((k) => [k, Number(f.get(k))])) as HrSettings["rules"] }));
   const types = s.penaltyTypes;

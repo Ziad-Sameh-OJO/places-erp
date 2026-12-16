@@ -11,8 +11,8 @@ import { CompanyProfileCard, DealLogoCell, useCompanyProfileAdmin } from "./comp
 const KEY = ["marketing-deals"];
 // 100 a page (the API's cap); past that, «التالي» — the demo's one page stopped showing the older deals
 const PAGE_SIZE = 100;
-export const useMarketingDeals = (page = 1) =>
-  useQuery({ queryKey: [...KEY, page], queryFn: () => api.get<Paged<MarketingDeal>>(`/deals/marketing?pageSize=${PAGE_SIZE}&page=${page}`), placeholderData: keepPreviousData });
+export const useMarketingDeals = (page = 1, enabled = true) =>
+  useQuery({ queryKey: [...KEY, page], queryFn: () => api.get<Paged<MarketingDeal>>(`/deals/marketing?pageSize=${PAGE_SIZE}&page=${page}`), placeholderData: keepPreviousData, enabled });
 
 /**
  * The demo's «الصفقات» tab (4.9 · M-02 2.1 (7) · Q26): a Done Deal shows here once the Office Manager approves it,
