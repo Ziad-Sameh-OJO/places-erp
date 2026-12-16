@@ -176,7 +176,7 @@ export class LeadsRepository {
 
   /** The id when the lead exists and is inside the caller's scope — the same rule as reading it. */
   findInScope(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient = this.db) {
-    return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] }, select: { id: true, name: true, firstActionAt: true } });
+    return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] }, select: { id: true, name: true, firstActionAt: true, assignedToId: true } });
   }
 
   /** Pass `tx` when called inside a transaction: a second connection there can starve the pool under load. */
@@ -427,7 +427,7 @@ const LEAD_DETAIL = {
 export type LeadDetailRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_DETAIL }>;
 
 /** What a line of Activity is about (the column is text; these are the kinds the flows write). */
-export type ActivityKind = "comment" | "stage" | "assign" | "call" | "visit" | "meeting" | "whatsapp" | "duplicate" | "edit";
+export type ActivityKind = "comment" | "stage" | "assign" | "call" | "visit" | "meeting" | "whatsapp" | "duplicate" | "edit" | "tl_comment";
 
 const DUPLICATE_ROW = {
   id: true, at: true, byUserId: true, data: true, decidedAt: true,

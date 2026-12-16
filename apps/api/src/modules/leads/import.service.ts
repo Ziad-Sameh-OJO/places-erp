@@ -61,7 +61,7 @@ export class LeadImportService {
 
   async companies(me: CurrentUser, sheet: ParsedSheet<CompanyImportRow>, save: boolean) {
     // the sheet is Telesales' to add to (M-01 2.1), by hand or from the archive: «leads: import» alone (Operations) isn't enough
-    if (!keepsCompaniesSheet(me.roles)) throw new ForbiddenException("شيت الشركات بتضيف فيه Telesales بس");
+    if (!keepsCompaniesSheet(me.roles)) throw new ForbiddenException("شيت الشركات بيضيف فيه ويعدّله Telesales والـ Office Manager بس");
     // a category off the settings list would sit outside every category tab: the row is an error to fix, not a hidden company
     const list = await this.sheet.categories();
     const rows: typeof sheet.rows = [], errors = [...sheet.errors];

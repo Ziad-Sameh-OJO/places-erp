@@ -15,19 +15,18 @@ export const CompanyFilters = Page.extend({
 export type CompanyFilters = z.infer<typeof CompanyFilters>;
 
 /** Demo's quick row: «شركة جديدة (Outbound)» · the category · the number. */
-export const NewCompany = z.object({
+const CompanyBasics = z.object({
   name: z.string({ required_error: "اكتب اسم الشركة" }).trim().min(1, "اكتب اسم الشركة").max(160, "اسم الشركة طويل"),
   category: z.string({ required_error: "اختار الكاتيجوري" }).trim().min(1, "اختار الكاتيجوري").max(80),
   number: z.string({ required_error: "اكتب الرقم" }).trim().min(1, "اكتب الرقم").max(40, "الرقم طويل"),
 });
-export type NewCompany = z.infer<typeof NewCompany>;
 
 /** «عدّل» a company in the sheet: every column of the archive; an empty one is cleared (null). Name, category, number required. */
 const opt = <T extends z.ZodTypeAny>(s: T) => s.nullable().optional().transform((v) => v ?? null);
 export const CompanyUpdate = z.object({
-  name: NewCompany.shape.name,
-  category: NewCompany.shape.category,
-  number: NewCompany.shape.number,
+  name: CompanyBasics.shape.name,
+  category: CompanyBasics.shape.category,
+  number: CompanyBasics.shape.number,
   contactName: opt(z.string().trim().max(120)),
   contactTitle: opt(z.string().trim().max(120)),
   email: opt(z.string().trim().email("الإيميل غلط").max(200)),
@@ -42,6 +41,12 @@ export const CompanyUpdate = z.object({
   contactedOn: opt(CalendarDay),
 }).refine((c) => !c.contractStart || !c.contractEnd || c.contractStart <= c.contractEnd, { path: ["contractEnd"], message: "نهاية العقد قبل بدايته" });
 export type CompanyUpdate = z.infer<typeof CompanyUpdate>;
+/**
+ * «أضف» / «+ شركة جديدة» (Nancy 16/12): name, category and number, and any of the other columns right away — the same
+ * form as «عدّل»; what's left empty stays empty.
+ */
+export const NewCompany = CompanyUpdate;
+export type NewCompany = CompanyUpdate;
 
 /** «أضف للشيت» for a company that came on a lead: Telesales picks its category. */
 export const PendingCompanyAdd = z.object({ category: z.string({ required_error: "اختار الكاتيجوري" }).trim().min(1, "اختار الكاتيجوري").max(80) });

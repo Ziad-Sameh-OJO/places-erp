@@ -220,7 +220,7 @@ test("client 14/12 · «+ رقم»: any of number / name / company, shown at onc
   sheetIds.push(sheet.sheetId);
 });
 
-test("client 14/12 · From inventory: Manar sends Not Active rows; he answers like Marwa; after her review the row takes it", async () => {
+test("client 14/12 · From inventory: Manar sends Not Active rows; he answers like Marwa; the row takes it at once (Nancy 16/12: no review)", async () => {
   const sheet = await prisma.notActiveSheet.create({ data: { name: `${T} NA`, columns: ["Number", "Name"], numberBy: "Number", dedupeBy: ["Number"],
     rows: { create: [{ data: { Number: "01001112223", Name: `${T} مالك` }, dedupeKey: "01001112223" }] } }, select: { id: true, rows: { select: { id: true } } } });
   const naRow = sheet.rows[0]!.id;
@@ -235,14 +235,14 @@ test("client 14/12 · From inventory: Manar sends Not Active rows; he answers li
     const logged = await callsLogged();
     assert.equal((await call(`/calls/rows/${row.id}/result`, { method: "POST", cookie: sales, body: { result: "Not True", feedback: `${T} اتباعت` } })).status, 200);
     assert.equal(await callsLogged(), logged + 1, "a call");
-    assert.equal((await call("/calls/reviews", { cookie: sales })).status, 403, "the review is Manar's");
-    assert.equal(((await call("/calls/reviews", { cookie: manar })).body as { id: string; result: string }[]).find((r) => r.id === row.id)?.result, "Not True");
-    assert.equal((await prisma.notActiveRow.findUniqueOrThrow({ where: { id: naRow } })).status, null, "nothing before her review");
-    assert.equal((await call(`/calls/rows/${row.id}/review`, { method: "POST", cookie: manar, body: { approve: true } })).status, 204);
     const after = await prisma.notActiveRow.findUniqueOrThrow({ where: { id: naRow } });
-    assert.equal(after.status, "Not True");
+    assert.equal(after.status, "Not True", "in the Not Active at once");
     assert.match(after.feedback ?? "", /اتباعت/);
-    assert.equal((await call(`/calls/rows/${row.id}/review`, { method: "POST", cookie: manar, body: { approve: true } })).status, 404, "once");
+    assert.equal((await call("/calls/reviews", { cookie: manar })).status, 404, "«مراجعة منار» is gone");
+    assert.equal((await call(`/calls?tab=reviews`, { cookie: sales })).status, 400);
+    // a later answer on the same number updates the same row
+    assert.equal((await call(`/calls/rows/${row.id}/result`, { method: "POST", cookie: sales, body: { result: "No Answer" } })).status, 200);
+    assert.equal((await prisma.notActiveRow.findUniqueOrThrow({ where: { id: naRow } })).status, "No Answer");
   } finally {
     await prisma.notActiveSheet.delete({ where: { id: sheet.id } });
   }

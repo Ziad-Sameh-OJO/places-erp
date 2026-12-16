@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads } from "../src/lead-transfer.ts";
+import { TL_COMMENT, commentVisible, commentsFromAfterTransfer, seesTlComments, transferTargetAllowed, transfersLeads } from "../src/lead-transfer.ts";
 
 const at = (iso: string) => new Date(`${iso}+02:00`);
 const cut = at("2026-11-15T12:00:00");
@@ -30,4 +30,13 @@ test("14.7: a Team Leader transfers only inside his team; the Sales Director any
   assert.equal(transfersLeads(["tl"], false), true);
   assert.equal(transfersLeads(["sales"], false), false);
   assert.equal(transfersLeads(["ops"], true), true);
+});
+
+test("Nancy 16/12: a comment for the Team Leader — whoever moves leads sees it, the salesperson holding the lead never does", () => {
+  assert.equal(seesTlComments(["tl"], false, false), true);
+  assert.equal(seesTlComments(["ops"], true, false), true); // Operations / the Office Manager who wrote it
+  assert.equal(seesTlComments(["sales"], false, true), false); // the salesperson on the lead
+  assert.equal(seesTlComments(["sales"], false, false), false);
+  assert.equal(seesTlComments(["tl"], false, true), false); // a TL holding the lead himself: it isn't for him to read
+  assert.equal(TL_COMMENT, "tl_comment");
 });

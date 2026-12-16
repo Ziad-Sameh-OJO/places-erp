@@ -3,8 +3,11 @@
  * (63, M-13). A company someone else writes on a lead and that isn't in the sheet goes to Telesales to add (M-01 2.1, 6.1).
  */
 
-/** Who adds to the sheet: Telesales (M-01 2.1 «زرار أضيفها لشيت الشركات للـ Telesales بس»), and the admin. */
-const SHEET_KEEPERS: ReadonlySet<string> = new Set(["telesales", "admin"]);
+/**
+ * Who adds to the sheet and edits it: Telesales (M-01 2.1 «زرار أضيفها لشيت الشركات للـ Telesales بس»), the admin, and
+ * the Office Manager (Nancy 16/12: «اقدر اعمل edit على كل حاجة و يكون في زرار add new»).
+ */
+const SHEET_KEEPERS: ReadonlySet<string> = new Set(["telesales", "admin", "officemgr"]);
 export const keepsCompaniesSheet = (roles: readonly string[]): boolean => roles.some((r) => SHEET_KEEPERS.has(r));
 
 /**

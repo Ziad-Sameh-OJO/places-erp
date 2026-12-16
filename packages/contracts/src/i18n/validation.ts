@@ -292,6 +292,7 @@ export default [
   ["الملاحظة طويلة · 2000 حرف بالكتير", "The note is too long · 2000 characters at most"],
   ["اكتب الكومنت", "Enter the comment"],
   ["الكومنت طويل · 2000 حرف بالكتير", "The comment is too long · 2000 characters at most"],
+  ["الكومنت طويل · 1000 حرف بالكتير", "The comment is too long · 1000 characters at most"],
   ["اكتب سبب التأجيل", "Enter the reason for postponing"],
   ["30 وحدة بالكتير", "30 units at most"],
   ["300 حرف بالكتير", "300 characters at most"],

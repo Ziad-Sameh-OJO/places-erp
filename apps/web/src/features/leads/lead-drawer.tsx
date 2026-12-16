@@ -7,7 +7,7 @@ import type { LeadDetail, LeadLogRow } from "@places/contracts";
 import { LEAD_PIPELINE, STAGE_PICKER, type LeadStage, isQualifiedAfter, missingPhone, needsCancelReason, stageLabel, whatsappNumber } from "@places/domain";
 import { CancelReasonModal } from "./cancel-reason";
 import { Drawer, Stepper } from "@/components/blocks";
-import { Chip, Empty, Icon, Modal, Note, Tabs, useAction, useToast } from "@/components/ui";
+import { Chip, Empty, Field, Icon, Modal, Note, Tabs, useAction, useToast } from "@/components/ui";
 import type { Settings } from "@places/contracts";
 import { useFields, useMe } from "@/lib/me";
 import { ago, day, dayTime, money, num } from "@/lib/format";
@@ -136,18 +136,29 @@ function Reassign({ l }: { l: LeadDetail }) {
   const people = useLeadOptions().data?.assignable ?? [];
   const [to, setTo] = useState(l.assignedTo?.id ?? "");
   const [showOld, setShowOld] = useState(false); // 14.7: no by default
+  const [note, setNote] = useState(""); // Nancy 16/12: for the (new) salesperson's Team Leader, not the salesperson
   const name = people.find((p) => p.id === to)?.name ?? "";
+  const moving = !!to && to !== l.assignedTo?.id, tlComment = note.trim();
+  const submit = () => {
+    if (moving) {
+      if (confirm(t("moveConfirm", { name: l.name, to: name }))) void run(async () => { await api.post(`/leads/${l.id}/assign`, { to, showOldComments: showOld, ...(tlComment ? { tlComment } : {}) }); setNote(""); await refresh(l.id); }, t("reassigned", { name }));
+    } else if (tlComment) void run(async () => { await api.post(`/leads/${l.id}/tl-comment`, { text: tlComment }); setNote(""); await refresh(l.id); }, t("tlCommentSent"));
+  };
   return (
-    <form className="card flat" onSubmit={(e) => { e.preventDefault(); if (to && to !== l.assignedTo?.id && confirm(t("moveConfirm", { name: l.name, to: name }))) void run(async () => { await api.post(`/leads/${l.id}/assign`, { to, showOldComments: showOld }); await refresh(l.id); }, t("reassigned", { name })); }}>
+    <form className="card flat" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="card-head"><h3><span className="ico"><Icon name="swap" /></span><span>{t("reassignTitle")}<small>{t("reassignSub")}</small></span></h3></div>
       <div className="row">
         <select value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("moveTo")}>
           {!l.assignedTo && <option value="">{t("pickSales")}</option>}
           {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <button className="btn ghost" disabled={!to || to === l.assignedTo?.id}><Icon name="swap" />{t("move")}</button>
+        <button className="btn ghost" disabled={!moving && !tlComment}><Icon name={moving ? "swap" : "send"} />{moving ? t("move") : t("tlCommentSend")}</button>
       </div>
       <label className="tog"><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} /><span>{t("showOldComments")}</span></label>
+      <Field label={t("tlComment")} wide>
+        <textarea value={note} maxLength={1000} rows={2} placeholder={t("tlCommentPlaceholder")} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <p className="hint">{t("tlCommentHint")}</p>
     </form>
   );
 }
@@ -280,7 +291,7 @@ function NewLeadAction({ l }: { l: LeadDetail }) {
  * People's comments; what the system records goes to «Logs» (client meeting, 4 Nov · 1.25) — except a Showing / Meeting
  * (client 14/12): booked («Showing pending · when · on: units»), changed, done or not, each shows here as a comment too.
  */
-const COMMENT_KINDS = new Set(["comment", "visit", "meeting"]);
+const COMMENT_KINDS = new Set(["comment", "visit", "meeting", "tl_comment"]);
 const comments = (l: LeadDetail) => l.activities.filter((a) => COMMENT_KINDS.has(a.kind));
 
 function Activity({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k: "Visit" | "Meeting") => void; onDeal: (id: string) => void; onGone: () => void }) {
@@ -300,7 +311,7 @@ function Activity({ l, onVisit, onDeal, onGone }: { l: LeadDetail; onVisit: (k: 
         </form>
       )}
       {mine.length
-        ? <div className="timeline">{mine.map((a) => <div key={a.id}>{serverText(a.text)}<small>{a.by?.name ?? t("system")} · {dayTime(a.at)}</small></div>)}</div>
+        ? <div className="timeline">{mine.map((a) => <div key={a.id}>{a.kind === "tl_comment" && <><Chip tone="warn">{t("tlCommentTag")}</Chip> </>}{serverText(a.text)}<small>{a.by?.name ?? t("system")} · {dayTime(a.at)}</small></div>)}</div>
         : <Empty text={t("noComments")} icon="clock" />}
     </>
   );

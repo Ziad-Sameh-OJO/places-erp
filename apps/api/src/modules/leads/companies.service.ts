@@ -10,7 +10,7 @@ import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
 import { CompaniesRepository } from "./companies.repository";
 
-const KEEPERS_ONLY = "شيت الشركات بتضيف فيه Telesales بس";
+const KEEPERS_ONLY = "شيت الشركات بيضيف فيه ويعدّله Telesales والـ Office Manager بس";
 
 /**
  * 1.20 · «شيت الشركات» (M-01 2.1, 6.1): the sheet by category, Telesales' Outbound companies (KPI: 15 a week), and the
@@ -86,7 +86,10 @@ export class CompaniesService implements OnApplicationBootstrap {
     await this.checkCategory(input.category);
     const company = await this.db.$transaction(async (tx) => {
       if (await this.findSame(input.name, input.number, tx)) throw new ConflictException("الشركة دي موجودة في الشيت");
-      const c = await tx.company.create({ data: { name: input.name, category: input.category, number: input.number, outbound: true, createdById: me.id } });
+      const day = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`) : null);
+      // «Outbound» is a company Telesales found herself (her 15 a week); the Office Manager adding one isn't her KPI
+      const c = await tx.company.create({ data: { ...input, contractStart: day(input.contractStart), contractEnd: day(input.contractEnd), contactedOn: day(input.contactedOn),
+        outbound: !me.roles.includes("officemgr") || me.roles.includes("telesales"), createdById: me.id } });
       await this.audit.record({ module: "leads", entity: "Company", entityId: c.id, action: "create", userId: me.id, after: c }, tx);
       return c;
     });

@@ -363,22 +363,23 @@ export class NotActiveService {
    * Manar approved a salesperson's result on a number from the inventory: a Not Active row takes it (unless it's Done
    * already); a unit's number lands as a row of the «من الكولز» sheet with the result and its feedback.
    */
-  async fromCalls(tx: Prisma.TransactionClient, me: CurrentUser, x: { notActiveRowId: string | null; unitId: string | null; phone: string; name: string | null; unit: string | null; sales: string; status: string; feedback: string | null }) {
+  async fromCalls(tx: Prisma.TransactionClient, byUserId: string, x: { notActiveRowId: string | null; unitId: string | null; phone: string; name: string | null; unit: string | null; sales: string; status: string; feedback: string | null }): Promise<string> {
     const feedback = [x.feedback?.trim(), `من الكولز · ${x.sales}`].filter(Boolean).join(" · ");
     if (x.notActiveRowId) {
       const row = await tx.notActiveRow.findUnique({ where: { id: x.notActiveRowId }, select: { status: true, feedback: true } });
       if (!row) throw new NotFoundException(NO_ROW);
-      if (row.status === "Done") return;
+      if (row.status === "Done") return x.notActiveRowId;
       await tx.notActiveRow.update({ where: { id: x.notActiveRowId }, data: { status: x.status, feedback } });
-      await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: x.notActiveRowId, action: "classify", userId: me.id, before: { status: row.status, feedback: row.feedback }, after: { status: x.status, feedback, from: "calls" } }, tx);
-      return;
+      await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: x.notActiveRowId, action: "classify", userId: byUserId, before: { status: row.status, feedback: row.feedback }, after: { status: x.status, feedback, from: "calls" } }, tx);
+      return x.notActiveRowId;
     }
     const columns = ["Number", "Name", "Unit", "Sales"];
-    const sheet = await tx.notActiveSheet.upsert({ where: { name: CALLS_SHEET }, create: { name: CALLS_SHEET, columns, numberBy: "Number", dedupeBy: ["Number"], createdById: me.id }, update: {}, select: { id: true } });
+    const sheet = await tx.notActiveSheet.upsert({ where: { name: CALLS_SHEET }, create: { name: CALLS_SHEET, columns, numberBy: "Number", dedupeBy: ["Number"], createdById: byUserId }, update: {}, select: { id: true } });
     const made = await tx.notActiveRow.create({ data: {
       sheetId: sheet.id, data: { Number: x.phone, Name: x.name ?? "", Unit: x.unit ?? "", Sales: x.sales }, dedupeKey: x.phone, status: x.status, feedback,
       matchedUnitId: x.unitId, matchSeen: true,
     }, select: { id: true } });
-    await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: made.id, action: "create", userId: me.id, after: { sheet: CALLS_SHEET, status: x.status, feedback, unitId: x.unitId } }, tx);
+    await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: made.id, action: "create", userId: byUserId, after: { sheet: CALLS_SHEET, status: x.status, feedback, unitId: x.unitId } }, tx);
+    return made.id;
   }
 }

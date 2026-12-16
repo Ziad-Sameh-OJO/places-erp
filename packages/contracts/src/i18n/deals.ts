@@ -58,7 +58,7 @@ export default [
   // deals
   ["اختار سيلز من القايمة", "Pick a salesperson from the list"],
   ["الـ TCR دي مش موجودة", "This TCR doesn't exist"],
-  ["اكتب العمولة المتوقعة من الـ Owner أو الـ Client", "Write the expected commission from the Owner or the Client"],
+  ["العمولة المتوقعة مينفعش تبقى بالسالب", "The expected commission can't be negative"],
   ["الليد ده مش موجود أو مبقاش معاك", "This lead doesn't exist or isn't yours any more"],
   ["الوحدة دي مش متاحة · اختار من القايمة", "This unit isn't available · pick from the list"],
   ["الليد ده مش مع سيلز", "This lead isn't with a salesperson"],

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query, UploadedFile, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { CallActionInput, CallResultInput, CallReviewInput, CallSendInput, CallSheetDecision, CallSheetInput, CallsQuery, CreateLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
+import { CallActionInput, CallResultInput, CallSendInput, CallSheetDecision, CallSheetInput, CallsQuery, CreateLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { IMPORT_MAX_BYTES, type UploadedSheet } from "../../core/http/import";
 import { Requires, SignedIn } from "../../core/authz/requires.decorator";
@@ -83,27 +83,12 @@ export class CallsController {
     return this.calls.send(me, "notactive", body);
   }
 
-  /** His answer on a number from the inventory: No Answer · Not True · Done (+ feedback); waits for Manar. */
+  /** His answer on a number from the inventory: No Answer · Not True · Done (+ feedback); straight to the Not Active. */
   @Post("rows/:id/result")
   @HttpCode(200)
   @Requires("calls", "edit")
   result(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CallResultInput)) body: CallResultInput) {
     return this.calls.result(me, id, body);
-  }
-
-  /** Manar's list of answers waiting for her (shown on her Not Active page: she has no Calls page). */
-  @Get("reviews")
-  @Requires("notactive", "approve")
-  reviews(@Me() me: CurrentUser) {
-    return this.calls.reviewsList(me);
-  }
-
-  /** Manar's review of that answer. */
-  @Post("rows/:id/review")
-  @HttpCode(204)
-  @Requires("notactive", "approve")
-  review(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(CallReviewInput)) body: CallReviewInput) {
-    return this.calls.review(me, id, body);
   }
 
   /** A call / feedback on a Draft lead from the Calls page. */

@@ -38,8 +38,11 @@ export function sellerSideOf(u: { inSheet: boolean; agentIsCompany: boolean }): 
   return u.agentIsCompany ? "company" : null;
 }
 
-/** A deal must expect some commission, from the Owner or the Client (demo: «اكتب العمولة المتوقعة من الـ Owner أو الـ Client»). */
-export const expectsCommission = (owner: Piasters, client: Piasters): boolean => owner >= 0 && client >= 0 && owner + client > 0;
+/**
+ * The expected commission from the Owner and the Client: either may be left empty (0) — Nancy 16/12 «مش عايزة يكون
+ * لازم»: a deal is registered the day it closes, before anyone knows the figure — but neither is ever below zero.
+ */
+export const commissionsValid = (owner: Piasters, client: Piasters): boolean => owner >= 0 && client >= 0;
 
 export type ReviewDecision = "approve" | "reject";
 

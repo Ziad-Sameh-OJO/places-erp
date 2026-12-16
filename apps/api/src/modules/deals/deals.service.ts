@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { periodOf } from "@places/contracts";
 import type { CancelDeal, CollectDeal, CreateDeal, EditCollection, DealCollected, DealCollection, DealDetail, DealExecution, DealFilters, DealForm, DealNote, DealPapers, DealRow, DealTcr, DealTlTiers, DealUnit, Paged, ReviewDeal, TodayLine } from "@places/contracts";
-import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, remaining, restProblem, splitDeal, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, expectsCommission, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters, tlCuts, effectiveTlPct, type TlCut } from "@places/domain";
+import { ACCRUED_PARENT, CHARITY_ACCOUNT, EXTERNAL_COMMISSION_DUE_NAME, EXTERNAL_COMMISSION_EXPENSE, INVOICE_PURCHASE_DUE_NAME, INVOICE_PURCHASE_EXPENSE, NO_DEDUCTIONS, OFFICE_MANAGER_COMMISSION_EXPENSE, OPS_COMMISSION_DUE, OPS_COMMISSION_EXPENSE, TAX_GAINS, CLIENTS_PARENT, SALES_COMMISSION_EXPENSE, SALES_COMMISSION_PARENT, TL_COMMISSION_EXPENSE, tlAdjustment, type CollectionSplit, type DealMoney, type DealPayment, type DealStatus, type DealType, type Deductions, type EntryLine, type SalesShare, asksRest, cancelProblem, changes, quarterBounds, collected, collectionDateProblem, collectionEditProblem, collectionLines, collectionProblem, collectionSplit, collectionStatus, deductionsProblem, localDate, remaining, restProblem, splitDeal, closedTooSoon, dealCode, dealSides, sellerSideOf, type SellerSide, executeProblem, commissionsValid, papersProblem, formatEGP, fromDecimal, reviewProblem, ruleRecipients, sellerApprovalProblem, signProblem, takesNote, tcrCode, toDecimal, unitName, type Piasters, tlCuts, effectiveTlPct, type TlCut } from "@places/domain";
 import { esc, layout } from "../../core/documents/documents.service";
 import { DocumentsSetupService } from "../settings/documents-setup.service";
 import { SettingsService } from "../settings/settings.service";
@@ -173,7 +173,7 @@ export class DealsService {
     // from, so «read only» on it means «not changed after registering»: only a hidden one starts empty (review 13)
     const fixed = me.fields.fixed("deals"), hidden = me.fields.hidden("deals");
     const owner = hidden.has("commissionOwner") ? 0 : fromDecimal(sheet.commissionOwner), client = hidden.has("commissionClient") ? 0 : fromDecimal(sheet.commissionClient);
-    if (!expectsCommission(owner, client)) throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
+    if (!commissionsValid(owner, client)) throw new BadRequestException("العمولة المتوقعة مينفعش تبقى بالسالب");
     const [lead] = await this.leads.dealLeads(me, sheet.leadId);
     if (!lead) throw new NotFoundException("الليد ده مش موجود أو مبقاش معاك");
     // Nancy 14/12: a unit from the inventory, or one that isn't there yet (added below, in the deal's transaction)
@@ -708,8 +708,8 @@ export class DealsService {
     // client 14/12: whether it counts in the target is hers to decide (an Alarm deal starts out of it)
     const next = { space: input.space, type: input.type, location: input.location, commissionOwner: owner, commissionClient: client, buyers: input.buyers && [...new Set(input.buyers)].sort(),
       offTarget: input.inTarget === undefined ? undefined : !input.inTarget };
-    if (!expectsCommission(fromDecimal(next.commissionOwner ?? now.commissionOwner), fromDecimal(next.commissionClient ?? now.commissionClient))) {
-      throw new BadRequestException("اكتب العمولة المتوقعة من الـ Owner أو الـ Client");
+    if (!commissionsValid(fromDecimal(next.commissionOwner ?? now.commissionOwner), fromDecimal(next.commissionClient ?? now.commissionClient))) {
+      throw new BadRequestException("العمولة المتوقعة مينفعش تبقى بالسالب");
     }
     return changes(now, next);
   }

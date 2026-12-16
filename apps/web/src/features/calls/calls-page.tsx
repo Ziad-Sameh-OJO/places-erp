@@ -54,7 +54,6 @@ export function CallsPage() {
   const pages = Math.max(1, Math.ceil((d?.rows?.total ?? 0) / PAGE));
   const tabs: [CallsTab, string, number?][] = [["inventory", t("tabs.inventory")], ["own", t("tabs.own")], ["drafts", "Draft leads"]];
   if (d?.canApprove) tabs.push(["approvals", t("tabs.approvals"), d.pending]);
-  if (d?.canReview) tabs.push(["reviews", t("tabs.reviews"), d.reviews]);
   const statuses = tab === "drafts" ? (["", "todo", "done", "history"] as const) : (["", "todo", "done"] as const);
 
   return (
@@ -77,7 +76,7 @@ export function CallsPage() {
             {d!.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
-        {tab !== "approvals" && tab !== "reviews" && <>
+        {tab !== "approvals" && <>
           <label className="calls-date"><span className="hint">{t("from")}</span><DateInput value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} aria-label={t("from")} /></label>
           <label className="calls-date"><span className="hint">{t("to")}</span><DateInput value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} aria-label={t("to")} /></label>
           {(from || to) && <>
@@ -96,13 +95,13 @@ export function CallsPage() {
             {d!.sheets.filter((s) => s.status === "approved").map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
           </select>
         )}
-        {tab !== "approvals" && tab !== "reviews" && (
+        {tab !== "approvals" && (
           <div className="seg" role="group" aria-label={t("status")}>
             {statuses.map((s) => <button key={s} aria-pressed={status === s} onClick={() => { setStatus(s); setPage(1); }}>{t(`statuses.${s || "all"}`)}</button>)}
           </div>
         )}
       </div>
-      {tab !== "drafts" && tab !== "reviews" && <Sheets sheets={d?.sheets ?? []} tab={tab} picked={sheetId} onPick={(id) => { setSheetId(id === sheetId ? "" : id); setPage(1); }} onDecided={refresh} />}
+      {tab !== "drafts" && <Sheets sheets={d?.sheets ?? []} tab={tab} picked={sheetId} onPick={(id) => { setSheetId(id === sheetId ? "" : id); setPage(1); }} onDecided={refresh} />}
       {tab === "drafts"
         ? <Table head={[t("head.lead"), "Stage", t("head.sentAt"), t("head.owner"), t("status"), ""]} empty={status === "history" ? t("noHistory") : t("noDrafts")}
             rows={(d?.drafts ?? []).map((x) => [
@@ -114,8 +113,7 @@ export function CallsPage() {
                 <button className="btn ghost sm" onClick={() => setDraft({ d: x, step: "move" })}><Icon name="users" />{t("moveToLeads")}</button>
               </span> : "",
             ])} />
-        : tab === "reviews" ? <Reviews rows={d?.rows?.items ?? []} onDone={refresh} />
-          : (tab !== "approvals" || sheetId) && <Rows rows={d?.rows?.items ?? []} onAct={setActing} />}
+        : (tab !== "approvals" || sheetId) && <Rows rows={d?.rows?.items ?? []} onAct={setActing} />}
       {tab === "drafts" && <Note>{t("draftsNote")}</Note>}
       {pages > 1 && tab !== "drafts" && (
         <div className="row end">
@@ -177,10 +175,10 @@ function Rows({ rows, onAct }: { rows: CallRowView[]; onAct: (r: CallRowView) =>
         r.phone ? <a key="p" className="mono" dir="ltr" href={`tel:${r.phone}`}>{r.phone}</a> : <span key="p" className="hint">—</span>,
         <span key="n" className="wrap">{r.name ?? "—"}{r.company && <span className="sub">{r.company}</span>}</span>,
         <span key="s" className="wrap">{r.sheetTitle}<span className="sub">{day(r.sentAt)}</span></span>,
-        r.fromInventory && r.result ? <span key="o" className="wrap"><Chip tone={r.result === "Done" ? "ok" : r.result === "Not True" ? "bad" : "warn"}>{r.result}</Chip>{r.review && <span className="sub">{t(`review.${r.review}`)}{r.reviewReason ? ` · ${r.reviewReason}` : ""}</span>}</span>
+        r.fromInventory && r.result ? <span key="o" className="wrap"><Chip tone={r.result === "Done" ? "ok" : r.result === "Not True" ? "bad" : "warn"}>{r.result}</Chip></span>
           : r.outcome ? <Chip key="o" tone={TONE[r.outcome]}>{t(`outcomes.${r.outcome}`)}</Chip> : <span key="o" className="hint">{t("statuses.todo")}</span>,
         <span key="c" className="wrap">{r.comment ?? ""}{r.leadId && <Chip tone="ok">{t("isLead")}</Chip>}</span>,
-        r.mine && r.review !== "approved" ? <button key="a" className="btn sm" onClick={() => onAct(r)}><Icon name="phone" />{t("act")}</button> : "",
+        r.mine ? <button key="a" className="btn sm" onClick={() => onAct(r)}><Icon name="phone" />{t("act")}</button> : "",
       ])} />
   );
 }
@@ -304,7 +302,7 @@ function QuickAdd({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** A number from the inventory: answered like Marwa — No Answer · Not True (its feedback required) · Done — then Manar reviews it. */
+/** A number from the inventory: answered like Marwa — No Answer · Not True (its feedback required) · Done — straight into the Not Active (Nancy 16/12). */
 function ResultModal({ row, onClose }: { row: CallRowView; onClose: () => void }) {
   const t = useTranslations("calls");
   const run = useAction();
@@ -330,31 +328,6 @@ function ResultModal({ row, onClose }: { row: CallRowView; onClose: () => void }
         </div>
       </div>
     </Modal>
-  );
-}
-
-/** Manar's «مراجعة»: each salesperson's result on a number from the inventory; approved, it goes to the Not Active. */
-function Reviews({ rows, onDone }: { rows: CallRowView[]; onDone: () => void }) {
-  const t = useTranslations("calls");
-  const run = useAction();
-  const decide = (r: CallRowView, approve: boolean) => {
-    const reason = approve ? undefined : window.prompt(t("rejectReason"))?.trim();
-    if (!approve && !reason) return;
-    void run(async () => { await api.post(`/calls/rows/${r.id}/review`, { approve, ...(reason ? { reason } : {}) }); onDone(); }, approve ? t("reviewApproved") : t("rejected"));
-  };
-  return (
-    <Table head={[t("head.owner"), t("head.number"), t("head.name"), t("head.result"), "Feedback", ""]} empty={t("noReviews")}
-      rows={rows.map((r) => [
-        <span key="o" className="wrap">{r.owner.name}{r.actedAt && <span className="sub">{ago(r.actedAt)}</span>}</span>,
-        <span key="p" className="mono" dir="ltr">{r.phone || "—"}</span>,
-        <span key="n" className="wrap">{r.name ?? "—"}{r.company && <span className="sub">{r.company}</span>}</span>,
-        <Chip key="r" tone={r.result === "Done" ? "ok" : r.result === "Not True" ? "bad" : "warn"}>{r.result}</Chip>,
-        <span key="f" className="wrap">{r.comment ?? ""}</span>,
-        <span key="a" className="row">
-          <button className="btn sm" onClick={() => decide(r, true)}><Icon name="check" />{t("approve")}</button>
-          <button className="btn ghost sm" onClick={() => decide(r, false)}><Icon name="x" />{t("reject")}</button>
-        </span>,
-      ])} />
   );
 }
 
