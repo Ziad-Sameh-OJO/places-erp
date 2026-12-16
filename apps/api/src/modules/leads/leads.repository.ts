@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Prisma, type PrismaClient, areaPool, lockRouting, saveRouting } from "@places/db";
 import type { LeadFilters } from "@places/contracts";
-import { LEAD_LIST_STAGES, dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
+import { LEAD_LIST_STAGES, TL_COMMENT, dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /**
@@ -359,7 +359,7 @@ export class LeadsRepository {
       where: { kind, decidedAt: null, lead: f ? leadWhere({}, { ...f, inDraft: true }) : { archivedAt: null } }, orderBy: { at: "desc" },
       select: { id: true, at: true, fromId: true, days: true, keptAt: true, lead: { select: {
         id: true, code: true, name: true, stage: true, kind: true, area: true, assignedAt: true, createdAt: true, company: { select: { name: true } },
-        activities: { where: { byUserId: { not: null } }, select: { at: true }, orderBy: { at: "desc" }, take: 1 },
+        activities: { where: { byUserId: { not: null }, kind: { not: TL_COMMENT } }, select: { at: true }, orderBy: { at: "desc" }, take: 1 }, // a comment for the TL isn't the salesperson's touch
       } } },
     });
   }
@@ -491,7 +491,8 @@ function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhere
       f.wentTo && f.wentToId ? { OR: [{ assignedToId: f.wentToId }, { id: { in: f.wentTo } }] } : {},
       // «Action date» / «Last action»: a person (not the system) did something on it, that kind, in those days
       f.actionFrom || f.actionTo || f.action ? { activities: { some: {
-        byUserId: { not: null }, ...(f.action ? { kind: f.action } : {}), ...(f.actionFrom || f.actionTo ? { at: days(f.actionFrom, f.actionTo) } : {}),
+        // Nancy 16/12: the TL's comments aren't the salesperson's actions (nor seen by him)
+        byUserId: { not: null }, kind: f.action ? f.action : { not: TL_COMMENT }, ...(f.actionFrom || f.actionTo ? { at: days(f.actionFrom, f.actionTo) } : {}),
       } } } : {},
       // the reason picked with Cancellation (client, 22 Nov)
       f.cancelReason ? { cancelReason: f.cancelReason } : {},

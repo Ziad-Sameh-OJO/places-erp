@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
+import { TL_COMMENT } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /** A campaign with the units it targets (4.20). */
@@ -56,7 +57,8 @@ export class CampaignsRepository {
 
   /** What people did on these leads (the system's own entries left out), for the latest comment and who wrote it. */
   peopleActs(leadIds: string[]) {
-    return this.db.leadActivity.findMany({ where: { leadId: { in: leadIds }, byUserId: { not: null } }, select: { leadId: true, kind: true, text: true, byUserId: true, at: true } });
+    // Nancy 16/12: a comment for the Team Leader stays between the TL and management
+    return this.db.leadActivity.findMany({ where: { leadId: { in: leadIds }, byUserId: { not: null }, kind: { not: TL_COMMENT } }, select: { leadId: true, kind: true, text: true, byUserId: true, at: true } });
   }
 
   /** The names of these users (their employee file). */

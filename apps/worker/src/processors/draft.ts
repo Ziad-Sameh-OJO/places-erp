@@ -6,7 +6,7 @@
  * transaction as its LeadDraft row, Activity, audit and notification.
  */
 import { prisma } from "@places/db";
-import { DRAFT_SKIP, type LeadRules, type LeadStage, LEAD_STAGES, draftStep } from "@places/domain";
+import { DRAFT_SKIP, type LeadRules, type LeadStage, LEAD_STAGES, TL_COMMENT, draftStep } from "@places/domain";
 import { leadRules, ownerOf, tellRule } from "../leads.ts";
 
 const toDb = (s: LeadStage) => s.toUpperCase().replace(/ /g, "_");
@@ -19,7 +19,8 @@ export async function draftTick(now = new Date(), pinned?: LeadRules): Promise<n
   const leads = await prisma.lead.findMany({
     where: { draft: null, archivedAt: null, ownedByTelesales: false, assignedToId: { not: null }, stage: { notIn: DRAFT_SKIP.map(toDb) as never } },
     select: { id: true, code: true, name: true, stage: true, assignedToId: true, assignedAt: true, createdAt: true,
-      activities: { where: { byUserId: { not: null } }, select: { at: true }, orderBy: { at: "desc" }, take: 1 } },
+      // Nancy 16/12: a comment for the Team Leader isn't the salesperson's touch
+      activities: { where: { byUserId: { not: null }, kind: { not: TL_COMMENT } }, select: { at: true }, orderBy: { at: "desc" }, take: 1 } },
   });
   let moved = 0;
   for (const l of leads) {

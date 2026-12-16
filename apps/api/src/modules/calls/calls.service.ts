@@ -271,11 +271,12 @@ export class CallsService implements OnApplicationBootstrap {
     try {
       const rows = await this.db.callRow.findMany({ where: { review: "pending", result: { not: null } }, include: { sheet: { select: { ownerId: true } } }, take: 2000 });
       for (const r of rows) {
+        // one that can't land (its Not Active row was deleted since) is said in the log and doesn't stop the others
         await this.db.$transaction(async (tx) => {
           const owner = await tx.employee.findUnique({ where: { id: r.sheet.ownerId }, select: { name: true, userId: true } });
           const landed = await this.land(tx, owner?.userId ?? r.sheet.ownerId, { ...r, result: r.result! }, owner?.name ?? "—");
           await tx.callRow.update({ where: { id: r.id }, data: { review: "approved", reviewedAt: new Date(), notActiveRowId: landed } });
-        });
+        }).catch((e: Error) => this.log.warn(`call ${r.id} left waiting for review: ${e.message}`));
       }
     } catch (e) {
       this.log.warn(`calls left waiting for review: ${(e as Error).message}`);
