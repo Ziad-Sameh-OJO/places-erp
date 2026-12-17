@@ -39,6 +39,8 @@ Reference implementation to copy: `apps/api/src/modules/access` + `apps/web/src/
    ```bash
    pnpm lint && pnpm typecheck && pnpm test && pnpm --filter @places/api test:e2e
    ```
+   Running tests locally (never the e2e on the dev DB), which files to run for which area, and how to write e2e
+   tests that don't flake: **`docs/testing.md`** — read it before a test run or a logic review.
 
 ## Rules that are easy to get wrong
 - **Authorization is deny-by-default.** Every endpoint needs `@Requires(module, action)`; personal endpoints use `@SignedIn()`; only sign-in pages use `@Public()`. Data scope (own/team/dept/all) goes into the query (`ownedBy()`), not filtered afterwards. Hiding a button in the UI is comfort, never security.
