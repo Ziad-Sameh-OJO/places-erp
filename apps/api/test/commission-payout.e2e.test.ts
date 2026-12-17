@@ -32,9 +32,9 @@ async function person(key: "tl" | "buyer", pct: number) {
 }
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com"].map((e) => session(e)));
   // 11.20: «التقارير والتارجت» is the heads' — a head opened it for the accountant (the Transactions sheet)
-  const a = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
+  const a = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } });
   if (!(await prisma.reportsAccess.findUnique({ where: { userId: a.id } }))) { await prisma.reportsAccess.create({ data: { userId: a.id, grantedById: a.id } }); ashrafListed = a.id; }
   await person("tl", 0);
   await person("buyer", 30);
@@ -100,7 +100,7 @@ test("9.15: partly collected → nothing due yet («مستنية باقي الت
 test("9.15: fully collected → the accountant is told; the Buyer's 15,000 is due on the deal with both TCRs to sign", async () => {
   const r = await collect({ side: "owner", toId: bankId, amount: "40000", revenueId, tlPct: 4 });
   assert.equal(r.body.status, "Fully Collected");
-  const accountant = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
+  const accountant = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } });
   assert.ok(await prisma.notification.findFirst({ where: { userId: accountant.id, text: { contains: `${code} اتحصّلت بالكامل` } } }));
   const s = await statement(people.buyer.id);
   assert.equal(s.balance, "15000.00");

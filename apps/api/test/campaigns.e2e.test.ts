@@ -13,7 +13,7 @@ let channel: string;
 const campaigns: string[] = [];
 
 before(async () => {
-  [rahma, sales, photographer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
+  [rahma, sales, photographer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayomy@places-egy.com"].map((e) => session(e)));
   channel = (await call("/marketing/campaigns/channels", { cookie: rahma })).body[0];
 });
 

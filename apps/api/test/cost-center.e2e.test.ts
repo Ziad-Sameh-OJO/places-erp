@@ -21,7 +21,7 @@ let dealId: string, campaignId: string, bankId: string, revenueId: string, buyer
 mark(stamp); // «D-CC… اتحصّلت بالكامل» to finance, the review mails
 
 before(async () => {
-  [mohsen, nancy, ashraf, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   hadOpsPct = !!(await prisma.setting.findUnique({ where: { key: "opsCommissionPct" } }));
   const t = await prisma.user.create({
     data: { email: `e2e-cc-tl-${stamp}@cost-center.test`, status: "ACTIVE", employee: { create: { name: `${C} tl`, jobTitle: "Team Leader", department: "Sales", salary: 0 } } },

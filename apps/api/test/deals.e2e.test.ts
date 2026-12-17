@@ -18,9 +18,9 @@ let leadId: string, freshLeadId: string, unit4Id: string, unitId: string, unit2I
 
 before(async () => {
   [rahma, mohsen, nancy, ashraf, omar, sleem, hr] = await Promise.all([
-    "rahma.hassan@places-egy.com", "mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "omar.gamal@places-egy.com", "abdallah.sleem@places-egy.com", "hr.manager@places-egy.com",
+    "rahma.hassan@places-egy.com", "mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "omar.gamal@places-egy.com", "abdallah.sleem@places-egy.com", "hr.manager@places-egy.com",
   ].map((e) => session(e)));
-  for (const [k, email] of [["mohsen", "mohamed.mohsen@places-egy.com"], ["eid", "mohamed.eid@places-egy.com"], ["ali", "ahmed.ali@places-egy.com"], ["nancy", "nancy.eslam@places-egy.com"], ["ashraf", "ahmed.ashraf@places.com"], ["basant", "hr.manager@places-egy.com"], ["rahma", "rahma.hassan@places-egy.com"]] as const) {
+  for (const [k, email] of [["mohsen", "mohamed.mohsen@places-egy.com"], ["eid", "mohamed.eid@places-egy.com"], ["ali", "ahmed.ali@places-egy.com"], ["nancy", "nancy.eslam@places-egy.com"], ["ashraf", "ahmed.ashraf@places-egy.com"], ["basant", "hr.manager@places-egy.com"], ["rahma", "rahma.hassan@places-egy.com"]] as const) {
     const e = await prisma.employee.findFirstOrThrow({ where: { user: { email } } });
     emp[k] = { id: e.id, userId: e.userId };
   }

@@ -41,7 +41,7 @@ const upload = async () => {
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [mokhtar, nancy, ashraf, admin, sales] = await Promise.all(["mokhtar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", adminEmail, "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [mokhtar, nancy, ashraf, admin, sales] = await Promise.all(["mokhtar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", adminEmail, "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   mokhtarId = (await prisma.user.findUniqueOrThrow({ where: { email: "mokhtar.gamal@places-egy.com" } })).id;
 });
 after(async () => {
@@ -92,6 +92,10 @@ test("0.9 · above 10,000 a receipt or two quotes are attached, and only files y
 });
 
 test("Q44 · above 50,000 Nancy can't approve, Ahmed Ashraf can; 4.1 · nobody approves their own request", async () => {
+  // client 17/12: the ones above the limit are kept by email, so the move to the official emails moved them too
+  const approvers = (await prisma.setting.findUniqueOrThrow({ where: { key: "procurementBigApprovers" } })).value as string[];
+  for (const e of ["ahmed.eslam@places-egy.com", "mohamed.safwat@places-egy.com", "ahmed.ashraf@places-egy.com"]) assert.ok(approvers.includes(e), JSON.stringify(approvers));
+  assert.ok(!approvers.some((e) => e.endsWith("@places.com")), JSON.stringify(approvers));
   const big = await ask({ amount: "60000", attachments: [await upload()] });
   const asNancy = await decide(big.body.id, nancy);
   assert.equal(asNancy.status, 403);

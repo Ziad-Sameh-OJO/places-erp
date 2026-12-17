@@ -36,7 +36,7 @@ async function dropRun() {
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [ahmed, sales, admin, basant, tl] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail, "hr.manager@places-egy.com", "abdallah.sleem@places-egy.com"].map((e) => session(e)));
+  [ahmed, sales, admin, basant, tl] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com", adminEmail, "hr.manager@places-egy.com", "abdallah.sleem@places-egy.com"].map((e) => session(e)));
   mokhtar = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mokhtar.gamal@places-egy.com" } }, select: { id: true, userId: true, salary: true, payMethod: true } });
   mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true, userId: true, salary: true, payMethod: true } });
   // what an interrupted run (or a manual check) left: this month's run and approval, Mohsen's advance account

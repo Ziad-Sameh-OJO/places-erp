@@ -33,7 +33,7 @@ async function upload(cookie: string, name: string, mime: string, body: Buffer, 
 }
 
 before(async () => {
-  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places.com", "rahma.hassan@places-egy.com", "ahmed.ali@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
+  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places-egy.com", "rahma.hassan@places-egy.com", "ahmed.ali@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
 });
 cleanup(async () => {
   const files = await prisma.file.findMany({ where: { name: { startsWith: NAME } }, select: { id: true } });

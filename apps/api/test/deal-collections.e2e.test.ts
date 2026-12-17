@@ -21,7 +21,7 @@ let mohsen: string, nancy: string, ashraf: string, oldPct: unknown;
 let dealId: string, bankId: string, revenueId: string, clientAccountId: string, mohsenId: string;
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com"].map((e) => session(e)));
   const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } });
   mohsenId = m.id;
@@ -139,7 +139,7 @@ test("5.3 · 9.12: collecting 30,000 → Partially Collected, the client's accou
 });
 
 test("client 2/12: on the remainder's day the accountant is told, once; it's on «محتاج انتباهك»", async () => {
-  const ahmed = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
+  const ahmed = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } });
   const code = (await prisma.deal.findUniqueOrThrow({ where: { id: dealId } })).code;
   const told = () => prisma.notification.count({ where: { userId: ahmed.id, event: "finance.deal_rest", text: { contains: `باقي تحصيل ${code} ` } } });
   let t = new Date();

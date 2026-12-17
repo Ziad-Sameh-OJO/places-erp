@@ -23,7 +23,7 @@ let unitId: string;
 const WED = new Date("2026-11-04T11:00:00Z"), FRI = new Date("2026-11-06T11:00:00Z");
 
 before(async () => {
-  [mohsen, randa, finance] = await Promise.all(["mohamed.mohsen@places-egy.com", "randa.mohamed@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, randa, finance] = await Promise.all(["mohamed.mohsen@places-egy.com", "randa.mohamed@places-egy.com", "ahmed.ashraf@places-egy.com"].map((e) => session(e)));
   const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   const mk = async (key: string, kind: "client" | "owner", n: number, lastContactAt: Date) =>
     (ids[key] = (await prisma.client.create({ data: { name: `${P} ${key}`, kind, lastContactAt, phones: { create: [{ phone: phone(n) }] } } })).id);

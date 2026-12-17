@@ -27,7 +27,7 @@ const entry = async (body: Record<string, unknown>, cookie = ahmed) => {
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [ahmed, sales, admin, mokhtar] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail, "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
+  [ahmed, sales, admin, mokhtar] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com", adminEmail, "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
   safe = await fresh(ahmed, P, "111", "خزينة", "1000");
   exp = await fresh(ahmed, P, "52", "بوفيه");
 });

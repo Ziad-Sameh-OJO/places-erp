@@ -21,7 +21,7 @@ let stampBefore: unknown;
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [acc, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
+  [acc, sales, admin] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
   safe = await fresh(acc, P, "112", "بنك");
   income = await fresh(acc, P, "41", "عمولات");
   stampBefore = (await prisma.setting.findUnique({ where: { key: "stamp" } }))?.value;

@@ -21,7 +21,7 @@ let dealId: string, pendingId: string, nancyUser: string;
 let kpiBefore: Array<{ id: string; value: unknown }> = [];
 
 before(async () => {
-  [nancy, ashraf, mohsen] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [nancy, ashraf, mohsen] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const email = `e2e-exec-dir-${stamp}@example-deal.test`; // not @places.test: access.e2e removes those at its end
   await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { primary: true, role: { connect: { key: "salesdir" } } } },
     employee: { create: { name: `${C} Sales Director`, jobTitle: "Sales Director", department: "Sales", salary: 0, target: 0, commissionPct: 0 } } } }); // «dept» scope: sees every deal

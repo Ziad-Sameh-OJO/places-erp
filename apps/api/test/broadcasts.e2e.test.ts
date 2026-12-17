@@ -18,7 +18,7 @@ before(async () => {
   writerId = (await prisma.user.findUniqueOrThrow({ where: { email: WRITER } })).id;
   anasId = (await prisma.user.findUniqueOrThrow({ where: { email: "anasharirah@places-egy.com" } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: writerId, module: "marketing" } }, create: { userId: writerId, module: "marketing", actions: ["view", "create"] }, update: { actions: ["view", "create"] } });
-  [rahma, anas, bayoumi, writer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayoumi@places.com", WRITER].map((e) => session(e)));
+  [rahma, anas, bayoumi, writer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayomy@places-egy.com", WRITER].map((e) => session(e)));
   const unit = (n: number, pdfStatus: string) => prisma.unit.create({ data: { code: `U-B${stamp}${n}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 400 + n, condition: "Finished", pdfStatus } });
   hot = (await unit(1, "confirmed")).id;
   draft = (await unit(2, "draft")).id;

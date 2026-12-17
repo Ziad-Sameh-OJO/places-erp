@@ -43,7 +43,7 @@ const deal = (code: string, status: "PENDING_REVIEW" | "CANCELLED", unit: string
 } });
 
 before(async () => {
-  [nancy, ashraf, manar] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "manarahmed@places-egy.com"].map((e) => session(e)));
+  [nancy, ashraf, manar] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)));
   // «blind»: sees deals and client files, but not the expected commissions nor what was collected (M-09)
   roleId = (await prisma.role.create({ data: { key: KEY, label: `E2E blind ${stamp}`, tier: "Executive Staff", scope: "ALL",
     permissions: { create: [{ module: "deals", actions: ["view"] }, { module: "clients", actions: ["view"] }] },

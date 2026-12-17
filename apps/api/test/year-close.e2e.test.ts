@@ -18,7 +18,7 @@ let entryId = "";
 let previous: { id: string; date: Date; memo: string; lines: { accountId: string; debit: string; credit: string }[] } | null = null;
 
 before(async () => {
-  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   safe = await fresh(ahmed, P, "111", "خزينة", "1000");
   revenue = await fresh(ahmed, P, "42", "إيراد");
   const e = await prisma.journalEntry.findFirst({ where: { source: "year-close", sourceId: "2025" }, include: { lines: true } });
