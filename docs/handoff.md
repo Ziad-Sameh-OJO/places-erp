@@ -5,25 +5,24 @@ Written for the next AI model/session working with **Ahmed Elalfy** (developer, 
 session: what changed, what is waiting, what was decided.
 
 ## 1. State right now
-- `main` = `origin/main` at `845b7a98` (PR #721 merged, CI green).
-- **Two local branches, not pushed yet** (push only on «ارفع»), stacked:
-  1. `feature/leads-stage-cards` (4 commits, client 17/12 leads requests). It holds **two migrations**, so it should
-     be split into two PRs, or the migrations folded into one (one migration per PR).
-  2. `feature/client-17-12-meeting`, cut from (1). It has no migration. The client meeting of 17/12:
-     - tickets: «مفتوحة» tile + tab; settled tickets leave «طلباتي» / «تيكتات ليا» / the department tab for «اتقفلت»;
-       a Resolved ticket still takes a chat, and «رجوع مرحلة» moves it back to In Progress (`POST /tickets/:id/reopen`).
-     - finance: «التحصيلات» tab, straight under finance (`/finance/collections`, part `tabCollections`). It is the old
-       contracts collections report, with the contracts module still off.
-     - finance «Cost Center»: «كشف مصروف» (`/finance/cost-center/expenses`). Filters: an expense with its
-       sub-accounts, a period, the person (the voucher's partyId / the custody holder / the recipient's name).
-     - reports & targets: the KPI score of the quarter instead of the showings column; the team average
-       (`TargetRow.kpi`, `TeamRow.kpiAvg`, field key `kpi`).
-     - reports: «تحليل الموظفين» tab (part `tabPeople`, `/reports/people[/:id]`). Covers attendance, leaves,
-       penalties, tickets, tasks, KPIs, a salesperson's leads and target, a TL's team and 1:1s, month-by-month charts.
-  When pushing: merge (1) first, then (2) as its own PR.
-- «اعمل اد للـ KPIs عند السوبر ادمن والدايركتور» (17/12): the director here means the Office Manager, Nancy. It already
-  works: both roles hold every `kpis` action, and the «كل الشركة» tab lists everyone without a card, with «اعمل كارت».
-  The local DB has no cards (all removed), and 2026-Q4 is open. Covered by `kpi-office-manager.e2e.test.ts`.
+- `main` = `origin/main` at `4efe797b`, with CI green. Nothing local waits to be pushed.
+- Merged on Dec 17 evening, from the client requests of 17/12:
+  - #723 · leads: a broker's company, whose the mobile is, «Waiting to know», the budget per m² or total. Migration
+    `20261217200000_lead_budget_unit_phone_owner`.
+  - #724 · leads: any mobile as typed, the «Referral» name, a sale team and a rent team in the routing (setting
+    `salesLines`, each line keeps its own turn `cursor[area|rent|sale]`), the stage cards. Migration
+    `20261217210000_lead_referrer_name`.
+  - #725 · the meeting (no migration):
+    - tickets: the «مفتوحة» tile + tab; settled tickets leave the personal tabs for «اتقفلت»; a Resolved ticket still
+      chats; «رجوع مرحلة» via `POST /tickets/:id/reopen`.
+    - finance: «التحصيلات» under finance (`/finance/collections`, the old contracts report with the contracts still off).
+    - finance «كشف مصروف» on the Cost Center (`/finance/cost-center/expenses`).
+    - reports: the KPI score instead of the showings, and the team KPI average.
+    - reports: «تحليل الموظفين» (`/reports/people[/:id]`, part `tabPeople`).
+- «Add KPIs» for the Super Admin and the Office Manager (Nancy) already works: both hold every `kpis` action, and
+  «كل الشركة» lists everyone without a card with «اعمل كارت». The local DB has no cards; 2026-Q4 is open.
+- Open question: «التحصيلات» is the contracts installments report, so it is empty while no contracts are entered. If
+  the client meant the deal commission collections, it changes.
 - **The live server has none of #719, #720 or #721 yet.** Ahmed deploys it himself. Before deploying, the
   server's API `.env` needs `DEFAULT_PASSWORD=…` (the company default; Ahmed has it), or nobody can sign in;
   migrations run on deploy (they change every email to `@places-egy.com` and put all accounts on the default).
