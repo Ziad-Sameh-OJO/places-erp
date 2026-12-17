@@ -60,6 +60,9 @@ export const leadAreaOrDefault = (area: string | null | undefined): string => ar
  * under that salesperson without the client's number. Every other channel's lead needs a mobile.
  */
 export const SAFWAT_DEALS_CHANNEL = "Safwat Deals";
+/** Client 17/12: a lead from the «Referral» channel names who referred the client — the form asks it, required. */
+export const REFERRAL_CHANNEL = "Referral";
+export const needsReferrer = (channel: string): boolean => channel === REFERRAL_CHANNEL;
 export const leadNeedsPhone = (channel: string, whatsappUsername?: string | null): boolean => channel !== SAFWAT_DEALS_CHANNEL && !whatsappUsername?.trim();
 /**
  * Client 10/12: a lead may come with only the client's WhatsApp username, no mobile yet; it is saved, and it shows

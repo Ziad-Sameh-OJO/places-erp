@@ -1,9 +1,16 @@
 import { z } from "zod";
+import { normalizePhone } from "@places/domain";
 
 /** Money on the wire is a decimal string in EGP ("12500.50") — never a float. */
 // up to 12 digits before the point: every money column is Decimal(14,2), and more would be a database error (500)
 export const Money = z.string().regex(/^-?\d{1,12}(\.\d{1,2})?$/, "المبلغ بالجنيه، ولحد قرشين بعد العلامة");
 /** Egyptian mobile numbers, normalised to 11 digits. */
+/**
+ * Client 17/12 «يكتب اي رقم براحته»: a lead's mobile as typed — any length, any symbol (a number from abroad, an
+ * extension). A plain number is cleaned as everywhere (domain normalizePhone: «+20 100 …» → 0100…) so the duplicate
+ * check still finds it; anything else is kept as written.
+ */
+export const LeadPhone = z.string().trim().min(1, "اكتب الرقم").max(40, "الرقم طويل · 40 حرف بالكتير").transform((s) => normalizePhone(s) ?? s.replace(/\s+/g, " "));
 export const EgyptianMobile = z.string().transform((s) => s.replace(/\D/g, "")).pipe(z.string().regex(/^01[0-25]\d{8}$/, "رقم موبايل مصري"));
 export const Id = z.string().min(1).max(40);
 /** A calendar day "YYYY-MM-DD" that exists: 2026-13-45 and 2026-02-30 are refused (the round trip must give it back). */

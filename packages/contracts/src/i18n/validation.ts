@@ -440,4 +440,5 @@ export default [
   ["اختار الصفقة مقفولة بفاتورة ولا لأ", "Pick whether the deal is closed on an invoice"],
   ["اختار من الـ Agents اللي في القايمة", "Pick from the agents on the list"],
   ["الـ Agents اللي بيتسجّلوا Company", "Agents that count as Company"],
+  ["الرقم طويل · 40 حرف بالكتير", "The number is too long · 40 characters at most"], // client 17/12
 ] satisfies Pair[];

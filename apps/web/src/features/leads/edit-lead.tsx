@@ -14,7 +14,8 @@ import { CloseCompanies } from "./company-names";
 
 const TYPES = ["Rent", "Resale", "Primary", "Income"] as const; // as the new-lead form (requirements M-01)
 /** «رقم في كل سطر» (or commas), digits only, as the API normalises them. */
-const phonesOf = (text: string) => text.split(/[\n,]/).map((p) => p.replace(/\D/g, "")).filter(Boolean);
+// client 17/12: a mobile goes as typed (any length or symbol); one per line (or a comma between)
+const phonesOf = (text: string) => text.split(/[\n,]/).map((p) => p.trim()).filter(Boolean);
 
 /**
  * Demo «تعديل · <name>» (leads.js leadEdit): the lead's details. A mobile another lead has is refused by the API with

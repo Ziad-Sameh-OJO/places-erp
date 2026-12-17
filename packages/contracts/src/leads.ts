@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PeriodQuery } from "./period.ts";
-import { CANCEL_REASONS, LEAD_STAGES, PROPERTY_TYPES, leadNeedsPhone, needsCancelReason } from "@places/domain";
-import { CalendarDay, EgyptianMobile, Id, Money, Page, SortDir } from "./common.ts";
+import { CANCEL_REASONS, LEAD_STAGES, PROPERTY_TYPES, leadNeedsPhone, needsCancelReason, needsReferrer } from "@places/domain";
+import { CalendarDay, Id, LeadPhone, Money, Page, SortDir } from "./common.ts";
 
 /** A lead is a client or a broker (client meeting 4 Nov · 1.28): brokers have their own tab, same stages. */
 export const LeadKind = z.enum(["client", "broker"]);
@@ -17,7 +17,7 @@ export const LeadFields = z.object({
   company: z.string().trim().max(160, "اسم الشركة طويل").optional(),
   companyCategory: z.string().trim().max(80).optional(), // Telesales: «أضيفها لشيت الشركات» under this category (1.20)
   // the same mobile written twice is kept once; none only on a «Safwat Deals» lead (client 2/12, phoneRequired)
-  phones: z.array(EgyptianMobile).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
+  phones: z.array(LeadPhone).max(5, "5 أرقام بالكتير").transform((ps) => [...new Set(ps)]).default([]),
   email: z.string().trim().toLowerCase().email("الإيميل مش صحيح").max(160, "الإيميل طويل").optional(), // client 2/12: the drawer's «إيميل»
   // client 10/12: the client's WhatsApp username («@ahmed» kept as «ahmed»); with it the mobile may come later
   whatsappUsername: z.string().trim().max(80, "اليوزر نيم طويل").transform((u) => u.replace(/^@+/, "")).optional(),
@@ -33,6 +33,7 @@ export const LeadFields = z.object({
   phoneOwner: z.enum(["broker", "client"]).optional(),
   channel: z.string().min(1, "اختار الـ Channel"),
   channelType: z.string().trim().max(80).optional(), // «نوع الـ Channel»: one of the channel's types in the settings (22 Nov)
+  referrerName: z.string().trim().max(120, "اسم الـ Referral طويل").optional(), // client 17/12: required with the «Referral» channel
   campaignId: Id.optional(),
   assignToId: Id.optional(), // Operations choosing a salesperson by hand (uses up their turn)
   keep: z.boolean().optional(), // Telesales: «يفضل عندي (بكلّمه أنا)» instead of «التوزيع (حسب الـ area)»
@@ -43,7 +44,8 @@ export const LeadFields = z.object({
 export const phoneRequired = <T extends { phones: string[]; channel: string }, I>(s: z.ZodType<T, z.ZodTypeDef, I>) =>
   s.refine((l) => l.phones.length > 0 || !leadNeedsPhone(l.channel, (l as { whatsappUsername?: string }).whatsappUsername), { path: ["phones"], message: "اكتب رقم موبايل أو يوزر نيم الواتساب" });
 
-export const CreateLead = phoneRequired(LeadFields);
+export const CreateLead = phoneRequired(LeadFields)
+  .refine((l) => !needsReferrer(l.channel) || !!l.referrerName, { path: ["referrerName"], message: "اكتب اسم الـ Referral" });
 export type CreateLead = z.infer<typeof CreateLead>;
 
 /**
@@ -141,6 +143,8 @@ export interface LeadRow {
   id: string; code: string; name: string; company: string | null; phones: string[]; area: string; type: string; space: number | null; budget: string | null; channel: string;
   /** client 17/12: «sqm» = `budget` is per m²; null = the total. `phoneOwner` (a broker's lead): whose the mobiles are */
   budgetUnit: "sqm" | null; phoneOwner: "broker" | "client" | null;
+  /** client 17/12: who referred the client (a «Referral» lead) */
+  referrerName: string | null;
   propertyType: string | null; // 14.6: Commercial · Residential · Admin office (older leads: null)
   campaign: { id: string; name: string } | null; stage: string; qualified: boolean; touched: boolean; kind: LeadKind;
   ownedByTelesales: boolean; // demo: «مع Telesales» — she keeps it to call herself, no SLA

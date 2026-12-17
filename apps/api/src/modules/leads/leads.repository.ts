@@ -418,7 +418,7 @@ export class LeadsRepository {
 const LEAD_HOLDERS = ["sales", "tl", "telesales"] as const;
 
 const LEAD_ROW = {
-  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
+  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, channel: true, referrerName: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
   assignedToId: true, assignedAt: true, arrivedAt: true, createdAt: true, campaign: { select: { id: true, name: true } }, company: { select: { name: true } },
 } satisfies Prisma.LeadSelect;
 export type LeadRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_ROW }>;
