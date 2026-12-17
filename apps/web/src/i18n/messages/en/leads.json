@@ -318,7 +318,9 @@
     "phoneOfClient": "The client's number",
     "budgetUnit": "Budget",
     "budgetTotal": "Total",
-    "budgetSqm": "Per m²"
+    "budgetSqm": "Per m²",
+    "referrerName": "Referral's name",
+    "referrerPlaceholder": "Who referred the client?"
   },
   "drawer": {
     "whatsappUsername": "WhatsApp username",
@@ -399,7 +401,8 @@
     "tlNoteSaved": "Saved",
     "enteredBy": "Entered by",
     "propertyType": "Type of space",
-    "allClosed": "Every tab of the lead's details is closed for you · ask your manager if you need one."
+    "allClosed": "Every tab of the lead's details is closed for you · ask your manager if you need one.",
+    "referrer": "Referral"
   },
   "board": {
     "movedQualified": "{name} is now {stage} and marked Qualified",

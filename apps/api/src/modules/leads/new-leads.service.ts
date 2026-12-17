@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import { ROTATION, type NewLeadRequestRow, type RouteNewLead } from "@places/contracts";
-import { LeadRouter, newLeadMinutesLeft } from "@places/domain";
+import { LeadRouter, newLeadMinutesLeft, lineOf, routeKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -74,12 +74,12 @@ export class NewLeadsService {
     if (input.to !== ROTATION && !picked) throw new BadRequestException("اختار سيلز من القايمة");
     const { newLeadMin } = await this.kpis.leadClocks();
     const routed = await this.db.$transaction(async (tx) => {
-      const lead = await tx.lead.findFirst({ where: { id, archivedAt: null, newLeadRequestedAt: { not: null } }, select: { name: true, area: true, assignedToId: true, newLeadRequestedAt: true, newLeadRoutedAt: true } });
+      const lead = await tx.lead.findFirst({ where: { id, archivedAt: null, newLeadRequestedAt: { not: null } }, select: { name: true, area: true, type: true, assignedToId: true, newLeadRequestedAt: true, newLeadRoutedAt: true } });
       if (!lead) throw new NotFoundException("الطلب ده مش موجود");
       if (lead.newLeadRoutedAt) throw new ConflictException(DECIDED);
       if (!(await tx.lead.count({ where: { id, ...STILL_ASKED } }))) throw new ConflictException(STALE);
       const router = new LeadRouter(await this.repo.lockRouting(tx));
-      const to = picked?.id ?? router.next(lead.area, await this.leads.areaPool(tx, lead.area));
+      const to = picked?.id ?? router.next(routeKey(lead.area, lineOf(lead.type)), await this.leads.areaPool(tx, lead.area, lead.type));
       if (!to) throw new BadRequestException("مفيش سيلز متاح على الـ area دي · اختار سيلز معيّن");
       if (picked) router.assignedByHand(picked.id);
       const now = new Date();

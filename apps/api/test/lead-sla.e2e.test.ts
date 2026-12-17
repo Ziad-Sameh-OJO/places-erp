@@ -52,7 +52,7 @@ after(async () => {
   await prisma.holiday.deleteMany({ where: { label: `E2E SLA ${stamp}` } });
   await prisma.leaveRequest.deleteMany({ where: { reason: `E2E SLA ${stamp}` } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = "value" - ${AREA} WHERE "key" = 'areaRouting'`;
-  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${AREA}) WHERE "key" = 'routing'`;
+  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${AREA}, ${`${AREA}|rent`}, ${`${AREA}|sale`}]::text[]) WHERE "key" = 'routing'`;
   await prisma.$disconnect();
 });
 
@@ -163,7 +163,7 @@ test("1.23 the pull follows the day's rotation order like a new lead: who finger
     await prisma.attendanceDay.deleteMany({ where: { day: new Date(DAY), employeeId: { in: [third.id, sales2.id] } } });
     for (const a of areas) {
       await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = "value" - ${a} WHERE "key" = 'areaRouting'`;
-      await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${a}) WHERE "key" = 'routing'`;
+      await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${a}, ${`${a}|rent`}, ${`${a}|sale`}]::text[]) WHERE "key" = 'routing'`;
     }
   }
 });

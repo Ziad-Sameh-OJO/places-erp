@@ -2,7 +2,7 @@
 import { type ReactNode, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, leadNeedsPhone, sameName } from "@places/domain";
+import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, leadNeedsPhone, sameName, needsReferrer } from "@places/domain";
 import { activeValues, type AreaRoute, type CreatedLead, type DuplicateCheckResult, UNKNOWN_CATEGORY } from "@places/contracts";
 import { Field, Modal, Note, onFormSubmit, useToast, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -14,7 +14,8 @@ import { CloseCompanies, useSettled } from "./company-names";
 
 const TYPES = ["Rent", "Resale", "Primary", "Income"] as const; // requirements M-01 (the demo leaves Primary out)
 /** «رقم في كل سطر» (or commas), digits only, as the API normalises them. */
-const phonesOf = (text: string) => text.split(/[\n,]/).map((p) => p.replace(/\D/g, "")).filter(Boolean);
+// client 17/12: a mobile goes as typed (any length or symbol); one per line (or a comma between)
+const phonesOf = (text: string) => text.split(/[\n,]/).map((p) => p.trim()).filter(Boolean);
 /** The API's «العميل ده موجود (L-…) · …» (sent to Operations), in whichever language the error came in. */
 function sentToOperations(msg: string) {
   const [head = "", tail = ""] = serverText("العميل ده موجود (\u0000) · اتبعت للأوبريشن تقرر").split("\u0000");
@@ -48,6 +49,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const [phones, setPhones] = useState(from?.phone ?? "");
   const [channel, setChannel] = useState(from?.channel ?? "");
   const [area, setArea] = useState("");
+  const [leadType, setLeadType] = useState<string>("Rent"); // client 17/12: «بتروح لـ» follows the type's line (sale / rent)
   const [company, setCompany] = useState(from?.company ?? "");
   const [wa, setWa] = useState(""); // client 10/12: with a WhatsApp username the mobile may come later
   // client 17/12: a broker's lead asks whose the mobile is, and its company stays out of the Companies sheet
@@ -57,7 +59,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   // client 17/12: the budget as the total, or per m²
   const [budgetUnit, setBudgetUnit] = useState<"total" | "sqm">("total");
   const [busy, setBusy] = useState(false);
-  const checked = phonesOf(useSettled(phones)).filter((p) => /^01[0-25]\d{8}$/.test(p));
+  const checked = phonesOf(useSettled(phones)).map((p) => p.replace(/\D/g, "")).filter((p) => /^01[0-25]\d{8}$/.test(p));
   const dup = useQuery({
     queryKey: ["lead-dup", checked.join(",")], enabled: checked.length > 0,
     queryFn: () => api.get<DuplicateCheckResult>(`/leads/duplicate-check?phones=${checked.join(",")}`),
@@ -70,8 +72,8 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const channelTypes = channelTypesOf(settings.data?.channelTypes ?? {}, channel);
   // demo «بتروح لـ: …» (1.30): who the area's rotation would send it to — not shown on a salesperson's own lead
   const route = useQuery({
-    queryKey: ["area-route", area], enabled: !!area && !ownLead,
-    queryFn: () => api.get<AreaRoute>(`/leads/routing/area?area=${encodeURIComponent(area)}`),
+    queryKey: ["area-route", area, leadType], enabled: !!area && !ownLead,
+    queryFn: () => api.get<AreaRoute>(`/leads/routing/area?area=${encodeURIComponent(area)}&type=${encodeURIComponent(leadType)}`),
   }).data?.salespeople;
   // «اكتب أو اختار من شيت الشركات» (1.20): a name that isn't in the sheet is a new company
   const typedCompany = useSettled(company.trim());
@@ -86,6 +88,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
     const body = {
       name: text("name"), kind: text("kind") === "broker" ? "broker" : "client", phones: phonesOf(text("phones")), area: text("area"), type: text("type"), channel: text("channel"),
       ...(text("channelType") ? { channelType: text("channelType") } : {}), // 22 Nov
+      ...(needsReferrer(text("channel")) ? { referrerName: text("referrerName") } : {}), // client 17/12
       ...(text("propertyType") ? { propertyType: text("propertyType") } : {}), // 14.6: optional
       ...(text("company") ? { company: text("company") } : {}), ...(text("space") ? { space: Number(text("space")) } : {}),
       ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget"), budgetUnit } : {}),
@@ -166,7 +169,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           <select name="area" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t("pick")}</option>{activeValues(settings.data?.areas ?? []).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
           {route && <small className="hint">{route.length ? t("routesTo", { names: route.map((p) => p.name).join(t("nameSep")) }) : t("routesToOps")}</small>}
         </Field>, true)}
-        {only("type", <Field label="Type"><select name="type">{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>, true)}
+        {only("type", <Field label="Type"><select name="type" value={leadType} onChange={(e) => setLeadType(e.target.value)}>{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>, true)}
         {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
         {only("space", <Field label={t("spaceM")}><input name="space" type="number" min="1" step="1" /></Field>)}
         {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>)}
@@ -182,6 +185,8 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
             <option value="">{t("pick")}</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>, true)}
+        {/* client 17/12: the «Referral» channel asks who referred the client — required, and only then */}
+        {needsReferrer(channel) && <Field label={t("referrerName")} req><input name="referrerName" required maxLength={120} placeholder={t("referrerPlaceholder")} /></Field>}
         {/* «نوع الـ Channel» (client, 22 Nov): only for a channel that has types in the settings */}
         {channelTypes.length > 0 && only("channel", <Field label={t("channelType")}>
           <select name="channelType" defaultValue="" key={channel}>

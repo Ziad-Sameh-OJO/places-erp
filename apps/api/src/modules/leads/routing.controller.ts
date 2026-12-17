@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Put, Query } from "@nestjs/common";
-import { AreaRouteQuery, RoutingCell } from "@places/contracts";
+import { AreaRouteQuery, RoutingCell, SalesLineInput } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { Part, Requires } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
@@ -24,7 +24,15 @@ export class RoutingController {
   @Get("area")
   @Requires("leads", "create")
   forArea(@Query(new ZodPipe(AreaRouteQuery)) q: AreaRouteQuery) {
-    return this.routing.forArea(q.area);
+    return this.routing.forArea(q.area, q.type);
+  }
+
+  /** Client 17/12: «بيع بس / إيجار بس / الاتنين» for a salesperson — the same right as editing the routing. */
+  @Put("line")
+  @Requires("settings", "edit")
+  @Part("settings", "btnEditRouting")
+  setLine(@Me() me: CurrentUser, @Body(new ZodPipe(SalesLineInput)) body: SalesLineInput) {
+    return this.routing.setLine(me, body);
   }
 
   @Put()

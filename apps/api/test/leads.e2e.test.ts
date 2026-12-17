@@ -224,7 +224,7 @@ before(async () => {
 cleanup(async () => {
   await prisma.lead.deleteMany({ where: { id: { in: teleLeads } } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = "value" - ${AREA} WHERE "key" = 'areaRouting'`;
-  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${AREA}) WHERE "key" = 'routing' AND "value" ? 'cursor'`;
+  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${AREA}, ${`${AREA}|rent`}, ${`${AREA}|sale`}]::text[]) WHERE "key" = 'routing' AND "value" ? 'cursor'`;
 });
 
 const teleLead = async (cookie: string, n: number, extra: object) => {
@@ -683,7 +683,8 @@ test("a duplicate is found however the mobile is written, in any of the lead's m
   assert.equal(twice.status, 201, JSON.stringify(twice.body));
   await prisma.lead.update({ where: { id: twice.body.id }, data: { code: gapCode(6) } }); // so the cleanup finds it
   assert.deepEqual((await prisma.lead.findUniqueOrThrow({ where: { id: twice.body.id } })).phones, [gapPhone(6)]);
-  assert.equal((await call("/leads", { method: "POST", cookie: mohsen, body: { name: `E2E-G ${stamp} غلط`, phones: ["0100123"], area: "x", type: "Rent", channel: "Facebook" } })).status, 400);
+  // client 17/12: any number goes as typed (a short one too); an empty one is still refused
+  assert.equal((await call("/leads", { method: "POST", cookie: mohsen, body: { name: `E2E-G ${stamp} غلط`, phones: ["   "], area: "x", type: "Rent", channel: "Facebook" } })).status, 400);
 });
 
 test("«مكالمات التحقق (Second Calls)» is gone (client 2/12): no list, no «Second Call Done», even for Operations", async () => {

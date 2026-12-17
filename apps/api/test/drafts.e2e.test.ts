@@ -50,7 +50,7 @@ after(async () => {
   await prisma.notification.deleteMany({ where: { text: { contains: `E2E ${stamp}` } } });
   await prisma.lead.deleteMany({ where: { code: { startsWith: `L-D${stamp}` } } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = "value" - ${AREA} WHERE "key" = 'areaRouting'`;
-  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${AREA}) WHERE "key" = 'routing'`;
+  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${AREA}, ${`${AREA}|rent`}, ${`${AREA}|sale`}]::text[]) WHERE "key" = 'routing'`;
   // the hand picks used up these two's next turns (Q2): put their counts back
   for (const [id, v] of Object.entries(skipTurnsBefore)) {
     await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", ARRAY['skipTurns', ${id}], ${JSON.stringify(v ?? 0)}::jsonb) WHERE "key" = 'routing'`;

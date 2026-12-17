@@ -10,7 +10,7 @@ import type { SavedFilter } from "@/lib/saved-filters";
 import { SaveModal, SavedChip } from "@/components/saved-filters";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
-import { CANCEL_REASONS, PICKABLE_STAGES, PROPERTY_TYPES, isOpenLead, stageLabel } from "@places/domain";
+import { CANCEL_REASONS, PROPERTY_TYPES, STAGE_DASH, stageLabel } from "@places/domain";
 import { stageTone } from "./lead-bits";
 import { MultiPick } from "./multi-pick";
 
@@ -19,16 +19,19 @@ const LEAD_TYPES = ["Rent", "Resale", "Primary", "Income"] as const;
 /** «مقارنة بالأسبوع اللي فات»: % change, none when last week had nothing (demo U.delta). */
 const delta = (cur: number, prev: number) => (prev ? ((cur - prev) / prev) * 100 : null);
 
-/** The demo's four tiles over the person's whole scope. «كل الليدز» clears the filters. */
-export function LeadKpis({ s, onReset }: { s: LeadSummary; onReset: () => void }) {
+/**
+ * The tiles over the person's whole scope. «كل الليدز» clears the filters. Client 17/12: Fresh and No Answer live in the
+ * stage cards below only (no number twice); «Qualified» — Interested · Showing · Meeting · Near to Close — lists them.
+ */
+export function LeadKpis({ s, f, onPick, onReset }: { s: LeadSummary; f: LeadQuery; onPick: (f: LeadQuery) => void; onReset: () => void }) {
   const t = useTranslations("leads.kpis");
   const qualifiedPct = s.total ? Math.round((s.qualified / s.total) * 100) : 0;
+  const on = f.stageGroup === "qualified";
   return (
     <div className="kpis">
       <KpiTile label={t("all")} value={num(s.total)} sub={t("allSub")} icon="users" delta={delta(s.thisWeek, s.lastWeek)} onClick={onReset} />
-      <KpiTile label="Fresh" value={num(s.fresh)} sub={t("freshSub")} icon="phone" />
-      <KpiTile label="Qualified" value={num(s.qualified)} sub={t("qualifiedSub", { pct: qualifiedPct })} icon="star" tone="ok" />
-      <KpiTile label="No Answer" value={num(s.noAnswer)} sub={t("noAnswerSub")} icon="clock" tone="warn" />
+      <KpiTile label="Qualified" value={num(s.qualified)} sub={t("qualifiedSub", { pct: qualifiedPct })} icon="star" tone="ok"
+        onClick={() => onPick({ ...f, stage: "", stageGroup: on ? "" : "qualified" })} />
     </div>
   );
 }
@@ -42,11 +45,12 @@ export function StageDashboard({ s, f, onPick }: { s: LeadSummary; f: LeadQuery;
   return (
     <section className="stage-dash" aria-label={t("title")}>
       {/* client 2/12: no Done Deal card, those leads are clients now */}
-      {PICKABLE_STAGES.filter(isOpenLead).map((st) => {
+      {/* client 17/12: his order, Not Interested among them */}
+      {STAGE_DASH.map((st) => {
         const n = s.stages[st] ?? 0, pct = s.total ? Math.round((n / s.total) * 100) : 0;
         return (
           <button key={st} type="button" className={`sd-tile ${stageTone(st) || "plain"}`} aria-pressed={f.stage === st} title={t("open", { stage: stageLabel(st) })}
-            onClick={() => onPick({ ...f, stage: f.stage === st ? "" : st })}>
+            onClick={() => onPick({ ...f, stageGroup: "", stage: f.stage === st ? "" : st })}>
             <span className="sd-name">{serverText(stageLabel(st))}</span>
             <strong className="num">{num(n)}</strong>
             <span className="sd-bar" aria-hidden><i style={{ width: `${pct}%` }} /></span>
@@ -72,7 +76,7 @@ export function ViewsBar({ f, views, onPick, onAdd, onRemove }: {
   const ask = useConfirm();
   const [saving, setSaving] = useState(false);
   const known = (activeCount(f) === 1 && !!f.stage) || views.some((v) => sameFilters(v.f as LeadQuery, f));
-  const stage = (st: string) => onPick({ ...f, stage: st });
+  const stage = (st: string) => onPick({ ...f, stageGroup: "", stage: st });
   const sub = subTabsOf(f.stage);
   return (
     <>

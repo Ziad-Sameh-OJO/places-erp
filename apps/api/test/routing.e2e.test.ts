@@ -242,7 +242,7 @@ test("whoever gets a lead by hand skips their next turn in the rotation (Q2, 1.1
   await tick(admin, AREA, a, true);
   await tick(admin, AREA, b, true);
   // a known start: this area's rotation at its beginning, nobody of the two skipping a turn
-  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set(jsonb_set(jsonb_set("value", ARRAY['cursor', ${AREA}], '0'::jsonb), ARRAY['skipTurns', ${a}], '0'::jsonb), ARRAY['skipTurns', ${b}], '0'::jsonb) WHERE "key" = 'routing'`;
+  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set(jsonb_set(jsonb_set("value", ARRAY['cursor', ${`${AREA}|rent`}], '0'::jsonb), ARRAY['skipTurns', ${a}], '0'::jsonb), ARRAY['skipTurns', ${b}], '0'::jsonb) WHERE "key" = 'routing'`;
   assert.equal(await newLead(71), a); // a, and b's turn is next
   await newLead(72); // b
   const handed = leads.at(-1)!;
@@ -251,4 +251,36 @@ test("whoever gets a lead by hand skips their next turn in the rotation (Q2, 1.1
   assert.equal((await call(`/leads/${handed}/assign`, { method: "POST", cookie: ops, body: { to: a } })).status, 200);
   const next = [await newLead(73), await newLead(74), await newLead(75)];
   assert.deepEqual(next, [b, a, b]);
+});
+
+test("client 17/12: a sale team and a rent team — a Rent lead goes to the rent people, a Resale one to the sale people; audited", async () => {
+  for (const id of await pool()) await tick(admin, AREA, id, false);
+  await tick(admin, AREA, a, true);
+  await tick(admin, AREA, b, true);
+  const lines = async () => ((await prisma.setting.findUnique({ where: { key: "salesLines" } }))?.value ?? {}) as Record<string, string>;
+  const saved = await lines();
+  const line = (cookie: string, employeeId: string, l: string) => call("/leads/routing/line", { method: "PUT", cookie, body: { employeeId, line: l } });
+  const lead = async (n: number, type: string) => {
+    const r = await call("/leads", { method: "POST", cookie: admin, body: { name: `E2E-R ${stamp} ${n}`, phones: [`0128${stamp.slice(-5)}${String(n).padStart(2, "0")}`], area: AREA, type, channel: "Facebook" } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    leads.push(r.body.id);
+    return r.body.assignedTo?.id as string | undefined;
+  };
+  try {
+    assert.equal((await line(ops, a, "sale")).status, 403, "Operations reads the routing, doesn't change it");
+    assert.equal((await line(admin, a, "boat")).status, 400);
+    assert.equal((await line(admin, a, "sale")).status, 200);
+    const r = await line(admin, b, "rent");
+    assert.deepEqual([r.body.lines[a], r.body.lines[b]], ["sale", "rent"]);
+    // the line's people only, whatever the turn was; «بتروح لـ» on the form says the same
+    assert.deepEqual([await lead(81, "Rent"), await lead(82, "Resale"), await lead(83, "Rent"), await lead(84, "Primary")], [b, a, b, a]);
+    assert.deepEqual(((await call(`/leads/routing/area?area=${encodeURIComponent(AREA)}&type=Rent`, { cookie: admin })).body.salespeople as { id: string }[]).map((p) => p.id), [b]);
+    assert.ok(await prisma.auditLog.findFirst({ where: { entity: "SalesLine", entityId: a, at: { gte: new Date(Number(stamp)) } } }));
+    // «بيع وإيجار» takes both again
+    assert.equal((await line(admin, b, "both")).body.lines[b], undefined);
+  } finally {
+    await line(admin, a, saved[a] ?? "both");
+    await line(admin, b, saved[b] ?? "both");
+    await prisma.auditLog.deleteMany({ where: { entity: "SalesLine", at: { gte: new Date(Number(stamp)) } } });
+  }
 });

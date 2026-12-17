@@ -1,7 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { type Prisma, type PrismaClient, areaPool, lockRouting, saveRouting } from "@places/db";
 import type { LeadFilters } from "@places/contracts";
-import { LEAD_LIST_STAGES, TL_COMMENT, dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
+import { LEAD_LIST_STAGES, QUALIFIED_STAGES, TL_COMMENT, dayStart, localDate, normalizePhone, type RoutingState } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 /**
@@ -27,7 +27,8 @@ export class LeadsRepository {
     const inPeriod: Prisma.LeadWhereInput = came ? { createdAt: { gte: came.from, lt: came.to } } : {};
     const count = (w: Prisma.LeadWhereInput) => this.db.lead.count({ where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD, inPeriod, w] } });
     return this.db.$transaction([
-      count({}), count({ stage: "FRESH" }), count({ qualified: true }), count({ stage: "NO_ANSWER" }), count({ stage: "INTERESTED" }),
+      // client 17/12: «Qualified» = at Interested · Showing · Meeting · Near to Close now
+      count({}), count({ stage: "FRESH" }), count({ stage: { in: dbStages(QUALIFIED_STAGES) } }), count({ stage: "NO_ANSWER" }), count({ stage: "INTERESTED" }),
       count({ createdAt: { gte: weekAgo } }), count({ createdAt: { gte: twoWeeksAgo, lt: weekAgo } }),
     ]);
   }
@@ -35,6 +36,11 @@ export class LeadsRepository {
   /** 14.5 · the stage tabs' counts over the same scope as the tiles. */
   stageCounts(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput) {
     return this.db.lead.groupBy({ by: ["stage"], where: { AND: [scope, { archivedAt: null, draft: null }, on, OPEN_LEAD] }, _count: { _all: true } });
+  }
+
+  /** Client 17/12 · the «Not Interested» card: every such lead, those waiting in the Draft Admin too (1.27). */
+  notInterested(scope: Prisma.LeadWhereInput, on: Prisma.LeadWhereInput) {
+    return this.db.lead.count({ where: { AND: [scope, { archivedAt: null, stage: "NOT_INTERESTED" }, on] } });
   }
 
   /** 14.6 · «التيم»: the Team Leader and the people under him. */
@@ -101,8 +107,9 @@ export class LeadsRepository {
   }
 
   /** Who may get a lead of `area` now, in today's rotation order (1.13 · 1.15 · 1.23), shared with the worker's jobs. */
-  areaPool(tx: Prisma.TransactionClient, area: string) {
-    return areaPool(tx, area, localDate(new Date()));
+  /** `type`: the lead's — its line's people only (client 17/12, sale / rent) */
+  areaPool(tx: Prisma.TransactionClient, area: string, type?: string) {
+    return areaPool(tx, area, localDate(new Date()), type);
   }
 
   /** A salesperson's account and their Team Leader's: who «owner» and «ownerTl» are in the lead rules. */
@@ -371,7 +378,7 @@ export class LeadsRepository {
   }
 
   openDraft(tx: Prisma.TransactionClient, id: string) {
-    return tx.leadDraft.findFirst({ where: { id, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, kind: true, fromId: true, keptAt: true, stage: true, lead: { select: { id: true, name: true, area: true } } } });
+    return tx.leadDraft.findFirst({ where: { id, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, kind: true, fromId: true, keptAt: true, stage: true, lead: { select: { id: true, name: true, area: true, type: true } } } });
   }
 
   /** New Leads from Telesales that Operations hasn't routed yet (1.17), oldest first; `still`: the lead still as she sent it. */
@@ -418,7 +425,7 @@ export class LeadsRepository {
 const LEAD_HOLDERS = ["sales", "tl", "telesales"] as const;
 
 const LEAD_ROW = {
-  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
+  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, channel: true, referrerName: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
   assignedToId: true, assignedAt: true, arrivedAt: true, createdAt: true, campaign: { select: { id: true, name: true } }, company: { select: { name: true } },
 } satisfies Prisma.LeadSelect;
 export type LeadRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_ROW }>;
@@ -460,6 +467,7 @@ function leadOrder(f: LeadQuery): Prisma.LeadOrderByWithRelationInput[] {
 }
 
 /** Client 2/12: a Done Deal lead is a client now; the leads page (list, board, tabs, tiles, export) leaves it out (domain isOpenLead). */
+const dbStages = (s: readonly string[]) => s.map((x) => x.toUpperCase().replace(/ /g, "_")) as never;
 const OPEN_LEAD: Prisma.LeadWhereInput = { stage: { in: LEAD_LIST_STAGES.map((s) => s.toUpperCase().replace(/ /g, "_")) as never } };
 
 function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhereInput {
@@ -470,7 +478,9 @@ function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhere
     // the cancel reason also finds the cancelled leads still waiting in the Draft Admin for Operations' decision
     // client 10/12: the «Done Deal» tab is the leads at Done Deal (they leave the list for it, client 2/12)
     // `inDraft` (client 14/12): the archive tabs filter their own leads — in a Draft, whatever their stage
-    AND: [scope, f.inDraft ? { archivedAt: null } : f.doneDeal ? { stage: "DONE_DEAL" } : OPEN_LEAD, f.inDraft || f.cancelReason ? { archivedAt: null } : { archivedAt: null, draft: null },
+    AND: [scope, f.inDraft ? { archivedAt: null } : f.doneDeal ? { stage: "DONE_DEAL" } : OPEN_LEAD, // client 17/12: «Not Interested» shows those in the Draft Admin too (they wait there for Operations, 1.27)
+      f.inDraft || f.cancelReason || f.stage === "Not Interested" ? { archivedAt: null } : { archivedAt: null, draft: null },
+      f.stageGroup === "qualified" ? { stage: { in: dbStages(QUALIFIED_STAGES) } } : {},
       f.stage ? { stage: f.stage.toUpperCase().replace(/ /g, "_") as Prisma.LeadWhereInput["stage"] } : {},
       f.kind ? { kind: f.kind === "broker" ? "BROKER" : "CLIENT" } : {},
       // 14.6: the area typed or picked, any part of its name

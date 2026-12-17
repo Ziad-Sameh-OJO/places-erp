@@ -147,7 +147,7 @@ test("1.23 · today's rotation: the fingerprint / Visit decides, by hand for tod
   assert.deepEqual(mine(view), [y.id, x.id]);
   assert.equal(view.people.find((p: { id: string }) => p.id === y.id).start, "10:30");
   const newLead = async (n: number) => {
-    await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${AREA}) WHERE "key" = 'routing' AND "value" ? 'cursor'`; // the area's first lead today
+    await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${AREA}, ${`${AREA}|rent`}, ${`${AREA}|sale`}]::text[]) WHERE "key" = 'routing' AND "value" ? 'cursor'`; // the area's first lead today (client 17/12: each line keeps its own turn)
     const r = await call("/leads", { method: "POST", cookie: admin, body: { name: `E2E-VD ${stamp} R${n}`, phones: [`0127${stamp.slice(-6)}${n}`], area: AREA, type: "Rent", channel: "Facebook" } });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     return r.body.assignedTo.id;

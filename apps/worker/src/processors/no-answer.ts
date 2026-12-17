@@ -6,14 +6,14 @@
  * transaction as its Activity, audit and notification, so a rerun or the salesperson acting meanwhile wins.
  */
 import { areaPool, lockRouting, prisma, saveRouting, type Prisma } from "@places/db";
-import { type Channel, LeadRouter, type LeadRules, OWNER, durationText, eventByKey, localDate, noAnswerStep } from "@places/domain";
+import { type Channel, LeadRouter, type LeadRules, OWNER, durationText, eventByKey, localDate, noAnswerStep, lineOf, routeKey } from "@places/domain";
 import { type Told, leadRules, ownerOf, tellRule } from "../leads.ts";
 
 const TELESALES = "telesales"; // role key (seed-data/roles.json)
 const OFF_EVENT = "lead.telesales_off";
 const OFF_DAY = "noAnswerTelesalesOff"; // the Cairo day Operations last heard it (Setting)
 
-interface Lead { id: string; code: string; name: string; area: string; assignedToId: string | null; naMarkedAt: Date | null; rotation: number }
+interface Lead { id: string; code: string; name: string; area: string; type: string; assignedToId: string | null; naMarkedAt: Date | null; rotation: number }
 
 /** `pinned`: the saved «قواعد الليدز» unless given (the e2e pins them, so another test changing them can't move its clock). */
 export async function noAnswerTick(now = new Date(), pinned?: LeadRules): Promise<{ next: number; telesales: number }> {
@@ -22,7 +22,7 @@ export async function noAnswerTick(now = new Date(), pinned?: LeadRules): Promis
   const marked = await prisma.lead.findMany({
     // draft null: a lead in his «Draft leads» (draft "calls", client 14/12) waits there; rotated, it would vanish from every list
     where: { stage: "NO_ANSWER", ownedByTelesales: false, draft: null, archivedAt: null, assignedToId: { not: null }, naMarkedAt: { lte: new Date(now.getTime() - rules.noAnswer.hours * 3_600_000) } },
-    select: { id: true, code: true, name: true, area: true, assignedToId: true, naMarkedById: true, naMarkedAt: true, rotation: true },
+    select: { id: true, code: true, name: true, area: true, type: true, assignedToId: true, naMarkedById: true, naMarkedAt: true, rotation: true },
   });
   let off = false; // the chosen Telesales is gone and a lead needed him
   for (const lead of marked) {
@@ -62,7 +62,7 @@ async function toNextSalesperson(lead: Lead, rules: LeadRules, now: Date): Promi
     // the day's rotation order (1.23), the same one a new lead takes
     const router = new LeadRouter(await lockRouting(tx, localDate(now)));
     // the whole pool, the one it leaves skipped in place: a pool without him would shift whose turn the cursor points at
-    const next = router.next(lead.area, await areaPool(tx, lead.area, localDate(now)), lead.assignedToId);
+    const next = router.next(routeKey(lead.area, lineOf(lead.type)), await areaPool(tx, lead.area, localDate(now), lead.type), lead.assignedToId);
     if (!next) return null; // nobody else covers the area: it waits with its salesperson
     if (!(await move(tx, lead, { assignedToId: next, ownedByTelesales: false }, now))) return null;
     await saveRouting(tx, router.snapshot());

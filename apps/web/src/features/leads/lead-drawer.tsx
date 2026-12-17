@@ -103,6 +103,7 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
     [t("whatsappUsername"), l.whatsappUsername ? <span className="mono" dir="ltr">@{l.whatsappUsername}</span> : "—", "phones"], // client 10/12
     [t("email"), l.email ? <span className="mono" dir="ltr">{l.email}</span> : "—", "phones"], // client 2/12: shown and hidden with the mobiles (M-09)
     ["Budget", `${money(l.budget)}${l.budget && l.budgetUnit === "sqm" ? " / m²" : ""}`, "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
+    ...(l.referrerName ? [[t("referrer"), l.referrerName, "channel"] as [string, React.ReactNode, string]] : []), // client 17/12
     ["Sales", <Who key="w" person={l.assignedTo} />], [t("cameIn"), `${day(l.createdAt)} · ${ago(l.createdAt)}`],
   ];
   return (

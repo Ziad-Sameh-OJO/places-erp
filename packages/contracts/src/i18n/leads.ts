@@ -264,6 +264,7 @@ export default [
   ["الليد رجع من الـ Trash", "The lead came back from the Trash"],
   ["الليد اتمسح (راح الـ Trash)", "The lead was deleted (to the Trash)"],
   ["اختار الـ Channel الأول", "Pick the Channel first"],
+  ["اكتب اسم الـ Referral", "Write the Referral's name"], ["اسم الـ Referral طويل", "The Referral's name is too long"],
   ["الـ Channel ده مش في الإعدادات", "That Channel isn't in the settings"],
   ["الحملة دي مش من الـ Channel ده", "That campaign isn't from this Channel"],
   ["الـ Channel مقفول على دورك", "The Channel is locked for your role"],
@@ -299,4 +300,5 @@ export default [
   ["رقم من الجديد موجود في ليد تاني ({codes}) · مااتضافش", "A number from the new entry is on another lead ({codes}) · it wasn't added"],
   ["الليد ده عليه Done Deal · مايتأرشفش", "This lead has a Done Deal · it can't be archived"],
   ["الـ Budget مايبقاش بالسالب", "The Budget can't be negative"],
+  ["اختار بيع أو إيجار أو الاتنين", "Pick sale, rent or both"],
 ] satisfies Pair[];

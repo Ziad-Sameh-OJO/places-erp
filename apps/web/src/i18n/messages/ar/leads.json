@@ -318,7 +318,9 @@
     "phoneOfClient": "رقم الكلاينت",
     "budgetUnit": "الـ Budget",
     "budgetTotal": "Total (الإجمالي)",
-    "budgetSqm": "للمتر (m²)"
+    "budgetSqm": "للمتر (m²)",
+    "referrerName": "اسم الـ Referral",
+    "referrerPlaceholder": "مين اللي رشّح العميل؟"
   },
   "drawer": {
     "whatsappUsername": "يوزر نيم الواتساب",
@@ -399,7 +401,8 @@
     "tlNoteSaved": "اتحفظت",
     "enteredBy": "مين دخّل الليد",
     "propertyType": "النوع",
-    "allClosed": "كل تابات تفاصيل الليد مقفولة عندك · لو محتاج تاب منهم اطلبه من مديرك."
+    "allClosed": "كل تابات تفاصيل الليد مقفولة عندك · لو محتاج تاب منهم اطلبه من مديرك.",
+    "referrer": "الـ Referral"
   },
   "board": {
     "movedQualified": "{name} بقى {stage} واتعلّم Qualified",

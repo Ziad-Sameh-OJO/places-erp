@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import { KEEP, ROTATION, TELESALES, type DraftDecision, type DraftDelete, type DraftKind, type DraftRow, type LeadFilters } from "@places/contracts";
-import { LEAD_STAGES, LeadRouter, draftMinutesLeft, draftTargetProblem, isNamedIn, stageLabel } from "@places/domain";
+import { LEAD_STAGES, LeadRouter, draftMinutesLeft, draftTargetProblem, isNamedIn, stageLabel, lineOf, routeKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { NotificationsService } from "../../core/notifications/notifications.service";
@@ -79,7 +79,7 @@ export class DraftsService {
       const d = await this.repo.openDraft(tx, id);
       if (!d) throw new ConflictException("القرار ده اتاخد قبل كده");
       const router = new LeadRouter(await this.repo.lockRouting(tx));
-      const to = picked?.id ?? router.next(d.lead.area, await this.leads.areaPool(tx, d.lead.area));
+      const to = picked?.id ?? router.next(routeKey(d.lead.area, lineOf(d.lead.type)), await this.leads.areaPool(tx, d.lead.area, d.lead.type));
       if (!to) throw new BadRequestException("مفيش سيلز متاح على الـ area دي · اختار سيلز معيّن");
       if (picked && !tele) router.assignedByHand(picked.id); // a hand-picked person, the old one too, uses up their turn (Q2)
       const now = new Date();

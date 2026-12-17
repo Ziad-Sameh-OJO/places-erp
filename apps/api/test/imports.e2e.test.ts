@@ -75,7 +75,7 @@ test("old leads: duplicate by any mobile (sheet and database), dated, unassigned
     `${P} أحمد,"${m(1)}، ${m(2)}",,التجمع الخامس,Rent,120,"50,000",Facebook,2025-03-01,عميل قديم`,
     `${P} أحمد تاني,${m(2)},,التجمع الخامس,Rent,,,Facebook,,`,
     `${P} منى,${m(3)},,,Resale,,,Instagram,,`, // no area: New Cairo (client 29/11)
-    `${P} غلط,0123,,الشيخ زايد,Resale,,,Instagram,,`,
+    `${P} غلط,,,الشيخ زايد,Resale,,,Instagram,,`, // no mobile: still refused (any mobile as typed is fine, client 17/12)
   ].join("\n");
   assert.equal((await upload("leads/preview", csv, sales)).status, 403);
   const p = await (await upload("leads/preview", csv, admin)).json();

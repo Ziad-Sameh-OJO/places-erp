@@ -60,6 +60,9 @@ export const leadAreaOrDefault = (area: string | null | undefined): string => ar
  * under that salesperson without the client's number. Every other channel's lead needs a mobile.
  */
 export const SAFWAT_DEALS_CHANNEL = "Safwat Deals";
+/** Client 17/12: a lead from the «Referral» channel names who referred the client — the form asks it, required. */
+export const REFERRAL_CHANNEL = "Referral";
+export const needsReferrer = (channel: string): boolean => channel === REFERRAL_CHANNEL;
 export const leadNeedsPhone = (channel: string, whatsappUsername?: string | null): boolean => channel !== SAFWAT_DEALS_CHANNEL && !whatsappUsername?.trim();
 /**
  * Client 10/12: a lead may come with only the client's WhatsApp username, no mobile yet; it is saved, and it shows
@@ -84,10 +87,18 @@ export const LEAD_PIPELINE: readonly LeadStage[] = ["Fresh", "Interested", "Visi
  * 14.5 · the stage tabs above the list, in this order (no «Qualified» tab any more); Interested opens Visit and
  * Meeting inside it.
  */
+// client 17/12: each stage on its own (Interested no longer opens Showing and Meeting inside it), in the client's order
 export const STAGE_TABS: readonly { readonly stage: LeadStage; readonly sub?: readonly LeadStage[] }[] = [
-  { stage: "Fresh" }, { stage: "No Answer" }, { stage: "Interested", sub: ["Visit", "Meeting"] }, { stage: "Not Interested" },
-  { stage: "Near to Close" }, { stage: "Cancellation" }, // no Done Deal: those leads are clients now (client 2/12)
+  { stage: "Fresh" }, { stage: "Interested" }, { stage: "Visit" }, { stage: "Meeting" }, { stage: "Near to Close" },
+  { stage: "Hold" }, { stage: "No Answer" }, { stage: "Not Interested" }, { stage: "Cancellation" }, // no Done Deal: clients now (2/12)
 ];
+/** Client 17/12: the stage cards over the leads list, in his order — Not Interested among them. */
+export const STAGE_DASH: readonly LeadStage[] = STAGE_TABS.map((t) => t.stage);
+/**
+ * Client 17/12 «الكواليفايد»: the leads that are qualified now — at Interested, Showing, Meeting or Near to Close. The
+ * «Qualified» tile counts them and, pressed, lists them.
+ */
+export const QUALIFIED_STAGES: readonly LeadStage[] = ["Interested", "Visit", "Meeting", "Near to Close"];
 
 /** 14.6 · what the space is for: a new field on the lead, optional (older leads have none), and a filter. */
 export const PROPERTY_TYPES = ["Commercial", "Residential", "Admin office"] as const;
@@ -249,6 +260,17 @@ export class LeadRouter {
     return structuredClone(this.#state);
   }
 }
+
+/**
+ * Client 17/12: a sale team and a rent team. A salesperson works «sale» leads only, «rent» only, or (not set) both; a
+ * Rent lead goes to the area's rent people, Resale · Primary · Income to its sale people. Each line keeps its own turn
+ * in the area (routeKey), so one line never skips or doubles someone in the other.
+ */
+export type LeadLine = "sale" | "rent";
+export type SalesLines = Record<string, LeadLine>;
+export const lineOf = (type: string): LeadLine => (type === "Rent" ? "rent" : "sale");
+export const takesLine = (lines: SalesLines, employeeId: string, line: LeadLine): boolean => !lines[employeeId] || lines[employeeId] === line;
+export const routeKey = (area: string, line: LeadLine): string => `${area}|${line}`;
 
 /** Who covers each area (M-01 Q1: «هيتوزع على الناس اللي متحدده للـ area دي بس»), in the order they rotate. */
 export type AreaRouting = Record<string, string[]>;
