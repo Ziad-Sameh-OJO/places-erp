@@ -109,3 +109,18 @@ test("client 2/12 «الـ TCRs»: sales can't read it; Excel for whoever may ex
   await no.arrayBuffer();
   assert.equal(no.status, 403);
 });
+
+test("9.6: once the deal is cancelled its TCRs stay listed, but nothing on them is owed — in the rows, the totals and per salesperson", async () => {
+  const cancel = (cookie: string) => call(`/deals/${dealId}/cancel`, { method: "POST", cookie, body: { reason: "العميل رجع في كلامه" } });
+  assert.equal((await cancel(ashraf)).status, 403); // the accountant doesn't cancel deals
+  const before = (await report(ashraf)).body.items.map((x: { commission: string }) => x.commission);
+  const c = await cancel(nancy);
+  assert.equal(c.status, 200, JSON.stringify(c.body));
+  const r = await report(ashraf);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.items.length, 2);
+  assert.deepEqual(r.body.items.map((x: { remaining: string }) => x.remaining), ["0.00", "0.00"]);
+  assert.deepEqual(r.body.items.map((x: { commission: string }) => x.commission), before); // what the TCR said stays
+  assert.equal(r.body.totals.remaining, "0.00");
+  assert.deepEqual(r.body.bySales.map((s: { remaining: string }) => s.remaining), ["0.00", "0.00"]);
+});

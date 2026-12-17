@@ -10,7 +10,8 @@ import { PushService } from "./push.service";
 import { NotificationStreamService } from "./notification-stream.service";
 
 // M-14 5.3: the bell's filters: unread only, and one type (an event key)
-const MineQuery = Page.extend({ unread: z.coerce.boolean().default(false), event: z.string().trim().min(1).max(60).optional() });
+// query text: «unread=false» means false (z.coerce.boolean() makes any non-empty text true)
+const MineQuery = Page.extend({ unread: z.enum(["true", "false"]).optional().transform((v) => v === "true"), event: z.string().trim().min(1).max(60).optional() });
 
 @Controller("notifications")
 export class NotificationsController {

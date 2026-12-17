@@ -168,8 +168,9 @@ export class VouchersService {
     const date = input.date ?? localDate(new Date());
     if (date > localDate(new Date())) throw new BadRequestException("مينفعش تاريخ بعد النهارده");
     // the safe the money leaves, and the custody a settlement draws down: both are checked against their balance
-    // (a refund draws down the client's account too: two at once can't both pass on the same credit)
-    await this.ledger.lockBalances([input.fromId, kind === "settle" || kind === "pay" ? input.accountId : undefined], tx);
+    // (a refund draws down the client's account too: two at once can't both pass on the same credit; so may a person's
+    // receipt, whose source can be another safe — a claim's or a deal's never is)
+    await this.ledger.lockBalances([input.fromId, kind === "settle" || kind === "pay" || (kind === "receive" && !revenue) ? input.accountId : undefined], tx);
     const { accounts, balance } = await this.ledger.balances(tx);
     const parents =new Set(accounts.map((a) => a.parentId));
     const leaf = (id: string | undefined, label: string, ok: (a: AccountRow) => boolean): AccountRow => {
@@ -195,6 +196,9 @@ export class VouchersService {
       to = cash(input.toId, "الخزنة / البنك");
       account = leaf(input.accountId, "المصدر", (a) => (revenue ? a.code.startsWith(revenue) : a.code !== USD_SAFE_ACCOUNT));
       if (account.id === to.id) throw new BadRequestException("المصدر لازم يبقى حساب غير الخزنة نفسها");
+      // money from another safe / bank / wallet is really a transfer out of it: like a transfer, it can't go below zero
+      const left = balance.get(account.id) ?? 0;
+      if (account.kind && CASH_KINDS.has(account.kind) && left < amount) throw new BadRequestException(`الرصيد في ${account.name} (${formatEGP(left)}) مش كفاية`);
     }
     if (kind === "transfer") { from = cash(input.fromId, "الخزنة اللي هيتحوّل منها"); to = cash(input.toId, "الخزنة اللي هيتحوّل لها"); party = party || "تحويل داخلي"; }
     if (kind === "advance" || kind === "custody") {

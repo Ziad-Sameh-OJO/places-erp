@@ -6,6 +6,7 @@
  */
 import { formatEGP, fromDecimal } from "./money.ts";
 import { addMonths } from "./contracts.ts";
+import { type WorkCalendar, isWorkingDay } from "./business-time.ts";
 
 export const SEAT_DUE_KINDS = ["collect", "pay", "contractEnd", "increase", "other"] as const;
 export type SeatDueKind = (typeof SEAT_DUE_KINDS)[number];
@@ -67,17 +68,33 @@ export function seatRowLabel(columns: readonly Pick<SeatDueColumn, "id" | "type"
 }
 
 /**
- * What's coming up in the sheet on `today` (a Cairo day): each date cell's occurrences from today up to its column's
- * «نبّه قبلها بـ» days ahead, plus a collection or payment up to 7 days late. Sorted by day.
+ * The first of the days off right before `today` (`today` itself when the day before was a working day): the alerts job
+ * rests on a day off, so a date that fell on one is still due on the next working day, late (at most `max` days back).
  */
-export function seatsDue(columns: readonly SeatDueColumn[], rows: readonly { id: string; cells: Record<string, string> }[], today: string): SeatDueItem[] {
+export function restedSince(today: string, cal: WorkCalendar, max = 31): string {
+  let since = today;
+  for (let i = 0; i < max; i++) {
+    const before = iso(ms(since) - DAY);
+    if (isWorkingDay(before, cal)) break;
+    since = before;
+  }
+  return since;
+}
+
+/**
+ * What's coming up in the sheet on `today` (a Cairo day): each date cell's occurrences from today up to its column's
+ * «نبّه قبلها بـ» days ahead, plus a collection or payment up to 7 days late. Sorted by day. `since` (the alerts job:
+ * restedSince) adds what fell on the days off before today, whatever its kind, so its on-the-day alert goes out late.
+ */
+export function seatsDue(columns: readonly SeatDueColumn[], rows: readonly { id: string; cells: Record<string, string> }[], today: string, since = today): SeatDueItem[] {
   const out: SeatDueItem[] = [];
   for (const col of columns.filter((c) => c.type === "date")) {
     const kind = col.dueKind ?? "other";
     const step = MONTHS[col.repeat ?? defaultRepeat(kind)];
     const ahead = col.alertDays ?? defaultAlertDays(kind);
     const late = kind === "collect" || kind === "pay" ? SEAT_OVERDUE_DAYS : 0;
-    const from = iso(ms(today) - late * DAY), to = iso(ms(today) + ahead * DAY);
+    const overdue = iso(ms(today) - late * DAY);
+    const from = since < overdue ? since : overdue, to = iso(ms(today) + ahead * DAY);
     rows.forEach((row, i) => {
       const anchor = row.cells[col.id];
       if (!anchor || !/^\d{4}-\d{2}-\d{2}$/.test(anchor)) return;

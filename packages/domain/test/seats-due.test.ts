@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { addMonths } from "../src/contracts.ts";
-import { seatDueText, seatsDue, type SeatDueColumn } from "../src/seats-due.ts";
+import { PLACES_CALENDAR } from "../src/business-time.ts";
+import { restedSince, seatDueText, seatsDue, type SeatDueColumn } from "../src/seats-due.ts";
 
 const space: SeatDueColumn = { id: "sp", name: "المساحة", type: "number", fixed: "space" };
 const unit: SeatDueColumn = { id: "u", name: "الوحدة", type: "text", fixed: null };
@@ -48,4 +49,24 @@ test("a recurring date in the future starts on its own day, not before", () => {
   const due: SeatDueColumn = { id: "d", name: "قسط", type: "date", fixed: null, dueKind: "pay", repeat: "quarterly" };
   assert.deepEqual(seatsDue([unit, due], [{ id: "x", cells: { u: "A", d: "2027-01-01" } }], "2026-12-02"), []);
   assert.equal(seatsDue([unit, due], [{ id: "x", cells: { u: "A", d: "2026-09-05" } }], "2026-12-02")[0]!.dueOn, "2026-12-05");
+});
+
+test("a contract that ends on a Friday (the job rests) is still told on Saturday, late, once the days off are looked back over", () => {
+  const end: SeatDueColumn = { id: "e", name: "نهاية العقد", type: "date", fixed: null, dueKind: "contractEnd" };
+  const rows = [{ id: "a", cells: { u: "Unit 5", e: "2026-12-04" } }];
+  assert.equal(restedSince("2026-12-05", PLACES_CALENDAR), "2026-12-04"); // Friday off, Thursday worked
+  assert.equal(restedSince("2026-12-03", PLACES_CALENDAR), "2026-12-03"); // Wednesday worked: nothing to look back over
+  const [item] = seatsDue([unit, end], rows, "2026-12-05", restedSince("2026-12-05", PLACES_CALENDAR));
+  assert.deepEqual([item!.kind, item!.dueOn, item!.daysLeft], ["contractEnd", "2026-12-04", -1]);
+  assert.match(seatDueText(item!), / · فات ميعاده$/);
+  assert.deepEqual(seatsDue([unit, end], rows, "2026-12-05"), []); // the card: a contract that ended isn't shown as late
+  assert.deepEqual(seatsDue([unit, end], rows, "2026-12-06", restedSince("2026-12-06", PLACES_CALENDAR)), []); // Sunday: Saturday worked, it's past
+});
+
+test("an official holiday on the Thursday before the Friday: both days are looked back over", () => {
+  const cal = { ...PLACES_CALENDAR, holidays: new Set(["2026-12-03"]) };
+  assert.equal(restedSince("2026-12-05", cal), "2026-12-03");
+  const inc: SeatDueColumn = { id: "i", name: "الزيادة", type: "date", fixed: null, dueKind: "increase" };
+  const items = seatsDue([unit, inc], [{ id: "a", cells: { u: "Unit 6", i: "2025-12-03" } }], "2026-12-05", restedSince("2026-12-05", cal));
+  assert.deepEqual(items.map((i) => [i.dueOn, i.daysLeft]), [["2026-12-03", -2]]);
 });

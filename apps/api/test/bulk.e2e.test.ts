@@ -74,19 +74,36 @@ test("10 new numbers on 3 salespeople → 4 / 3 / 3; the 2 we have count as dupl
   for (const p of b.people.filter((x) => !x.onLeave && !three.includes(x.id))) {
     assert.equal((await call(`/leads/bulk/${sent.body.id}/people/${p.id}`, { method: "PUT", cookie: heba, body: { excluded: true } })).status, 200);
   }
-  // the last one can't be taken out
-  for (const id of three.slice(0, 2)) await call(`/leads/bulk/${sent.body.id}/people/${id}`, { method: "PUT", cookie: heba, body: { excluded: true } });
-  assert.equal((await call(`/leads/bulk/${sent.body.id}/people/${three[2]}`, { method: "PUT", cookie: heba, body: { excluded: true } })).status, 400);
-  for (const id of three.slice(0, 2)) await call(`/leads/bulk/${sent.body.id}/people/${id}`, { method: "PUT", cookie: heba, body: { excluded: false } });
+  // other files make salespeople while this one runs (on the default password an account is active at once, so in
+  // today's order): anyone who joined since is taken out too, so the split stays on these three
+  const put = (id: string, excluded: boolean) => call(`/leads/bulk/${sent.body.id}/people/${id}`, { method: "PUT", cookie: heba, body: { excluded } });
+  const onlyThree = async () => {
+    for (const p of (await pendingOf(sent.body.id))!.people.filter((x) => !x.excluded && !three.includes(x.id))) await put(p.id, true);
+  };
+  // the last one can't be taken out (a 200 means someone joined just then: he's put back, and it's tried again)
+  let last = 0;
+  for (let i = 0; i < 5 && last !== 400; i++) {
+    await onlyThree();
+    for (const id of three.slice(0, 2)) await put(id, true);
+    last = (await put(three[2]!, true)).status;
+    if (last !== 400) await put(three[2]!, false);
+  }
+  assert.equal(last, 400);
+  for (const id of three.slice(0, 2)) await put(id, false);
+  await onlyThree();
   b = (await pendingOf(sent.body.id))!;
-  assert.deepEqual(three.map((id) => b.people.find((p) => p.id === id)!.count), [4, 3, 3]);
+  // the extra number goes to whoever is first in the day's order, which other files move (visits, sign-ins) while this
+  // one runs: the split is 4 / 3 / 3, and each gets exactly what the preview showed
+  const preview = three.map((id) => b.people.find((p) => p.id === id)!.count);
+  assert.deepEqual([...preview].sort((x, y) => y - x), [4, 3, 3]);
 
+  await onlyThree();
   const r = await call(`/leads/bulk/${sent.body.id}/decide`, { method: "POST", cookie: heba, body: { approve: true } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body, { count: 10, people: 3 });
   const made = await prisma.lead.findMany({ where: { phones: { hasSome: [...Array(10).keys()].map((i) => num(i + 1)) } }, include: { activities: true, arrivals: true } });
   assert.equal(made.length, 10);
-  assert.deepEqual(three.map((id) => made.filter((l) => l.assignedToId === id).length), [4, 3, 3]);
+  assert.deepEqual(three.map((id) => made.filter((l) => l.assignedToId === id).length), preview);
   assert.ok(made.every((l) => l.stage === "FRESH" && l.assignedAt && l.channel === "Facebook" && /^L-\d+$/.test(l.code)));
   assert.ok(made.every((l) => l.area === "القاهرة الجديدة")); // no area typed: New Cairo (client 29/11)
   assert.equal(made[0]!.activities[0]!.text, "اتوزع من إدخال جماعي بموافقة الأوبريشن");

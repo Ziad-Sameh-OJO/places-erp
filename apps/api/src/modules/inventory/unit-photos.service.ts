@@ -97,6 +97,8 @@ export class UnitPhotosService {
     if (files.some((f) => !allowed.has(f.mime))) throw new BadRequestException("صور (jpg / png / webp) أو PDF بس");
     const isPdf = new Set(files.filter((f) => pdfs.has(f.mime)).map((f) => f.id));
     await this.db.$transaction(async (tx) => {
+      // two uploads at once take turns: each counts the folder (the 40 cap) and places its files after the other's
+      await this.repo.lockRow(unitId, tx);
       const have = await this.repo.photos(unitId, tx);
       if (have.length + ids.length > MAX_UNIT_PHOTOS) throw new BadRequestException(`الوحدة ليها لحد ${MAX_UNIT_PHOTOS} صورة`);
       await this.files.attach(me, ids, "Unit", unitId, tx);
@@ -114,6 +116,7 @@ export class UnitPhotosService {
     this.mayFill(me);
     await this.visibleUnit(me, unitId);
     await this.db.$transaction(async (tx) => {
+      await this.repo.lockRow(unitId, tx); // the positions are rewritten from this read: an upload or removal meanwhile waits
       const have = await this.repo.photos(unitId, tx);
       const order = photoOrder(have.map((p) => p.fileId), fileIds);
       if (!order) throw new BadRequestException("الصور اتغيرت · حدّث الصفحة وجرّب تاني");
@@ -129,6 +132,7 @@ export class UnitPhotosService {
     this.mayFill(me);
     await this.visibleUnit(me, unitId);
     await this.db.$transaction(async (tx) => {
+      await this.repo.lockRow(unitId, tx); // the positions are rewritten from this read: an upload or reorder meanwhile waits
       const have = await this.repo.photos(unitId, tx);
       if (!have.some((p) => p.fileId === fileId)) throw new NotFoundException("الصورة مش موجودة");
       await tx.unitPhoto.delete({ where: { fileId } });

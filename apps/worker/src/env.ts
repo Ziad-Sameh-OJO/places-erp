@@ -11,7 +11,7 @@ const Env = z.object({
   REDIS_URL: z.string().url(),
   // M-14 2.4 · 3.1: the worker sends the queued emails through the server set on the notifications page, else this
   // SMTP_URL; with neither (development) it writes them to .local/outbox/
-  SMTP_URL: z.string().url().optional(),
+  SMTP_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()), // «SMTP_URL=» left empty = unset, not a crash at start
   // opens the page's saved app password (the API seals it with the same key); missing = that server can't be used
   SESSION_SECRET: z.string().optional(),
   MAIL_FROM: z.string().default("Places ERP <notifications@places.com>"),

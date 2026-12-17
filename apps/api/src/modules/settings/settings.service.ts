@@ -6,7 +6,7 @@ import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import { BusinessTimeService } from "../../core/business-time/business-time.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
-import type { ParsedSheet } from "../../core/http/import";
+import { IMPORT_TX, type ParsedSheet } from "../../core/http/import";
 
 /** What a setting is until the admin changes it (the seed writes the client's real lists). */
 const LIST_KEYS = Object.keys(LIST_DEFAULTS) as ListKey[];
@@ -201,7 +201,7 @@ export class SettingsService {
         else await tx.holiday.create({ data: { ...range, label: h.label } });
       }
       await this.audit.record({ module: "master", entity: "Holiday", entityId: "import", action: "import", userId: me.id, after: { rows: sheet.rows.length } }, tx);
-    });
+    }, IMPORT_TX); // a long sheet is two queries a row: past Prisma's 5 s default
     this.time.invalidate();
     return { imported: sheet.rows.length };
   }

@@ -29,6 +29,10 @@ export class SheetsRepository {
   row(tx: Pick<PrismaClient, "sheetRow">, id: string) {
     return tx.sheetRow.findUnique({ where: { id }, select: ROW });
   }
+  /** Holds the row to the end of the transaction: its cells are one JSON, so two edits on it take turns instead of one losing the other's value. */
+  lockRow(tx: Prisma.TransactionClient, id: string) {
+    return tx.$queryRaw`SELECT 1 FROM ops."SheetRow" WHERE id = ${id} FOR UPDATE`;
+  }
   /** The next place at the end of the columns / rows. */
   async nextColumn(tx: Prisma.TransactionClient) {
     return ((await tx.sheetColumn.aggregate({ _max: { position: true } }))._max.position ?? 0) + 1;

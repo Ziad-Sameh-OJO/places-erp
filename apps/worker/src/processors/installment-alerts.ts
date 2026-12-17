@@ -7,7 +7,7 @@
  */
 import { prisma } from "@places/db";
 import { pushEvent } from "../push.ts";
-import { eventByKey, formatEGP, fromDecimal, installmentAlerts, type InstallmentAlert } from "@places/domain";
+import { eventByKey, formatEGP, formatUSD, fromDecimal, installmentAlerts, type InstallmentAlert } from "@places/domain";
 import { workingDay } from "../calendar.ts";
 import { tellEvent } from "../notify.ts";
 
@@ -22,7 +22,7 @@ export async function installmentAlertsTick(now = new Date()): Promise<number> {
     where: { dueOn: { lte: horizon }, NOT: { alerts: { hasEvery: ["late", "escalated"] } } },
     select: {
       id: true, dueOn: true, amount: true, paid: true, alerts: true,
-      contract: { select: { id: true, code: true, status: true, deal: { select: { company: true, participants: { where: { side: "BUYER" }, select: { employee: { select: { userId: true } } } } } } } },
+      contract: { select: { id: true, code: true, status: true, currency: true, deal: { select: { company: true, participants: { where: { side: "BUYER" }, select: { employee: { select: { userId: true } } } } } } } },
     },
   });
   const unpaid = rows.filter((i) => i.paid.lessThan(i.amount));
@@ -43,7 +43,8 @@ export async function installmentAlertsTick(now = new Date()): Promise<number> {
       const claimed = await tx.installment.updateMany({ where: { id: i.id, alerts: { equals: i.alerts } }, data: { alerts: [...i.alerts, ...due] } });
       const notes: Array<{ event: string; userIds: string[]; text: string; link: string }> = [];
       if (!claimed.count) return notes;
-      const c = i.contract, owed = formatEGP(fromDecimal(i.amount.toFixed(2)) - fromDecimal(i.paid.toFixed(2)));
+      // client 29/11: a dollar contract's installments are in dollars
+      const c = i.contract, owed = (c.currency === "USD" ? formatUSD : formatEGP)(fromDecimal(i.amount.toFixed(2)) - fromDecimal(i.paid.toFixed(2)));
       const sales = c.deal.participants.map((p) => p.employee.userId);
       const what = `قسط العقد ${c.code} (${c.deal.company}) · ${owed} · ميعاده ${day(i.dueOn)}`;
       for (const alert of due) {

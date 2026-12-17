@@ -64,6 +64,44 @@ test("client 17/12 · a new account works at once on the default password, into 
   assert.equal(emp.teamLeaderId, tlEmployeeId);
 });
 
+// an account on the default password is active at once: one made as a salesperson would join the lead rotation, the bulk
+// split and a TL's team that other files read while this one runs — these two are made in a role nothing counts
+// (not Procurement either: the owners' dashboard lists each Procurement person's custody)
+const aside = (email: string) => input({ email, department: "المشتريات", role: "designer", teamLeaderId: undefined });
+
+test("client 17/12 · stopped and started again, an account on the default password comes back working; a reset link won't take the default as his own", async () => {
+  const dflt = `e2e-dflt-${stamp}@places.test`;
+  const r = await call("/access/users", { method: "POST", cookie: nancy, body: aside(dflt) });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const id = r.body.id as string;
+  assert.equal((await call(`/access/users/${id}/disable`, { method: "POST", cookie: sales })).status, 403);
+  assert.equal((await call(`/access/users/${id}/disable`, { method: "POST", cookie: nancy })).status, 204);
+  assert.equal((await login(dflt, DEFAULT_PW)).status, 401);
+  assert.equal((await call(`/access/users/${id}/enable`, { method: "POST", cookie: nancy })).status, 204);
+  // no hash of his own, yet not «مستني تفعيل»: no activation link would ever reach him
+  const back = await prisma.user.findUniqueOrThrow({ where: { id } });
+  assert.deepEqual([back.status, back.defaultPassword, back.passwordHash], ["ACTIVE", true, null]);
+  assert.equal((await login(dflt, DEFAULT_PW)).status, 200);
+  // «نسيت الباسورد»: the link makes his own password, never the company's (as «غيّر الباسورد»); the link still works after
+  const since = Date.now();
+  assert.equal((await call("/auth/forgot", { method: "POST", body: { email: dflt } })).status, 204);
+  const token = tokenIn(lastMail(dflt, since).text);
+  const same = await call("/auth/reset", { method: "POST", body: { token, password: DEFAULT_PW } });
+  assert.equal(same.status, 400);
+  assert.match(same.body.error, /غير الباسورد الافتراضي/);
+  assert.equal((await call("/auth/reset", { method: "POST", body: { token, password: NEW_PW } })).status, 204);
+  assert.equal((await login(dflt, DEFAULT_PW)).status, 401);
+  assert.equal((await login(dflt, NEW_PW)).status, 200);
+});
+
+test("a double submit of a new account: one is made, the other gets the same 409 as the check (not a 500)", async () => {
+  const twice = `e2e-twice-${stamp}@places.test`;
+  const rs = await Promise.all([1, 2].map(() => call("/access/users", { method: "POST", cookie: nancy, body: aside(twice) })));
+  assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
+  assert.equal(rs.find((r) => r.status === 409)!.body.error, "الإيميل ده عليه حساب قبل كده");
+  assert.equal(await prisma.user.count({ where: { email: twice } }), 1);
+});
+
 test("search users by mobile and department (M-09 5.2); sales can't list departments", async () => {
   const dept = `E2E قسم ${stamp}`;
   assert.equal((await call(`/access/users/${newId}`, { method: "PUT", cookie: nancy, body: input({ department: dept, phone: "01000001234" }) })).status, 200);

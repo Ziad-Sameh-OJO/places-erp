@@ -12,6 +12,7 @@ import { call, session } from "./helpers.ts";
 const START = new Date();
 const P = `E2E owner data ${START.getTime()}`;
 let manar: string, sara: string, sales: string, saraId: string, unitId: string;
+let leftId: string | null = null; // a grant this file made for someone outside the offered roles
 
 before(async () => {
   [manar, sara, sales] = await Promise.all(["manarahmed@places-egy.com", "ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
@@ -25,7 +26,7 @@ before(async () => {
 });
 
 after(async () => {
-  await prisma.ownerDataAccess.deleteMany({ where: { userId: saraId } });
+  await prisma.ownerDataAccess.deleteMany({ where: { userId: { in: [saraId, ...(leftId ? [leftId] : [])] } } });
   await prisma.auditLog.deleteMany({ where: { OR: [{ entity: "OwnerDataAccess", at: { gte: START } }, { entity: "Unit", entityId: unitId }] } });
   await prisma.notification.deleteMany({ where: { OR: [{ text: { contains: "بيانات الملاك" }, createdAt: { gte: START } }, { text: { contains: P } }] } });
   const owner = (await prisma.unit.findUnique({ where: { id: unitId }, select: { ownerId: true } }))?.ownerId;
@@ -70,4 +71,21 @@ test("Manar opens the owners' data to Ahmed Islam (client 14/12: only the Office
   assert.ok(!(await unitAs(sara)).ownerName);
   assert.ok(!(await unitAs(sara)).ownerPhone);
   assert.equal(await prisma.auditLog.count({ where: { entity: "OwnerDataAccess", entityId: saraId, action: "revoke", at: { gte: START } } }), 1);
+});
+
+test("a grant whose holder isn't offered any more (their role changed) still applies, so Manar can still switch it off", async () => {
+  const left = await prisma.user.findUniqueOrThrow({ where: { email: "sara.abdelhalim@places.com" }, select: { id: true } });
+  assert.equal(await prisma.ownerDataAccess.count({ where: { userId: left.id } }), 0, "no grant for this person in the seed");
+  leftId = left.id;
+  const manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
+  await prisma.ownerDataAccess.create({ data: { userId: left.id, grantedById: manarId } }); // given while they were offered it
+  const list = (await call("/inventory/owner-data-access", { cookie: manar })).body as OwnerDataAccessView;
+  assert.ok(list.on.includes(left.id) && list.people.some((p) => p.userId === left.id), "listed, to be switched off");
+  assert.equal((await call(`/inventory/owner-data-access/${left.id}`, { method: "PUT", cookie: manar, body: { on: true } })).status, 204, "already on: nothing changes");
+  assert.equal((await call(`/inventory/owner-data-access/${left.id}`, { method: "PUT", cookie: manar, body: { on: false } })).status, 204);
+  assert.equal(await prisma.ownerDataAccess.count({ where: { userId: left.id } }), 0);
+  assert.equal(await prisma.auditLog.count({ where: { entity: "OwnerDataAccess", entityId: left.id, action: "revoke", at: { gte: START } } }), 1);
+  // switched off, they're not offered again
+  assert.ok(!((await call("/inventory/owner-data-access", { cookie: manar })).body as OwnerDataAccessView).people.some((p) => p.userId === left.id));
+  assert.equal((await call(`/inventory/owner-data-access/${left.id}`, { method: "PUT", cookie: manar, body: { on: true } })).status, 404);
 });

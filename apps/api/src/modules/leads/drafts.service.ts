@@ -47,7 +47,8 @@ export class DraftsService {
     const [rows, { draftHours }] = await Promise.all([this.repo.drafts(kind, q), this.kpis.leadClocks()]);
     const names = new Map((await this.repo.employeeNames([...new Set(rows.map((r) => r.fromId).filter((x): x is string => !!x))])).map((e) => [e.id, e.name]));
     const hidden = me.fields.hidden("leads"); // M-09
-    return rows.map((r) => {
+    // a lead removed between the two reads (its draft with it) is skipped, not a 500 for the whole tab
+    return rows.filter((r) => !!r.lead).map((r) => {
       const l = r.lead;
       const lastAction = [l.assignedAt, l.createdAt, l.activities[0]?.at].filter((d): d is Date => !!d).reduce((a, b) => (b > a ? b : a));
       return {

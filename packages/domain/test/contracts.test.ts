@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { egp } from "../src/money.ts";
+import { egp, formatUSD } from "../src/money.ts";
 import { agingBuckets, addMonths, atRate, expired, gracePeriod, planValue, renewalBudget, rentEndsOn, rentPlan, rentProblem, salePlan, saleProblem, yearlyRents, respread, terminationProblem, endingSoon, installmentAlerts, installmentPlan, installmentState, nextYearValue, paymentProblem, renewalAlert } from "../src/contracts.ts";
 
 test("M-11 2.3: a payment is more than zero, no more than what's left, not dated after today", () => {
@@ -127,8 +127,17 @@ test("M-11 7.1 · client 29/11: the renewal budget is the year after the rent's 
 });
 
 test("client 29/11: a dollar payment in pounds at the day's rate", () => {
-  assert.equal(atRate(egp(1_000), 48.75), egp(48_750));
-  assert.equal(atRate(egp(333.33), 50.1234), egp(16_707.63));
+  assert.equal(atRate(egp(1_000), "48.75"), egp(48_750));
+  assert.equal(atRate(egp(333.33), "50.1234"), egp(16_707.63));
+  // multiplied as integers: as floats 170 × 47.55 = 8083.4999… and rounded down a piaster
+  assert.equal(atRate(egp(1.7), "47.55"), egp(80.84));
+});
+
+test("client 29/11: a dollar contract's amount in a message is in dollars, with the screens' 0-9 digits", () => {
+  const s = formatUSD(275_050);
+  assert.match(s, /2,750\.50/);
+  assert.match(s, /US\$/);
+  assert.doesNotMatch(s, /ج\.م|[٠-٩]/);
 });
 
 test("M-11 3.2: next year's rent with a 10% yearly increase", () => {

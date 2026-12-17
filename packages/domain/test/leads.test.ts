@@ -59,6 +59,25 @@ test("routing is round-robin per area and a hand assignment uses up a turn", () 
   assert.equal(r.next("Maadi", []), null);
 });
 
+test("1.16 · 1.17 a pull passes over the one it leaves in place: nobody's turn skipped, nobody's doubled", () => {
+  const r = new LeadRouter();
+  const pool = ["A", "B", "C"];
+  assert.deepEqual([r.next("Zayed", pool), r.next("Zayed", pool)], ["A", "B"]); // lead 1 → A, lead 2 → B
+  // the SLA pulls lead 1 from A: it goes to whose turn it is («للسيلز اللي عليه الدور», M-01 2.4) — C, never back to A.
+  // (Before, the pool came without A, the cursor 2 pointed at B, and the next new lead went to B again: C skipped.)
+  assert.equal(r.next("Zayed", pool, "A"), "C");
+  // the next new leads go on from there: each one once a round
+  assert.deepEqual([r.next("Zayed", pool), r.next("Zayed", pool), r.next("Zayed", pool)], ["A", "B", "C"]);
+  // the turn is the leaver's own: it passes to the next one
+  assert.equal(r.next("Zayed", pool, "A"), "B");
+  assert.equal(r.next("Zayed", pool), "C");
+  // a hand assignment's used-up turn still counts on a pull
+  r.assignedByHand("B");
+  assert.equal(r.next("Zayed", pool, "A"), "C"); // A leaves it, B's turn is used up
+  // nobody else covers the area: it stays where it is
+  assert.equal(r.next("Maadi", ["A"], "A"), null);
+});
+
 test("bulk upload: 50 numbers over 17 salespeople → 16 get 3, one gets 2", () => {
   const people = Array.from({ length: 17 }, (_, i) => `s${i}`);
   const counts = [...distributeEvenly(50, people).values()];

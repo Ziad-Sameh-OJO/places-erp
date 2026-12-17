@@ -444,8 +444,11 @@ export class LeadsService {
     return { hit: { code: dup.code, leadId: visible ? dup.id : null } };
   }
 
-  /** Create → duplicate check by phone (Q7: Operations decides) → route by area round-robin (Q1–Q3) → audit. */
-  async create(me: CurrentUser, typed: CreateLead): Promise<CreatedLead> {
+  /**
+   * Create → duplicate check by phone (Q7: Operations decides) → route by area round-robin (Q1–Q3) → audit. `id`: the
+   * new lead's id when the caller claimed something with it first (the Calls row's «حوّله ليد»).
+   */
+  async create(me: CurrentUser, typed: CreateLead, id?: string): Promise<CreatedLead> {
     const input = keepFixedCreate(typed, me.fields.fixed("leads")); // M-09: what the person may not set starts empty
     // «نوع الـ Channel» (22 Nov): one of the channel's types in the settings, or none
     const typeProblem = input.channelType ? channelTypeProblem((await this.settings.all()).channelTypes, input.channel, input.channelType) : null;
@@ -481,6 +484,7 @@ export class LeadsService {
       const company = input.company ? await this.companies.byName(tx, input.company) : null;
       const lead = await tx.lead.create({
         data: {
+          ...(id ? { id } : {}),
           code: `L-${n}`, name: input.name, phones: input.phones, email: input.email ?? null, whatsappUsername: input.whatsappUsername || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
           condition: input.condition ?? null, budget: input.budget ?? null, channel: input.channel, channelType: input.channelType || null, campaignId: input.campaignId ?? null,
           assignedToId, assignedAt: assignedToId ? new Date() : null, createdById: me.id,
@@ -665,8 +669,10 @@ export class LeadsService {
     const lead = await this.db.$transaction(async (tx) => {
       const l = await tx.lead.findFirst({ where: { AND: [leadScope(me) as never, { id, archivedAt: null }] }, select: { id: true, code: true, name: true, stage: true, assignedToId: true, draft: true } });
       if (!l) throw new NotFoundException(NO_LEAD);
+      // as «امسح»: its deal and client file hang on it, and from the Draft Admin it would come back Fresh («رجع Fresh»)
+      if (l.stage === "DONE_DEAL") throw new BadRequestException("الليد ده عليه Done Deal · مايتأرشفش");
       // claimed on draft null: a second press (or the idle job meanwhile) can't make two LeadDraft rows
-      if (l.draft || !(await tx.lead.updateMany({ where: { id, draft: null, archivedAt: null }, data: { draft: kind, assignedToId: null, ownedByTelesales: false } })).count) {
+      if (l.draft || !(await tx.lead.updateMany({ where: { id, draft: null, archivedAt: null, stage: { not: "DONE_DEAL" } }, data: { draft: kind, assignedToId: null, ownedByTelesales: false } })).count) {
         throw new ConflictException("الليد ده في الـ Draft بالفعل");
       }
       await tx.leadDraft.create({ data: { leadId: id, kind, fromId: l.assignedToId, stage: l.stage } });

@@ -12,15 +12,17 @@ const oneToList = (v: unknown) => {
   const { page, adUrl, ...rest } = v as Record<string, unknown>;
   return { ...rest, ...(rest.pages === undefined && page ? { pages: [page] } : {}), ...(rest.adUrls === undefined && adUrl ? { adUrls: [adUrl] } : {}) };
 };
+/** Money a campaign spends: never below zero (the cost center and Finance add it up), like the inventory's prices. */
+const Amount = Money.refine((m) => !m.startsWith("-"), "المبلغ مايبقاش بالسالب");
 export const CampaignInput = z.preprocess(oneToList, z.object({
   name: z.string().trim().min(2, "اكتب اسم الكامبين").max(120),
   channel: z.string().trim().min(1, "اختار الـ Channel").max(60),
   startsOn: CalendarDay,
   endsOn: CalendarDay.nullable().default(null),
-  budget: Money.default("0"), // the total of a campaign from before the per-day budget (kept as is)
-  dailyBudget: Money.optional().or(z.literal("").transform(() => undefined)), // 4.20 «الميزانية per day (ج.م)»
+  budget: Amount.default("0"), // the total of a campaign from before the per-day budget (kept as is)
+  dailyBudget: Amount.optional().or(z.literal("").transform(() => undefined)), // 4.20 «الميزانية per day (ج.م)»
   unitIds: z.array(z.string().min(1).max(40)).max(300).default([]), // 4.20 «الوحدات المستهدفة (من شيت الانفنتوري)»
-  spent: Money.default("0"), // what it actually cost: Finance and the cost center read it
+  spent: Amount.default("0"), // what it actually cost: Finance and the cost center read it
   target: z.string().trim().max(200).optional(), // «المشروع / الوحدات المستهدفة»
   // «Page name»s from «أسماء الصفحات» (4.19); client 14/12: a campaign can run on several pages («+ Page name»)
   pages: z.array(z.string().trim().min(1).max(60)).max(10, "عشر صفحات بالكتير").default([]),

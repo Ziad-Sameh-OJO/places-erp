@@ -4,6 +4,7 @@
  * requirements. Days are calendar days "YYYY-MM-DD"; money is piasters.
  */
 import { type Piasters, allocate, fromDecimal, percentOf } from "./money.ts";
+import { usdInPounds } from "./ledger.ts";
 
 /** «طلب جديد» (client 29/11): asked by the salesperson, waiting for Operations to upload the written contract. */
 export const CONTRACT_STATUSES = ["Requested", "Active", "Renewed", "Ended", "Terminated"] as const;
@@ -178,8 +179,11 @@ export function salePlan(t: SaleTerms): PlanLine[] {
 /** The contract's value: what the table holds without the deposit (it's held, not rent). */
 export const planValue = (plan: readonly PlanLine[]): Piasters => plan.reduce((s, l) => s + (l.kind === "deposit" ? 0 : l.amount), 0);
 
-/** A dollar payment in pounds at the rate entered that day (client 29/11), to the piaster. */
-export const atRate = (amount: Piasters, rate: number): Piasters => Math.round(amount * rate);
+/**
+ * A dollar payment in pounds at the rate entered that day (client 29/11), to the piaster. `rate` is the decimal string
+ * as typed (up to 4 places): multiplied as integers like the dollar safe's (170 cents × 47.55 is 8,084, not 8,083).
+ */
+export const atRate = (amount: Piasters, rate: string): Piasters => usdInPounds(amount, rate);
 
 /** M-11 3.2: next year's rent = this year's × (1 + the yearly increase). */
 export const nextYearValue = (value: Piasters, escalationPercent: number): Piasters => value + percentOf(value, escalationPercent);

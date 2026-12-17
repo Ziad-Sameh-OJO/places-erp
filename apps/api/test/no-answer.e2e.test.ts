@@ -22,7 +22,7 @@ let s1: Person, s2: Person, hadeer: Person, heba: Person;
 let c1: string, c2: string, cHadeer: string, cHeba: string, cHr: string;
 let rules: LeadRules;
 let skipTurnsBefore: number | undefined;
-const L: Record<"rotate" | "pick" | "other" | "remind", string> = {} as never;
+const L: Record<"rotate" | "pick" | "other" | "remind" | "calls", string> = {} as never;
 const more: string[] = []; // the clock test's leads
 
 let n = 0;
@@ -45,6 +45,8 @@ before(async () => {
   L.pick = await lead({ assignedToId: hadeer.id, ownedByTelesales: true, stage: "INTERESTED", qualified: true, rotation: 3, newLeadRequestedAt: new Date(), newLeadRequestedById: hadeer.userId });
   L.other = await lead({ stage: "NO_ANSWER", touched: true, naMarkedById: heba.id, naMarkedAt: at("2021-01-03T12:00:00") });
   L.remind = await lead({ touched: true }); // touched: another file's SLA run would pull a Fresh one from 2021 away from him
+  // client 14/12: sent to him from the Taken back, waiting in his «Draft leads» (the Calls page) with his old No Answer mark
+  L.calls = await lead({ stage: "NO_ANSWER", touched: true, draft: "calls", naMarkedById: s1.id, naMarkedAt: at("2021-01-03T12:00:00") });
 });
 
 after(async () => {
@@ -186,6 +188,28 @@ test("4 Nov meeting: the New Lead and Draft clocks follow Operations' KPI items 
     for (const it of items) await prisma.kpiItem.update({ where: { id: it.id }, data: { params: it.params as object } });
   }
 }));
+
+test("a stale New Lead request (the lead moved on since: handed to a salesperson here) leaves the queue and can't be routed", async () => {
+  const id = await lead({ assignedToId: hadeer.id, ownedByTelesales: true, stage: "INTERESTED", rotation: 3, newLeadRequestedAt: new Date(), newLeadRequestedById: hadeer.userId });
+  more.push(id);
+  const queued = async () => ((await call("/leads/new-leads", { cookie: cHeba })).body as Array<{ id: string }>).some((r) => r.id === id);
+  assert.equal(await queued(), true);
+  // «حوّله» by hand meanwhile (the request isn't cleared): the lead is Ahmed Medhat's now
+  await prisma.lead.update({ where: { id }, data: { assignedToId: s2.id, assignedAt: new Date(), ownedByTelesales: false } });
+  assert.equal(await queued(), false);
+  const r = await call(`/leads/new-leads/${id}/route`, { method: "POST", cookie: cHeba, body: { to: "rotation" } });
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.equal(r.body.error, "الليد مبقاش Interested مع Telesales · الطلب ده اتلغى");
+  const l = await get(id);
+  assert.deepEqual([l.assignedToId, l.ownedByTelesales, l.newLeadRoutedAt], [s2.id, false, null]);
+});
+
+test("client 14/12: a lead waiting in his «Draft leads» isn't rotated on its old No Answer mark: it stays there with him", async () => {
+  await noAnswerTick(at("2021-01-20T12:00:00"), rules);
+  const l = await get(L.calls);
+  assert.deepEqual([l.assignedToId, l.draft, l.stage, l.rotation], [s1.id, "calls", "NO_ANSWER", 1]);
+  assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: L.calls, action: "no-answer-rotate" } }), 0);
+});
 
 test("a No Answer someone else marked doesn't move the lead: the salesperson who has it must try first", async () => {
   await noAnswerTick(at("2021-01-20T12:00:00"), rules);

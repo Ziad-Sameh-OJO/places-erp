@@ -108,3 +108,19 @@ test("the Sales filter lists Telesales as «<name> (Telesales)» after the sales
   assert.ok(i > 0);
   assert.ok(names.slice(i).every((n) => n.endsWith("(Telesales)")));
 });
+
+test("a Done Deal lead isn't archived (its deal and client file hang on it; from the Draft Admin it would come back Fresh)", async () => {
+  const id = (await prisma.lead.create({ data: {
+    code: `L-LB${stamp}9`, name: `${C} 9`, phones: [`011${stamp.slice(-7)}9`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
+    assignedToId: ziadId, assignedAt: new Date(), createdById: "e2e", stage: "DONE_DEAL",
+  } })).id;
+  L.push(id);
+  const many = await call("/leads/batch/archive", { method: "POST", cookie: admin, body: { ids: [id], to: "admin" } });
+  assert.equal(many.status, 200);
+  assert.deepEqual(many.body, { done: 0, failed: [{ id, error: "الليد ده عليه Done Deal · مايتأرشفش" }] });
+  const one = await call(`/leads/${id}/archive`, { method: "POST", cookie: admin, body: { to: "draft" } });
+  assert.equal(one.status, 400, JSON.stringify(one.body));
+  const l = await lead(id);
+  assert.deepEqual([l.draft, l.assignedToId, l.stage], [null, ziadId, "DONE_DEAL"]);
+  assert.equal(await prisma.leadDraft.count({ where: { leadId: id } }), 0);
+});

@@ -1,12 +1,12 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type { AreaTabInput, AreaTabView, UnitFilters } from "@places/contracts";
-import { areaTabLabel, keepsInventory, staleBefore } from "@places/domain";
+import { areaTabLabel } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { InventoryRepository } from "./inventory.repository";
-import { shownFilters, webAdFilter, withMissing } from "./inventory.service";
+import { shownFilters, unitScope, webAdFilter, withMissing } from "./inventory.service";
 
 const NO_TAB = "التاب ده مش موجود";
 
@@ -22,7 +22,7 @@ export class AreaTabsService {
   async list(me: CurrentUser, filters: UnitFilters): Promise<AreaTabView[]> {
     const tabs = await this.repo.areaTabs();
     const hidden = me.fields.hidden("inventory"), f = webAdFilter(shownFilters(filters, hidden), me); // the same rule as the list: no filtering by a hidden field
-    const s = { insider: keepsInventory(me.grants), staleBefore: staleBefore(new Date()), hidden };
+    const s = unitScope(me); // the list's own scope: the ?q= search never matches an owner field hidden from the person (M-09)
     const counts = await this.repo.areaTabCounts(s, await withMissing(this.repo, s, f), tabs);
     return tabs.map((t, i) => ({ ...t, label: areaTabLabel(t), count: counts[i]! }));
   }

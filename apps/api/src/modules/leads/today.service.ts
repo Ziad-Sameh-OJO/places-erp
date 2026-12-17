@@ -36,7 +36,7 @@ export class LeadsTodayService {
     const mine = me.employeeId;
     const rules = await this.rules.get();
     const isAdmin = me.roles.includes(ADMIN);
-    const [candidates, visits, sla, notes, newLeads, back, drafts, postpones, noAnswer, calendar] = await Promise.all([
+    const [candidates, allVisits, sla, notes, newLeads, back, drafts, allPostpones, noAnswer, calendar] = await Promise.all([
       this.repo.slaCandidates(scope),
       seesVisitsOnBoard(me.roles) ? this.repo.dueVisits(scope) : Promise.resolve([]),
       this.leads.slaClock(now),
@@ -48,6 +48,9 @@ export class LeadsTodayService {
       mine && me.roles.includes(SALES) ? this.repo.noAnswerLeads(mine) : Promise.resolve([]),
       this.time.calendar(),
     ]);
+    // a visit is read with its lead in a second query: a lead removed in between leaves it without one — skip it, never
+    // fail the whole board (leads are archived, not deleted, in use; the tests' clean-ups delete theirs while others read)
+    const visits = allVisits.filter((v) => !!v.lead), postpones = allPostpones.filter((v) => !!v.lead);
     // a postponement is on the board of whom the lead rules name for that salesperson (their TL by default) and the admin's
     const deciding = (await Promise.all(postpones.map(async (v) => (v.lead.assignedToId && (isAdmin || (await this.leads.canDecidePostpone(me, v.lead.assignedToId)))) ? v : null)))
       .filter((v): v is (typeof postpones)[number] => !!v);

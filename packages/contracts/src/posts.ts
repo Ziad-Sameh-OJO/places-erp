@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { CalendarDay } from "./common.ts";
 
 /** M-04 2.1 step 6: a post in the Content plan — the design / video, the description, the publish time. `at` is Cairo time «YYYY-MM-DDTHH:mm». */
 export const PostInput = z.object({
   title: z.string().trim().min(2, "اكتب البوست").max(200),
   channel: z.string().trim().min(1, "اختار الـ Channel").max(60),
   campaignId: z.string().max(40).optional().or(z.literal("").transform(() => undefined)),
-  at: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, "ميعاد النشر مش مظبوط"),
+  // a day that exists too: 2026-13-45 would be an invalid date when it's saved (a 500, not this message)
+  at: z.string().regex(/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/, "ميعاد النشر مش مظبوط").refine((at) => CalendarDay.safeParse(at.slice(0, 10)).success, "ميعاد النشر مش مظبوط"),
   description: z.string().trim().max(2000).optional(),
 });
 export type PostInput = z.infer<typeof PostInput>;

@@ -131,9 +131,17 @@ test("the contact log: sales logs on their client, it shows in the timeline and 
 test("«ابديت مع المالك» is the owner's update: their units' last update is today (demo clients.js · M-10 2.4)", async () => {
   await prisma.unit.update({ where: { id: unitId }, data: { lastOwnerUpdateAt: new Date(Date.now() - 50 * 86_400_000) } });
   assert.equal((await call(`/clients/${ownerId}`, { cookie: randa })).body.units[0].stale, true);
+  // the stale-units job's «متابعة مع المالك» (M-03 2.17): done with the update, as from the unit's own button (2.29)
+  const randaId = (await prisma.user.findUniqueOrThrow({ where: { email: "randa.mohamed@places-egy.com" } })).id;
+  const task = await prisma.task.create({ data: { kind: "followup", unitId, byUserId: null, toUserId: randaId, dueOn: new Date(), note: `${P} كلّم المالك` } });
   const r = await call(`/clients/${ownerId}/interactions`, { method: "POST", cookie: randa, body: { kind: "ابديت مع المالك", text: `${P} لسه متاحة بنفس السعر` } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal((await call(`/clients/${ownerId}`, { cookie: randa })).body.units[0].stale, false);
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "update", userId: { not: null }, at: { gte: new Date(Number(stamp)) } } }));
-  await prisma.auditLog.deleteMany({ where: { entity: "Unit", entityId: unitId } });
+  const t = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
+  assert.deepEqual([t.status, !!t.doneAt], ["done", true], "otherwise the job never opens the next one");
+  const closed = await prisma.auditLog.findFirst({ where: { entity: "Task", entityId: task.id, action: "status" } });
+  assert.deepEqual([closed?.userId, closed?.after], [randaId, { status: "done" }]);
+  await prisma.auditLog.deleteMany({ where: { OR: [{ entity: "Unit", entityId: unitId }, { entity: "Task", entityId: task.id }] } });
+  await prisma.task.delete({ where: { id: task.id } });
 });

@@ -18,7 +18,8 @@ export async function leadSlaTick(now = new Date(), pinned?: LeadRules): Promise
   if (!rules.sla.on) return done;
   const holidays = await officialHolidays();
   const fresh = await prisma.lead.findMany({
-    where: { stage: "FRESH", touched: false, ownedByTelesales: false, assignedToId: { not: null }, assignedAt: { not: null }, archivedAt: null },
+    // draft null: a lead in his «Draft leads» (draft "calls", client 14/12) has no SLA until he moves it to his leads
+    where: { stage: "FRESH", touched: false, ownedByTelesales: false, draft: null, assignedToId: { not: null }, assignedAt: { not: null }, archivedAt: null },
     select: { id: true, code: true, name: true, area: true, assignedToId: true, assignedAt: true, slaWarnedAt: true },
   });
   for (const l of fresh) {
@@ -52,7 +53,8 @@ async function pull(lead: Lead, rules: LeadRules, now: Date, holiday: boolean): 
   return prisma.$transaction(async (tx) => {
     // the day's rotation order (1.23), the same one a new lead takes
     const router = new LeadRouter(await lockRouting(tx, localDate(now)));
-    const next = router.next(lead.area, await areaPool(tx, lead.area, localDate(now), lead.assignedToId));
+    // the whole pool, the one it leaves skipped in place: a pool without him would shift whose turn the cursor points at
+    const next = router.next(lead.area, await areaPool(tx, lead.area, localDate(now)), lead.assignedToId);
     if (!next) return null;
     // optimistic: a salesperson's action or a hand reassignment meanwhile wins, and the rotation keeps its turn
     const moved = await tx.lead.updateMany({ where: untouched(lead), data: { assignedToId: next, assignedAt: now, slaWarnedAt: null, commentsFrom: now } }); // 14.7: the new holder starts without the old comments (open question)
@@ -67,7 +69,7 @@ async function pull(lead: Lead, rules: LeadRules, now: Date, holiday: boolean): 
   });
 }
 
-/** Still the same untouched Fresh assignment the job looked at. */
-const untouched = (lead: Lead) => ({ id: lead.id, assignedToId: lead.assignedToId, assignedAt: lead.assignedAt, stage: "FRESH" as const, touched: false, ownedByTelesales: false, archivedAt: null });
+/** Still the same untouched Fresh assignment the job looked at, and not parked in his «Draft leads» meanwhile. */
+const untouched = (lead: Lead) => ({ id: lead.id, assignedToId: lead.assignedToId, assignedAt: lead.assignedAt, stage: "FRESH" as const, touched: false, ownedByTelesales: false, draft: null, archivedAt: null });
 const link = (lead: Lead) => `/leads?open=${lead.id}`;
 

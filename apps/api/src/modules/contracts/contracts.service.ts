@@ -34,6 +34,13 @@ const day = (d: Date) => d.toISOString().slice(0, 10);
 const ATTACHMENTS = "ContractAttachment";
 const Parties = z.object({ first: ContractParty.optional(), second: ContractParty.optional() }).catch({});
 const KIND: Record<ContractKind, string> = { rent: "إيجار", sale: "بيع" };
+/** One contract per deal (M-11 2.1 step 1). */
+const HAS_CONTRACT = "الصفقة دي ليها عقد بالفعل";
+/** The unique dealId (P2002) caught what the check before the transaction let through (a double submit): the same 409, not a 500. */
+const oneContract = (e: unknown): never => {
+  if ((e as { code?: unknown } | null)?.code === "P2002") throw new ConflictException(HAS_CONTRACT);
+  throw e;
+};
 
 /**
  * M-11 · a Done Deal's contract and its installment table (2.1 steps 1–2). Recording payments, receipts and the
@@ -174,7 +181,7 @@ export class ContractsService {
       if (problem) throw new BadRequestException(problem);
       if (!(await this.repo.setPaid(tx, i.id, i.paid, toDecimal(before + amount))).count) throw new ConflictException("القسط اتعدّل دلوقتي، جرّب تاني");
       // client 29/11: a dollar installment is paid in pounds at the rate entered that day; both are kept
-      const egp = input.rate ? { rate: input.rate, amountEgp: toDecimal(atRate(amount, Number(input.rate))) } : {};
+      const egp = input.rate ? { rate: input.rate, amountEgp: toDecimal(atRate(amount, input.rate)) } : {};
       const p = await this.repo.addPayment(tx, { installmentId: i.id, amount: toDecimal(amount), paidOn: new Date(paidOn), createdById: me.id, ...egp });
       await this.audit.record({ module: "contracts", entity: "InstallmentPayment", entityId: p.id, action: "create", userId: me.id,
         before: { installmentId: i.id, paid: toDecimal(before) }, after: { installmentId: i.id, amount: toDecimal(amount), paidOn, paid: toDecimal(before + amount), ...egp } }, tx);
@@ -329,13 +336,13 @@ export class ContractsService {
     if (["value", "installments"].some((k) => fixed.has(k))) throw new ForbiddenException(LOCKED);
     const deal = await this.deals.forContract(me, input.dealId);
     if (!deal) throw new NotFoundException("الصفقة دي مش موجودة أو لسه ماتوافقش عليها");
-    if (await this.repo.existsForDeal(deal.id)) throw new ConflictException("الصفقة دي ليها عقد بالفعل");
+    if (await this.repo.existsForDeal(deal.id)) throw new ConflictException(HAS_CONTRACT);
     const made = this.planOf(input.terms);
 
     const created = await this.db.$transaction(async (tx) => {
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
       const data = { code: `C-${n}`, dealId: deal.id, status: "REQUESTED" as const, ...requestData(input, made), createdById: me.id };
-      const c = await this.repo.create(tx, data);
+      const c = await this.repo.create(tx, data).catch(oneContract);
       await this.files.attach(me, input.attachments ?? [], ATTACHMENTS, c.id, tx);
       await this.audit.record({ module: "contracts", entity: "Contract", entityId: c.id, action: "request", userId: me.id,
         after: { ...data, attachments: input.attachments ?? [] } }, tx);
@@ -392,20 +399,22 @@ export class ContractsService {
    * «المستندات» (client 2/12: «عقد جديد» moved there): a contract type asked for with a Done Deal linked is made when
    * its preparer uploads the written PDF — #640's request and upload in one transaction, so it's active at once with its
    * table, its renewal and its collections. The requester was checked when he asked; the request's attachments move to
-   * the contract. Returns the contract's id.
+   * the contract. Returns the contract's id. `outer`: the request's own transaction (its «ready» claim), so the claim and
+   * the contract are saved or refused together.
    */
-  async fromDocument(me: CurrentUser, input: RequestContract & { requestedById: string; fileId: string; from: { entity: string; entityId: string } }): Promise<string> {
+  async fromDocument(me: CurrentUser, input: RequestContract & { requestedById: string; fileId: string; from: { entity: string; entityId: string } }, outer?: Prisma.TransactionClient): Promise<string> {
     if (me.fields.fixed("contracts").has("file")) throw new ForbiddenException(LOCKED);
     const file = await this.repo.file(input.fileId);
     if (file?.mime !== PDF) throw new BadRequestException("ملف العقد لازم يبقى PDF");
     const deal = await this.deals.forContract(me, input.dealId);
     if (!deal) throw new NotFoundException("الصفقة دي مش موجودة أو لسه ماتوافقش عليها");
-    if (await this.repo.existsForDeal(deal.id)) throw new ConflictException("الصفقة دي ليها عقد بالفعل");
+    if (await this.repo.existsForDeal(deal.id)) throw new ConflictException(HAS_CONTRACT);
     const made = this.planOf(input.terms);
-    return this.db.$transaction(async (tx) => {
+    const inTx = <T>(run: (tx: Prisma.TransactionClient) => Promise<T>) => (outer ? run(outer) : this.db.$transaction(run));
+    return inTx(async (tx) => {
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
       const data = { code: `C-${n}`, dealId: deal.id, status: "REQUESTED" as const, ...requestData(input, made), createdById: input.requestedById };
-      const c = await this.repo.create(tx, data);
+      const c = await this.repo.create(tx, data).catch(oneContract);
       await this.files.move(input.from, { entity: ATTACHMENTS, entityId: c.id }, tx);
       await this.audit.record({ module: "contracts", entity: "Contract", entityId: c.id, action: "request", userId: input.requestedById, after: { ...data, from: input.from.entityId } }, tx);
       await this.activate(tx, me, c.id, input.fileId);

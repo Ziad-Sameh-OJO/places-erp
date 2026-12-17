@@ -76,6 +76,7 @@ export default [
   ["مفيش Done Deal على الوحدة دي", "There's no Done Deal on this unit"],
   ["تأكيد قفل الـ {type} بتاع {who}", "Confirming the {type} close is {who}'s job"],
   ["القفل اتأكد قبل كده", "The close was already confirmed"],
+  ["{code} عليها Done Deal {deal} · مينفعش تتأرشف", "{code} has Done Deal {deal} · it can't be archived"],
   // rented until / the rent alarm (client 29/11)
   ["اكتب «مؤجرة لحد»", "Enter «Rented until»"],
   ["«مؤجرة لحد» لازم يبقى بعد النهارده", "«Rented until» must be after today"],

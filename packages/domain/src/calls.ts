@@ -144,7 +144,8 @@ export function quickLineProblem(l: QuickLine): string | null {
 /** «من … لـ …» as Cairo days: from the first day's start to the end of the last (either side open). */
 export function callsRange(from: string | undefined, to: string | undefined, cal: WorkCalendar = PLACES_CALENDAR): { gte?: Date; lt?: Date } | null {
   if (!from && !to) return null;
-  const next = (d: string) => new Date(dayStart(d, cal).getTime() + 24 * 60 * 60_000);
+  // the next day's own start, not +24 hours: Egypt's daylight-saving days are 23 and 25 hours long
+  const next = (d: string) => dayStart(new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10), cal);
   return { ...(from ? { gte: dayStart(from, cal) } : {}), ...(to ? { lt: next(to) } : {}) };
 }
 

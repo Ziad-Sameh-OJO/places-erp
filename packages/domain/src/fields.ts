@@ -88,6 +88,12 @@ export type FieldRules = Partial<Record<ModuleKey, Readonly<Record<string, Field
 const RANK: Record<FieldMode, number> = { show: 2, read: 1, hide: 0 };
 
 /**
+ * M-09 2.2 · 4.1 «في حدود دوره», for fields: the Operations Head gives a person of his team a field only as open as it
+ * is for himself («ظاهر» > «قراية بس» > «مخفي»), as with the buttons (withinOwnPermissions) and the pages' parts.
+ */
+export const fieldWithinOwn = (mine: FieldMode, next: FieldMode): boolean => RANK[next] <= RANK[mine];
+
+/**
  * Several roles: the most permissive wins, like the actions (a role with no rule for a field shows it). So a field is
  * hidden only when every role of the person hides it.
  */

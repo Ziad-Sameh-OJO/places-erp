@@ -108,6 +108,14 @@ test("a second deal on the same side, a type the unit isn't, or an unknown unit 
   await assert.rejects(units.lock("nope", deals.rent2, { type: "Rent", userId: manarId }), status(404));
 });
 
+test("a unit with a Done Deal on it can't be archived: an archived unit could never be confirmed closed", async () => {
+  const r = await call(`/inventory/units/${unitId}`, { method: "DELETE", cookie: manar });
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.match(JSON.stringify(r.body), new RegExp(`D-L${stamp}1 · مينفعش تتأرشف`));
+  const u = await unit(manar); // still on the sheet, the request still waiting
+  assert.deepEqual(u.locks.map((l) => [l.dealId, l.status]), [[deals.rent, "pending"]]);
+});
+
 test("only Manar confirms the Rent close (Q16): Randa 403, sales 403; then the Rent side is Rented, Resale still open (Q17)", async () => {
   assert.equal((await confirm(randa, deals.rent, RENT)).status, 403);
   assert.equal((await confirm(sales, deals.rent, RENT)).status, 403);

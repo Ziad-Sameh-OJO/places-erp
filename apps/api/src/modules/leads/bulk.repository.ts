@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { Prisma, PrismaClient } from "@places/db";
-import { DEFAULT_LEAD_AREA } from "@places/domain";
+import { type Prisma, type PrismaClient, lockRouting } from "@places/db";
+import { DEFAULT_LEAD_AREA, localDate } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 
 type Tx = Prisma.TransactionClient | PrismaClient;
@@ -12,6 +12,11 @@ export class LeadBulkRepository {
 
   campaignOf(id: string, channel: string) {
     return this.db.campaign.findFirst({ where: { id, channel }, select: { id: true } });
+  }
+
+  /** The routing row's lock, the one every new lead takes first (LeadsRepository.lockRouting): leads are made one at a time. */
+  lockRouting(tx: Prisma.TransactionClient) {
+    return lockRouting(tx, localDate(new Date()));
   }
 
   /** The mobiles (of these) that are already on a lead, and that lead: they don't become new leads. */

@@ -23,7 +23,7 @@ const AREA = `E2E SLA ${stamp}`;
 const at = (iso: string) => new Date(`${iso}+02:00`);
 let sales1: { id: string; userId: string }, sales2: { id: string; userId: string }, away: { id: string }, heba: string, abdallah: string;
 let cookie1: string, cookie2: string;
-const L: Record<"main" | "touched" | "interested" | "telesales" | "evening" | "eid", { id: string; code: string; name: string }> = {} as never;
+const L: Record<"main" | "touched" | "interested" | "telesales" | "evening" | "eid" | "calls", { id: string; code: string; name: string }> = {} as never;
 
 before(async () => {
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
@@ -40,6 +40,7 @@ before(async () => {
   L.telesales = await lead(at("2020-01-05T11:00:00"), { ownedByTelesales: true });
   L.evening = await lead(at("2020-01-09T18:00:00")); // a Thursday evening
   L.eid = await lead(at("2020-01-12T10:00:00")); // the first day of the holiday range below
+  L.calls = await lead(at("2020-01-05T11:00:00"), { draft: "calls" }); // client 14/12: sent to him from the Taken back, in his «Draft leads»
   await prisma.holiday.create({ data: { from: new Date("2020-01-12"), to: new Date("2020-01-13"), label: `E2E SLA ${stamp}` } });
 });
 
@@ -100,13 +101,15 @@ test("2h30 of working time → the Team Leaders are warned once; 3h → pulled t
   assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: l.id } })).assignedToId, sales1.id);
 });
 
-test("an action stops the clock: a touched, non-Fresh or Telesales lead is never warned nor pulled", async () => {
+test("an action stops the clock: a touched, non-Fresh or Telesales lead is never warned nor pulled; nor one in his «Draft leads»", async () => {
   await leadSlaTick(at("2020-01-05T18:00:00"), RULES);
-  for (const l of [L.touched, L.interested, L.telesales]) {
+  for (const l of [L.touched, L.interested, L.telesales, L.calls]) {
     const now = await prisma.lead.findUniqueOrThrow({ where: { id: l.id } });
     assert.equal(now.assignedToId, sales1.id);
     assert.equal(now.slaWarnedAt, null);
   }
+  // pulled, it would have kept draft «calls» with someone else: out of every list (its clock starts when he moves it)
+  assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: L.calls.id } })).draft, "calls");
 });
 
 test("after hours the clock waits: a lead that came Thursday 18:00 is pulled Saturday 13:00 (Friday off)", async () => {

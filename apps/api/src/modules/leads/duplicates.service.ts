@@ -61,18 +61,29 @@ export class LeadDuplicatesService {
     const fixed = me.fields.fixed("leads");
     const choice = Object.fromEntries(Object.entries(picked).map(([k, v]) => [k, fixed.has(k) || (k === "channel" && fixed.has("campaignId")) ? "old" : v])) as DuplicateDecision;
     await this.db.$transaction(async (tx) => {
+      // the lock new leads and «تعديل البيانات» take (Q7): the lead's mobiles read here can't change, nor a new lead take one, until this commits
+      await this.repo.lockRouting(tx);
       const d = await this.repo.duplicate(tx, id);
       if (!d) throw new NotFoundException("طلب التكرار ده مش موجود");
       if (d.decidedAt) throw new ConflictException(ALREADY_DECIDED);
       const existing = factsOfLead(d.lead);
-      const { changes, took } = mergeDuplicate(existing, factsOfEntry(Entry.parse(d.data)), choice);
+      const { changes: merged, took } = mergeDuplicate(existing, factsOfEntry(Entry.parse(d.data)), choice);
+      // a mobile of the entry that another live lead has (made or edited since it was entered) stays there: the same
+      // number never becomes two leads (Q7, as «تعديل البيانات»). The rest of the decision applies; the Activity says where it is.
+      const added = (merged.phones ?? []).filter((p) => !existing.phones.includes(p));
+      const others = added.length ? await this.repo.leadsWithPhones(added, d.lead.id, tx) : [];
+      const taken = new Set(others.flatMap((l) => l.phones));
+      const { phones: allPhones, ...rest } = merged;
+      const kept = allPhones?.filter((p) => !taken.has(p));
+      const changes: Partial<LeadFacts> = kept && kept.length !== existing.phones.length ? { ...rest, phones: kept } : rest;
       if (!(await this.repo.claimDuplicate(tx, id, me.id, choice)).count) throw new ConflictException(ALREADY_DECIDED);
       const { phones, ...fields } = changes;
       if (Object.keys(changes).length) await this.repo.updateLead(tx, d.lead.id, { ...fields, ...(phones ? { phones: [...phones] } : {}) });
       const said = took.length ? `اتاخد من الجديد ${took.join("، ")}` : "البيانات القديمة فضلت";
       await this.repo.addActivity(tx, d.lead.id, "duplicate", `الأوبريشن قررت في التكرار: ${said}`, me.id);
+      if (others.length) await this.repo.addActivity(tx, d.lead.id, "duplicate", `رقم من الجديد موجود في ليد تاني (${others.map((l) => l.code).join("، ")}) · مااتضافش`, me.id);
       const before = Object.fromEntries(Object.keys(changes).map((k) => [k, existing[k as keyof LeadFacts]]));
-      await this.audit.record({ module: "leads", entity: "Lead", entityId: d.lead.id, action: "duplicate-decision", userId: me.id, before, after: { ...changes, decision: choice } }, tx);
+      await this.audit.record({ module: "leads", entity: "Lead", entityId: d.lead.id, action: "duplicate-decision", userId: me.id, before, after: { ...changes, decision: choice, ...(taken.size ? { notAdded: [...taken] } : {}) } }, tx);
     });
   }
 }

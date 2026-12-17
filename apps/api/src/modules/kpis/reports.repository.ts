@@ -126,9 +126,12 @@ export class ReportsRepository {
     });
   }
 
-  /** client 14/12: the Team Leaders' cuts of the collections received in a period (the year-end settlement). */
+  /**
+   * client 14/12: the Team Leaders' cuts of the collections received in a period (the year-end settlement). A cancelled
+   * deal's are left out: the cancel reversed what they paid (9.6), so they're neither paid nor owed.
+   */
   tlCuts(from: Date, to: Date, tx: Tx = this.db) {
-    return tx.tlCut.findMany({ where: { payment: { receivedAt: { gte: from, lt: to } } }, select: { tlId: true, base: true, amount: true } });
+    return tx.tlCut.findMany({ where: { payment: { receivedAt: { gte: from, lt: to }, deal: { status: { not: "CANCELLED" } } } }, select: { tlId: true, base: true, amount: true } });
   }
 
   targets(month: string, employeeIds: string[], tx: Tx = this.db) {

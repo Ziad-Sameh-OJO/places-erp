@@ -263,20 +263,27 @@ const busyForms = new WeakSet<HTMLFormElement>();
 /**
  * Runs a change: the API's error (or anything thrown) shows as a toast, `ok` shows when it worked. A second call while
  * one is still running is ignored (a double click never sends twice); `run.busy` is there to disable the button.
+ * `queue`: for inline saves (a cell, a row's field) every call counts — each waits for the one before instead of being
+ * dropped, so a second cell edited while the first still saves isn't lost.
  */
-export function useAction() {
+export function useAction({ queue = false }: { queue?: boolean } = {}) {
   const toast = useToast();
   const t = useTranslations("ui");
   const running = useRef(false);
+  const chain = useRef<Promise<void>>(Promise.resolve());
   const [busy, setBusy] = useState(false);
   const run = useCallback(async (fn: () => Promise<unknown>, ok?: string): Promise<void> => {
+    const go = async () => {
+      setBusy(true);
+      try { await fn(); if (ok) toast(ok); }
+      catch (e) { toast(e instanceof Error ? e.message : t("error"), "bad"); }
+      finally { setBusy(false); }
+    };
+    if (queue) return (chain.current = chain.current.then(go));
     if (running.current) return;
     running.current = true;
-    setBusy(true);
-    try { await fn(); if (ok) toast(ok); }
-    catch (e) { toast(e instanceof Error ? e.message : t("error"), "bad"); }
-    finally { running.current = false; setBusy(false); }
-  }, [toast, t]);
+    try { await go(); } finally { running.current = false; }
+  }, [toast, t, queue]);
   return useMemo(() => Object.assign((fn: () => Promise<unknown>, ok?: string) => run(fn, ok), { busy }), [run, busy]);
 }
 
@@ -371,6 +378,14 @@ export function MoneyInput({ name, value, defaultValue, onChange, onBlur, disabl
   const raw = value ?? own;
   const ref = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
+  // form.reset() (e.g. after a collection is saved) must empty it too: it keeps its own value, which reset alone can't touch
+  useEffect(() => {
+    const f = ref.current?.form;
+    if (!f) return;
+    const reset = () => setOwn(parseMoneyInput(String(defaultValue ?? "")));
+    f.addEventListener("reset", reset);
+    return () => f.removeEventListener("reset", reset);
+  }, [defaultValue]);
   useLayoutEffect(() => {
     if (caret.current == null || ref.current !== document.activeElement) return;
     ref.current?.setSelectionRange(caret.current, caret.current);

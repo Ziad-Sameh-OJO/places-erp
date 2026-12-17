@@ -52,11 +52,13 @@ export class TcrReportService {
         ? [{ share: dec(t.share ?? 0), commission: dec(t.commission ?? 0) }]
         : splitDeal({ ...toMoney(d, [t.payment]), targetBase: null, buyers: ids.filter((x) => side(x) === "BUYER"), sellers: ids.filter((x) => side(x) === "SELLER") }, (id) => schemes.get(id) ?? 0);
       const commission = split.reduce((s, x) => s + x.commission, 0), paid = t.payouts.reduce((s, p) => s + dec(p.amount), 0);
+      // 9.6: a cancelled deal's commission was reversed, so nothing on its TCRs is owed any more (the TCR and what was paid stay listed)
+      const remaining = d.status === "CANCELLED" ? 0 : Math.max(0, commission - paid);
       const row: TcrReportRow = {
         id: t.id, code: tcrCode(t.code), date: localDate(t.createdAt), dealId: d.id, deal: d.code, company: d.company, unit: d.unit.code, side: t.payment.side as "owner" | "client",
         people: t.signatures.map((s) => ({ id: s.employeeId, name: name(s.employeeId), signedAt: s.signedAt?.toISOString() ?? null })),
         amount: t.payment.amount.toFixed(2), share: toDecimal(split.reduce((s, x) => s + x.share, 0)), pct: t.pct == null ? null : Number(t.pct),
-        commission: toDecimal(commission), paid: toDecimal(paid), remaining: toDecimal(Math.max(0, commission - paid)), state: tcrPaid(commission, paid),
+        commission: toDecimal(commission), paid: toDecimal(paid), remaining: toDecimal(remaining), state: tcrPaid(commission, paid),
       };
       return { row, paymentId: t.paymentId };
     });

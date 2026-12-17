@@ -121,17 +121,13 @@ export class NotActiveRepository {
     return tx.notActiveRow.updateMany({ where: { id, ...NOT_DONE }, data });
   }
 
-  /** Done is claimed before the unit is made, so two people can't turn the same row into two units. */
-  claimDone(id: string) {
-    return this.db.notActiveRow.updateMany({ where: { id, ...NOT_DONE }, data: { status: "Done", feedback: null } });
+  /** Done is claimed before the unit is made, in its transaction, so two people can't turn the same row into two units. */
+  claimDone(tx: Prisma.TransactionClient, id: string) {
+    return tx.notActiveRow.updateMany({ where: { id, ...NOT_DONE }, data: { status: "Done", feedback: null } });
   }
 
   setUnit(tx: Prisma.TransactionClient, id: string, unitId: string) {
     return tx.notActiveRow.update({ where: { id }, data: { unitId } });
-  }
-
-  restore(id: string, status: string | null, feedback: string | null) {
-    return this.db.notActiveRow.update({ where: { id }, data: { status, feedback } });
   }
 
   /** Who rows are sent to (client 10/12): any active employee — the rows open «Not Active» for him (withSentRows). */

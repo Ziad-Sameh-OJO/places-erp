@@ -412,3 +412,17 @@ test("M-11 3.3 «اتجدد»: the uploaded contract of its renewal lead's deal 
   assert.ok(await prisma.auditLog.findFirst({ where: { entityId: endingId, action: "renewed" } }));
   assert.equal((await call("/contracts/summary", { cookie: mohsen })).body.renewals.some((x: { id: string }) => x.id === endingId), false);
 });
+
+test("one contract per deal: two requests at once (a double submit) make one; the other is the same 409, not a 500", async () => {
+  const unit = await prisma.unit.create({ data: { code: `U-K${stamp}8`, type: "Rent", project: `${C} 8`, area: "التجمع الخامس", space: 300, condition: "Finished", pdfStatus: "confirmed" } });
+  const leadId = (await prisma.lead.findFirstOrThrow({ where: { code: `L-K${stamp}` } })).id;
+  const deal = await prisma.deal.create({ data: {
+    code: `D-K${stamp}8`, leadId, unitId: unit.id, type: "Rent", space: 300, location: `${C} 8`, company: `${C} شركة 8`, source: "Facebook",
+    status: "APPROVED", commissionOwner: "10000", commissionClient: "0", closedAt: new Date(), createdById: "e2e", participants: { create: [{ employeeId: mohsenEmp, side: "BUYER" }] },
+  } });
+  assert.equal((await ask(nancy, body({ dealId: deal.id }))).status, 403); // the Office Manager doesn't ask
+  const both = await Promise.all([ask(mohsen, body({ dealId: deal.id })), ask(mohsen, body({ dealId: deal.id }))]);
+  assert.deepEqual(both.map((r) => r.status).sort(), [201, 409], JSON.stringify(both.map((r) => r.body)));
+  assert.equal(both.find((r) => r.status === 409)!.body.error, "الصفقة دي ليها عقد بالفعل");
+  assert.equal(await prisma.contract.count({ where: { dealId: deal.id } }), 1);
+});

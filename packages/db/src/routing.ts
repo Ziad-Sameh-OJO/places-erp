@@ -66,12 +66,13 @@ export async function onLeave(db: Db, day: string): Promise<Set<string>> {
 }
 
 /**
- * Who may get a lead of `area` that day, in the day's order: the area's ticked salespeople (1.13) minus `except` (the
- * one it leaves), anyone whose account was switched off and anyone on approved leave (1.15).
+ * Who may get a lead of `area` that day, in the day's order: the area's ticked salespeople (1.13) minus anyone whose
+ * account was switched off and anyone on approved leave (1.15). A pull gives the one it leaves to LeadRouter.next as
+ * `except` rather than dropping him here: the rotation's cursor is a position in this list.
  */
-export async function areaPool(db: Db, area: string, day: string, except: string | null = null): Promise<string[]> {
+export async function areaPool(db: Db, area: string, day: string): Promise<string[]> {
   const pools = ((await db.setting.findUnique({ where: { key: "areaRouting" } }))?.value ?? {}) as Record<string, string[]>;
-  const ids = (pools[area] ?? []).filter((id) => id !== except);
+  const ids = pools[area] ?? [];
   const [active, away] = await Promise.all([
     db.employee.findMany({ where: { id: { in: ids }, user: { status: { not: "DISABLED" } } }, select: { id: true } }),
     onLeave(db, day),

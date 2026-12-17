@@ -29,6 +29,7 @@ export function Payroll() {
   const { can, part } = useMe();
   const q = usePayroll(), cash = useCash();
   const run = useAction();
+  const saveRow = useAction({ queue: true }); // each employee's advance and the pay day save even when typed one after another
   const refresh = useRefreshFinance();
   const [paying, setPaying] = useState(false);
   const [voucher, setVoucher] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function Payroll() {
   const p = q.data, canPost = can("finance", "create") && part("finance", "btnPayroll"), canEdit = can("finance", "edit") && part("finance", "btnEdit");
   const label = serverText(p.label);
   const people = { count: p.totals.people, n: String(p.totals.people) };
-  const plan = (r: PayrollRowView, v: string) => run(async () => { await api.put(`/finance/payroll/advances/${r.userId}`, { amount: v || "0" }); await refresh(); }, t("payroll.planned", { name: r.name, amount: money(v || "0") }));
+  const plan = (r: PayrollRowView, v: string) => saveRow(async () => { await api.put(`/finance/payroll/advances/${r.userId}`, { amount: v || "0" }); await refresh(); }, t("payroll.planned", { name: r.name, amount: money(v || "0") }));
   // client 2/12: once HR approved and before paying, the accountant edits any figure (with a reason); edited ones are marked
   const editable = canEdit && p.deductionsApproved && !p.run;
   const fieldName: Record<PayrollField, string> = { deductions: t("payroll.deductions"), late: t("payroll.late"), kpi: t("payroll.kpi"), insurance: t("insurance.column"), manual: t("payroll.manual") };
@@ -71,7 +72,7 @@ export function Payroll() {
             <span className="spacer" />
             <label className="row hint">{t("payroll.payDayLead")}
               <input type="number" min={1} max={28} defaultValue={p.payDay} disabled={!canEdit} style={{ maxWidth: 70 }} aria-label={t("payroll.payDay")}
-                onBlur={(e) => { const v = Number(e.target.value); if (v !== p.payDay && v >= 1 && v <= 28) void run(async () => { await api.patch("/finance/payroll/day", { day: v }); await refresh(); }, t("common.saved")); }} /> {t("payroll.payDayTail")}</label>
+                onBlur={(e) => { const v = Number(e.target.value); if (v !== p.payDay && v >= 1 && v <= 28) void saveRow(async () => { await api.patch("/finance/payroll/day", { day: v }); await refresh(); }, t("common.saved")); }} /> {t("payroll.payDayTail")}</label>
           </div>
         </Card>
       )}

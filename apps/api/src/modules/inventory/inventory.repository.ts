@@ -230,8 +230,9 @@ export class InventoryRepository {
     return tx.rentedTab.findMany({ select: { id: true, name: true, areas: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
   }
 
-  rentedTabCounts(s: UnitScope, f: ListFilters, tabs: { id: string; areas: string[] }[]) {
-    return this.db.$transaction(tabs.map((t) => this.db.unit.count({ where: unitWhere(s, { ...f, view: "rented", rentedTabId: t.id, rentedIn: t }, []) })));
+  /** `areaTabs`: the area tabs when the list's filters name one (an unknown tab would match nothing). */
+  rentedTabCounts(s: UnitScope, f: ListFilters, tabs: { id: string; areas: string[] }[], areaTabs: Tab[]) {
+    return this.db.$transaction(tabs.map((t) => this.db.unit.count({ where: unitWhere(s, { ...f, view: "rented", rentedTabId: t.id, rentedIn: t }, areaTabs) })));
   }
 
   areaTabs(tx: Prisma.TransactionClient = this.db) {

@@ -18,7 +18,8 @@ mark(NAME);
 let nancy: string, mohsen: string, heba: string, outsider: string;
 let hebaUser: string, mohsenUser: string, outsiderUser: string, mohsenEmp: string;
 let typeId: string, leadId: string, otherLead: string, dealId: string, rentType: string;
-let pdf1: string, pdf2: string, pdf3: string, pdf4: string, scan: string;
+let pdf1: string, pdf2: string, pdf3: string, pdf4: string, pdf5: string, pdf6: string, scan: string;
+const moreDeals: string[] = [];
 
 before(async () => {
   [nancy, mohsen, heba, outsider] = await Promise.all(["nancy.eslam@places-egy.com", "mohamed.mohsen@places-egy.com", "hebasalah@places-egy.com", "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
@@ -36,7 +37,8 @@ before(async () => {
     status: "APPROVED", commissionOwner: "50000", commissionClient: "0", closedAt: new Date(), createdById: "e2e", participants: { create: [{ employeeId: mohsenEmp, side: "BUYER" }] },
   } })).id;
   const file = (n: string, mime: string, by: string) => prisma.file.create({ data: { key: `e2e/${stamp}-${n}`, name: `${NAME} ${n}`, mime, size: 100, status: "READY", uploadedById: by } }).then((f) => f.id);
-  [pdf1, pdf2, pdf3, pdf4, scan] = await Promise.all([file("1.pdf", "application/pdf", hebaUser), file("2.pdf", "application/pdf", hebaUser), file("3.pdf", "application/pdf", hebaUser), file("4.pdf", "application/pdf", hebaUser), file("scan.png", "image/png", mohsenUser)]);
+  [pdf1, pdf2, pdf3, pdf4, pdf5, pdf6, scan] = await Promise.all([file("1.pdf", "application/pdf", hebaUser), file("2.pdf", "application/pdf", hebaUser), file("3.pdf", "application/pdf", hebaUser), file("4.pdf", "application/pdf", hebaUser),
+    file("5.pdf", "application/pdf", hebaUser), file("6.pdf", "application/pdf", hebaUser), file("scan.png", "image/png", mohsenUser)]);
   rentType = (await prisma.wordTemplate.findFirstOrThrow({ where: { kind: "rent", archivedAt: null } })).id;
 });
 
@@ -47,10 +49,10 @@ after(async () => {
   await prisma.notification.deleteMany({ where: { text: { contains: NAME } } });
   await prisma.wordDocument.deleteMany({ where: { id: { in: docs.map((d) => d.id) } } });
   if (typeId) await prisma.wordTemplate.deleteMany({ where: { id: typeId } });
-  const contracts = await prisma.contract.findMany({ where: { dealId }, select: { id: true } });
+  const contracts = await prisma.contract.findMany({ where: { dealId: { in: [dealId, ...moreDeals] } }, select: { id: true } });
   await prisma.auditLog.deleteMany({ where: { entityId: { in: contracts.map((c) => c.id) } } });
-  await prisma.contract.deleteMany({ where: { dealId } });
-  await prisma.deal.deleteMany({ where: { id: dealId } });
+  await prisma.contract.deleteMany({ where: { dealId: { in: [dealId, ...moreDeals] } } });
+  await prisma.deal.deleteMany({ where: { id: { in: [dealId, ...moreDeals] } } });
   await prisma.unit.deleteMany({ where: { code: `U-DH${stamp}` } });
   await prisma.lead.deleteMany({ where: { code: { startsWith: `L-DH${stamp}` } } });
   await prisma.file.deleteMany({ where: { name: { startsWith: NAME } } });
@@ -190,6 +192,44 @@ test("«عقد إيجار» in Documents: linked to a Done Deal the uploaded con
   assert.equal(await prisma.contract.count({ where: { fileId: pdf4 } }), 0);
   assert.ok((await prisma.contract.count()) <= before + 1); // nothing of ours (others' tests may add theirs meanwhile)
   assert.equal((await call(`/papers/${(free.body as PaperRow).id}/file`, { cookie: mohsen })).status, 200);
+});
+
+test("a contract that can't be made leaves the request waiting for its preparer; an upload and a refusal at once: the request and its contract go together", async () => {
+  const unitId = (await prisma.unit.findUniqueOrThrow({ where: { code: `U-DH${stamp}` } })).id;
+  const deal = async (n: number) => {
+    const lead = await prisma.lead.create({ data: { code: `L-DH${stamp}${n}`, name: `${NAME} ليد ${n}`, phones: [`0105${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", createdById: "e2e", assignedToId: mohsenEmp } });
+    const d = await prisma.deal.create({ data: {
+      code: `D-DH${stamp}${n}`, leadId: lead.id, unitId, type: "Rent", space: 200, location: NAME, company: `${NAME} شركة ${n}`, source: "Facebook",
+      status: "APPROVED", commissionOwner: "50000", commissionClient: "0", closedAt: new Date(), createdById: "e2e", participants: { create: [{ employeeId: mohsenEmp, side: "BUYER" }] },
+    } });
+    moreDeals.push(d.id);
+    return d.id;
+  };
+  // the deal was cancelled after the request: no contract, and the request is still Heba's to prepare (never «ready» without it)
+  const gone = await deal(3);
+  const r = await ask(mohsen, { templateId: rentType, dealId: gone, contract });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  await prisma.deal.update({ where: { id: gone }, data: { status: "CANCELLED" } });
+  const failed = await call(`/papers/${(r.body as PaperRow).id}/prepare`, { method: "POST", cookie: heba, body: { fileId: pdf5 } });
+  assert.equal(failed.status, 404, JSON.stringify(failed.body));
+  const kept = await prisma.wordDocument.findUniqueOrThrow({ where: { id: (r.body as PaperRow).id } });
+  assert.deepEqual([kept.status, kept.resultFileId, kept.contractId], ["preparing", null, null]);
+  assert.equal(await prisma.contract.count({ where: { dealId: gone } }), 0);
+
+  // whichever is first, the request is ready with its contract, or refused with none (never refused with a contract made)
+  const both = await deal(4);
+  const s = await ask(mohsen, { templateId: rentType, dealId: both, contract });
+  assert.equal(s.status, 201, JSON.stringify(s.body));
+  const id = (s.body as PaperRow).id;
+  const [up, no] = await Promise.all([
+    call(`/papers/${id}/prepare`, { method: "POST", cookie: heba, body: { fileId: pdf6 } }),
+    call(`/papers/${id}/reject`, { method: "POST", cookie: heba, body: { note: "ناقص بيانات" } }),
+  ]);
+  // the one that loses gets 400 (it read the request after the other's commit) or 409 (it read it before)
+  assert.ok((up.status === 200) !== (no.status === 200) && [up.status, no.status].every((x) => [200, 400, 409].includes(x)), JSON.stringify([up.status, up.body, no.status, no.body]));
+  const doc = await prisma.wordDocument.findUniqueOrThrow({ where: { id } });
+  const made = await prisma.contract.findMany({ where: { dealId: both }, select: { id: true } });
+  assert.deepEqual([doc.status, doc.contractId, made.length], up.status === 200 ? ["ready", made[0]?.id, 1] : ["rejected", null, 0]);
 });
 
 test("deals: no deal is made from the deals page — POST /deals needs its lead (the drawer's Done Deal)", async () => {

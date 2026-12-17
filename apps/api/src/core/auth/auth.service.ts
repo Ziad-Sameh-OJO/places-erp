@@ -72,13 +72,17 @@ export class AuthService {
    * Client 29/11 «يقفل ربع ساعه و بعدين يتفتح»: the lock lasts 15 minutes and the count starts again after it. The
    * status stays ACTIVE, so the person keeps getting what is sent to active accounts.
    */
-  private async failed(user: Pick<Prisma.UserGetPayload<object>, "id" | "email" | "failedLogins" | "status">, meta: Meta) {
-    const failed = user.failedLogins + 1;
-    const until = failed >= MAX_FAILED ? lockedUntil(new Date()) : null;
+  private async failed(user: Pick<Prisma.UserGetPayload<object>, "id" | "email" | "status">, meta: Meta) {
     // the lock and its audit row together: never a locked account without its trail
-    await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: until ? { failedLogins: 0, lockedUntil: until } : { failedLogins: failed } });
-      if (until) await this.audit.record({ module: "access", entity: "User", entityId: user.id, action: "locked", userId: null, ip: meta.ip, before: { status: user.status }, after: { status: "LOCKED", lockedUntil: until } }, tx);
+    const until = await this.db.$transaction(async (tx) => {
+      // counted in the database, not from the value read at sign-in: wrong passwords sent in parallel each count, so
+      // the 5th one locks; the row stays locked to the others until this transaction ends
+      const { failedLogins } = await tx.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } }, select: { failedLogins: true } });
+      if (failedLogins < MAX_FAILED) return null;
+      const end = lockedUntil(new Date());
+      await tx.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: end } });
+      await this.audit.record({ module: "access", entity: "User", entityId: user.id, action: "locked", userId: null, ip: meta.ip, before: { status: user.status }, after: { status: "LOCKED", lockedUntil: end } }, tx);
+      return end;
     });
     if (until) {
       // M-09 6.1 «دخول غريب»: the only suspicious sign-in the requirements define so far is the 5-wrong-passwords lock (2.4)
@@ -112,9 +116,11 @@ export class AuthService {
     const user = await this.db.user.findUnique({ where: { email } });
     // locked by the 5th wrong code: no more guesses until the quarter of an hour is over (client 29/11)
     if (user && isLocked(user.lockedUntil, new Date())) throw new UnauthorizedException(LOCKED);
-    const userId = user && user.status === "ACTIVE" ? await this.tokens.consume(code, "OTP", user.id) : null;
+    // past the last working day the account can't sign in (M-09 2.4), even with a code sent before midnight
+    const live = user && user.status === "ACTIVE" && !ended(user.endDate) ? user : null;
+    const userId = live ? await this.tokens.consume(code, "OTP", live.id) : null;
     if (!userId) {
-      if (user && user.status === "ACTIVE" && (await this.tokens.liveSince(user.id, "OTP"))) await this.failed(user, meta);
+      if (live && (await this.tokens.liveSince(live.id, "OTP"))) await this.failed(live, meta);
       throw new UnauthorizedException("الكود غلط أو خلص");
     }
     return this.openSession(userId, meta);
@@ -146,6 +152,8 @@ export class AuthService {
 
   /** Activation link (new account) and reset link (forgot / admin) both end here: set the password, sign in fresh. */
   async setPassword(token: string, password: string, kind: "INVITE" | "RESET") {
+    // the person's own password, never the company's default (as in changePassword); checked before the link is used up
+    if (password === env.DEFAULT_PASSWORD) throw new BadRequestException(NOT_THE_DEFAULT);
     const userId = await this.tokens.consume(token, kind);
     if (!userId) throw new BadRequestException("اللينك خلص أو اتستخدم قبل كده");
     const passwordHash = await hashPassword(password);

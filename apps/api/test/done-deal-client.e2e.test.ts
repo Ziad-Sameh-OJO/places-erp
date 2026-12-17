@@ -98,7 +98,8 @@ test("a Done Deal lead leaves the leads page, keeps its page, joins the clients;
   const company = async () => (await get<AhmedDashboard>(`/dashboard/ahmed?period=range&from=${OLD_DAY}&to=${OLD_DAY}`, ahmed)).strip.company!.leads.total;
   let diff = 0;
   try {
-    for (let i = 0; i < 5 && diff !== 1; i++) {
+    for (let i = 0; i < 20 && diff !== 1; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 150 * i)); // the other files' leads settle; read again
       const closed = await company();
       await prisma.lead.update({ where: { id: leadId }, data: { stage: "NEAR_TO_CLOSE" } });
       const open = await company();

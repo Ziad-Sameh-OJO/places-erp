@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIELDS, defaultFieldRules, fieldAccess, fieldRuleProblem, mergeFieldRules } from "../src/fields.ts";
+import { FIELDS, defaultFieldRules, fieldAccess, fieldRuleProblem, fieldWithinOwn, mergeFieldRules } from "../src/fields.ts";
 
 test("several roles: the most permissive wins, a role without a rule shows the field", () => {
   const sales = { inventory: { ownerPhone: "hide", pricePerSqm: "hide", commission: "read" } } as const;
@@ -55,4 +55,10 @@ test("client 14/12: a person's own field exception wins over their roles, both w
   assert.equal(out.inventory?.commission, "read"); // not named: the role's
   assert.equal(out.inventory?.code, undefined); // locked
   assert.deepEqual(withPersonFields(roles, {}), roles);
+});
+
+test("M-09 4.1 · the Operations Head opens a field for his team only as far as it's open for him", () => {
+  assert.ok(fieldWithinOwn("show", "show") && fieldWithinOwn("show", "hide") && fieldWithinOwn("read", "read") && fieldWithinOwn("hide", "hide"));
+  assert.ok(!fieldWithinOwn("read", "show"));
+  assert.ok(!fieldWithinOwn("hide", "read") && !fieldWithinOwn("hide", "show"));
 });

@@ -102,6 +102,19 @@ test("a receipt from other revenue (42): the safe up, the revenue up (9.11)", as
   assert.equal((await move({ kind: "receive", toId: safe.id, accountId: safe.id, amount: "1", party: "x" })).status, 400);
 });
 
+test("a receipt whose source is another safe is a transfer out of it: never above that safe's balance", async () => {
+  const other = await fresh(ahmed, P, "111", "خزينة فرعية", "500");
+  const s0 = await bal(safe.id);
+  assert.equal((await move({ kind: "receive", toId: safe.id, accountId: other.id, amount: "500", party: "x" }, sales)).status, 403);
+  const over = await move({ kind: "receive", toId: safe.id, accountId: other.id, amount: "500.01", party: `${P} تحويل` });
+  assert.equal(over.status, 400);
+  assert.match(over.body.error, /مش كفاية/);
+  const r = await move({ kind: "receive", toId: safe.id, accountId: other.id, amount: "500", party: `${P} تحويل` });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(await bal(other.id), 0);
+  assert.equal(await bal(safe.id), s0 + 500_00);
+});
+
 test("an advance opens the employee's own account under 131; a custody settles spent + returned, never more (9.3)", async () => {
   const adv = await move({ kind: "advance", fromId: safe.id, partyId: holder.userId, amount: "3000" });
   assert.equal(adv.status, 201, JSON.stringify(adv.body));

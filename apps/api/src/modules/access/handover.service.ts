@@ -64,7 +64,8 @@ export class HandoverService {
     const h = await this.db.handover.findUnique({ where: { id } });
     if (!h || h.approverId !== me.id) throw new ForbiddenException(NOT_YOURS);
     const [from, to] = await Promise.all([this.person(h.fromUserId), this.person(h.toUserId)]);
-    if (d.approve && (!to || to.status !== "ACTIVE")) throw new BadRequestException("اللي هيستلم الشغل حسابه مبقاش شغال · ارفض واطلب نقل لحد تاني");
+    // the receiver's last working day may have passed since the request: his account works the same day as sign-in (M-09 2.4)
+    if (d.approve && (!to || to.status !== "ACTIVE" || accountEnded(to.endDate, new Date()))) throw new BadRequestException("اللي هيستلم الشغل حسابه مبقاش شغال · ارفض واطلب نقل لحد تاني");
     const moved = await this.db.$transaction(async (tx) => {
       // only a pending request is decided, once (two clicks or two tabs can't move the work twice)
       const r = await tx.handover.updateMany({ where: { id, status: "pending" }, data: { status: d.approve ? "approved" : "rejected", decidedAt: new Date() } });

@@ -220,18 +220,24 @@ export class LeadRouter {
     this.#state = state;
   }
 
-  /** The next salesperson for `area`, or null when nobody covers it. Never loops forever. */
-  next(area: string, pool: readonly string[]): string | null {
-    if (pool.length === 0) return null;
+  /**
+   * The next salesperson for `area`, or null when nobody covers it. Never loops forever. `except` (the one an SLA /
+   * No Answer pull takes the lead from) is passed over in place, inside the same pool a new lead sees: the cursor is a
+   * position in that pool, so a shorter pool would point it at someone else and skip one person while doubling another.
+   */
+  next(area: string, pool: readonly string[], except: string | null = null): string | null {
+    const others = pool.filter((id) => id !== except);
+    if (others.length === 0) return null;
     for (let tries = 0; tries < pool.length * 2; tries++) {
       const i = (this.#state.cursor[area] ?? 0) % pool.length;
       const id = pool[i]!;
       this.#state.cursor[area] = i + 1;
+      if (id === except) continue;
       const skips = this.#state.skipTurns[id] ?? 0;
       if (skips > 0) { this.#state.skipTurns[id] = skips - 1; continue; }
       return id;
     }
-    return pool[0]!;
+    return others[0]!;
   }
 
   /** A hand assignment uses up the person's next turn in the rotation. */

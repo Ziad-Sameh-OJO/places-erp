@@ -317,14 +317,19 @@ export class PapersService {
     const f = await this.repo.file(input.fileId);
     if (!f || f.uploadedById !== me.id || f.status !== "READY" || f.entity) throw new BadRequestException("ارفع الملف الأول");
     if (f.mime !== PDF) throw new BadRequestException("المستند الجاهز لازم يبقى PDF");
-    const contractId = d.template.kind !== "custom" && d.dealId
-      ? await this.contracts.fromDocument(me, { ...ContractRequestData.parse(d.values), dealId: d.dealId, requestedById: d.userId, fileId: f.id, from: { entity: ATTACH, entityId: d.id } })
-      : null;
-    await this.repo.db.$transaction(async (tx) => {
-      const claimed = await tx.wordDocument.updateMany({ where: { id, status: "preparing" }, data: { status: "ready", resultFileId: f.id, preparedById: me.id, preparedAt: new Date(), contractId } });
+    const dealId = d.template.kind !== "custom" ? d.dealId : null;
+    const contractId = await this.repo.db.$transaction(async (tx) => {
+      // the claim first, then the contract in the same transaction: a second preparer (or a refusal) meanwhile gets 409
+      // and no contract is made; a contract that can't be made leaves the request waiting for its preparer, as it was
+      const claimed = await tx.wordDocument.updateMany({ where: { id, status: "preparing" }, data: { status: "ready", resultFileId: f.id, preparedById: me.id, preparedAt: new Date() } });
       if (!claimed.count) throw new ConflictException("المستند ده اتجهز بالفعل");
-      if (!contractId) await this.files.attach(me, [f.id], "WordDocument", id, tx); // a contract's PDF is the contract's
+      const contractId = dealId
+        ? await this.contracts.fromDocument(me, { ...ContractRequestData.parse(d.values), dealId, requestedById: d.userId, fileId: f.id, from: { entity: ATTACH, entityId: d.id } }, tx)
+        : null;
+      if (contractId) await tx.wordDocument.update({ where: { id }, data: { contractId } });
+      else await this.files.attach(me, [f.id], "WordDocument", id, tx); // a contract's PDF is the contract's
       await this.audit.record({ module: "master", entity: "WordDocument", entityId: id, action: "prepare", userId: me.id, before: { status: "preparing" }, after: { status: "ready", fileId: f.id, contractId } }, tx);
+      return contractId;
     });
     const what = `«${d.template.name}» (${d.code})`;
     await this.notifications.notify({ event: "paper.ready", text: `${what} جاهز · تقدر تنزّله${contractId ? " · والعقد في «العقود والتحصيل»" : ""}`, link: "/papers?tab=mine", userIds: [d.userId] });

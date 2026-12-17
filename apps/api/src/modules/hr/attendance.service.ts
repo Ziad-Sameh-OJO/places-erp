@@ -77,9 +77,9 @@ export class AttendanceService {
    * A day's kind and cost: outside work HR confirmed (no deduction even if the fingerprint says otherwise) → the day's Visit
    * (7.3) → only a check-out = «نسي البصمة» (a day once HR confirms) → a confirmed Excuse (7.4) → the fingerprint. null = no start.
    */
-  private async compute(e: Emp, day: string, checkIn: string | null, checkOut: string | null, forgotConfirmed: boolean, tx: Tx) {
-    // shortcut: the company's rules are read once per day written; pass them in if a sheet ever gets slow
-    const input = { checkIn, partTime: e.partTime, partTimeDeductions: e.partTimeDeductions, tiers: this.rulesOf(e, await this.repo.deductionRules(tx)), specialSchedule: !!e.fixedSchedule };
+  private async compute(e: Emp, day: string, checkIn: string | null, checkOut: string | null, forgotConfirmed: boolean, tx: Tx, company?: DeductionRules) {
+    // `company`: a sheet reads the company's rules once for all its rows; a single day reads them here
+    const input = { checkIn, partTime: e.partTime, partTimeDeductions: e.partTimeDeductions, tiers: this.rulesOf(e, company ?? await this.repo.deductionRules(tx)), specialSchedule: !!e.fixedSchedule };
     const [outside, excuse, visits] = await Promise.all([
       tx.leaveRequest.findFirst({ where: { employeeId: e.id, type: { in: [...OUTSIDE_REQUESTS] }, status: "CLOSED_BY_HR", fromDay: { lte: asDay(day) }, toDay: { gte: asDay(day) } }, select: { id: true } }),
       checkIn ? this.excuses.confirmedFor(e.id, day, tx) : null, this.visitsOn([e.id], day, tx),
@@ -99,12 +99,12 @@ export class AttendanceService {
   }
 
   /** Writes a day (sheet, HR, or a Visit marked); the same person and day is never duplicated. A day without a check-in yet is completed by the sheet. */
-  private async write(e: Emp, day: string, checkIn: string | null, checkOut: string | null, source: string, tx: Tx, overwrite: boolean) {
+  private async write(e: Emp, day: string, checkIn: string | null, checkOut: string | null, source: string, tx: Tx, overwrite: boolean, company?: DeductionRules) {
     const key = { employeeId_day: { employeeId: e.id, day: asDay(day) } };
     const had = await tx.attendanceDay.findUnique({ where: key });
     // a day HR decided (HR, 15 Nov) stays HR's: only HR's own correction («تعديل») replaces it
     if ((had?.checkInAt || had?.source === DECIDED) && !overwrite) return { created: false, before: had };
-    const data = await this.compute(e, day, checkIn ?? this.hhmm(had?.checkInAt ?? null, day), checkOut ?? this.hhmm(had?.checkOutAt ?? null, day), !!had?.hrConfirmed, tx);
+    const data = await this.compute(e, day, checkIn ?? this.hhmm(had?.checkInAt ?? null, day), checkOut ?? this.hhmm(had?.checkOutAt ?? null, day), !!had?.hrConfirmed, tx, company);
     if (!data) {
       if (had) await tx.attendanceDay.delete({ where: key }); // a Visit marked «معملتهاش» with no fingerprint: no start
       return { created: false, before: had };
@@ -349,7 +349,7 @@ export class AttendanceService {
     if (sheet.errors.length) throw new BadRequestException(`الشيت فيه ${sheet.errors.length} خطأ · صلّحهم وارفعه تاني`);
     if (!sheet.rows.length) throw new BadRequestException("الشيت مفيهوش صفوف");
     const out = await run(async (tx) => {
-      const [emps, aliases] = await Promise.all([tx.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: EMP }), tx.fingerprintAlias.findMany()]);
+      const [emps, aliases, company] = await Promise.all([tx.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: EMP }), tx.fingerprintAlias.findMany(), this.repo.deductionRules(tx)]);
       const byName = new Map(emps.map((e) => [normName(e.name), e]));
       const byId = new Map(emps.map((e) => [e.id, e]));
       for (const a of aliases) { const e = byId.get(a.employeeId); if (e) byName.set(a.name, e); }
@@ -363,7 +363,7 @@ export class AttendanceService {
           await tx.fingerprintUnmatched.upsert({ where: { name_day: { name: r.name.trim(), day: asDay(r.day) } }, create: { name: r.name.trim(), day: asDay(r.day), checkIn, checkOut, uploadedById: me.id }, update: { checkIn, checkOut } });
           unmatched++; continue;
         }
-        if ((await this.write(e, r.day, checkIn, checkOut, "sheet", tx, false)).created) { imported++; if (!checkIn) forgot.push(e.name); }
+        if ((await this.write(e, r.day, checkIn, checkOut, "sheet", tx, false, company)).created) { imported++; if (!checkIn) forgot.push(e.name); }
         else skipped++;
       }
       await this.audit.record({ module: "hr", entity: "AttendanceDay", entityId: "sheet", action: "import", userId: me.id, after: { rows: sheet.rows.length, imported, skipped, unmatched } }, tx);
@@ -384,7 +384,8 @@ export class AttendanceService {
       await tx.fingerprintAlias.upsert({ where: { name: normName(u.name) }, create: { name: normName(u.name), employeeId }, update: { employeeId } });
       // every waiting row with the same name goes to that person
       const same = (await tx.fingerprintUnmatched.findMany()).filter((x) => normName(x.name) === normName(u.name));
-      for (const x of same) if (x.checkIn || x.checkOut) await this.write(e, isoDay(x.day), x.checkIn, x.checkOut, "sheet", tx, false);
+      const company = await this.repo.deductionRules(tx);
+      for (const x of same) if (x.checkIn || x.checkOut) await this.write(e, isoDay(x.day), x.checkIn, x.checkOut, "sheet", tx, false, company);
       await tx.fingerprintUnmatched.deleteMany({ where: { id: { in: same.map((x) => x.id) } } });
       await this.audit.record({ module: "hr", entity: "FingerprintAlias", entityId: normName(u.name), action: "link", userId: me.id, after: { name: u.name, employeeId, days: same.length } }, tx);
       return { linked: same.length };

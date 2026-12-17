@@ -135,7 +135,8 @@ function PayForm({ i, currency, onClose }: { i: InstallmentRow; currency: string
   const [rate, setRate] = useState("");
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   const usd = currency === "USD";
-  const egp = usd && /^\d+(\.\d{1,2})?$/.test(amount.trim()) && Number(rate) > 0 ? toDecimal(atRate(fromDecimal(amount.trim()), Number(rate))) : null;
+  // the rate as the API takes it (up to 4 places), multiplied as integers like the saved figure
+  const egp = usd && /^\d+(\.\d{1,2})?$/.test(amount.trim()) && /^\d{1,6}(\.\d{1,4})?$/.test(rate.trim()) && Number(rate) > 0 ? toDecimal(atRate(fromDecimal(amount.trim()), rate.trim())) : null;
   const send = (d: FormData) => run(async () => {
     await api.post(`/contracts/installments/${i.id}/payments`, { amount: amount.trim(), paidOn: String(d.get("paidOn") ?? today), ...(usd ? { rate: rate.trim() } : {}) });
     await refresh();

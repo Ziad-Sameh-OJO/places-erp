@@ -10,10 +10,12 @@ import { pushEvent } from "../push.ts";
 
 /** A visit older than this when the worker first sees it (it was down, or just deployed) gets no late Alarm. */
 const LATE_LIMIT_MS = 24 * 60 * 60 * 1000;
+/** 1.24: a postponement waiting for its decision or approved takes «دوس Done» off (markVisit refuses Done on it; the home's tasks skip it too). */
+const NOT_POSTPONED = { OR: [{ postponeStatus: null }, { postponeStatus: "rejected" }] };
 
 export async function visitAlarmTick(now = new Date()): Promise<void> {
   const due = await prisma.leadVisit.findMany({
-    where: { at: { lte: now, gte: new Date(now.getTime() - LATE_LIMIT_MS) }, outcome: null, alarmedAt: null, lead: { archivedAt: null } },
+    where: { at: { lte: now, gte: new Date(now.getTime() - LATE_LIMIT_MS) }, outcome: null, alarmedAt: null, ...NOT_POSTPONED, lead: { archivedAt: null } },
     select: { id: true, kind: true, at: true, lead: { select: { id: true, name: true, assignedToId: true } } },
   });
   if (!due.length) return;
@@ -27,8 +29,8 @@ export async function visitAlarmTick(now = new Date()): Promise<void> {
     // demo wording; important: an Alarm stays until read (M-14)
     const text = `Alarm: ميعاد الـ ${kind} مع ${v.lead.name} جه · دوس Done`, link = `/leads?open=${v.lead.id}`;
     const userId = await prisma.$transaction(async (tx) => {
-      // claimed only if still unmarked at the same time: an edit or a Done meanwhile wins
-      const claimed = await tx.leadVisit.updateMany({ where: { id: v.id, at: v.at, outcome: null, alarmedAt: null }, data: { alarmedAt: now } });
+      // claimed only if still unmarked at the same time, not postponed: an edit, a Done or a postponement meanwhile wins
+      const claimed = await tx.leadVisit.updateMany({ where: { id: v.id, at: v.at, outcome: null, alarmedAt: null, ...NOT_POSTPONED }, data: { alarmedAt: now } });
       const owner = v.lead.assignedToId ? owners.get(v.lead.assignedToId) : undefined;
       if (!claimed.count || !owner) return null;
       await tx.notification.create({ data: { userId: owner, event: "lead.visit_due", text, link, important: true } });

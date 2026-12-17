@@ -62,8 +62,11 @@ export function leaveChase(sentAt: Date, now: Date, done: { reminded: boolean; e
   return null;
 }
 
-/** Days of [from, to] that fall inside [monthStart, monthEnd] (the monthly balance report). */
-export function daysWithin(from: string, to: string, start: string, end: string): number {
+/**
+ * Days of [from, to] that fall inside [monthStart, monthEnd] (the monthly balance report), counted as the request's own
+ * total is: an official holiday inside it isn't a leave day (client 14/12).
+ */
+export function daysWithin(from: string, to: string, start: string, end: string, holidays: readonly HolidayRange[] = []): number {
   const a = from > start ? from : start, b = to < end ? to : end;
-  return a > b ? 0 : leaveDays(a, b);
+  return a > b ? 0 : leaveDays(a, b, holidays);
 }
