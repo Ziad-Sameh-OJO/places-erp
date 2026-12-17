@@ -166,26 +166,30 @@ function Calendar({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-/** «تقرير التحصيل» (M-11 6.1): the month's due vs collected, each payment with its receipt (6.7), and the Aging. */
-function Collections({ onOpen }: { onOpen: (id: string) => void }) {
+/**
+ * «تقرير التحصيل» (M-11 6.1): the month's due vs collected, each payment with its receipt (6.7), and the Aging.
+ * Client 17/12: also «التحصيلات» under «المالية» (`finance`), with the contracts taken off: no contract to open, the
+ * receipts from finance's route, and the pounds' Aging only (the dollars' is the contracts summary's).
+ */
+export function Collections({ onOpen, finance = false }: { onOpen?: (id: string) => void; finance?: boolean }) {
   const [month, setMonth] = useState(today().slice(0, 7));
   const t = useTranslations("contracts");
-  const r = useCollections(month);
-  const s = useSummary(); // the dollar Aging
+  const r = useCollections(month, finance ? "/finance/collections" : undefined);
+  const s = useSummary(!finance); // the dollar Aging
   const items = r.data?.items ?? [];
   const fields = useFields("contracts"); // M-09: the API leaves out what's hidden; its totals and the Aging go too
   return (
     <div className="cols wide">
       <Card title={t("collections.title")} icon="wallet" sub={r.data && fields.shows("installments") && fields.shows("paid") ? t("collections.sub", { due: `${money(r.data.due)}${plusUsd(r.data.dueUsd)}`, collected: money(r.data.collected) }) : ""}
         extra={<input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("month")} style={{ width: "auto" }} />}>
-        <Table head={[t("collections.paidOn"), t("list.contract"), t("fields.client"), t("fields.unit"), t("collections.dueOn"), t("fields.amount"), ""]} empty={r.isPending ? t("loading") : t("collections.empty")} onRow={(i) => onOpen(items[i]!.contractId)}
+        <Table head={[t("collections.paidOn"), t("list.contract"), t("fields.client"), t("fields.unit"), t("collections.dueOn"), t("fields.amount"), ""]} empty={r.isPending ? t("loading") : t("collections.empty")} {...(onOpen ? { onRow: (i: number) => onOpen(items[i]!.contractId) } : {})}
           rows={items.map((x) => [
             day(x.paidOn), <span key="c" className="mono">{x.code}</span>, x.client, <span key="u" className="mono">{x.unitCode}</span>, day(x.dueOn),
             <span key="a" className="n">{x.currency === "USD" ? `${moneyIn(x.amount, x.currency)} · ${money(x.amountEgp)}` : money(x.amount)}</span>,
-            <a key="r" className="btn ghost sm" href={`/api/v1/contracts/payments/${x.paymentId}/receipt`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Icon name="file" />{t("receipt", { no: x.receiptNo })}</a>,
+            <a key="r" className="btn ghost sm" href={finance ? `/api/v1/finance/collections/receipts/${x.paymentId}` : `/api/v1/contracts/payments/${x.paymentId}/receipt`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Icon name="file" />{t("receipt", { no: x.receiptNo })}</a>,
           ])} />
       </Card>
-      {r.data && fields.shows("aging") && <Aging aging={r.data.aging} usd={s.data?.usd?.aging} />}
+      {r.data && fields.shows("aging") && <Aging aging={r.data.aging} usd={finance ? undefined : s.data?.usd?.aging} />}
     </div>
   );
 }
