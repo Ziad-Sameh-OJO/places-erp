@@ -86,6 +86,7 @@ export function LeadDrawer({ ids, id, onGo, onClose, visit }: { ids: string[]; i
 
 function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: string) => void; onArchived: () => void }) {
   const t = useTranslations("leads.drawer");
+  const tf = useTranslations("leads.form");
   const { part } = useMe();
   const onPipe = PIPE.includes(l.stage as LeadStage);
   const fields = useFields("leads"); // M-09: a hidden field has no row (the API blanks it too)
@@ -97,10 +98,11 @@ function Overview({ l, onDeal, onArchived }: { l: LeadDetail; onDeal: (id: strin
     ["Campaign", l.campaign?.name ?? "—", "campaign"], [t("post"), l.post ?? "—", "post"],
     [t("enteredBy"), <Who key="c" person={l.createdBy} />], ["Area", l.area ? serverText(l.area) : "—", "area"],
     [t("propertyType"), l.propertyType ?? "—", "propertyType"],
-    [t("mobile"), l.phones.length ? <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}</> : "—", "phones"], // none on a «Safwat Deals» lead (client 2/12)
+    // client 17/12: on a broker's lead, whose number it is
+    [t("mobile"), l.phones.length ? <>{l.phones.map((p) => <span key={p} className="mono">{p}<br /></span>)}{l.kind === "broker" && l.phoneOwner && <small className="hint">{tf(l.phoneOwner === "client" ? "phoneOfClient" : "phoneOfBroker")}</small>}</> : "—", "phones"], // none on a «Safwat Deals» lead (client 2/12)
     [t("whatsappUsername"), l.whatsappUsername ? <span className="mono" dir="ltr">@{l.whatsappUsername}</span> : "—", "phones"], // client 10/12
     [t("email"), l.email ? <span className="mono" dir="ltr">{l.email}</span> : "—", "phones"], // client 2/12: shown and hidden with the mobiles (M-09)
-    ["Budget", money(l.budget), "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
+    ["Budget", `${money(l.budget)}${l.budget && l.budgetUnit === "sqm" ? " / m²" : ""}`, "budget"], ["Channel", l.channel ? [l.channel, l.channelType].filter(Boolean).join(" · ") : "—", "channel"], // «Instagram · Reel» (22 Nov)
     ["Sales", <Who key="w" person={l.assignedTo} />], [t("cameIn"), `${day(l.createdAt)} · ${ago(l.createdAt)}`],
   ];
   return (

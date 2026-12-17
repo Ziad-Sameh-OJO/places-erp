@@ -29,6 +29,10 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
   const fields = useFields("leads");
   const [company, setCompany] = useState(l.company ?? "");
   const [wa, setWa] = useState(l.whatsappUsername ?? ""); // client 10/12
+  // client 17/12: whose the mobiles are on a broker's lead; the budget as the total or per m²
+  const [leadKind, setLeadKind] = useState<string>(l.kind);
+  const [phoneOwner, setPhoneOwner] = useState<"broker" | "client">(l.phoneOwner ?? "broker");
+  const [budgetUnit, setBudgetUnit] = useState<"total" | "sqm">(l.budgetUnit ?? "total");
   const only = (key: string, node: ReactNode) => (!fields.shows(key) ? null : fields.edits(key) ? node : <fieldset key={key} className="field-lock" disabled>{node}</fieldset>);
   // a value the settings no longer list (renamed, switched off) still shows, so saving doesn't change it by itself
   const withCurrent = (list: string[], v: string | null) => (v && !list.includes(v) ? [v, ...list] : list);
@@ -39,7 +43,8 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
       ...(fields.edits("phones") ? { phones: phonesOf(text("phones")) } : {}), ...(fields.edits("area") ? { area: text("area") } : {}), ...(fields.edits("type") ? { type: text("type") } : {}),
       ...(fields.edits("propertyType") && text("propertyType") ? { propertyType: text("propertyType") } : {}), // empty clears it, like the other fields
       ...(text("company") ? { company: text("company") } : {}), ...(text("space") ? { space: Number(text("space")) } : {}),
-      ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}), ...(text("note") ? { note: text("note") } : {}),
+      ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget"), budgetUnit } : {}), ...(text("note") ? { note: text("note") } : {}),
+      ...(text("kind") === "broker" ? { phoneOwner } : {}),
       ...(fields.edits("phones") && text("email") ? { email: text("email") } : {}), // left out when fixed: the API keeps it
       ...(fields.edits("phones") ? { whatsappUsername: text("whatsappUsername") } : {}), // empty clears it
     });
@@ -49,13 +54,19 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
   return (
     <Modal title={t("editTitle", { name: l.name })} onClose={onClose}>
       <form key={settings ? "ready" : "loading"} className="grid" onSubmit={save}>
-        <Field label={t("kind")} req><select name="kind" defaultValue={l.kind}><option value="client">{t("client")}</option><option value="broker">Broker</option></select></Field>
+        <Field label={t("kind")} req><select name="kind" value={leadKind} onChange={(e) => setLeadKind(e.target.value)}><option value="client">{t("client")}</option><option value="broker">Broker</option></select></Field>
         <Field label={t("name")} req><input name="name" required minLength={2} maxLength={120} defaultValue={l.name} /></Field>
         {only("company", <Field label={t("company")}><input name="company" maxLength={160} value={company} onChange={(e) => setCompany(e.target.value)} /></Field>)}
         {/* a changed company that may be the sheet's spelled another way (client, 22 Nov) */}
         {only("company", company.trim() && !sameName(company, l.company ?? "") ? <CloseCompanies name={company} onPick={setCompany} /> : null)}
         {only("phones", <Field label={t("phones")} req={leadNeedsPhone(l.channel, wa)}><textarea name="phones" required={leadNeedsPhone(l.channel, wa)} defaultValue={l.phones.join("\n")} />
-          {!leadNeedsPhone(l.channel) && <small className="hint">{t("phoneOptional")}</small>}</Field>)}
+          {!leadNeedsPhone(l.channel) && <small className="hint">{t("phoneOptional")}</small>}
+          {leadKind === "broker" && (
+            <div className="seg" role="group" aria-label={t("phoneOwner")} style={{ marginTop: 8 }}>
+              <button type="button" aria-pressed={phoneOwner === "broker"} onClick={() => setPhoneOwner("broker")}>{t("phoneOfBroker")}</button>
+              <button type="button" aria-pressed={phoneOwner === "client"} onClick={() => setPhoneOwner("client")}>{t("phoneOfClient")}</button>
+            </div>
+          )}</Field>)}
         {only("phones", <Field label={t("whatsappUsername")}><input name="whatsappUsername" dir="ltr" maxLength={80} placeholder="@username" value={wa} onChange={(e) => setWa(e.target.value)} /></Field>)}
         {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" defaultValue={l.email ?? ""} /></Field>)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
         {only("area", <Field label="Area">
@@ -69,7 +80,11 @@ export function EditLead({ l, onClose }: { l: LeadDetail; onClose: () => void })
             <option value="">—</option>{withCurrent(activeValues(settings?.finishings ?? []), l.condition).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
           </select>
         </Field>)}
-        {only("budget", <Field label="Budget"><MoneyInput name="budget" defaultValue={l.budget ?? ""} /></Field>)}
+        {only("budget", <Field label="Budget"><MoneyInput name="budget" defaultValue={l.budget ?? ""} />
+          <div className="seg" role="group" aria-label={t("budgetUnit")} style={{ marginTop: 8 }}>
+            <button type="button" aria-pressed={budgetUnit === "total"} onClick={() => setBudgetUnit("total")}>{t("budgetTotal")}</button>
+            <button type="button" aria-pressed={budgetUnit === "sqm"} onClick={() => setBudgetUnit("sqm")}>{t("budgetSqm")}</button>
+          </div></Field>)}
         {only("note", <Field label="Note" wide><textarea name="note" maxLength={2000} defaultValue={l.note ?? ""} /></Field>)}
         <div className="row end wide"><button className="btn">{t("save")}</button></div>
       </form>

@@ -481,16 +481,19 @@ export class LeadsService {
       await this.repo.saveRouting(tx, router.snapshot());
 
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
-      const company = input.company ? await this.companies.byName(tx, input.company) : null;
+      // client 17/12: a broker's company is a brokerage — kept on the lead (brokerCompany), never the Companies sheet's
+      const company = input.company && input.kind !== "broker" ? await this.companies.byName(tx, input.company) : null;
       const lead = await tx.lead.create({
         data: {
           ...(id ? { id } : {}),
           code: `L-${n}`, name: input.name, phones: input.phones, email: input.email ?? null, whatsappUsername: input.whatsappUsername || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
-          condition: input.condition ?? null, budget: input.budget ?? null, channel: input.channel, channelType: input.channelType || null, campaignId: input.campaignId ?? null,
+          condition: input.condition ?? null, budget: input.budget ?? null, channel: input.channel,
+          // client 17/12: a per-m² budget; whose the mobiles are on a broker's lead
+          budgetUnit: input.budget && input.budgetUnit === "sqm" ? "sqm" : null, phoneOwner: input.kind === "broker" ? input.phoneOwner ?? null : null, channelType: input.channelType || null, campaignId: input.campaignId ?? null,
           assignedToId, assignedAt: assignedToId ? new Date() : null, createdById: me.id,
           ownedByTelesales: placement.kind === "telesales", // stops the SLA clock while it's with her (leadSla)
           kind: input.kind === "broker" ? "BROKER" : "CLIENT", selfEntered: placement.kind === "own", // 1.28 · KPI 11.15
-          companyId: company?.id ?? null, note: input.note ?? null,
+          companyId: company?.id ?? null, brokerCompany: input.kind === "broker" ? input.company ?? null : null, note: input.note ?? null,
           clientId: await this.clients.fileOf(tx, input.phones), // M-10 2.3: a returning client's lead joins their file
         },
       });
@@ -498,7 +501,8 @@ export class LeadsService {
       await this.repo.addActivity(tx, lead.id, "assign", await this.createdText(tx, me, placement, assignedToId), me.id);
       await this.audit.record({ module: "leads", entity: "Lead", entityId: lead.id, action: "create", userId: me.id, after: lead }, tx);
       // a company that isn't in the sheet (1.20, M-01 2.1 · 6.1): into the Companies sheet right here (client 14/12)
-      const newCompany = input.company && !company ? await this.companies.fromLead(tx, me, { id: lead.id, code: lead.code }, input.company, input.companyCategory) : null;
+      // client 17/12: a broker's company is a brokerage, not a client company — it stays out of the Companies sheet
+      const newCompany = input.company && !company && input.kind !== "broker" ? await this.companies.fromLead(tx, me, { id: lead.id, code: lead.code }, input.company, input.companyCategory) : null;
       if (newCompany?.companyId) await tx.lead.update({ where: { id: lead.id }, data: { companyId: newCompany.companyId } });
       const [to] = assignedToId ? await this.repo.employeeNames([assignedToId], tx) : [];
       return { id: lead.id, code: lead.code, ownedByTelesales: lead.ownedByTelesales, assignedTo: to ?? null, placement: placement.kind, name: lead.name, area: lead.area, newCompany: newCompany?.notify ? input.company ?? null : null };
@@ -611,8 +615,8 @@ export class LeadsService {
       const lead = await this.repo.editable(leadScope(me) as never, id, tx);
       if (!lead) throw new NotFoundException(NO_LEAD);
       // M-09: a field the person may not change (or that their form left out) keeps what the lead has
-      const input = keepFixedUpdate(typed, { phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? null, space: lead.space,
-        condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note }, me.fields.fixed("leads"));
+      const input = keepFixedUpdate(typed, { phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area, type: lead.type, propertyType: lead.propertyType, company: lead.company?.name ?? lead.brokerCompany ?? null, space: lead.space,
+        condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, budgetUnit: lead.budgetUnit, phoneOwner: lead.phoneOwner, note: lead.note }, me.fields.fixed("leads"));
       // only «Safwat Deals» (client 2/12) or a lead with a WhatsApp username (client 10/12) goes without
       if (!input.phones.length && leadNeedsPhone(lead.channel, input.whatsappUsername)) throw new BadRequestException("اكتب رقم موبايل أو يوزر نيم الواتساب");
       const added = input.phones.filter((p) => !lead.phones.includes(p));
@@ -620,20 +624,23 @@ export class LeadsService {
       const dup = added.length ? await this.repo.findByPhone(added, id, tx) : null;
       if (dup) throw new ConflictException(`الرقم ده موجود في ليد تاني (${dup.code}) · العميل ده مكرر والأوبريشن هي اللي تقرر`);
       const company = input.company || null;
-      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? null, phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area,
-        type: lead.type, propertyType: lead.propertyType, space: lead.space, condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, note: lead.note };
+      const before = { name: lead.name, kind: lead.kind === "BROKER" ? "broker" : "client", company: lead.company?.name ?? lead.brokerCompany ?? null, phones: lead.phones, email: lead.email, whatsappUsername: lead.whatsappUsername, area: lead.area,
+        type: lead.type, propertyType: lead.propertyType, space: lead.space, condition: lead.condition, budget: lead.budget?.toFixed(2) ?? null, budgetUnit: lead.budgetUnit, phoneOwner: lead.phoneOwner, note: lead.note };
       const after = { name: input.name, kind: input.kind, company, phones: input.phones, email: input.email || null, whatsappUsername: input.whatsappUsername || null, area: input.area, type: input.type, propertyType: input.propertyType ?? null, space: input.space ?? null,
-        condition: input.condition || null, budget: input.budget ? toDecimal(fromDecimal(input.budget)) : null, note: input.note || null };
+        condition: input.condition || null, budget: input.budget ? toDecimal(fromDecimal(input.budget)) : null,
+        budgetUnit: input.budget && input.budgetUnit === "sqm" ? "sqm" : null, phoneOwner: input.kind === "broker" ? input.phoneOwner ?? null : null, note: input.note || null };
       const diff = changes(before, after);
       if (!diff) return null;
-      const inSheet = company ? await this.companies.byName(tx, company) : null;
-      const companyChanged = "company" in diff.after;
+      const broker = after.kind === "broker";
+      const inSheet = company && !broker ? await this.companies.byName(tx, company) : null;
+      // a broker's company stays on the lead; turning the lead into a client's moves it to the sheet (and back)
+      const companyChanged = "company" in diff.after || "kind" in diff.after;
       await this.repo.updateLead(tx, id, {
         name: after.name, kind: after.kind === "broker" ? "BROKER" : "CLIENT", phones: after.phones, email: after.email, whatsappUsername: after.whatsappUsername, area: after.area, type: after.type,
-        propertyType: after.propertyType, space: after.space, condition: after.condition, budget: after.budget, note: after.note, ...(companyChanged ? { companyId: inSheet?.id ?? null } : {}),
+        propertyType: after.propertyType, space: after.space, condition: after.condition, budget: after.budget, budgetUnit: after.budgetUnit, phoneOwner: after.phoneOwner, note: after.note, ...(companyChanged ? { companyId: inSheet?.id ?? null, brokerCompany: broker ? company : null } : {}),
       });
       if (companyChanged) await this.companies.dropRequests(tx, id);
-      const newCompany = companyChanged && company && !inSheet ? await this.companies.fromLead(tx, me, { id, code: lead.code }, company, undefined) : null;
+      const newCompany = companyChanged && company && !inSheet && !broker ? await this.companies.fromLead(tx, me, { id, code: lead.code }, company, undefined) : null;
       if (newCompany?.companyId) await this.repo.updateLead(tx, id, { companyId: newCompany.companyId });
       await this.repo.addActivity(tx, id, "edit", "اتعدّلت بيانات الليد", me.id); // a system line (Logs), not a comment
       await this.audit.record({ module: "leads", entity: "Lead", entityId: id, action: "update", userId: me.id, ...diff }, tx);
@@ -740,6 +747,7 @@ export class LeadsService {
           ...(l.company ? { company: l.company.name } : {}), ...(l.email ? { email: l.email } : {}), ...(l.whatsappUsername ? { whatsappUsername: l.whatsappUsername } : {}),
           ...(l.propertyType ? { propertyType: l.propertyType as NonNullable<UpdateLead["propertyType"]> } : {}), ...(l.space != null ? { space: l.space } : {}),
           ...(l.condition ? { condition: l.condition } : {}), ...(l.budget ? { budget: l.budget.toFixed(2) } : {}), ...(l.note ? { note: l.note } : {}),
+          ...(l.budgetUnit === "sqm" ? { budgetUnit: "sqm" as const } : {}), ...(l.phoneOwner === "broker" || l.phoneOwner === "client" ? { phoneOwner: l.phoneOwner } : {}),
         };
         await this.update(me, id, { ...own, ...rest });
       }
@@ -1075,10 +1083,11 @@ function hiddenExport(r: { company: { name: string } | null; phones: string[]; e
 
 type SlaClock = (r: Pick<LeadRecord, "stage" | "touched" | "ownedByTelesales" | "assignedAt">) => LeadRow["sla"];
 
-function toRow({ assignedToId, budget, kind, company, ...r }: LeadRecord, names: Map<string, string>, sla: SlaClock): LeadRow {
+function toRow({ assignedToId, budget, kind, company, brokerCompany, ...r }: LeadRecord, names: Map<string, string>, sla: SlaClock): LeadRow {
   return {
     ...r, kind: kind === "BROKER" ? "broker" : "client", budget: budget?.toFixed(2) ?? null, // money on the wire is a decimal string
-    company: company?.name ?? null, // 1.31: under the name in the list (demo leads.js listView)
+    budgetUnit: r.budgetUnit === "sqm" ? "sqm" : null, phoneOwner: r.phoneOwner === "broker" || r.phoneOwner === "client" ? r.phoneOwner : null,
+    company: company?.name ?? brokerCompany ?? null, // 1.31: under the name in the list; a broker's own (client 17/12)
     stage: STAGE_LABEL.get(r.stage) ?? r.stage, sla: sla(r),
     assignedTo: assignedToId ? { id: assignedToId, name: names.get(assignedToId) ?? "" } : null,
     assignedAt: iso(r.assignedAt), arrivedAt: r.arrivedAt.toISOString(), createdAt: r.createdAt.toISOString(),
@@ -1112,6 +1121,9 @@ function storedAnswers(v: unknown): RecommendAnswers {
 }
 
 /** What the lead says the client wants, for the recommendations (M-03 3.2). */
-function needOf(lead: { type: string; space: number | null; condition: string | null; budget: Prisma.Decimal | null; area: string }): ClientNeed {
-  return { type: lead.type, space: lead.space, condition: lead.condition, budget: lead.budget ? fromDecimal(lead.budget.toFixed(2)) : null, area: lead.area };
+function needOf(lead: { type: string; space: number | null; condition: string | null; budget: Prisma.Decimal | null; budgetUnit?: string | null; area: string }): ClientNeed {
+  // client 17/12: a budget per m² is the total for the space wanted (unknown without a space: no budget filter then)
+  const b = lead.budget ? fromDecimal(lead.budget.toFixed(2)) : null;
+  const budget = b === null ? null : lead.budgetUnit === "sqm" ? (lead.space ? b * lead.space : null) : b;
+  return { type: lead.type, space: lead.space, condition: lead.condition, budget, area: lead.area };
 }

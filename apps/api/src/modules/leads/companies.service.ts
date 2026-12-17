@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
-import { activeValues, type AddedCompany, type CompanyFilters, type CompanyRow, type CompanySheet, type CompanyUpdate, type NewCompany, type PendingCompany } from "@places/contracts";
+import { UNKNOWN_CATEGORY, activeValues, type AddedCompany, type CompanyFilters, type CompanyRow, type CompanySheet, type CompanyUpdate, type NewCompany, type PendingCompany } from "@places/contracts";
 import { OUTBOUND_WINDOW_DAYS, contractEndingWindow, keepsCompaniesSheet, localDate, nameContains, sameName, similarNames } from "@places/domain";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { PRISMA } from "../../core/database/database.module";
@@ -221,6 +221,8 @@ export class CompaniesService implements OnApplicationBootstrap {
   }
 
   private async checkCategory(category: string) {
+    // client 17/12: «Waiting to know» — the category isn't known yet (a broker may not say); not a settings value
+    if (category === UNKNOWN_CATEGORY) return;
     if (!activeValues((await this.settings.all()).companyCategories).includes(category)) throw new BadRequestException("الكاتيجوري دي مش في القايمة");
   }
 }

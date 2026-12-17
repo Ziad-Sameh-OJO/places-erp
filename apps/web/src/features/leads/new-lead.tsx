@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { PROPERTY_TYPES, channelTypesOf, keepsCompaniesSheet, leadNeedsPhone, sameName } from "@places/domain";
-import { activeValues, type AreaRoute, type CreatedLead, type DuplicateCheckResult } from "@places/contracts";
+import { activeValues, type AreaRoute, type CreatedLead, type DuplicateCheckResult, UNKNOWN_CATEGORY } from "@places/contracts";
 import { Field, Modal, Note, onFormSubmit, useToast, MoneyInput } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
@@ -50,6 +50,12 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const [area, setArea] = useState("");
   const [company, setCompany] = useState(from?.company ?? "");
   const [wa, setWa] = useState(""); // client 10/12: with a WhatsApp username the mobile may come later
+  // client 17/12: a broker's lead asks whose the mobile is, and its company stays out of the Companies sheet
+  const [leadKind, setLeadKind] = useState<string>(kind);
+  const broker = leadKind === "broker";
+  const [phoneOwner, setPhoneOwner] = useState<"broker" | "client">("broker");
+  // client 17/12: the budget as the total, or per m²
+  const [budgetUnit, setBudgetUnit] = useState<"total" | "sqm">("total");
   const [busy, setBusy] = useState(false);
   const checked = phonesOf(useSettled(phones)).filter((p) => /^01[0-25]\d{8}$/.test(p));
   const dup = useQuery({
@@ -82,9 +88,10 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
       ...(text("channelType") ? { channelType: text("channelType") } : {}), // 22 Nov
       ...(text("propertyType") ? { propertyType: text("propertyType") } : {}), // 14.6: optional
       ...(text("company") ? { company: text("company") } : {}), ...(text("space") ? { space: Number(text("space")) } : {}),
-      ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget") } : {}),
+      ...(text("condition") ? { condition: text("condition") } : {}), ...(text("budget") ? { budget: text("budget"), budgetUnit } : {}),
+      ...(text("kind") === "broker" ? { phoneOwner } : {}),
       ...(text("campaignId") ? { campaignId: text("campaignId") } : {}), ...(text("assignToId") ? { assignToId: text("assignToId") } : {}),
-      ...(isTelesales ? { keep: text("keep") === "keep" } : {}), ...(text("companyCategory") && text("company") ? { companyCategory: text("companyCategory") } : {}), ...(text("note") ? { note: text("note") } : {}),
+      ...(isTelesales ? { keep: text("keep") === "keep" } : {}), ...(text("companyCategory") && text("company") && text("kind") !== "broker" ? { companyCategory: text("companyCategory") } : {}), ...(text("note") ? { note: text("note") } : {}),
       ...(text("email") ? { email: text("email") } : {}), ...(text("whatsappUsername") ? { whatsappUsername: text("whatsappUsername") } : {}),
     };
     setBusy(true);
@@ -108,17 +115,19 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   return (
     <Modal title={t("newTitle")} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit(save)}>
-        <Field label={t("kind")} req><select name="kind" defaultValue={kind}><option value="client">{t("client")}</option><option value="broker">Broker</option></select></Field>
+        <Field label={t("kind")} req><select name="kind" value={leadKind} onChange={(e) => setLeadKind(e.target.value)}><option value="client">{t("client")}</option><option value="broker">Broker</option></select></Field>
         <Field label={t("name")} req><input name="name" required minLength={2} maxLength={120} defaultValue={from?.name ?? ""} /></Field>
         {only("company", <Field label={t("company")}>
           <input name="company" maxLength={160} placeholder={t("companyPlaceholder")} list="coList" value={company} onChange={(e) => setCompany(e.target.value)} />
           <datalist id="coList">{(sheetNames ?? []).map((n) => <option key={n} value={n} />)}</datalist>
         </Field>)}
         {newCompany && fields.edits("company") && <CloseCompanies name={company} onPick={setCompany} />}
-        {newCompany && fields.edits("company") && (keepsSheet
+        {newCompany && fields.edits("company") && broker && <div className="wide"><Note>{t("brokerCompanyNote")}</Note></div>}
+        {newCompany && fields.edits("company") && !broker && (keepsSheet
           ? <Field label={t("companyCategory")} req>
             <select name="companyCategory" required defaultValue="">
               <option value="" disabled>{t("pickCategory")}</option>
+              <option value={UNKNOWN_CATEGORY}>{t("unknownCategory")}</option>
               {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
             </select>
             <small className="hint">{t("straightToSheet", { name: typedCompany })}</small>
@@ -127,6 +136,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           : <><Field label={t("companyCategory")}>
             <select name="companyCategory" defaultValue="">
               <option value="">{t("noCategory")}</option>
+              <option value={UNKNOWN_CATEGORY}>{t("unknownCategory")}</option>
               {activeValues(settings.data?.companyCategories ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}
             </select>
           </Field>
@@ -135,6 +145,12 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
         {only("phones", <Field label={t("phones")} req={leadNeedsPhone(channel, wa)}>
           <textarea name="phones" required={leadNeedsPhone(channel, wa)} placeholder="01xxxxxxxxx" value={phones} onChange={(e) => setPhones(e.target.value)} />
           {!leadNeedsPhone(channel) ? <small className="hint">{t("phoneOptional")}</small> : wa.trim() && !phones.trim() ? <small className="hint">{t("phoneLater")}</small> : null}
+          {broker && (
+            <div className="seg" role="group" aria-label={t("phoneOwner")} style={{ marginTop: 8 }}>
+              <button type="button" aria-pressed={phoneOwner === "broker"} onClick={() => setPhoneOwner("broker")}>{t("phoneOfBroker")}</button>
+              <button type="button" aria-pressed={phoneOwner === "client"} onClick={() => setPhoneOwner("client")}>{t("phoneOfClient")}</button>
+            </div>
+          )}
         </Field>, true)}
         {only("phones", <Field label={t("whatsappUsername")}><input name="whatsappUsername" dir="ltr" maxLength={80} placeholder="@username" value={wa} onChange={(e) => setWa(e.target.value)} /></Field>, true)}
         {only("phones", <Field label={t("email")}><input name="email" type="email" dir="ltr" maxLength={160} placeholder="name@example.com" /></Field>, true)}{/* client 2/12: optional, goes with the mobiles (M-09) */}
@@ -154,7 +170,13 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
         {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
         {only("space", <Field label={t("spaceM")}><input name="space" type="number" min="1" step="1" /></Field>)}
         {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>)}
-        {only("budget", <Field label="Budget"><MoneyInput name="budget" /></Field>)}
+        {only("budget", <Field label="Budget">
+          <MoneyInput name="budget" />
+          <div className="seg" role="group" aria-label={t("budgetUnit")} style={{ marginTop: 8 }}>
+            <button type="button" aria-pressed={budgetUnit === "total"} onClick={() => setBudgetUnit("total")}>{t("budgetTotal")}</button>
+            <button type="button" aria-pressed={budgetUnit === "sqm"} onClick={() => setBudgetUnit("sqm")}>{t("budgetSqm")}</button>
+          </div>
+        </Field>)}
         {only("channel", <Field label="Channel" req>
           <select name="channel" required value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">{t("pick")}</option>{activeValues(settings.data?.channels ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}

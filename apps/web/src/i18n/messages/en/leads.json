@@ -310,7 +310,15 @@
     "companyCategory": "Company category",
     "pickCategory": "Pick a category",
     "straightToSheet": "«{name}» is new: it goes straight into the companies sheet under this category",
-    "propertyType": "Type of space"
+    "propertyType": "Type of space",
+    "brokerCompanyNote": "A broker's company doesn't go into the Companies sheet · the sheet is for client companies",
+    "unknownCategory": "Waiting to know",
+    "phoneOwner": "Whose number is it?",
+    "phoneOfBroker": "The broker's number",
+    "phoneOfClient": "The client's number",
+    "budgetUnit": "Budget",
+    "budgetTotal": "Total",
+    "budgetSqm": "Per m²"
   },
   "drawer": {
     "whatsappUsername": "WhatsApp username",

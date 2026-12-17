@@ -68,6 +68,7 @@ export function keepFixedCreate<T extends Partial<CreateLead>>(input: T, fixed: 
   if (!fixed.size) return input;
   const out: Record<string, unknown> = { ...input };
   for (const k of ["company", "companyCategory", "propertyType", "space", "condition", "budget", "campaignId", "note"]) if (fixed.has(k)) out[k] = undefined;
+  if (fixed.has("budget")) out.budgetUnit = undefined;
   return out as T;
 }
 
@@ -79,13 +80,14 @@ export function keepFixedUpdate(input: UpdateLead, before: StoredLead, fixed: Hi
     phones: keep("phones") || !input.phones ? before.phones : input.phones, area: keep("area") || !input.area ? before.area : input.area,
     type: keep("type") || !input.type ? (before.type as UpdateLead["type"] & string) : input.type,
     ...(keep("company") ? { company: before.company ?? undefined } : {}), ...(keep("space") ? { space: before.space ?? undefined } : {}),
-    ...(keep("condition") ? { condition: before.condition ?? undefined } : {}), ...(keep("budget") ? { budget: before.budget ?? undefined } : {}),
+    ...(keep("condition") ? { condition: before.condition ?? undefined } : {}),
+    ...(keep("budget") ? { budget: before.budget ?? undefined, budgetUnit: before.budgetUnit === "sqm" ? "sqm" as const : undefined } : {}),
     ...(keep("note") ? { note: before.note ?? undefined } : {}), ...(keep("email") ? { email: before.email ?? undefined } : {}),
-    ...(keep("phones") ? { whatsappUsername: before.whatsappUsername ?? undefined } : {}),
+    ...(keep("phones") ? { whatsappUsername: before.whatsappUsername ?? undefined, phoneOwner: (before.phoneOwner ?? undefined) as UpdateLead["phoneOwner"] } : {}),
     ...(keep("propertyType") ? { propertyType: (before.propertyType ?? undefined) as UpdateLead["propertyType"] } : {}),
   } as Required<Pick<UpdateLead, "phones" | "area" | "type">> & UpdateLead;
 }
-export interface StoredLead { phones: string[]; email: string | null; whatsappUsername: string | null; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; note: string | null }
+export interface StoredLead { phones: string[]; email: string | null; whatsappUsername: string | null; area: string; type: string; propertyType: string | null; company: string | null; space: number | null; condition: string | null; budget: string | null; budgetUnit: string | null; phoneOwner: string | null; note: string | null }
 
 // ───────── the units shown from a lead: the inventory's rules ─────────
 

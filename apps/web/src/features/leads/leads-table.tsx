@@ -33,7 +33,7 @@ export function LeadsTable({ leads, onOpen, picked, onPick, sort, onSort }: {
       {missingPhone(l) && <Chip tone="bad">{t("missingPhone")}</Chip>}{/* client 10/12: only a WhatsApp username so far */}</span>,
     // 14.4: the area, the space and the type on the row itself
     <span key="a">{l.area ? serverText(l.area) : "—"}<span className="sub">{l.type}{l.propertyType && <> · {l.propertyType}</>}{l.space != null && <> · {t.rich("sqm", { n: num(l.space), s: (c) => <span className="num">{c}</span> })}</>}</span></span>,
-    ...(budget ? [<span key="b" className="n">{money(l.budget)}</span>] : []),
+    ...(budget ? [<span key="b" className="n">{money(l.budget)}{l.budget && l.budgetUnit === "sqm" ? " / m²" : ""}</span>] : []),
     <span key="c">{l.channel || "—"}{fields.shows("campaign") && <span className="sub">{l.campaign?.name ?? "—"}</span>}</span>,
     <span key="s"><Who person={l.assignedTo} />{l.ownedByTelesales && <span className="sub">{t("withTelesales")}</span>}</span>,
     <div key="st" className="row"><StageChip stage={l.stage} />{l.qualified && <Chip tone="ok">Qualified</Chip>}</div>,
