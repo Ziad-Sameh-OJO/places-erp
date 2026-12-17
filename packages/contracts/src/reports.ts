@@ -146,6 +146,8 @@ export interface TargetRow {
   achieved: string; percent: number; transactions: number; visitsDone: number;
   /** Achievements (client, 11 Nov): the month's meetings done, units he brought to the inventory, Farming and Approach done */
   meetings: number; inventory: number; farming: number; approach: number;
+  /** client 17/12: his KPI score (%) of the quarter (the picked one, or the month's), null without a card */
+  kpi: number | null;
   /** «تحت المعدل»: the TL hears of it */
   behind: boolean; rank: number;
   pending: { value: string; deals: number; visits: number; by: string } | null;
@@ -155,6 +157,8 @@ export interface TeamRow {
   goal: string; achieved: string; percent: number;
   /** average achievement of its salespeople */
   avg: number; tierPercent: number; commission: string;
+  /** client 17/12: the average KPI score of its salespeople who have a card, null when none has */
+  kpiAvg: number | null;
 }
 export interface TargetsView {
   month: string; label: string;

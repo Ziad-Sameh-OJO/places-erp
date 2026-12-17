@@ -196,8 +196,17 @@ test("11.8 · targets: the TL sees his team only, 1.5M of 3M is 50%, a mid-month
     participants: { create: [{ employeeId: ids.hosny, side: "BUYER" }, { employeeId: ids.amrEmp, side: "SELLER" }] },
     payments: { create: [{ side: "owner", amount: 3_000_000, receivedAt: new Date(), accountId: account.id, recordedById: ids.adminUser }] } } });
   Object.assign(ids, { unit: unit.id, deal: deal.id });
+  // client 17/12: the KPI score of the month's quarter instead of the showings, and the team's average over its cards
+  const quarter = `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5, 7)) / 3)}`;
+  const hadCard = await prisma.kpiCard.findUnique({ where: { quarter_employeeId: { quarter, employeeId: ids.hosny } } });
+  if (!hadCard) await prisma.kpiCard.create({ data: { quarter, employeeId: ids.hosny, finalScore: 80 } });
   const v = await call(`/reports/targets?month=${month}`, { cookie: tlC });
+  if (!hadCard) await prisma.kpiCard.deleteMany({ where: { quarter, employeeId: ids.hosny } });
   assert.equal(v.status, 200, JSON.stringify(v.body));
+  if (!hadCard) {
+    assert.equal(v.body.rows.find((r: { employeeId: string }) => r.employeeId === ids.hosny).kpi, 80);
+    assert.equal(typeof v.body.teams[0].kpiAvg, "number");
+  }
   assert.ok(v.body.rows.length > 0);
   const team = await prisma.employee.findMany({ where: { teamLeaderId: ids.tlCEmp }, select: { id: true } });
   assert.ok(v.body.rows.every((r: { employeeId: string }) => team.some((t) => t.id === r.employeeId)));

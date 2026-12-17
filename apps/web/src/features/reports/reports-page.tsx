@@ -81,7 +81,7 @@ function Targets({ tl }: { tl: boolean }) {
     [tr("inTarget"), (r) => money(r.achieved), "achieved"],
     [tr("percent"), (r) => <div key="b" className="cell-bar"><b className="num">{Math.round(r.percent)}%</b><Bar pct={r.percent} tone={pctTone(r.percent, v.dayPercent)} /></div>, "percent"],
     ["Transactions", (r) => `${r.transactions} / ${r.deals}`],
-    [tr("visits"), (r) => `${r.visitsDone} / ${r.visits}`],
+    [tr("kpi"), (r) => kpiCell(r.kpi), "kpi"], // client 17/12: the KPI score instead of the showings
     ["", (r) => <Status key="c" r={r} v={v} />],
   ];
   const shown = cols.filter(([, , k]) => !k || f.shows(k));
@@ -89,6 +89,7 @@ function Targets({ tl }: { tl: boolean }) {
     [tr("targets.team"), (x) => <b key="t">{tr("teamName", { team: x.team ?? "", tl: x.tl })}</b>],
     [tr("teamGoal"), (x) => money(x.goal), "goal"], [tr("teamAchieved"), (x) => money(x.achieved), "achieved"],
     [tr("percent"), (x) => `${Math.round(x.percent)}%`, "percent"], [tr("targets.salesAvg"), (x) => `${Math.round(x.avg)}%`, "avg"],
+    [tr("kpiAvg"), (x) => kpiCell(x.kpiAvg), "kpiAvg"],
   ];
   const teamShown = teamCols.filter(([, , k]) => !k || f.shows(k));
   return (
@@ -167,6 +168,9 @@ function Transactions({ month }: { month: string }) {
   );
 }
 
+/** Client 17/12: a KPI score of the quarter, «—» without a card. */
+const kpiCell = (v: number | null) => (v === null ? <span key="k" className="hint">—</span> : <div key="k" className="cell-bar"><b className="num">{Math.round(v)}%</b><Bar pct={v} tone={v >= 90 ? "ok" : v >= 70 ? "" : "warn"} /></div>);
+
 /** voice note 6: each TL's team, the team target (sum of its salespeople's), what's achieved, and the TL's tier. */
 function TeamLeaders({ v }: { v: TargetsView }) {
   const tr = useTranslations("reports");
@@ -175,6 +179,7 @@ function TeamLeaders({ v }: { v: TargetsView }) {
   const cols: [string, (r: TargetRow) => ReactNode, string?][] = [
     [tr("sales"), (r) => <b key="n">{r.name}</b>], [tr("tl.target"), (r) => money(r.value), "value"], [tr("inTarget"), (r) => money(r.achieved), "achieved"],
     [tr("percent"), (r) => <div key="b" className="cell-bar"><b className="num">{Math.round(r.percent)}%</b><Bar pct={r.percent} tone="" /></div>, "percent"],
+    [tr("kpi"), (r) => kpiCell(r.kpi), "kpi"],
   ];
   const shown = cols.filter(([, , k]) => !k || f.shows(k));
   return (
@@ -186,6 +191,7 @@ function TeamLeaders({ v }: { v: TargetsView }) {
           <div className="kpis sm">
             {f.shows("goal") && <KpiTile label={tr("teamGoal")} value={money(x.goal)} sub={tr("tl.goalSub")} icon="trend" />}
             {f.shows("achieved") && <KpiTile label={tr("teamAchieved")} value={money(x.achieved)} sub={tr("tl.achievedSub", { pct: String(Math.round(x.percent)) })} icon="check" tone={x.percent >= 70 ? "ok" : "warn"} />}
+            {f.shows("kpiAvg") && <KpiTile label={tr("kpiAvg")} value={x.kpiAvg === null ? "—" : `${Math.round(x.kpiAvg)}%`} sub={tr("kpiAvgSub")} icon="trend" />}
             {f.shows("tierPercent") && <KpiTile label={tr("tl.tier")} value={`${x.tierPercent}%`} sub={tr("tl.tierSub")} icon="star" />}
             {f.shows("commission") && <KpiTile label={tr("tl.commission")} value={money(x.commission)} sub={tr("tl.commissionSub")} icon="wallet" tone="ok" />}
           </div>
