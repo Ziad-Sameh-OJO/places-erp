@@ -12,9 +12,9 @@ const START = new Date(), T = `E2E company file ${START.getTime()}`;
 let rahma: string, sales: string, tl: string, tlId: string, fileId: string, id: string;
 
 before(async () => {
-  [rahma, sales, tl] = await Promise.all(["rahma.hassan@places.com", "m.mohsen@places.com", "abdelrahman.younes@places.com"].map((e) => session(e)));
-  const r = await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } });
-  tlId = (await prisma.user.findUniqueOrThrow({ where: { email: "abdelrahman.younes@places.com" } })).id;
+  [rahma, sales, tl] = await Promise.all(["rahma.hassan@places-egy.com", "mohamed.mohsen@places-egy.com", "abdelrhman.younes@places-egy.com"].map((e) => session(e)));
+  const r = await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } });
+  tlId = (await prisma.user.findUniqueOrThrow({ where: { email: "abdelrhman.younes@places-egy.com" } })).id;
   // a finished upload of hers, not tied to anything yet (the upload itself is covered by the files tests)
   fileId = (await prisma.file.create({ data: { key: `e2e/${START.getTime()}.pdf`, name: "Company Profile.pdf", mime: "application/pdf", size: 1000, status: "READY", uploadedById: r.id } })).id;
 });

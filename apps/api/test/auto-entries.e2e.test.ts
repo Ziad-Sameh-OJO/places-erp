@@ -19,10 +19,10 @@ let mohsen: string, nancy: string, ashraf: string, ashrafUser: string;
 let dealId: string, dealCode: string, bankId: string, revenueId: string, expenseId: string, manualId: string;
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
   ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
-  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
-  const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places.com" } } });
+  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
+  const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } });
   const leadId = (await prisma.lead.create({ data: {
     code: `L-A${stamp}`, name: `${C} عميل`, phones: [`0105${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     assignedToId: m.id, assignedAt: new Date(), createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true, createdAt: new Date(Date.now() - 3 * 24 * 3_600_000),
@@ -43,7 +43,7 @@ after(async () => {
   await prisma.auditLog.deleteMany({ where: { entityId: { in: tcrs } } });
   await prisma.tcr.deleteMany({ where: { dealId } });
   await prisma.payment.deleteMany({ where: { dealId } });
-  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   const tl = m.teamLeaderId ?? "-";
   const posted = (await prisma.journalEntry.findMany({ where: { OR: [{ sourceId: dealId }, { source: "tl-commission", sourceId: { startsWith: `${tl}:` }, createdAt: { gte: since } }] }, select: { id: true } })).map((e) => e.id);
   await prisma.auditLog.deleteMany({ where: { entityId: { in: posted } } });

@@ -19,8 +19,8 @@ const date = new Date(`${today}T00:00:00Z`);
 let manar: string, randa: string, sales: string, manarId: string, adminId: string;
 
 before(async () => {
-  [manar, randa, sales] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  [manarId, adminId] = await Promise.all(["manar.ahmed@places.com", "ahmed.islam@places.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
+  [manar, randa, sales] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [manarId, adminId] = await Promise.all(["manarahmed@places-egy.com", "ahmed.eslam@places-egy.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
   // a unit entered today, so «جديد» has at least one
   await prisma.unit.create({ data: { code: `U-R${stamp}`, type: "Rent", project: `E2E ${stamp} تقرير`, area: "التجمع الخامس", space: 120, condition: "متشطب" } });
   await prisma.inventoryReport.deleteMany({ where: { day: date } }); // this test owns today's report

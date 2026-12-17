@@ -13,7 +13,7 @@ let channel: string;
 const campaigns: string[] = [];
 
 before(async () => {
-  [rahma, sales, photographer] = await Promise.all(["rahma.hassan@places.com", "anas@places.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
+  [rahma, sales, photographer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
   channel = (await call("/marketing/campaigns/channels", { cookie: rahma })).body[0];
 });
 
@@ -108,7 +108,7 @@ test("4.18 · the leads that weren't Qualified: per reason, the salesperson's la
   assert.equal(made.status, 201, JSON.stringify(made.body));
   const id = made.body.id as string;
   campaigns.push(id);
-  const anas = await prisma.user.findFirstOrThrow({ where: { email: "anas@places.com" }, select: { id: true, employee: { select: { name: true } } } });
+  const anas = await prisma.user.findFirstOrThrow({ where: { email: "anasharirah@places-egy.com" }, select: { id: true, employee: { select: { name: true } } } });
   const leads: Array<[number, "NO_ANSWER" | "NOT_INTERESTED" | "FRESH" | "INTERESTED", boolean]> = [[3, "NO_ANSWER", false], [4, "NO_ANSWER", false], [5, "NOT_INTERESTED", false], [6, "FRESH", false], [7, "INTERESTED", true]];
   for (const [n, stage, qualified] of leads) {
     const lead = await prisma.lead.create({ data: { code: `L-C${stamp}${n}`, name: `E2E ${stamp} ${n}`, phones: [`0102${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel, campaignId: id, stage, qualified, createdById: "e2e" } });
@@ -125,7 +125,7 @@ test("4.18 · the leads that weren't Qualified: per reason, the salesperson's la
   assert.deepEqual([r.body.total, r.body.notQualified, r.body.matching], [5, 4, 4]);
   assert.deepEqual(r.body.byReason, [{ reason: "No Answer", count: 2 }, { reason: "Fresh", count: 1 }, { reason: "Not Interested", count: 1 }]);
   const ni = r.body.rows.find((x: { code: string }) => x.code === `L-C${stamp}5`);
-  assert.deepEqual(ni.comment && [ni.comment.text, ni.comment.by], ["مش محتاج مكتب دلوقتي", anas.employee?.name ?? "anas@places.com"]);
+  assert.deepEqual(ni.comment && [ni.comment.text, ni.comment.by], ["مش محتاج مكتب دلوقتي", anas.employee?.name ?? "anasharirah@places-egy.com"]);
   assert.equal(r.body.rows.find((x: { code: string }) => x.code === `L-C${stamp}6`).comment, null);
   assert.ok(!JSON.stringify(r.body).includes(`0102${stamp.slice(-7)}`), "no mobile leaves the API");
   const only = await call(`/marketing/campaigns/not-qualified?campaignId=${id}&reason=${encodeURIComponent("No Answer")}`, { cookie: rahma });

@@ -10,15 +10,15 @@ import { call, session } from "./helpers.ts";
 
 const START = new Date(Date.now() - 2_000);
 const stamp = Date.now().toString(36);
-const WRITER = "ziad.medhat@places.com"; // given «marketing: view + create» here: his Broadcast waits for the manager
+const WRITER = "zeyad.medhat@places-egy.com"; // given «marketing: view + create» here: his Broadcast waits for the manager
 let rahma: string, anas: string, bayoumi: string, writer: string, anasId: string, writerId: string, hot: string, draft: string;
 const broadcasts: string[] = [];
 
 before(async () => {
   writerId = (await prisma.user.findUniqueOrThrow({ where: { email: WRITER } })).id;
-  anasId = (await prisma.user.findUniqueOrThrow({ where: { email: "anas@places.com" } })).id;
+  anasId = (await prisma.user.findUniqueOrThrow({ where: { email: "anasharirah@places-egy.com" } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: writerId, module: "marketing" } }, create: { userId: writerId, module: "marketing", actions: ["view", "create"] }, update: { actions: ["view", "create"] } });
-  [rahma, anas, bayoumi, writer] = await Promise.all(["rahma.hassan@places.com", "anas@places.com", "abdelrahman.bayoumi@places.com", WRITER].map((e) => session(e)));
+  [rahma, anas, bayoumi, writer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "abdelrahman.bayoumi@places.com", WRITER].map((e) => session(e)));
   const unit = (n: number, pdfStatus: string) => prisma.unit.create({ data: { code: `U-B${stamp}${n}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 400 + n, condition: "Finished", pdfStatus } });
   hot = (await unit(1, "confirmed")).id;
   draft = (await unit(2, "draft")).id;
@@ -97,7 +97,7 @@ test("two approve clicks at once: one approves (204), the other gets 409, and sa
 });
 
 test("M-04 2.1 step 7 «صورة»: the sender's own finished images go with the Broadcast — and reach the salesperson's task", async () => {
-  const [rahmaId, other] = await Promise.all(["rahma.hassan@places.com", "anas@places.com"].map(async (e) => (await prisma.user.findUniqueOrThrow({ where: { email: e } })).id));
+  const [rahmaId, other] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com"].map(async (e) => (await prisma.user.findUniqueOrThrow({ where: { email: e } })).id));
   const file = (n: string, mime: string, by = rahmaId) => prisma.file.create({ data: { key: `e2e/bc-${stamp}-${n}`, name: `bc-${n}`, mime, size: 100, status: "READY", uploadedById: by } }).then((f) => f.id);
   const [png, pdf, theirs] = await Promise.all([file("a.png", "image/png"), file("b.pdf", "application/pdf"), file("c.png", "image/png", other)]);
   const post = (imageFileIds: string[]) => call("/marketing/broadcasts", { method: "POST", cookie: rahma, body: { text: `E2E images ${stamp}`, hotUnitIds: [hot], imageFileIds } });

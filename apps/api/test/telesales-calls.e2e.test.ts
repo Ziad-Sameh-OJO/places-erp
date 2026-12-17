@@ -14,8 +14,8 @@ const HOUR = 60 * 60_000;
 let hadeer: string, mohsen: string, hadeerId: string, today: string;
 
 before(async () => {
-  [hadeer, mohsen] = await Promise.all(["hadeer.tarek@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  hadeerId = (await prisma.user.findUniqueOrThrow({ where: { email: "hadeer.tarek@places.com" } })).id;
+  [hadeer, mohsen] = await Promise.all(["hadertarek@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  hadeerId = (await prisma.user.findUniqueOrThrow({ where: { email: "hadertarek@places-egy.com" } })).id;
   today = localDate(new Date());
   await prisma.dailyCalls.deleteMany({ where: { userId: hadeerId, day: today } });
 });

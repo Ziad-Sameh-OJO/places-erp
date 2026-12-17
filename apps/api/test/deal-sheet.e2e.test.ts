@@ -17,9 +17,9 @@ let sales: string, other: string, nancy: string, ashraf: string, hr: string, old
 let dealId: string, salesId: string;
 
 before(async () => {
-  [sales, other, nancy, ashraf, hr] = await Promise.all(["ibrahim.samir@places.com", "omar.gamal@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ibrahim.samir@places.com" } } });
-  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdelrahman.salah@places.com" } } });
+  [sales, other, nancy, ashraf, hr] = await Promise.all(["ibrahem.samir@places-egy.com", "omar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ibrahem.samir@places-egy.com" } } });
+  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdelrahman.salah@places-egy.com" } } });
   salesId = m.id;
   oldPct = m.commissionPct;
   await prisma.employee.update({ where: { id: m.id }, data: { commissionPct: 20 } });

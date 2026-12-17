@@ -19,8 +19,8 @@ const P = `E2E ${stamp} PDF`;
 let manar: string, randa: string, sales: string, hr: string, agentId: string, unitId: string, code: string, mohsenUser: string;
 
 before(async () => {
-  [manar, randa, sales, hr] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [manar, randa, sales, hr] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   [agentId, mohsenUser] = [mohsen.id, mohsen.userId];
 });
 after(async () => {

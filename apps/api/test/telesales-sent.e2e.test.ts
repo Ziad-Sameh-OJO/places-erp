@@ -11,9 +11,9 @@ const stamp = String(Date.now());
 let hadeer: string, mohsen: string, sent: string, kept: string, other: string, mohsenName: string;
 
 before(async () => {
-  [hadeer, mohsen] = await Promise.all(["hadeer.tarek@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  const hadeerUser = await prisma.user.findUniqueOrThrow({ where: { email: "hadeer.tarek@places.com" }, include: { employee: true } });
-  const mohsenEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [hadeer, mohsen] = await Promise.all(["hadertarek@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  const hadeerUser = await prisma.user.findUniqueOrThrow({ where: { email: "hadertarek@places-egy.com" }, include: { employee: true } });
+  const mohsenEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenName = mohsenEmp.name;
   const lead = (n: number, data: object) => prisma.lead.create({ data: {
     code: `L-TS${stamp}${n}`, name: `E2E-TS ${stamp} ${n}`, phones: [`010${stamp.slice(-8)}`.slice(0, 11)], area: "التجمع الخامس", type: "Rent", channel: "Facebook", ...data,

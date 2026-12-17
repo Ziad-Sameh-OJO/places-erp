@@ -11,6 +11,7 @@ export interface Me {
   shut: Partial<Record<ModuleKey, string[]>>;
   /** client 29/11: Manar opened the owners' data (owner name / phone) to this person */
   ownerData: boolean;
+  /** client 17/12: still on the company's default password — the screens show only «make your password» (the rest is left out) */
   /** 12.15 «حسابي» */
   profile: { phone: string | null; department: string | null; teamLeader: string | null; lastLoginAt: string | null; passwordChangedAt: string | null; photoId: string | null };
 }
@@ -18,7 +19,7 @@ export interface Me {
 /** The signed-in person and what they may do. Hiding buttons is for comfort; the API checks every call. */
 export function useMe() {
   const q = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/auth/me"), staleTime: 60_000 });
-  const can = (m: ModuleKey, a: Action = "view") => !!q.data?.permissions[m]?.includes(a);
+  const can = (m: ModuleKey, a: Action = "view") => !!q.data?.permissions?.[m]?.includes(a);
   /**
    * Client 16/12 (Nancy): one part of a page — a tab, a section, a button (PARTS in @places/domain) — open for him.
    * Several keys = any of them. The API checks the same part.

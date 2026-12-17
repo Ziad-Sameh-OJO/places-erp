@@ -21,7 +21,7 @@ let unitCol: string, rentCol: string, dueCol: string, rowId: string;
 const columnIds: string[] = [];
 
 before(async () => {
-  [accountant, sales] = await Promise.all(["ahmed.ashraf@places.com", "ahmed.ali@places.com"].map((e) => session(e)));
+  [accountant, sales] = await Promise.all(["ahmed.ashraf@places.com", "ahmed.ali@places-egy.com"].map((e) => session(e)));
   const by = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
   // written straight in, ahead of every other column: sheets.e2e moves its own columns one step at the same time, and
   // a column of ours landing between two of its own would be what it swaps with (adding a column is tested there)
@@ -72,7 +72,7 @@ test("«مواعيد Seats»: the rent 3 days away is on the card with its amoun
 test("the daily job: finance hears once when it enters its window, once on its day, never twice", async () => {
   assert.equal((await setDay("2031-01-05")).status, 200); // monthly: due 5 March 2031
   const accountantId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
-  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ali@places.com" } })).id;
+  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ali@places-egy.com" } })).id;
   const told = () => prisma.notification.findMany({ where: { event: "seats.due", text: { contains: NAME } }, select: { userId: true, text: true, link: true } });
 
   await seatsDueTick(new Date("2031-03-02T09:30:00Z")); // Sunday 11:30 Cairo, 3 days before

@@ -52,7 +52,7 @@ test("the configured calendar: Friday and an official holiday rest, a Saturday o
 });
 
 test("M-05 7.8: «حل الـ HR» due on a Friday rings neither Friday nor the holiday, but the next working day, with its event", async () => {
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true } });
   oneOnOneId = (await prisma.oneOnOne.create({
     data: { employeeId: emp.id, heldOn: new Date("2030-01-01"), answers: {}, hrAction: `${P} كورس`, hrActionDue: new Date("2030-01-04") },
   })).id;

@@ -11,7 +11,7 @@ import { API, call, session } from "./helpers.ts";
 const stamp = Date.now().toString(36);
 const C = `CP${stamp}`;
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-const EDITOR = "ziad.medhat@places.com"; // given «marketing: view + edit» here: not the manager, so no Company Profile changes
+const EDITOR = "zeyad.medhat@places-egy.com"; // given «marketing: view + edit» here: not the manager, so no Company Profile changes
 let rahma: string, anas: string, editor: string, editorId: string, anasId: string, dealId: string, pending: string, basePdf: Buffer;
 const START = new Date();
 const files: string[] = [];
@@ -19,9 +19,9 @@ const versions: string[] = []; // the versions made here without this deal (clea
 
 before(async () => {
   editorId = (await prisma.user.findUniqueOrThrow({ where: { email: EDITOR } })).id;
-  anasId = (await prisma.user.findUniqueOrThrow({ where: { email: "anas@places.com" } })).id;
+  anasId = (await prisma.user.findUniqueOrThrow({ where: { email: "anasharirah@places-egy.com" } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: editorId, module: "marketing" } }, create: { userId: editorId, module: "marketing", actions: ["view", "edit"] }, update: { actions: ["view", "edit"] } });
-  [rahma, anas, editor] = await Promise.all(["rahma.hassan@places.com", "anas@places.com", EDITOR].map((e) => session(e)));
+  [rahma, anas, editor] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", EDITOR].map((e) => session(e)));
   const unitId = (await prisma.unit.create({ data: { code: `U-${C}`, type: "Rent", project: C, space: 150, pdfStatus: "confirmed" } })).id;
   const deal = (k: string, status: string) => prisma.deal.create({ data: {
     code: `D-${C}${k}`, unitId, type: "Rent", status: status as never, space: 150, location: "التجمع الخامس", company: `${C} شركة ${k}`, source: "Facebook",
@@ -112,7 +112,7 @@ test("the flow: file → logo → Done → preview has «عملاؤنا» → Up
   assert.equal(latest.id, v.body.id); // sales get the newest
   // …and are told: everyone but Rahma gets «Company Profile جديد»
   assert.ok(await prisma.notification.findFirst({ where: { userId: anasId, event: "marketing.company_profile", createdAt: { gte: START } } }));
-  const rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id;
+  const rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id;
   assert.equal(await prisma.notification.count({ where: { userId: rahmaId, event: "marketing.company_profile", createdAt: { gte: START } } }), 0);
   assert.ok((await call("/marketing/company-profile/admin", { cookie: rahma })).body.logos[dealId].published);
   assert.equal((await call("/marketing/company-profile/publish", { method: "POST", cookie: rahma })).status, 400); // nothing new

@@ -18,8 +18,8 @@ let saved: { rules?: unknown; template?: unknown; threshold?: unknown } = {};
 const keys = ["warningRules", "warningTemplate", "improvementThreshold"] as const;
 
 before(async () => {
-  [basant, tl, otherTl, sales] = await Promise.all(["basant.elsawy@places.com", "abdallah.sleem@places.com", "mahmoud.ali@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  mohsen = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [basant, tl, otherTl, sales] = await Promise.all(["hr.manager@places-egy.com", "abdallah.sleem@places-egy.com", "mahmoud.ali@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  mohsen = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const [r, t, th] = await Promise.all(keys.map((key) => prisma.setting.findUnique({ where: { key } })));
   saved = { rules: r?.value, template: t?.value, threshold: th?.value };
 });
@@ -108,7 +108,7 @@ test("improvement plan: HR asks the KPI follower, only he writes it, HR follows 
   assert.ok(tlView.plans.some((p: { id: string; canSubmit: boolean }) => p.id === id && p.canSubmit));
   assert.ok(!(await call("/hr/improvement", { cookie: otherTl })).body.plans.some((p: { id: string }) => p.id === id));
   assert.ok(((await call("/home/hr", { cookie: tl })).body as { kind: string; id: string }[]).some((l) => l.kind === "planRequested" && l.id === id));
-  assert.ok(await prisma.notification.findFirst({ where: { event: "hr.improvement_plan", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "abdallah.sleem@places.com" } })).id, createdAt: { gte: START } } }));
+  assert.ok(await prisma.notification.findFirst({ where: { event: "hr.improvement_plan", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "abdallah.sleem@places-egy.com" } })).id, createdAt: { gte: START } } }));
 
   const plan = { goals: "يقفل 2 صفقة", actions: "متابعة يومية مع الـ TL", dueDate: today() };
   assert.equal((await call(`/hr/improvement/${id}/submit`, { method: "POST", cookie: otherTl, body: plan })).status, 404);

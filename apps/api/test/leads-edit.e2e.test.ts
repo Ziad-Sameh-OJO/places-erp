@@ -16,8 +16,8 @@ let leadId: string, otherId: string;
 const phone = (n: number) => `010${stamp.slice(-7)}${n}`;
 
 before(async () => {
-  [younes, amr, hr, admin] = await Promise.all(["ahmed.younes@places.com", "ahmed.amr@places.com", "basant.elsawy@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
-  const owner = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.younes@places.com" } } });
+  [younes, amr, hr, admin] = await Promise.all(["ahmed.younis@places-egy.com", "ahmed.amr@places-egy.com", "hr.manager@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
+  const owner = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.younis@places-egy.com" } } });
   const lead = (n: number, name: string) => prisma.lead.create({ data: {
     code: `L-LE${stamp}${n}`, name, phones: [phone(n)], area: "التجمع الخامس", type: "Rent", space: 200, budget: "50000", channel: "Facebook",
     assignedToId: owner.id, assignedAt: new Date(), createdById: "e2e", stage: "INTERESTED", qualified: true,

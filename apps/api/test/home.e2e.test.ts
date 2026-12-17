@@ -14,11 +14,11 @@ const ids: Record<string, string> = {};
 const visitIds: Record<string, string> = {};
 
 before(async () => {
-  [mohsen, tl, ops, hr, hadeer] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "heba.salah@places.com", "basant.elsawy@places.com", "hadeer.tarek@places.com"].map((e) => session(e)));
+  [mohsen, tl, ops, hr, hadeer] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com", "hadertarek@places-egy.com"].map((e) => session(e)));
   const emp = async (email: string) => (await prisma.employee.findFirstOrThrow({ where: { user: { email } } })).id;
-  const mohsenId = await emp("m.mohsen@places.com");
-  const teammate = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("abdallah.sleem@places.com"), id: { not: mohsenId } } })).id;
-  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places.com") } })).id;
+  const mohsenId = await emp("mohamed.mohsen@places-egy.com");
+  const teammate = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("abdallah.sleem@places-egy.com"), id: { not: mohsenId } } })).id;
+  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places-egy.com") } })).id;
   const monthAgo = new Date(Date.now() - 30 * 24 * 3600e3);
   const lead = async (key: string, n: number, assignedToId: string, extra: object = {}) => {
     ids[key] = (await prisma.lead.create({ data: { code: code(n), name: `E2E-H ${stamp} ${key}`, phones: [`0106${stamp.slice(-6)}${n}`], area: "التجمع الخامس",
@@ -28,7 +28,7 @@ before(async () => {
   await lead("touched", 2, mohsenId, { touched: true, stage: "INTERESTED" });
   await lead("teammate", 3, teammate);
   await lead("other", 4, otherTeam);
-  const user = (await prisma.user.findFirstOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const user = (await prisma.user.findFirstOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
   const visit = async (key: string, leadKey: string, at: Date, extra: object = {}) => {
     visitIds[key] = (await prisma.leadVisit.create({ data: { leadId: ids[leadKey]!, at, byUserId: user, ...extra } })).id;
   };
@@ -41,7 +41,7 @@ before(async () => {
 });
 after(async () => {
   // marking yesterday's Visit wrote Mohsen's day for it (7.3): the day this file opened
-  await prisma.attendanceDay.deleteMany({ where: { employee: { user: { email: "m.mohsen@places.com" } }, source: "visit", createdAt: { gte: new Date(Number(stamp)) } } });
+  await prisma.attendanceDay.deleteMany({ where: { employee: { user: { email: "mohamed.mohsen@places-egy.com" } }, source: "visit", createdAt: { gte: new Date(Number(stamp)) } } });
   await prisma.lead.deleteMany({ where: { code: { startsWith: `L-E2EH${stamp}` } } }); // the visits go with them
   await prisma.$disconnect();
 });

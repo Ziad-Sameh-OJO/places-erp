@@ -16,9 +16,9 @@ let ziadId: string, amrId: string, skipBefore: number | undefined;
 const L: string[] = [];
 
 before(async () => {
-  [heba, ziad, admin] = await Promise.all(["heba.salah@places.com", "ziad.medhat@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
+  [heba, ziad, admin] = await Promise.all(["hebasalah@places-egy.com", "zeyad.medhat@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } } }).then((e) => e.id);
-  [ziadId, amrId] = await Promise.all([emp("ziad.medhat@places.com"), emp("ahmed.amr@places.com")]);
+  [ziadId, amrId] = await Promise.all([emp("zeyad.medhat@places-egy.com"), emp("ahmed.amr@places-egy.com")]);
   const routing = (await prisma.setting.findUnique({ where: { key: "routing" } }))?.value as { skipTurns?: Record<string, number> } | undefined;
   skipBefore = routing?.skipTurns?.[amrId];
   for (let n = 1; n <= 4; n++) {
@@ -103,7 +103,7 @@ test("«تصدير الليدز»: the filtered list as Excel for whoever has «
 
 test("the Sales filter lists Telesales as «<name> (Telesales)» after the salespeople (demo leads.js)", async () => {
   const names: string[] = (await call("/leads/options", { cookie: heba })).body.salespeople.map((p: { name: string }) => p.name);
-  const hadeer = await prisma.employee.findFirstOrThrow({ where: { user: { email: "hadeer.tarek@places.com" } } });
+  const hadeer = await prisma.employee.findFirstOrThrow({ where: { user: { email: "hadertarek@places-egy.com" } } });
   const i = names.indexOf(`${hadeer.name} (Telesales)`);
   assert.ok(i > 0);
   assert.ok(names.slice(i).every((n) => n.endsWith("(Telesales)")));

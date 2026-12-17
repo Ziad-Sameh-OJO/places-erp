@@ -17,9 +17,9 @@ const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" 
 
 before(async () => {
   [admin, manar, rahma, bayoumi, randa, sales] = await Promise.all(
-    ["ahmed.islam@places.com", "manar.ahmed@places.com", "rahma.hassan@places.com", "abdelrahman.bayoumi@places.com", "randa.mohamed@places.com", "anas@places.com"].map((e) => session(e)),
+    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayoumi@places.com", "randa.mohamed@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)),
   );
-  [bayoumiId, rahmaId, randaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "rahma.hassan@places.com", "randa.mohamed@places.com"].map(userId));
+  [bayoumiId, rahmaId, randaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "rahma.hassan@places-egy.com", "randa.mohamed@places-egy.com"].map(userId));
   unitId = (await prisma.unit.create({ data: { code: `U-T${stamp}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 500, condition: "Finished", ownerName: "مالك تجربة", ownerPhone: "01000000000" } })).id;
 });
 
@@ -92,7 +92,7 @@ test("the flow: Manar gives a shoot → Bayoumi told, sees the unit → In Progr
   const done = await move(bayoumi, id, "done");
   assert.equal(done.body.status, "done");
   assert.ok(done.body.doneAt);
-  assert.ok(await prisma.notification.count({ where: { userId: await userId("manar.ahmed@places.com"), link: { contains: id } } })); // the one who gave it hears
+  assert.ok(await prisma.notification.count({ where: { userId: await userId("manarahmed@places-egy.com"), link: { contains: id } } })); // the one who gave it hears
   const undone = await move(bayoumi, id, "todo");
   assert.equal(undone.body.status, "todo");
   assert.equal(undone.body.doneAt, null);
@@ -141,15 +141,15 @@ test("SLA (4.3 · M-12): a shoot 72 h from the unit's registration, a Retouch 48
   assert.equal((await move(bayoumi, shoot, "done")).body.sla.met, false);
   const heard = async (email: string, id: string, text: string) =>
     prisma.notification.count({ where: { userId: await userId(email), link: { contains: id }, text: { contains: text } } });
-  assert.equal(await heard("rahma.hassan@places.com", shoot, "خلّص تصوير"), 1);
+  assert.equal(await heard("rahma.hassan@places-egy.com", shoot, "خلّص تصوير"), 1);
 
   const retouch = await give(manar, { kind: "retouch", toUserId: bayoumiId, unitId });
   const r = (await call(`/tasks/${retouch}`, { cookie: bayoumi })).body;
   assert.ok(r.sla.hoursLeft >= 47 && r.sla.hoursLeft <= 48, JSON.stringify(r.sla));
   await move(bayoumi, retouch, "uploaded");
-  assert.equal(await heard("manar.ahmed@places.com", retouch, "محتاجة موافقتك"), 1);
+  assert.equal(await heard("manarahmed@places-egy.com", retouch, "محتاجة موافقتك"), 1);
   assert.equal((await move(manar, retouch, "done")).body.sla.met, true);
-  assert.equal(await heard("rahma.hassan@places.com", retouch, "اتوافق عليه"), 1);
+  assert.equal(await heard("rahma.hassan@places-egy.com", retouch, "اتوافق عليه"), 1);
 
   const report = await call("/tasks/sla", { cookie: bayoumi });
   assert.equal(report.status, 200, JSON.stringify(report.body));

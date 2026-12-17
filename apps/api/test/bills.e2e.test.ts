@@ -17,7 +17,7 @@ const bill = async (name: string, day: number, cookie = ahmed) => call("/finance
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "m.mohsen@places.com", adminEmail].map((e) => session(e)));
+  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
   bank = await fresh(ahmed, P, "112", "بنك", "20000");
   line = await fresh(ahmed, P, "5317", "بروبيرتي فايندر");
 });
@@ -77,7 +77,7 @@ test("«مش الشهر ده» keeps the reason; stop / start (9.16)", async () 
 });
 
 test("a new budget line opens a sub-account under 52 with its budget and owner; export (9.9)", async () => {
-  const nancy = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id;
+  const nancy = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id;
   const r = await call("/finance/budget", { method: "POST", cookie: ahmed, body: { parent: "52", name: `${P} صيانة التكييفات`, budget: "3000", period: "quarter", alert: 70, ownerId: nancy } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   const row = (await call("/finance/budget", { cookie: ahmed })).body.rows.find((x: { accountId: string }) => x.accountId === r.body.accountId);

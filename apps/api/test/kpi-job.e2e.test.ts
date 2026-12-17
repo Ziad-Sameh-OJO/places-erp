@@ -12,7 +12,7 @@ import { call, kpiQuarterLock, session } from "./helpers.ts";
 
 const start = new Date();
 const PLACE = `E2E-KJ ${Date.now()}`;
-const EMAIL = "ibrahim.samir@places.com";
+const EMAIL = "ibrahem.samir@places-egy.com";
 let me: string, other: string;
 let emp = { id: "", userId: "" };
 let before_: Array<{ id: string; value: unknown }> = [];
@@ -26,7 +26,7 @@ function workingNow() {
 }
 
 before(async () => {
-  [me, other] = await Promise.all([session(EMAIL), session("m.samy@places.com")]);
+  [me, other] = await Promise.all([session(EMAIL), session("mohamed.sami@places-egy.com")]);
   emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: EMAIL } }, select: { id: true, userId: true } });
   before_ = (await prisma.kpiItem.findMany({ where: { card: { quarter: "2026-Q4", employeeId: emp.id } }, select: { id: true, value: true } }));
 });

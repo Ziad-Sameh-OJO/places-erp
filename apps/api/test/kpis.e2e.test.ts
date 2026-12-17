@@ -19,10 +19,10 @@ const invTemp = { emp: "", user: "" }; // 11.19: someone on the inventory team w
 
 before(async () => {
   [admin, nancy, heba, mahmoud, youssef, mokhtar, hadeer] = await Promise.all([
-    "ahmed.islam@places.com", "nancy.islam@places.com", "heba.salah@places.com", "mahmoud.ali@places.com", "youssef.safwat@places.com",
-    "mokhtar.gamal@places.com", "hadeer.tarek@places.com"].map((e) => session(e)));
+    "ahmed.eslam@places-egy.com", "nancy.eslam@places-egy.com", "hebasalah@places-egy.com", "mahmoud.ali@places-egy.com", "youssef.safwat@places-egy.com",
+    "mokhtar.gamal@places-egy.com", "hadertarek@places-egy.com"].map((e) => session(e)));
   const emp = async (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  const [m, n, h, y, b] = await Promise.all(["mahmoud.ali@places.com", "nancy.islam@places.com", "heba.salah@places.com", "youssef.safwat@places.com", "basant.elsawy@places.com"].map(emp));
+  const [m, n, h, y, b] = await Promise.all(["mahmoud.ali@places-egy.com", "nancy.eslam@places-egy.com", "hebasalah@places-egy.com", "youssef.safwat@places-egy.com", "hr.manager@places-egy.com"].map(emp));
   Object.assign(ids, { mahmoud: m!.id, nancyUser: n!.userId, nancyEmp: n!.id, hebaUser: h!.userId, youssefEmp: y!.id, youssefUser: y!.userId, basantUser: b!.userId });
   watchBefore = (await prisma.setting.findUnique({ where: { key: "kpiWatch" } }))?.value ?? null;
 });
@@ -257,8 +257,8 @@ test("11.18 · the sheet's lines and award rules: the KPI admin sets them, a sal
 });
 
 test("11.19 · Manar: her card and her team's from the inventory, edits her own items but can't approve them, makes a card for her team", async () => {
-  const manar = await session("manar.ahmed@places.com");
-  const manarEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "manar.ahmed@places.com" } }, select: { id: true } });
+  const manar = await session("manarahmed@places-egy.com");
+  const manarEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "manarahmed@places-egy.com" } }, select: { id: true } });
   const mine = await board(manar, "mine");
   assert.equal(mine.status, 200, JSON.stringify(mine.body));
   const own = mine.body.cards.find((c: { employeeId: string }) => c.employeeId === manarEmp.id);
@@ -325,7 +325,7 @@ async function closeAndStartNext() {
   // the amount lands in the payroll of the month the quarter closed; without ?month the page shows last month's
   // payroll until the 15th (payrollMonth), so ask for the closing month itself (the test failed on Dec 1–15)
   const closedMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit" }).format(new Date());
-  const d = (await call(`/hr/deductions?month=${closedMonth}`, { cookie: await session("basant.elsawy@places.com") })).body;
+  const d = (await call(`/hr/deductions?month=${closedMonth}`, { cookie: await session("hr.manager@places-egy.com") })).body;
   if (!d.approved) {
     const line = d.rows.find((r: { employeeId: string }) => r.employeeId === ids.youssefEmp);
     assert.notEqual(Number(y.finalAmount), 0);
@@ -347,7 +347,7 @@ async function closeAndStartNext() {
   const sent = await call("/kpis/quarter/sheets", { method: "POST", cookie: nancy });
   assert.equal(sent.status, 201, JSON.stringify(sent.body));
   assert.ok(sent.body.sent >= 32);
-  const mail = lastMail("youssef.safwat@places.com", since) as { subject: string; attachments?: { filename: string; bytes: number }[] };
+  const mail = lastMail("youssef.safwat@places-egy.com", since) as { subject: string; attachments?: { filename: string; bytes: number }[] };
   assert.match(mail.subject, /Q4 2026/);
   assert.ok(mail.attachments?.[0]?.filename.endsWith(".pdf") && mail.attachments[0].bytes > 1000);
   assert.equal((await call("/kpis/quarter/sheets", { method: "POST", cookie: nancy })).status, 409);

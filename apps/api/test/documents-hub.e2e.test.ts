@@ -21,9 +21,9 @@ let typeId: string, leadId: string, otherLead: string, dealId: string, rentType:
 let pdf1: string, pdf2: string, pdf3: string, pdf4: string, scan: string;
 
 before(async () => {
-  [nancy, mohsen, heba, outsider] = await Promise.all(["nancy.islam", "m.mohsen", "heba.salah", "mokhtar.gamal"].map((e) => session(`${e}@places.com`)));
-  const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email: `${email}@places.com` }, include: { employee: true } });
-  const [h, m, b, o] = await Promise.all([user("heba.salah"), user("m.mohsen"), user("mokhtar.gamal"), user("omar.gamal")]);
+  [nancy, mohsen, heba, outsider] = await Promise.all(["nancy.eslam@places-egy.com", "mohamed.mohsen@places-egy.com", "hebasalah@places-egy.com", "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
+  const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, include: { employee: true } });
+  const [h, m, b, o] = await Promise.all([user("hebasalah@places-egy.com"), user("mohamed.mohsen@places-egy.com"), user("mokhtar.gamal@places-egy.com"), user("omar.gamal@places-egy.com")]);
   hebaUser = h.id; mohsenUser = m.id; outsiderUser = b.id; mohsenEmp = m.employee!.id;
   // Mokhtar (Procurement) keeps «مستنداتي» but may not request (a per-person override in the matrix)
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: outsiderUser, module: "papers" } }, create: { userId: outsiderUser, module: "papers", actions: ["view"] }, update: { actions: ["view"] } });

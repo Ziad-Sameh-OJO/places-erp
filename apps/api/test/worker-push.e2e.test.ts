@@ -19,7 +19,7 @@ let savedRule: { toRoles: string[]; channels: string[] } | null = null;
 
 before(async () => {
   usePushSender(pushSender(prisma, async (d: PushDevice, payload: string) => { sent.push({ endpoint: d.endpoint, payload: JSON.parse(payload) }); }));
-  withDevice = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, userId: true } });
+  withDevice = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true, userId: true } });
   const hasDevice = (await prisma.pushSubscription.findMany({ select: { userId: true } })).map((s) => s.userId);
   without = await prisma.employee.findFirstOrThrow({
     where: { userId: { notIn: [withDevice.userId, ...hasDevice] }, user: { status: "ACTIVE" } }, select: { id: true, userId: true },

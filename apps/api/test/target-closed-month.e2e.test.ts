@@ -20,8 +20,8 @@ let nancy: string, tl: string, editor: string, empId = "", roleId = "", userId =
 let was = { value: "0.00", deals: 0, visits: 0, existed: false };
 
 before(async () => {
-  [nancy, tl] = await Promise.all(["nancy.islam@places.com", "abdelrahman.younes@places.com"].map((e) => session(e)));
-  const e = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, target: true } });
+  [nancy, tl] = await Promise.all(["nancy.eslam@places-egy.com", "abdelrhman.younes@places-egy.com"].map((e) => session(e)));
+  const e = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true, target: true } });
   empId = e.id;
   const t = await prisma.salesTarget.findUnique({ where: { employeeId_month: { employeeId: empId, month } } });
   was = t ? { value: t.value.toFixed(2), deals: t.deals, visits: t.visits, existed: true } : { value: e.target.toFixed(2), deals: 0, visits: 0, existed: false };

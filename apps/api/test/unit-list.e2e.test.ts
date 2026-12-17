@@ -14,8 +14,8 @@ let leadId: string;
 const units: Record<string, string> = {};
 
 before(async () => {
-  [mohsen, eid, hr] = await Promise.all(["m.mohsen@places.com", "m.eid@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [mohsen, eid, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "mohamed.eid@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   leadId = (await prisma.lead.create({ data: {
     code: `L-UL${stamp}`, name: `E2E ${stamp} لستة`, phones: [`0103${stamp.slice(-7)}1`], area: "التجمع الخامس", type: "Rent", space: 100,
     channel: "Facebook", assignedToId: emp.id, assignedAt: new Date(), createdById: "e2e",

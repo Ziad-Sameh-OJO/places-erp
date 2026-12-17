@@ -18,10 +18,10 @@ let leadId: string, freshLeadId: string, unit4Id: string, unitId: string, unit2I
 
 before(async () => {
   [rahma, mohsen, nancy, ashraf, omar, sleem, hr] = await Promise.all([
-    "rahma.hassan@places.com", "m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com", "omar.gamal@places.com", "abdallah.sleem@places.com", "basant.elsawy@places.com",
+    "rahma.hassan@places-egy.com", "mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "omar.gamal@places-egy.com", "abdallah.sleem@places-egy.com", "hr.manager@places-egy.com",
   ].map((e) => session(e)));
-  for (const [k, email] of [["mohsen", "m.mohsen"], ["eid", "m.eid"], ["ali", "ahmed.ali"], ["nancy", "nancy.islam"], ["ashraf", "ahmed.ashraf"], ["basant", "basant.elsawy"], ["rahma", "rahma.hassan"]] as const) {
-    const e = await prisma.employee.findFirstOrThrow({ where: { user: { email: `${email}@places.com` } } });
+  for (const [k, email] of [["mohsen", "mohamed.mohsen@places-egy.com"], ["eid", "mohamed.eid@places-egy.com"], ["ali", "ahmed.ali@places-egy.com"], ["nancy", "nancy.eslam@places-egy.com"], ["ashraf", "ahmed.ashraf@places.com"], ["basant", "hr.manager@places-egy.com"], ["rahma", "rahma.hassan@places-egy.com"]] as const) {
+    const e = await prisma.employee.findFirstOrThrow({ where: { user: { email } } });
     emp[k] = { id: e.id, userId: e.userId };
   }
   companyId = (await prisma.company.create({ data: { name: `${C} شركة`, category: "IT" } })).id;
@@ -112,7 +112,7 @@ test("Done Deal: Pending Review, company and source from the lead, the agent as 
   // the Seller waiting for Manar: no name for the salesperson (client, 11 Nov); Manar, who decides, sees it
   assert.deepEqual(r.body.sellers.map((s: { id: string; name: string; approved: boolean }) => [s.id, s.name, s.approved]), [["", "", false]]);
   const aliName = (await prisma.employee.findUniqueOrThrow({ where: { id: emp.ali!.id } })).name;
-  const forManar = (await call("/home/deals", { cookie: await session("manar.ahmed@places.com") })).body as Array<{ kind: string; id: string; values: { seller: string } }>;
+  const forManar = (await call("/home/deals", { cookie: await session("manarahmed@places-egy.com") })).body as Array<{ kind: string; id: string; values: { seller: string } }>;
   assert.ok(forManar.some((l) => l.kind === "dealSeller" && l.id === r.body.id && l.values.seller === aliName), JSON.stringify(forManar));
 
   assert.equal((await prisma.lead.findUniqueOrThrow({ where: { id: leadId } })).stage, "DONE_DEAL");
@@ -214,7 +214,7 @@ test("5.5 · M-02 6.2: the approved deal locks its unit; Manar confirms and the 
   assert.equal(lock!.status, "pending");
   assert.equal(lock!.type, "Rent");
   assert.equal((await prisma.unitLock.count({ where: { unitId: unit2Id } })), 0); // the rejected deal locks nothing
-  const manar = await session("manar.ahmed@places.com");
+  const manar = await session("manarahmed@places-egy.com");
   const ok = await call(`/inventory/units/${unitId}/locks/${dealId}/confirm`, { method: "POST", cookie: manar, body: { rentedUntil: "2099-05-12" } });
   assert.ok(ok.status < 300, JSON.stringify(ok.body));
   assert.equal((await prisma.unit.findUniqueOrThrow({ where: { id: unitId } })).status, "rented");
@@ -252,7 +252,7 @@ test("Nancy 14/12 · a deal on a unit not in the inventory: written in the form,
 });
 
 test("client 14/12 · Manar's «Company» agents: a deal on a unit they brought has «Company» as Seller, nobody on it", async () => {
-  const manar = await session("manar.ahmed@places.com");
+  const manar = await session("manarahmed@places-egy.com");
   const before = (await call("/inventory/agents/company", { cookie: manar })).body;
   try {
     assert.equal((await call("/inventory/agents/company", { method: "PUT", cookie: mohsen, body: { employeeIds: [emp.ali!.id] } })).status, 403);

@@ -16,7 +16,7 @@ const files: string[] = [];
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [hr, accountant, sales, admin] = await Promise.all(["basant.elsawy@places.com", "ahmed.ashraf@places.com", "m.mohsen@places.com", adminEmail].map((e) => session(e)));
+  [hr, accountant, sales, admin] = await Promise.all(["hr.manager@places-egy.com", "ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
   accountantId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
   const u = await prisma.user.create({ data: { email: `e2e-insurance-${START.getTime()}@insurance.test`, status: "ACTIVE", employee: { create: { name: `${P} موظف`, jobTitle: "Accountant", department: "Accounts", salary: "10000" } } } });
   emp = { userId: u.id };

@@ -16,8 +16,8 @@ let card = { id: "", employeeId: "" };
 let saved: { id: string; method: string; metric: string | null; params: unknown; goal: unknown; value: unknown; monthValue: unknown; monthOf: string | null } | null = null;
 
 before(async () => {
-  [youssef, mahmoud] = await Promise.all(["youssef.safwat@places.com", "mahmoud.ali@places.com"].map((e) => session(e)));
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places.com" } }, select: { id: true, teamLeaderId: true } });
+  [youssef, mahmoud] = await Promise.all(["youssef.safwat@places-egy.com", "mahmoud.ali@places-egy.com"].map((e) => session(e)));
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places-egy.com" } }, select: { id: true, teamLeaderId: true } });
   card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employeeId: emp.id }, select: { id: true, employeeId: true } });
   // someone on the same team who doesn't follow Youssef's card
   const other = await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: emp.teamLeaderId, id: { not: emp.id }, user: { status: "ACTIVE" } }, select: { user: { select: { email: true } } } });

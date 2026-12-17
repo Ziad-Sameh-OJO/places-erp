@@ -17,8 +17,8 @@ const phone = (n: number) => `012${String(stamp).slice(-7)}${n}`;
 let admin: string, younes: string, viewer: string, roleId: string, userId: string, younesId: string;
 
 before(async () => {
-  [admin, younes] = await Promise.all(["ahmed.islam@places.com", "ahmed.younes@places.com"].map((e) => session(e)));
-  younesId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.younes@places.com" } } })).id;
+  [admin, younes] = await Promise.all(["ahmed.eslam@places-egy.com", "ahmed.younis@places-egy.com"].map((e) => session(e)));
+  younesId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.younis@places-egy.com" } } })).id;
   // sees the leads, creates none: its mobiles can be hidden (a role that creates must type them)
   roleId = (await prisma.role.create({ data: { key: KEY, label: `E2E contact ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [{ module: "leads", actions: ["view", "export"] }] } } })).id;
   const email = `contact-${stamp}@places.test`;

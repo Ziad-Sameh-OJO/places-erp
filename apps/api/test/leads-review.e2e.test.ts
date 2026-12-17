@@ -25,7 +25,7 @@ before(async () => {
   const [ma, mb] = lead.teamMembers;
   [a, b] = [ma!.id, mb!.id];
   outsider = (await prisma.employee.findFirstOrThrow({ where: { ...salesRole, id: { notIn: [lead.id, ...lead.teamMembers.map((m) => m.id)] }, teamLeaderId: { not: lead.id } }, select: { id: true } })).id;
-  [tl, salesA, ops] = await Promise.all([lead.user!.email, ma!.user!.email, "heba.salah@places.com"].map((e) => session(e)));
+  [tl, salesA, ops] = await Promise.all([lead.user!.email, ma!.user!.email, "hebasalah@places-egy.com"].map((e) => session(e)));
   const routing = (await prisma.setting.findUnique({ where: { key: "routing" } }))?.value as { skipTurns?: Record<string, number> } | undefined;
   for (const id of [a, b]) skipsBefore.set(id, routing?.skipTurns?.[id]);
 });

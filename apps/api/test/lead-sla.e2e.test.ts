@@ -27,11 +27,11 @@ const L: Record<"main" | "touched" | "interested" | "telesales" | "evening" | "e
 
 before(async () => {
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  [sales1, sales2, away] = await Promise.all([emp("ibrahim.samir@places.com"), emp("m.khaled@places.com"), emp("abdelrahman.salah@places.com")]);
+  [sales1, sales2, away] = await Promise.all([emp("ibrahem.samir@places-egy.com"), emp("mohamed.khaled@places-egy.com"), emp("abdelrahman.salah@places-egy.com")]);
   // the third salesperson of the area is on approved leave all January: the rotation must skip him (1.15)
   await prisma.leaveRequest.create({ data: { employeeId: away.id, type: "annual", fromDay: new Date("2020-01-01"), toDay: new Date("2020-01-31"), days: 26, status: "CLOSED_BY_HR", reason: `E2E SLA ${stamp}` } });
-  [heba, abdallah] = (await Promise.all([emp("heba.salah@places.com"), emp("abdallah.sleem@places.com")])).map((e) => e.userId);
-  [cookie1, cookie2] = await Promise.all([session("ibrahim.samir@places.com"), session("m.khaled@places.com")]);
+  [heba, abdallah] = (await Promise.all([emp("hebasalah@places-egy.com"), emp("abdallah.sleem@places-egy.com")])).map((e) => e.userId);
+  [cookie1, cookie2] = await Promise.all([session("ibrahem.samir@places-egy.com"), session("mohamed.khaled@places-egy.com")]);
   await prisma.setting.upsert({ where: { key: "areaRouting" }, update: {}, create: { key: "areaRouting", value: {} } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", ARRAY[${AREA}], ${JSON.stringify([sales1.id, away.id, sales2.id])}::jsonb) WHERE "key" = 'areaRouting'`;
   L.main = await lead(at("2020-01-05T11:00:00")); // a Sunday
@@ -136,7 +136,7 @@ test("on an official holiday range the holiday times apply: warn at 22 hours, pu
 // Last in this file: its clock (Sunday 19 January, after every tick above) also reaches the leads above, already checked.
 test("1.23 the pull follows the day's rotation order like a new lead: who fingerprinted first, then Operations' order by hand", async () => {
   const DAY = "2020-01-19", ORDER = `rotationOrder:${DAY}`;
-  const third = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.samy@places.com" } }, select: { id: true } });
+  const third = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.sami@places-egy.com" } }, select: { id: true } });
   const areas = [`E2E DAY ${stamp}`, `E2E HAND ${stamp}`];
   // saved order: sales1 (holds the lead), sales2, then the third; today the third fingerprinted 10:50, sales2 11:20
   for (const a of areas) await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", ARRAY[${a}], ${JSON.stringify([sales1.id, sales2.id, third.id])}::jsonb) WHERE "key" = 'areaRouting'`;

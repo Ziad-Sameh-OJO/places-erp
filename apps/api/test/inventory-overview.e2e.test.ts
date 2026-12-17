@@ -9,7 +9,7 @@ import { call, session } from "./helpers.ts";
 
 let manar: string, hr: string;
 before(async () => {
-  [manar, hr] = await Promise.all(["manar.ahmed@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [manar, hr] = await Promise.all(["manarahmed@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
 });
 after(async () => { await prisma.$disconnect(); });
 

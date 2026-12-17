@@ -15,8 +15,8 @@ let manar: string, sales: string, hr: string, agentId: string;
 const ids: string[] = [];
 
 before(async () => {
-  [manar, sales, hr] = await Promise.all(["manar.ahmed@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [manar, sales, hr] = await Promise.all(["manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   for (const [project, space] of [[`${P} Mivida`, 95], [`${P} Waterway`, 150]] as const) {
     const r = await call("/inventory/units", { method: "POST", cookie: manar, body: {
       type: "Rent", project, area: "التجمع الخامس", space, condition: "متشطب", parking: 1, agentId, pricePerSqm: "1100",

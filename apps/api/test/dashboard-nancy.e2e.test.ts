@@ -12,7 +12,7 @@ import { DASH_CARDS, NANCY_CARDS } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 
 const T = `NCY${Date.now().toString(36)}`;
-const NANCY = "nancy.islam@places.com", MANAR = "manar.ahmed@places.com", SALES = "anas@places.com";
+const NANCY = "nancy.eslam@places-egy.com", MANAR = "manarahmed@places-egy.com", SALES = "anasharirah@places-egy.com";
 let nancy: string, ahmed: string, sales: string, manarId: string, nancyId: string, savedPeople: string[] = [];
 let leadId: string, ticketId: string, sentTicketId: string, attendanceId: string | null = null;
 const taskIds: string[] = [];
@@ -20,7 +20,7 @@ const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone
 
 before(async () => {
   mark(T);
-  [nancy, ahmed, sales] = await Promise.all([NANCY, "ahmed.islam@places.com", SALES].map((e) => session(e)));
+  [nancy, ahmed, sales] = await Promise.all([NANCY, "ahmed.eslam@places-egy.com", SALES].map((e) => session(e)));
   const [manar, n, s] = await Promise.all([MANAR, NANCY, SALES].map((email) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, dashboardPeople: true, employee: { select: { id: true } } } })));
   manarId = manar!.id; nancyId = n!.id; savedPeople = n!.dashboardPeople;
   const today = cairoDay();

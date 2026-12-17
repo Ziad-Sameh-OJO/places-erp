@@ -14,7 +14,7 @@ const temp = { users: [] as string[], emps: [] as string[] };
 let source = "";
 
 before(async () => {
-  [nancy, sales] = await Promise.all(["nancy.islam@places.com", "ahmed.amr@places.com"].map((e) => session(e)));
+  [nancy, sales] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.amr@places-egy.com"].map((e) => session(e)));
   for (const n of [1, 2]) {
     const u = await prisma.user.create({ data: { email: `e2e-copy-${stamp}-${n}@e2e.test`, status: "ACTIVE" } });
     temp.users.push(u.id);

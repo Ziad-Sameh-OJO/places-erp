@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
 import ExcelJS from "exceljs";
-import { API, call, lastMail, login, mark, session, tokenIn } from "./helpers.ts";
+import { API, call, ownPassword, login, mark, session } from "./helpers.ts";
 
 const PW = "OrgTest12345x";
 const stamp = Date.now();
@@ -15,18 +15,17 @@ const mail = (who: string) => `${who}-${stamp}@org.test`;
 let nancy: string, admin: string, hr: string, sales: string;
 let head: string, headUser: string, headEmployee: string, member: string, outsider: string, nancyId: string;
 
-/** Created by Nancy (Office Manager), activated through the emailed link like a real person. */
+/** Created by Nancy (Office Manager), then its owner changes the default password to his own (client 17/12). */
 async function account(who: string, role: string, managerId: string | null = null) {
-  const since = Date.now();
   const r = await call("/access/users", { method: "POST", cookie: nancy, body: { name: `تجربة ${who}`, email: mail(who), department: "Inventory", role, managerId } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal((await call("/auth/activate", { method: "POST", body: { token: tokenIn(lastMail(mail(who), since).text), password: PW } })).status, 204);
+  await ownPassword(mail(who), PW);
   return r.body as { id: string; employee: { id: string; managerId: string | null } };
 }
 
 before(async () => {
   [nancy, admin, hr, sales] = await Promise.all([
-    session("nancy.islam@places.com"), session("ahmed.islam@places.com"), session("basant.elsawy@places.com"), session("m.mohsen@places.com"),
+    session("nancy.eslam@places-egy.com"), session("ahmed.eslam@places-egy.com"), session("hr.manager@places-egy.com"), session("mohamed.mohsen@places-egy.com"),
   ]);
   nancyId = (await call("/auth/me", { cookie: nancy })).body.id;
   const h = await account("head", "opshead");
@@ -49,7 +48,7 @@ after(async () => {
 });
 
 test("12.1 the seed's org structure (M-09 7.2): everyone but the two owners has a manager", async () => {
-  const people = await prisma.employee.findMany({ where: { user: { email: { endsWith: "@places.com" } } }, select: { name: true, managerId: true, id: true } });
+  const people = await prisma.employee.findMany({ where: { user: { OR: [{ email: { endsWith: "@places-egy.com" } }, { email: { endsWith: "@places.com" } }] } }, select: { name: true, managerId: true, id: true } });
   const byId = new Map(people.map((p) => [p.id, p.name]));
   const managerOf = (name: string) => byId.get(people.find((p) => p.name === name)!.managerId ?? "");
   assert.deepEqual(people.filter((p) => !p.managerId).map((p) => p.name).sort(), ["Ahmed Islam", "Mohamed Safwat"]);
@@ -89,10 +88,9 @@ test("12.2 … and nobody outside his team, nor himself, nor his own roles", asy
 });
 
 test("12.2 HR creates and stops accounts, but can't touch permissions; sales can't do either", async () => {
-  const since = Date.now();
   const r = await call("/access/users", { method: "POST", cookie: hr, body: { name: "تجربة HR", email: mail("hr-new"), department: "HR", role: "sales" } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.match(lastMail(mail("hr-new"), since).subject, /فعّل حسابك/);
+  assert.equal(r.body.status, "ACTIVE"); // client 17/12: works at once on the default password
   assert.equal((await call(`/access/users/${r.body.id}/disable`, { method: "POST", cookie: hr })).status, 204);
   assert.equal((await call(`/access/users/${r.body.id}`, { cookie: hr })).body.status, "DISABLED");
   assert.equal((await call(`/access/users/${member}/permissions`, { method: "PATCH", cookie: hr, body: { finance: ["view"] } })).status, 403);

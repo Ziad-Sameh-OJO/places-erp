@@ -15,7 +15,7 @@ const leads: string[] = [];
 const holidays: string[] = [];
 
 before(async () => {
-  [admin, ops, sales] = await Promise.all(["ahmed.islam@places.com", "heba.salah@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, ops, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   saved = (await prisma.setting.findUnique({ where: { key: "leadRules" } }))?.value;
 });
 after(async () => {
@@ -87,7 +87,7 @@ test("the leads list's SLA follows the rules: pulled after 2 hours when the pull
   if ((await call("/leads/summary", { cookie: admin })).body.holidayMode) return; // on an official holiday the clock is wall-clock: covered by the domain tests
   const r = { ...(await rules()), sla: { ...DEFAULT_LEAD_RULES.sla, on: true } };
   assert.equal((await put(admin, r)).status, 200);
-  const made = await call("/leads", { method: "POST", cookie: admin, body: { name: `E2E-RL ${stamp}`, phones: [`0129${stamp.slice(-7)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignToId: (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id } });
+  const made = await call("/leads", { method: "POST", cookie: admin, body: { name: `E2E-RL ${stamp}`, phones: [`0129${stamp.slice(-7)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignToId: (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   leads.push(made.body.id);
   // 2h30 of working time ago: with the defaults (warn 2h30, pull 3h) it's a warning

@@ -15,7 +15,7 @@ let hadeer: string, heba: string, mohsen: string, cats: string[];
 const inDays = (n: number) => new Date(Date.now() + n * 86_400_000);
 
 before(async () => {
-  [hadeer, heba, mohsen] = await Promise.all(["hadeer.tarek@places.com", "heba.salah@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [hadeer, heba, mohsen] = await Promise.all(["hadertarek@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   cats = ((await call("/companies?pageSize=1", { cookie: hadeer })).body.categories as { name: string }[]).map((c) => c.name);
   const mk = (n: string, category: string, contractEnd: Date | null) => ({ name: `${NAME} ${n}`, category, contractEnd });
   await prisma.company.createMany({ data: [mk("قريب", cats[0]!, inDays(10)), mk("بعيد", cats[0]!, inDays(200)), mk("خلص", cats[0]!, inDays(-5)), mk("تاني", cats[1]!, inDays(30)), mk("من غير عقد", cats[0]!, null)] });

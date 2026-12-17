@@ -19,8 +19,8 @@ let saved: { rules: unknown; types: unknown };
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [basant, admin, tl, sales] = await Promise.all(["basant.elsawy@places.com", adminEmail, "mahmoud.ali@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  nancy = await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.islam@places.com" } }, select: { id: true, name: true } });
+  [basant, admin, tl, sales] = await Promise.all(["hr.manager@places-egy.com", adminEmail, "mahmoud.ali@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  nancy = await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.eslam@places-egy.com" } }, select: { id: true, name: true } });
   await prisma.attendanceDay.deleteMany({ where: { employeeId: nancy.id, day: at(DAY) } });
   const [r, t] = await Promise.all(["deductionTiers", "penaltyTypes"].map((key) => prisma.setting.findUnique({ where: { key } })));
   saved = { rules: r?.value ?? null, types: t?.value ?? null };

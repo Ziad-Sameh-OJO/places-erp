@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { prisma } from "@places/db";
 import ExcelJS from "exceljs";
 import { hash } from "@node-rs/argon2";
-import { API, PW, call, lastMail, login, mark, session, tokenIn } from "./helpers.ts";
+import { API, DEFAULT_PW, PW, call, lastMail, login, mark, session, tokenIn } from "./helpers.ts";
 
 const NEW_PW = "NewPass12345x";
 const stamp = Date.now();
@@ -15,7 +15,7 @@ const email = `e2e-${stamp}@places.test`;
 let nancy: string, admin: string, sales: string, newId: string, tlEmployeeId: string;
 
 before(async () => {
-  [nancy, admin, sales] = await Promise.all([session("nancy.islam@places.com"), session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
+  [nancy, admin, sales] = await Promise.all([session("nancy.eslam@places-egy.com"), session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
   tlEmployeeId = (await prisma.employee.findFirstOrThrow({ where: { name: "Mahmoud Ali" } })).id;
 });
 
@@ -40,24 +40,26 @@ test("a salesperson can't open user management", async () => {
   assert.equal((await call("/access/users", { cookie: sales })).status, 403);
 });
 
-test("new account: created INVITED, gets the activation email, sets a password, signs in", async () => {
-  const since = Date.now();
+test("client 17/12 · a new account works at once on the default password, into the system; changing it is his choice, from «حسابي»", async () => {
   const r = await call("/access/users", { method: "POST", cookie: nancy, body: input() });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   newId = r.body.id;
-  assert.equal(r.body.status, "INVITED");
-  assert.equal((await login(email)).status, 401); // no password yet
-  const mail = lastMail(email, since);
-  assert.match(mail.subject, /فعّل حسابك/);
-  assert.equal((await call("/auth/activate", { method: "POST", body: { token: tokenIn(mail.text), password: "short1" } })).status, 400);
-  assert.equal((await call("/auth/activate", { method: "POST", body: { token: tokenIn(mail.text), password: NEW_PW } })).status, 204);
-  assert.equal((await call("/auth/activate", { method: "POST", body: { token: tokenIn(mail.text), password: NEW_PW } })).status, 400); // once
-  // S2: the send log keeps the mail without its activation link
-  const logged = await prisma.mailLog.findFirstOrThrow({ where: { to: email, subject: mail.subject }, orderBy: { createdAt: "desc" } });
-  assert.ok(!logged.text.includes(tokenIn(mail.text)) && logged.text.includes("token=•••"), logged.text);
-  const me = await call("/auth/me", { cookie: await session(email, NEW_PW) });
+  assert.equal(r.body.status, "ACTIVE");
+  assert.equal((await login(email, NEW_PW)).status, 401); // not his own yet
+  const first = await session(email, DEFAULT_PW);
+  const me = await call("/auth/me", { cookie: first }); // straight into the system: no forced change (client 17/12)
   assert.equal(me.body.name, "تجربة E2E");
   assert.deepEqual(me.body.roles, ["sales"]);
+  assert.ok(me.body.permissions.leads?.length);
+  assert.equal((await call("/leads", { cookie: first })).status, 200);
+  assert.equal((await call("/access/users", { cookie: first })).status, 403); // his role's rights, nothing more
+  const change = (current: string, next: string) => call("/auth/password", { method: "POST", cookie: first, body: { current, next } });
+  assert.equal((await change(DEFAULT_PW, "short1")).status, 400);
+  assert.equal((await change(DEFAULT_PW, DEFAULT_PW)).status, 400); // the company's one isn't «his own»
+  assert.equal((await change(DEFAULT_PW, NEW_PW)).status, 204);
+  assert.equal((await login(email, DEFAULT_PW)).status, 401); // the default one no longer opens it
+  assert.equal((await login(email, NEW_PW)).status, 200);
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "User", entityId: newId, action: "password-changed" } }));
   const emp = await prisma.employee.findUniqueOrThrow({ where: { userId: newId } });
   assert.equal(emp.teamLeaderId, tlEmployeeId);
 });
@@ -88,13 +90,21 @@ test("C1 · a save that leaves the Team Leader out keeps him; null clears him", 
   await call(`/access/users/${newId}`, { method: "PUT", cookie: nancy, body: input() }); // back as it was
 });
 
-test("S5 · a new email on a not-yet-activated account: the old link dies, the new address gets a fresh one; sales 403", async () => {
+test("S5 · a new email on a not-yet-activated account (from before the default password): the old link dies, the new address gets a fresh one; sales 403", async () => {
   const first = `e2e-moved-a-${stamp}@places.test`, second = `e2e-moved-b-${stamp}@places.test`;
   const body = { name: "تجربة E2E", email: first, department: "المبيعات", role: "sales", extraRoles: [] };
-  let since = Date.now();
   const r = await call("/access/users", { method: "POST", cookie: nancy, body });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  const oldToken = tokenIn(lastMail(first, since).text);
+  // before 17/12 a new account waited for its emailed link; one still waiting gets it again from «ابعت التفعيل تاني»
+  await prisma.user.update({ where: { id: r.body.id }, data: { status: "INVITED", defaultPassword: false } });
+  let since = Date.now();
+  assert.equal((await call(`/access/users/${r.body.id}/invite`, { method: "POST", cookie: nancy })).status, 204);
+  const invite = lastMail(first, since);
+  const oldToken = tokenIn(invite.text);
+  // S2: the send log keeps the mail without its activation link
+  const logged = await prisma.mailLog.findFirstOrThrow({ where: { to: first, subject: invite.subject }, orderBy: { createdAt: "desc" } });
+  assert.ok(!logged.text.includes(oldToken) && logged.text.includes("token=•••"), logged.text);
+  assert.equal((await call("/auth/activate", { method: "POST", body: { token: oldToken, password: "short1" } })).status, 400);
   assert.equal((await call(`/access/users/${r.body.id}`, { method: "PUT", cookie: sales, body: { ...body, email: second } })).status, 403);
   since = Date.now();
   assert.equal((await call(`/access/users/${r.body.id}`, { method: "PUT", cookie: nancy, body: { ...body, email: second } })).status, 200);
@@ -114,7 +124,7 @@ test("only a Super Admin can give the Super Admin role", async () => {
 });
 
 test("a Super Admin's account is changed by a Super Admin only: «access: edit» can't take it over (M-09)", async () => {
-  const [ahmed, safwat] = await Promise.all(["ahmed.islam@places.com", "m.safwat@places.com"].map(async (e) => (await prisma.user.findUniqueOrThrow({ where: { email: e } })).id));
+  const [ahmed, safwat] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.safwat@places-egy.com"].map(async (e) => (await prisma.user.findUniqueOrThrow({ where: { email: e } })).id));
   const by = (cookie: string, path: string, method = "POST", body?: unknown) => call(`/access/users/${ahmed}${path}`, { method, cookie, ...(body ? { body } : {}) });
   // Nancy (access: edit / create, not a Super Admin): his email + OTP, stopping him, unlock, reset, invite, exceptions
   assert.equal((await by(nancy, "", "PUT", input({ email: `takeover-${stamp}@places.test`, otpRequired: false }))).status, 403);
@@ -122,7 +132,7 @@ test("a Super Admin's account is changed by a Super Admin only: «access: edit»
   assert.equal((await by(nancy, "/permissions", "PATCH", { finance: ["view"] })).status, 403);
   assert.equal((await call(`/access/users/${ahmed}/permissions`, { cookie: nancy })).body.editable, false);
   const still = await prisma.user.findUniqueOrThrow({ where: { id: ahmed } });
-  assert.deepEqual([still.email, still.status], ["ahmed.islam@places.com", "ACTIVE"]);
+  assert.deepEqual([still.email, still.status], ["ahmed.eslam@places-egy.com", "ACTIVE"]);
   // another Super Admin gets past the guard (the account just isn't locked)
   const r = await call(`/access/users/${safwat}/unlock`, { method: "POST", cookie: admin });
   assert.deepEqual([r.status, r.body.error], [400, "الحساب مش مقفول"]);
@@ -236,7 +246,7 @@ test("OTP «ابعت تاني» (M-09 2.4): refused before a minute, then a new 
   // no sign-in waiting for a code (the last one was used), unknown email, someone without OTP: same answer
   assert.equal((await resend()).status, 400);
   assert.equal((await resend(`nobody-${stamp}@places.test`)).status, 400);
-  assert.equal((await resend("m.mohsen@places.com")).status, 400);
+  assert.equal((await resend("mohamed.mohsen@places-egy.com")).status, 400);
   const since = Date.now();
   await login(email, "Another12345");
   const first = lastMail(email, since).text.match(/\d{6}/)![0];
@@ -281,7 +291,7 @@ test("Q5 · a copied role hides what the original hides (field rules copied, not
 test("every change is in the audit log", async () => {
   const r = await call(`/access/audit?entityId=${newId}&pageSize=100`, { cookie: nancy });
   const actions = r.body.items.map((x: { action: string }) => x.action);
-  for (const a of ["create", "activated", "update", "disable", "enable", "locked", "unlock", "password-reset"]) assert.ok(actions.includes(a), a);
+  for (const a of ["create", "password-changed", "update", "disable", "enable", "locked", "unlock", "password-reset"]) assert.ok(actions.includes(a), a);
 });
 
 test("settings: everyone reads the lists, only master:edit changes them, bad values are refused", async () => {
@@ -305,7 +315,7 @@ test("settings: everyone reads the lists, only master:edit changes them, bad val
 });
 
 test("who changes which list (#186): its own roles / people, add apart from switch off; set up by «access: edit» only", async () => {
-  const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" } })).id;
+  const adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" } })).id;
   const savedList = await prisma.setting.findUnique({ where: { key: "mkTaskTypes" } });
   const put = (key: string, cookie: string, value: unknown) => call(`/settings/${key}`, { method: "PUT", cookie, body: { value } });
   const list = async () => (await call("/settings", { cookie: sales })).body.mkTaskTypes as { value: string; active: boolean }[];
@@ -342,7 +352,7 @@ test("who changes which list (#186): its own roles / people, add apart from swit
 });
 
 test("each department's settings for its manager only, the money rules for the Super Admin only (12.8 · M-13 4.1 · 2.2)", async () => {
-  const [hr, marketing, manar] = await Promise.all([session("basant.elsawy@places.com"), session("rahma.hassan@places.com"), session("manar.ahmed@places.com")]);
+  const [hr, marketing, manar] = await Promise.all([session("hr.manager@places-egy.com"), session("rahma.hassan@places-egy.com"), session("manarahmed@places-egy.com")]);
   // read as the Super Admin: sales no longer get the money rules (S3), and the test saves every key back as it was
   const s = (await call("/settings", { cookie: admin })).body;
   // saving today's value back: the permission is what's tested, nothing other tests read changes

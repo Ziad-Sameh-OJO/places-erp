@@ -27,9 +27,9 @@ const lead = async (extra: object) => (await prisma.lead.create({ data: {
 } })).id;
 
 before(async () => {
-  heba = await prisma.employee.findFirstOrThrow({ where: { user: { email: "heba.salah@places.com" } }, select: { id: true, userId: true } });
-  other = (await prisma.user.findFirstOrThrow({ where: { email: "nancy.islam@places.com" }, select: { id: true } })).id;
-  [cHeba, cSales] = await Promise.all([session("heba.salah@places.com"), session("salah.eldin@places.com")]);
+  heba = await prisma.employee.findFirstOrThrow({ where: { user: { email: "hebasalah@places-egy.com" } }, select: { id: true, userId: true } });
+  other = (await prisma.user.findFirstOrThrow({ where: { email: "nancy.eslam@places-egy.com" }, select: { id: true } })).id;
+  [cHeba, cSales] = await Promise.all([session("hebasalah@places-egy.com"), session("salah.eldeen@places-egy.com")]);
   const card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employeeId: heba.id }, select: { id: true, items: { select: { id: true, value: true } } } });
   cardId = card.id;
   before_ = card.items;

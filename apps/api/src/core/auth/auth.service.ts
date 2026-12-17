@@ -16,8 +16,15 @@ import { accountEnded } from "@places/domain";
 
 /** An unknown or stopped account still costs one argon2 check, so the answer's timing doesn't tell which emails exist. */
 const DUMMY_HASH = hashPassword(randomBytes(16).toString("hex"));
+/**
+ * Client 17/12: the company's default password (DEFAULT_PASSWORD, set on the server only). An account on it signs in
+ * with it and works on it; he may change it from «حسابي» whenever he likes (client 17/12: no forced change). Hashed once: checking it costs what any sign-in costs. Unset = nobody signs in with it.
+ */
+const DEFAULT_HASH = env.DEFAULT_PASSWORD ? hashPassword(env.DEFAULT_PASSWORD) : null;
+const storedFor = async (u: { defaultPassword: boolean; passwordHash: string | null }) => (u.defaultPassword ? (DEFAULT_HASH ? await DEFAULT_HASH : null) : u.passwordHash);
 
 const LOCKED = "الحساب مقفول ربع ساعة · جرّب بعد كده";
+const NOT_THE_DEFAULT = "اختار باسورد غير الباسورد الافتراضي";
 type Meta = { ip?: string | undefined; userAgent?: string | undefined };
 
 /**
@@ -43,9 +50,10 @@ export class AuthService {
     const user = await this.db.user.findUnique({ where: { email } });
     // same message whatever went wrong: don't reveal which emails exist
     const fail = () => new UnauthorizedException("الإيميل أو الباسورد غلط");
-    if (!user || !user.passwordHash || user.status === "DISABLED" || user.status === "INVITED" || ended(user.endDate)) { await verifyPassword(await DUMMY_HASH, password); throw fail(); }
+    const stored = user ? await storedFor(user) : null;
+    if (!user || !stored || user.status === "DISABLED" || user.status === "INVITED" || ended(user.endDate)) { await verifyPassword(await DUMMY_HASH, password); throw fail(); }
     const locked = isLocked(user.lockedUntil, new Date());
-    if (!(await verifyPassword(user.passwordHash, password))) {
+    if (!(await verifyPassword(stored, password))) {
       // while locked a wrong password neither counts nor tells that the account is locked
       if (!locked) await this.failed(user, meta);
       throw fail();
@@ -143,7 +151,7 @@ export class AuthService {
     const passwordHash = await hashPassword(password);
     await this.db.$transaction(async (tx) => {
       // a link issued before the account was stopped must not bring it back
-      const { count } = await tx.user.updateMany({ where: { id: userId, status: { not: "DISABLED" } }, data: { passwordHash, status: "ACTIVE", failedLogins: 0, lockedUntil: null, passwordChangedAt: new Date() } });
+      const { count } = await tx.user.updateMany({ where: { id: userId, status: { not: "DISABLED" } }, data: { passwordHash, status: "ACTIVE", defaultPassword: false, failedLogins: 0, lockedUntil: null, passwordChangedAt: new Date() } });
       if (!count) throw new BadRequestException("اللينك خلص أو اتستخدم قبل كده");
       await tx.session.deleteMany({ where: { userId } });
       await this.audit.record({ module: "access", entity: "User", entityId: userId, action: kind === "INVITE" ? "activated" : "password-reset", userId }, tx);
@@ -220,13 +228,15 @@ export class AuthService {
   async changePassword(userId: string, current: string, next: string, keepToken: string, meta: Meta = {}) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id: userId } });
     if (isLocked(user.lockedUntil, new Date())) throw new UnauthorizedException(LOCKED);
-    if (!user.passwordHash || !(await verifyPassword(user.passwordHash, current))) {
+    const stored = await storedFor(user);
+    if (!stored || !(await verifyPassword(stored, current))) {
       await this.failed(user, meta); // a device left open can't guess its way to a new password (M-09 2.4)
       throw new BadRequestException("الباسورد الحالي غلط");
     }
+    if (next === env.DEFAULT_PASSWORD) throw new BadRequestException(NOT_THE_DEFAULT);
     const passwordHash = await hashPassword(next);
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: new Date() } });
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, defaultPassword: false, passwordChangedAt: new Date() } });
       // every other device is signed out; this one stays
       await tx.session.deleteMany({ where: { userId, id: { not: sha256(keepToken) } } });
       await this.audit.record({ module: "access", entity: "User", entityId: userId, action: "password-changed", userId }, tx);

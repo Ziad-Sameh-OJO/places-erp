@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { env } from "../../config/env";
 import type { Prisma, PrismaClient } from "@places/db";
 import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, PersonPartsInput, PersonPartsView, RoleFieldsInput, RolePartsInput, RolePartsView, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
@@ -83,14 +84,18 @@ export class AccessService {
     this.giveOnlyMine(me, roleKeys, [], roles);
     if (await this.db.user.findUnique({ where: { email: b.email } })) throw new ConflictException("الإيميل ده عليه حساب قبل كده");
     const user = await this.db.$transaction(async (tx) => {
-      const u = await tx.user.create({ data: { email: b.email, phone: b.phone ?? null, otpRequired: b.otpRequired, endDate: b.endDate ?? null } });
+      // client 17/12: with the company's default password set on the server, the account works at once on it (the person
+      // makes his own at the first sign-in); without it, the activation email as before
+      const onDefault = !!env.DEFAULT_PASSWORD;
+      const u = await tx.user.create({ data: { email: b.email, phone: b.phone ?? null, otpRequired: b.otpRequired, endDate: b.endDate ?? null,
+        ...(onDefault ? { status: "ACTIVE" as const, defaultPassword: true } : {}) } });
       await tx.userRole.createMany({ data: roleKeys.map((k, i) => ({ userId: u.id, roleId: roles.get(k)!.id, primary: i === 0 })) });
       // every account gets its HR file; salary and target are filled in by HR (M-05)
       await tx.employee.create({ data: { userId: u.id, ...this.employeeData(b, roles.get(roleKeys[0]!)!.label), salary: 0 } });
       await this.audit.record({ module: "access", entity: "User", entityId: u.id, action: "create", userId: me.id, after: { ...b, email: b.email } }, tx);
       return u;
     });
-    await this.auth.sendInvite(user.id, user.email, roles.get(roleKeys[0]!)!.label);
+    if (!env.DEFAULT_PASSWORD) await this.auth.sendInvite(user.id, user.email, roles.get(roleKeys[0]!)!.label);
     return this.userFor(me, user.id);
   }
 

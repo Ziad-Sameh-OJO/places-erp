@@ -14,8 +14,8 @@ let hadeer: string, heba: string, mohsen: string, hr: string, hadeerUser: string
 const leadIds: string[] = [];
 
 before(async () => {
-  [hadeer, heba, mohsen, hr] = await Promise.all(["hadeer.tarek@places.com", "heba.salah@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  hadeerUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hadeer.tarek@places.com" } })).id;
+  [hadeer, heba, mohsen, hr] = await Promise.all(["hadertarek@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  hadeerUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hadertarek@places-egy.com" } })).id;
   const cats = (await call("/companies?pageSize=1", { cookie: hadeer })).body.categories as { name: string }[];
   category = cats.at(-1)!.name; // the report test (1.21) adds to the first ones at the same time
 });
@@ -188,10 +188,10 @@ test("client 15/12: the old leads' companies still waiting for Telesales go into
 
 test("Nancy 16/12: the Office Manager adds a company with every column at once, opens it and edits it; not counted as Telesales' Outbound", async (t) => {
   // the seed gives the Office Manager «leads: view»; on the live system her role holds «leads: import» (she opens the sheet)
-  const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" }, select: { id: true } })).id;
+  const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" }, select: { id: true } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: nancyId, module: "leads" } }, create: { userId: nancyId, module: "leads", actions: ["view", "import"] }, update: { actions: ["view", "import"] } });
   t.after(() => prisma.permissionOverride.deleteMany({ where: { userId: nancyId, module: "leads" } }));
-  const nancy = await session("nancy.islam@places.com");
+  const nancy = await session("nancy.eslam@places-egy.com");
   const r = await call("/companies", { method: "POST", cookie: nancy, body: {
     name: `${NAME} مكتب نانسي`, category, number: `0122${stamp.slice(-7)}`, contactName: "أستاذ كريم", contactTitle: "HR Manager", email: "karim@example.com",
     currentLocation: "المعادي", currentSpace: 250, contractEnd: "2027-06-30", averageRent: "180000", feedback: "مهتمين بنقل المقر",

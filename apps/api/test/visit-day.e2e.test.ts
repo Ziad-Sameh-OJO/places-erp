@@ -43,7 +43,7 @@ before(async () => {
   const people = await prisma.employee.findMany({ where: { user: { status: { not: "DISABLED" }, roles: { some: { role: { key: "sales" } } } }, teamLeaderId: { not: null } },
     select: { id: true, name: true, userId: true, user: { select: { email: true } }, teamLeader: { select: { user: { select: { email: true } } } } }, orderBy: { name: "desc" }, take: 2 });
   [x, y] = people.map((p) => ({ id: p.id, name: p.name, userId: p.userId, email: p.user.email, tlEmail: p.teamLeader!.user.email }));
-  [xs, ys, ytl, hr, ops, admin] = await Promise.all([x.email, y.email, y.tlEmail, "basant.elsawy@places.com", "heba.salah@places.com", "ahmed.islam@places.com"].map((m) => session(m)));
+  [xs, ys, ytl, hr, ops, admin] = await Promise.all([x.email, y.email, y.tlEmail, "hr.manager@places-egy.com", "hebasalah@places-egy.com", "ahmed.eslam@places-egy.com"].map((m) => session(m)));
   // their real days on these dates (today is a real day) are put back at the end
   const mine = { employeeId: { in: [x.id, y.id] }, day: { in: [D1, D2, D3, D4, TODAY].map(asDay) } };
   savedDays = await prisma.attendanceDay.findMany({ where: mine });

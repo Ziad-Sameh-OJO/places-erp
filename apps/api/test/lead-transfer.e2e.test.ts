@@ -28,7 +28,7 @@ before(async () => {
   [a, b, aUser] = [ma!.id, mb!.id, ma!.userId!];
   outsider = (await prisma.employee.findFirstOrThrow({ where: { ...salesRole, id: { notIn: [lead.id, ...lead.teamMembers.map((m) => m.id)] }, teamLeaderId: { not: lead.id } }, select: { id: true } })).id;
   [tl, salesA, salesB, ops, admin] = await Promise.all(
-    [lead.user!.email, ma!.user!.email, mb!.user!.email, "heba.salah@places.com", "ahmed.islam@places.com"].map((e) => session(e)),
+    [lead.user!.email, ma!.user!.email, mb!.user!.email, "hebasalah@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)),
   );
   leadId = (await prisma.lead.create({ data: { code: `L-E2ELTR${stamp}`, name: NAME, phones: [], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     createdById: "e2e", assignedToId: a, assignedAt: new Date(), touched: true } })).id;

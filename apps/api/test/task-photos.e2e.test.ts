@@ -19,7 +19,7 @@ let manar: string, bayoumi: string, rahma: string, sales: string, bayoumiId: str
 const tasks: string[] = [], files: string[] = [];
 
 before(async () => {
-  [manar, bayoumi, rahma, sales] = await Promise.all(["manar.ahmed@places.com", "abdelrahman.bayoumi@places.com", "rahma.hassan@places.com", "anas@places.com"].map((e) => session(e)));
+  [manar, bayoumi, rahma, sales] = await Promise.all(["manarahmed@places-egy.com", "abdelrahman.bayoumi@places.com", "rahma.hassan@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)));
   bayoumiId = (await prisma.user.findUniqueOrThrow({ where: { email: "abdelrahman.bayoumi@places.com" } })).id;
   unitId = (await prisma.unit.create({ data: { code: `U-R${stamp}`, type: "Rent", project: `E2E ${stamp} Retouch`, area: "التجمع الخامس", space: 120, condition: "Finished", pdfStatus: "confirmed" } })).id;
 });

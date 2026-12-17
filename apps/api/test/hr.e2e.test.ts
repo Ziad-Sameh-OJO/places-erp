@@ -17,7 +17,7 @@ const NAME = `E2E ملف موظف ${START.getTime()}`;
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [basant, admin, tl, sales] = await Promise.all(["basant.elsawy@places.com", adminEmail, "mahmoud.ali@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [basant, admin, tl, sales] = await Promise.all(["hr.manager@places-egy.com", adminEmail, "mahmoud.ali@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   // in no team, like Mokhtar (Accounts): the TL doesn't see him. INVITED: HR lists him, payroll (active only) doesn't
   // pay him while the salary below is set
   const u = await prisma.user.create({ data: { email: `e2e-hr-${START.getTime()}@hr.test`, status: "INVITED", employee: { create: { name: NAME, jobTitle: "Accountant", department: "Accounts", salary: 0 } } }, include: { employee: true } });

@@ -33,7 +33,7 @@ async function upload(cookie: string, name: string, mime: string, body: Buffer, 
 }
 
 before(async () => {
-  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places.com", "rahma.hassan@places.com", "ahmed.ali@places.com", "nancy.islam@places.com"].map((e) => session(e)));
+  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places.com", "rahma.hassan@places-egy.com", "ahmed.ali@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
 });
 cleanup(async () => {
   const files = await prisma.file.findMany({ where: { name: { startsWith: NAME } }, select: { id: true } });
@@ -97,8 +97,16 @@ test("client 2/12 · «المساحة (م²)», «الحالة» (and «التش
     assert.equal((await call(`/sheets/accounts/columns/${c.id}`, { method: "PATCH", cookie: accountant, body: { name: `${NAME} x` } })).status, 409);
     assert.equal((await call(`/sheets/accounts/columns/${c.id}/move`, { method: "POST", cookie: accountant, body: { by: 1 } })).status, 409);
   }
-  // the accountant's first own column can't step in front of them either
-  if (grid.columns[4]) assert.equal((await call(`/sheets/accounts/columns/${grid.columns[4].id}/move`, { method: "POST", cookie: accountant, body: { by: -1 } })).status, 409);
+  // the accountant's first own column can't step in front of them either. Other files add and remove their own columns
+  // on this grid while this runs: when the one we read is gone already (404), read the grid again.
+  for (let tries = 0; tries < 5; tries++) {
+    const first = ((await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid).columns[4];
+    if (!first) break;
+    const moved = await call(`/sheets/accounts/columns/${first.id}/move`, { method: "POST", cookie: accountant, body: { by: -1 } });
+    if (moved.status === 404) continue;
+    assert.equal(moved.status, 409);
+    break;
+  }
   assert.equal(await prisma.sheetColumn.count({ where: { fixed: { in: ["space", "status", "fitout", "expenses"] } } }), 4);
 
   const row = await call("/sheets/accounts/rows", { method: "POST", cookie: accountant });
@@ -112,7 +120,7 @@ test("client 2/12 · «المساحة (م²)», «الحالة» (and «التش
 });
 
 test("client 2/12 · the owners' dashboard «Seats»: all the rows' m², then Available and Rented (no status = in the total only)", async () => {
-  const ahmed = await session("ahmed.islam@places.com");
+  const ahmed = await session("ahmed.eslam@places-egy.com");
   const seats = async () => ((await call("/dashboard/ahmed", { cookie: ahmed })).body as AhmedDashboard).strip.company.seats!;
   const grid = async () => {
     const g = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;

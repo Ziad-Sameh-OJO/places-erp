@@ -13,8 +13,8 @@ let admin: string, hr: string, sales: string, salesEmp = "";
 const Q4_2025 = "year=2025&quarter=4";
 
 before(async () => {
-  [admin, hr, sales] = await Promise.all(["ahmed.islam@places.com", "basant.elsawy@places.com", "mahmoud.ali@places.com"].map((e) => session(e)));
-  salesEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mahmoud.ali@places.com" } }, select: { id: true } })).id;
+  [admin, hr, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "hr.manager@places-egy.com", "mahmoud.ali@places-egy.com"].map((e) => session(e)));
+  salesEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mahmoud.ali@places-egy.com" } }, select: { id: true } })).id;
 });
 
 after(async () => {

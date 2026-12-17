@@ -123,6 +123,14 @@ export function lastMail(to: string, since: number): { subject: string; text: st
 }
 export const tokenIn = (text: string) => text.match(/token=([\w-]+)/)![1]!;
 
+/** Client 17/12: the company's default password (DEFAULT_PASSWORD in .env): every new account starts on it. */
+export const DEFAULT_PW = process.env.DEFAULT_PASSWORD!;
+/** A new account signs in on the default password and changes it to its own (`password`) from «حسابي». */
+export async function ownPassword(email: string, password: string) {
+  const r = await call("/auth/password", { method: "POST", cookie: await session(email, DEFAULT_PW), body: { current: DEFAULT_PW, next: password } });
+  if (r.status !== 204) throw new Error(`own password ${email}: ${r.status} ${JSON.stringify(r.body)}`);
+}
+
 /**
  * Now, or the same time on the next working day when today is a day off (Friday, a holiday, a configured day off):
  * the daily jobs rest on days off, so a test that runs «today's» job runs it on a day it works.

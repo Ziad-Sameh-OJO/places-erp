@@ -12,7 +12,7 @@ const P = `E2E rent sheet ${Date.now()}`;
 let manar: string, sales: string;
 
 before(async () => {
-  [manar, sales] = await Promise.all(["manar.ahmed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [manar, sales] = await Promise.all(["manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
 });
 after(async () => {
   const ids = (await prisma.unit.findMany({ where: { project: { startsWith: P } }, select: { id: true } })).map((u) => u.id);

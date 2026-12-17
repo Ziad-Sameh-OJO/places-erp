@@ -18,7 +18,7 @@ let hadeer: string, heba: string, hr: string, category: string, companyId: strin
 const leadIds: string[] = [];
 
 before(async () => {
-  [hadeer, heba, hr] = await Promise.all(["hadeer.tarek@places.com", "heba.salah@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [hadeer, heba, hr] = await Promise.all(["hadertarek@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   category = ((await call("/companies?pageSize=1", { cookie: hadeer })).body.categories as { name: string }[]).at(-1)!.name;
   const r = await call("/companies", { method: "POST", cookie: hadeer, body: { name: NAME, category, number: `0155${stamp.slice(-7)}` } });
   assert.equal(r.status, 201, JSON.stringify(r.body));

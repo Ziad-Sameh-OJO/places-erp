@@ -10,7 +10,7 @@ import { postReminderTick } from "../../worker/src/processors/post-reminder.ts";
 import { call, session } from "./helpers.ts";
 
 const stamp = Date.now().toString(36);
-const WRITER = "youssef.hosny@places.com"; // a salesperson given «marketing: view + create» for this test: his posts wait for approval
+const WRITER = "youssef.hosny@places-egy.com"; // a salesperson given «marketing: view + create» for this test: his posts wait for approval
 let rahma: string, sales: string, writer: string, rahmaId: string, writerId: string, channel: string;
 const posts: string[] = [];
 
@@ -19,9 +19,9 @@ const cairoAt = (minutes: number) => new Date(Date.now() + minutes * 60_000).toL
 
 before(async () => {
   writerId = (await prisma.user.findUniqueOrThrow({ where: { email: WRITER } })).id;
-  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id;
+  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: writerId, module: "marketing" } }, create: { userId: writerId, module: "marketing", actions: ["view", "create"] }, update: { actions: ["view", "create"] } });
-  [rahma, sales, writer] = await Promise.all(["rahma.hassan@places.com", "anas@places.com", WRITER].map((e) => session(e)));
+  [rahma, sales, writer] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", WRITER].map((e) => session(e)));
   channel = (await call("/marketing/campaigns/channels", { cookie: rahma })).body[0];
 });
 

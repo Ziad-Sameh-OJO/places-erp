@@ -24,7 +24,7 @@ async function keeping<T>(key: string, fn: () => Promise<T>): Promise<T> {
 }
 
 before(async () => {
-  [admin, hr, sales] = await Promise.all(["ahmed.islam@places.com", "basant.elsawy@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, hr, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "hr.manager@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
 });
 after(async () => {
   await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: { in: [KEY, "leaveTypes"] }, at: { gte: new Date(Number(stamp)) } } });
@@ -64,7 +64,7 @@ test("a leave type is never dropped or renamed (400); its balance can change", (
 }));
 
 test("Nancy 14/12 · the Office Manager adds, removes (x) and renames areas and channels directly; a salesperson still can't", async () => {
-  const nancy = await session("nancy.islam@places.com");
+  const nancy = await session("nancy.eslam@places-egy.com");
   // the rule the migration office_manager_edits_areas_channels sets (another test may have cleared it): put back after
   const old = await prisma.setting.findUnique({ where: { key: "listEditors" } });
   const rules = { ...((old?.value as Record<string, unknown> | undefined) ?? {}),

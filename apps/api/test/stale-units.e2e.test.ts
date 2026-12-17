@@ -46,8 +46,8 @@ test("a month without an owner update â†’ one follow-up with the owner: Resale â
   await staleUnitsTick(SUNDAY);
   const [r] = await followups(resale);
   const [m] = await followups(rent);
-  assert.equal(r!.toUserId, await userId("randa.mohamed@places.com"));
-  assert.equal(m!.toUserId, await userId("manar.ahmed@places.com"));
+  assert.equal(r!.toUserId, await userId("randa.mohamed@places-egy.com"));
+  assert.equal(m!.toUserId, await userId("manarahmed@places-egy.com"));
   assert.equal(r!.byUserId, null); // the system
   assert.equal(r!.dueOn.toISOString().slice(0, 10), "2026-11-08");
   assert.equal((await followups(fresh)).length, 0);

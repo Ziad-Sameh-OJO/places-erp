@@ -15,9 +15,9 @@ let manar: string, randa: string, admin: string, sales: string, agentId: string;
 
 before(async () => {
   [manar, randa, admin, sales] = await Promise.all(
-    ["manar.ahmed@places.com", "randa.mohamed@places.com", "ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)),
+    ["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)),
   );
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
 });
 after(async () => {
   const units = await prisma.unit.findMany({ where: { project: { startsWith: P } }, select: { id: true, ownerId: true } });

@@ -16,7 +16,7 @@ let manar: string, marwa: string, sales: string, receiver: string, marwaId: stri
  * who Manar sends rows and whole files to: not Mohamed Mohsen — the test files run at once, and not-active.e2e checks
  * that he has no Not Active while these rows would give him some (withSentRows)
  */
-const RECEIVER = "ahmed.khaled@places.com";
+const RECEIVER = "ahmed.khaled@places-egy.com";
 let sheetId: string, knownUnit: string;
 const rowOf: Record<string, string> = {};
 
@@ -29,8 +29,8 @@ async function upload(file: Blob, cookie: string, fields: Record<string, string>
 }
 
 before(async () => {
-  [manar, marwa, sales, receiver] = await Promise.all(["manar.ahmed@places.com", "marwa.mostafa@places.com", "m.mohsen@places.com", RECEIVER].map((e) => session(e)));
-  marwaId = (await prisma.user.findUniqueOrThrow({ where: { email: "marwa.mostafa@places.com" } })).id;
+  [manar, marwa, sales, receiver] = await Promise.all(["manarahmed@places-egy.com", "marwamostafa@places-egy.com", "mohamed.mohsen@places-egy.com", RECEIVER].map((e) => session(e)));
+  marwaId = (await prisma.user.findUniqueOrThrow({ where: { email: "marwamostafa@places-egy.com" } })).id;
   knownUnit = (await prisma.unit.create({ data: {
     code: `U-NA${stamp}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 100, condition: "متشطب", ownerPhone: KNOWN,
   } })).id;
@@ -60,7 +60,7 @@ test("M-03 1.1 · a number already in the inventory: marked with its unit, Alarm
   assert.deepEqual(row.matched, { id: knownUnit, code: `U-NA${stamp}` });
   assert.equal(row.matchSeen, false);
   assert.deepEqual(await counts(manar), { all: 4, "No Answer": 0, "Not True": 0, Done: 0, pending: 4, matched: 1, dupes: 0 });
-  const manarUser = (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
+  const manarUser = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
   assert.ok(await prisma.notification.findFirst({ where: { userId: manarUser, text: { contains: `شيت ${NAME} موجود في الانفنتوري` } } }));
   // Manar sets its status (here: Done, it's already a unit); it stays in the sheet
   const r = await classify(manar, rowOf["C-1"]!, { status: "Done" });

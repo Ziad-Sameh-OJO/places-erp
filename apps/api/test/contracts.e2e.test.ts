@@ -23,11 +23,11 @@ let pdf: string, pdf2: string, pdf3: string, pdf4: string, pdf5: string, image: 
 
 before(async () => {
   [mohsen, ashraf, omar, nancy, hr, heba, manar] = await Promise.all(
-    ["m.mohsen", "ahmed.ashraf", "omar.gamal", "nancy.islam", "basant.elsawy", "heba.salah", "manar.ahmed"].map((e) => session(`${e}@places.com`)),
+    ["mohamed.mohsen@places-egy.com", "ahmed.ashraf@places.com", "omar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "hr.manager@places-egy.com", "hebasalah@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)),
   );
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenEmp = emp.id; mohsenUser = emp.userId;
-  hebaUser = (await prisma.user.findUniqueOrThrow({ where: { email: "heba.salah@places.com" } })).id;
+  hebaUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hebasalah@places-egy.com" } })).id;
   const lead = await prisma.lead.create({ data: { code: `L-K${stamp}`, name: C, phones: [`0104${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", createdById: "e2e", assignedToId: mohsenEmp } });
   const deal = async (n: number, status: string, type = "Rent") => {
     const unit = await prisma.unit.create({ data: { code: `U-K${stamp}${n}`, type: type === "Rent" ? "Rent" : "Resale", project: `${C} ${n}`, area: "التجمع الخامس", space: 300, condition: "Finished", pdfStatus: "confirmed" } });
@@ -183,7 +183,7 @@ test("client 29/11: «ارفع العقد» — Operations uploads the PDF, the 
   assert.equal(fix.status, 200, JSON.stringify(fix.body));
   assert.equal(fix.body.second.company, `${C} المستأجر`);
   assert.equal(fix.body.value, "1194741.96");
-  assert.equal(await prisma.auditLog.count({ where: { entityId: contractId, action: "update", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id } }), 1);
+  assert.equal(await prisma.auditLog.count({ where: { entityId: contractId, action: "update", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id } }), 1);
   // Operations doesn't collect or terminate
   assert.equal((await call(`/contracts/installments/${r.body.installments[0].id}/payments`, { method: "POST", cookie: heba, body: { amount: "1" } })).status, 403);
   assert.equal((await call(`/contracts/${contractId}/terminate`, { method: "POST", cookie: heba, body: { reason: "x" } })).status, 403);
@@ -273,7 +273,7 @@ const closeUnit = async (dealId: string) => {
 };
 
 test("6.4 · M-11 2.2: a new value waits for management, never the one who asked; approved, it is spread over the rent not paid (the deposit stays)", async () => {
-  const admin = await session("ahmed.islam@places.com");
+  const admin = await session("ahmed.eslam@places-egy.com");
   const asked = await call(`/contracts/${contractId}/value`, { method: "POST", cookie: mohsen, body: { value: "1450000", reason: `${C} زيادة متفق عليها` } });
   assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.equal(asked.body.value, "1194741.96"); // unchanged until approved
@@ -297,13 +297,13 @@ test("6.4 · M-11 2.2: a new value waits for management, never the one who asked
   // M-11 4.1 · 2.2: Finance records payments but may not change the value — neither ask, nor approve, nor refuse
   assert.equal((await call(`/contracts/${contractId}/value`, { method: "POST", cookie: ashraf, body: { value: "900000", reason: `${C} مالية` } })).status, 403);
   assert.equal((await call(`/contracts/${contractId}/value/decision`, { method: "POST", cookie: ashraf, body: { decision: "approve" } })).status, 403);
-  const no = await call(`/contracts/${contractId}/value/decision`, { method: "POST", cookie: await session("m.safwat@places.com"), body: { decision: "reject" } });
+  const no = await call(`/contracts/${contractId}/value/decision`, { method: "POST", cookie: await session("mohamed.safwat@places-egy.com"), body: { decision: "reject" } });
   assert.equal(no.body.value, "1450000.00");
   assert.equal(no.body.pending, null);
 });
 
 test("6.4 · M-11 2.3 · 6.2: early termination records the reason and penalty and opens the unit again", async () => {
-  const admin = await session("ahmed.islam@places.com");
+  const admin = await session("ahmed.eslam@places-egy.com");
   const unitId = await closeUnit(approved);
   assert.equal((await call(`/contracts/${contractId}/terminate`, { method: "POST", cookie: mohsen, body: { reason: "x" } })).status, 403);
   assert.equal((await call(`/contracts/${contractId}/terminate`, { method: "POST", cookie: ashraf, body: { reason: "x" } })).status, 403); // Finance doesn't terminate
@@ -342,7 +342,7 @@ test("6.4: a rent past its last day ends by itself (job) and its unit is open ag
   assert.ok(before.late.count - after.late.count < 12, `${before.late.count} → ${after.late.count}`);
   assert.ok(after.late.count >= 12);
   // an ended contract keeps its value: the request made while it ran can't be approved now
-  const admin = await session("ahmed.islam@places.com");
+  const admin = await session("ahmed.eslam@places-egy.com");
   const late = await call(`/contracts/${c.id}/value/decision`, { method: "POST", cookie: admin, body: { decision: "approve" } });
   assert.equal(late.status, 400);
   assert.match(JSON.stringify(late.body), /العقد ده مش شغال/);

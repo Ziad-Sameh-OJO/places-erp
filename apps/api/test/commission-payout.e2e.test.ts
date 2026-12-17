@@ -32,7 +32,7 @@ async function person(key: "tl" | "buyer", pct: number) {
 }
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
   // 11.20: «التقارير والتارجت» is the heads' — a head opened it for the accountant (the Transactions sheet)
   const a = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } });
   if (!(await prisma.reportsAccess.findUnique({ where: { userId: a.id } }))) { await prisma.reportsAccess.create({ data: { userId: a.id, grantedById: a.id } }); ashrafListed = a.id; }

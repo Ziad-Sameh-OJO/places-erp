@@ -15,12 +15,12 @@ let savedPool: string[] | undefined;
 const leads: string[] = [];
 
 before(async () => {
-  [admin, ops, sales] = await Promise.all(["ahmed.islam@places.com", "heba.salah@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, ops, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const dir = await prisma.user.findFirst({ where: { roles: { some: { role: { key: "salesdir" } } }, status: "ACTIVE" }, select: { email: true } });
   salesdir = dir ? await session(dir.email) : admin;
   const people = (await call("/leads/routing", { cookie: admin })).body.salespeople as { id: string }[];
   [a, b] = [people[0]!.id, people[1]!.id];
-  hrEmployee = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "basant.elsawy@places.com" } } })).id;
+  hrEmployee = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "hr.manager@places-egy.com" } } })).id;
   savedPool = ((await prisma.setting.findUnique({ where: { key: "areaRouting" } }))?.value as Record<string, string[]> | undefined)?.[AREA];
 });
 after(async () => {
@@ -89,8 +89,8 @@ test("changing who covers the area changes where the next lead goes (Q1)", async
 });
 
 test("«بتروح لـ: …» under the form's Area follows the area's people; anyone who adds leads may ask, HR can't (1.30)", async () => {
-  const hr = await session("basant.elsawy@places.com");
-  const telesales = await session("hadeer.tarek@places.com");
+  const hr = await session("hr.manager@places-egy.com");
+  const telesales = await session("hadertarek@places-egy.com");
   const route = (cookie: string, area = AREA) => call(`/leads/routing/area?area=${encodeURIComponent(area)}`, { cookie });
   for (const id of await pool()) await tick(admin, AREA, id, false);
   assert.deepEqual((await route(ops)).body, { salespeople: [] }); // nobody: «هتروح للأوبريشن»
@@ -173,7 +173,7 @@ test("«ليد جديد اتوزع» reaches the salesperson and the Team Leader
 
 test("a lead Telesales keeps, or a salesperson enters for themselves, tells nobody (demo)", async () => {
   const since = new Date(Date.now() - 2_000); // the API stamps rows with its own clock, which can trail this process by a few ms
-  const hadeer = await session("hadeer.tarek@places.com");
+  const hadeer = await session("hadertarek@places-egy.com");
   const kept = await call("/leads", { method: "POST", cookie: hadeer, body: { name: `E2E-R ${stamp} 41`, phones: [`0128${stamp.slice(-5)}41`], area: AREA, type: "Rent", channel: "Facebook", keep: true } });
   assert.equal(kept.status, 201, JSON.stringify(kept.body));
   leads.push(kept.body.id);

@@ -12,7 +12,7 @@ import { TL_CARDS } from "@places/domain";
 import { call, cleanLeaveNotices, mark, session } from "./helpers.ts";
 
 const T = `TLD${Date.now().toString(36)}`;
-const TL_A = "mostafa.ezzat@places.com", TL_B = "mahmoud.ali@places.com", ADMIN = "ahmed.islam@places.com", SALES = "anas@places.com";
+const TL_A = "moustafa.ezzat@places-egy.com", TL_B = "mahmoud.ali@places-egy.com", ADMIN = "ahmed.eslam@places-egy.com", SALES = "anasharirah@places-egy.com";
 const STARTED = new Date();
 let tlA: string, tlB: string, admin: string, sales: string;
 let memberA: string, memberB: string, salesUserId: string, salesDashboard: string | null, tlDashboards: { id: string; dashboard: string | null }[] = [];

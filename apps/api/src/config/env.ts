@@ -13,6 +13,9 @@ const Env = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(72).default(12),
   WEB_ORIGIN: z.string().url(), // also the base of links in emails (activation, password reset)
+  // client 17/12: the one password every account starts on (new accounts too); each person makes his own at the first
+  // sign-in. Only here, on the server, never in the code. Empty = new accounts get the activation email as before.
+  DEFAULT_PASSWORD: z.string().min(10).regex(/[A-Za-z]/).regex(/\d/).optional(),
   // M-14 3.1: the mail server is set on the notifications page; these stay as the fallback when it isn't
   SMTP_URL: z.string().url().optional(),
   MAIL_FROM: z.string().default("Places ERP <notifications@places.com>"),

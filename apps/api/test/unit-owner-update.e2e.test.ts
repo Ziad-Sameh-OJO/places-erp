@@ -15,8 +15,8 @@ const DAY = 86_400_000;
 let manar: string, randa: string, sales: string, hr: string, unitId: string, code: string, ownerId: string, taskId: string, doneTaskId: string;
 
 before(async () => {
-  [manar, randa, sales, hr] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [manar, randa, sales, hr] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const r = await call("/inventory/units", { method: "POST", cookie: manar, body: {
     type: "Resale", project: P, area: "الشيخ زايد", space: 85, condition: "متشطب", building: "Z3", agentId, ownerName: "أ. نبيل", ownerPhone: PHONE, pricePerSqm: "36000",
   } });
@@ -25,7 +25,7 @@ before(async () => {
   // a month and more without an update: the job's follow-up for Randa (M-03 2.4), and an older one already done
   const u = await prisma.unit.update({ where: { id: unitId }, data: { lastOwnerUpdateAt: new Date(Date.now() - 40 * DAY) }, select: { ownerId: true } });
   ownerId = u.ownerId!;
-  const randaId = (await prisma.user.findUniqueOrThrow({ where: { email: "randa.mohamed@places.com" } })).id;
+  const randaId = (await prisma.user.findUniqueOrThrow({ where: { email: "randa.mohamed@places-egy.com" } })).id;
   const task = (status: string) => prisma.task.create({ data: { kind: "followup", unitId, byUserId: null, toUserId: randaId, dueOn: new Date(), status, note: "last update عدّى عليه أكتر من شهر · كلّم المالك" } });
   taskId = (await task("todo")).id;
   doneTaskId = (await task("done")).id;
@@ -64,7 +64,7 @@ test("Randa's update: today, out of «محتاجة ابديت», the follow-up d
   const t = await prisma.task.findUniqueOrThrow({ where: { id: taskId } });
   assert.equal(t.status, "done");
   assert.ok(t.doneAt);
-  const randaId = (await prisma.user.findUniqueOrThrow({ where: { email: "randa.mohamed@places.com" } })).id;
+  const randaId = (await prisma.user.findUniqueOrThrow({ where: { email: "randa.mohamed@places-egy.com" } })).id;
   const closed = await prisma.auditLog.findFirst({ where: { entity: "Task", entityId: taskId, action: "status" } });
   assert.deepEqual([closed?.userId, closed?.before, closed?.after], [randaId, { status: "todo" }, { status: "done" }]);
   assert.equal(await prisma.auditLog.count({ where: { entity: "Task", entityId: doneTaskId } }), 0, "a done task stays as it was");

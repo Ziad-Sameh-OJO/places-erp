@@ -19,7 +19,7 @@ const columnIds: string[] = [], rowIds: string[] = [];
 const col: Record<string, string> = {};
 
 before(async () => {
-  [accountant, sales] = await Promise.all(["ahmed.ashraf@places.com", "ahmed.ali@places.com"].map((e) => session(e)));
+  [accountant, sales] = await Promise.all(["ahmed.ashraf@places.com", "ahmed.ali@places-egy.com"].map((e) => session(e)));
   const by = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
   // written straight in, ahead of every other column, so sheets.e2e's one-step moves never swap with one of ours
   for (const [key, type] of [["name", "text"], ["l", "number"], ["c", "number"], ["lp", "number"], ["cp", "number"], ["ls", "date"], ["cs", "date"], ["ce", "date"]] as const) {

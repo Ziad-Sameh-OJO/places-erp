@@ -7,8 +7,9 @@
  * account from chart.json, a child under the longest code that starts its code. No opening balances: those are entered
  * in the app on the start date (9.5).
  *
- * Accounts are created INVITED (no password) and get an activation email. Only in development, when
- * SEED_DEV_PASSWORD is set in .env, they are created ACTIVE with that password so the team can sign in locally.
+ * Accounts are created on the company's default password (client 17/12: DEFAULT_PASSWORD on the server; each person
+ * may change it from «حسابي»). Only in development, when SEED_DEV_PASSWORD is set in .env, they are ACTIVE with
+ * that password so the team can sign in locally.
  */
 import { readFileSync } from "node:fs";
 import { hash } from "@node-rs/argon2";
@@ -50,12 +51,16 @@ async function main() {
   const employeeIds = new Map<string, string>();
   const userIds = new Map<string, string>();
   for (const p of people) {
-    const account = passwordHash ? { status: "ACTIVE" as const, passwordHash } : {};
+    // in development the dev password (and not the company's default one) opens every seeded account
+    const account = passwordHash ? { status: "ACTIVE" as const, passwordHash, defaultPassword: false } : {};
+    // client 17/12: elsewhere a new account signs in with the company's default password (DEFAULT_PASSWORD) and makes
+    // its own at once. Only on create: seeding again never puts an account back on the default password.
+    const fresh = passwordHash ? account : { status: "ACTIVE" as const, defaultPassword: true };
     const known = await prisma.user.findUnique({ where: { email: p.email } });
     const user = known
       // 14.1: the dashboard layout is only filled when empty (a change made in the app stays)
       ? await prisma.user.update({ where: { id: known.id }, data: { ...account, ...(p.dashboard && !known.dashboard ? { dashboard: p.dashboard } : {}) } })
-      : await prisma.user.create({ data: { email: p.email, ...account, dashboard: p.dashboard ?? null, roles: { create: p.roles.map((key, i) => ({ roleId: roleIds.get(key)!, primary: i === 0 })) } } });
+      : await prisma.user.create({ data: { email: p.email, ...fresh, dashboard: p.dashboard ?? null, roles: { create: p.roles.map((key, i) => ({ roleId: roleIds.get(key)!, primary: i === 0 })) } } });
     const jobTitle = roles.find((r) => r.key === p.roles[0])?.label ?? p.roles[0]!;
     // salary, target and commission are entered by HR / management in the app, not seeded
     const emp = await prisma.employee.upsert({
@@ -128,7 +133,7 @@ async function main() {
       preparedBy: [userIds.get("u11")!], recipients: [userIds.get("u1")!], lateNotify: [userIds.get("u1")!] },
   ];
   for (const r of reports) await prisma.scheduledReport.upsert({ where: { id: r.id }, create: r, update: {} });
-  console.log(`seed: ${Object.keys(settings).length} settings · ${roles.length} roles · ${people.length} people · ${chart.length} accounts · ${kpiCards} new KPI cards · ${passwordHash ? "ACTIVE with the dev password" : "INVITED"}`);
+  console.log(`seed: ${Object.keys(settings).length} settings · ${roles.length} roles · ${people.length} people · ${chart.length} accounts · ${kpiCards} new KPI cards · ${passwordHash ? "ACTIVE with the dev password" : "new ones on the default password"}`);
 }
 
 main().finally(() => prisma.$disconnect());

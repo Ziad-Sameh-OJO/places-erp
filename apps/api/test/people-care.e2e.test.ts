@@ -16,9 +16,9 @@ let mohsen: string, nancy: string;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
 before(async () => {
-  [basant, tl, sales] = await Promise.all(["basant.elsawy@places.com", "abdallah.sleem@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  mohsen = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
-  nancy = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.islam@places.com" } } })).id;
+  [basant, tl, sales] = await Promise.all(["hr.manager@places-egy.com", "abdallah.sleem@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  mohsen = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
+  nancy = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.eslam@places-egy.com" } } })).id;
 });
 after(async () => {
   const pens = (await prisma.penalty.findMany({ where: { text: { startsWith: P } }, select: { id: true } })).map((p) => p.id);
@@ -100,7 +100,7 @@ test("an «hr: edit» exception on a team-scope account doesn't reach people out
 });
 
 test("admin review: a TL doesn't read his own 1-to-1s nor confirm «نسي البصمة»; a penalty decided twice at once lands once", async () => {
-  const own = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdallah.sleem@places.com" } } })).id;
+  const own = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdallah.sleem@places-egy.com" } } })).id;
   assert.equal((await call(`/hr/employees/${own}/one-on-one`, { cookie: tl })).status, 404);
   assert.equal((await call(`/hr/employees/${mohsen}/one-on-one`, { cookie: tl })).status, 200); // his team's still
   assert.equal((await call(`/hr/employees/${own}/one-on-one`, { cookie: basant })).status, 200);

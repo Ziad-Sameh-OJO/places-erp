@@ -20,8 +20,8 @@ const SUNDAY = (() => { let n = 7; while (new Date(`${plus(n)}T12:00:00Z`).getUT
 const at = (n: number) => plus(SUNDAY + n);
 
 before(async () => {
-  [mohsen, tlA, tlB, basant, nancy] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "mahmoud.ali@places.com", "basant.elsawy@places.com", "nancy.islam@places.com"].map((e) => session(e)));
-  employeeId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [mohsen, tlA, tlB, basant, nancy] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "mahmoud.ali@places-egy.com", "hr.manager@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
+  employeeId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   await prisma.leaveRequest.deleteMany({ where: { employeeId, createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
 });
 after(async () => {
@@ -48,7 +48,7 @@ test("ask → the TL approves (nobody else can) → HR records; the balance goes
   assert.equal(c.body.status, "CLOSED_BY_HR");
   const after = (await call("/hr/leaves/mine", { cookie: mohsen })).body.balances.find((b: { type: string }) => b.type === "سنوية");
   assert.equal(after.left, before.left - 3);
-  assert.ok(await prisma.notification.findFirst({ where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id, text: { contains: "اتسجّلت" }, createdAt: { gte: START } } }));
+  assert.ok(await prisma.notification.findFirst({ where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id, text: { contains: "اتسجّلت" }, createdAt: { gte: START } } }));
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "LeaveRequest", entityId: r.body.id, action: "close" } }));
 });
 
@@ -125,7 +125,7 @@ test("admin review: two requests sent at once can't both spend the last day; a r
 });
 
 test("admin review: the sick-leave document is attached only when it's a finished upload, and opens for the TL and HR only", async () => {
-  const me = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const me = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
   const mk = (status: "READY" | "PENDING") => prisma.file.create({ data: { key: `e2e/${START.getTime()}-${status}.pdf`, name: "تقرير طبي.pdf", mime: "application/pdf", size: 10, status, uploadedById: me } });
   const [ready, pending] = await Promise.all([mk("READY"), mk("PENDING")]);
   try {
@@ -154,7 +154,7 @@ test("client 29/11: a Thursday → Sunday leave is 2 days (Friday and Saturday o
 });
 
 test("client 29/11: HR asks → HR can't approve her own → the Office Manager approves it in one step", async () => {
-  const basantEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "basant.elsawy@places.com" } } })).id;
+  const basantEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "hr.manager@places-egy.com" } } })).id;
   const r = await call("/hr/leaves", { method: "POST", cookie: basant, body: { type: "سنوية", from: at(42), to: at(42), reason: "e2e" } });
   try {
     assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -172,7 +172,7 @@ test("client 29/11: HR asks → HR can't approve her own → the Office Manager 
     const ok = await call(`/hr/leaves/${r.body.id}/approve`, { method: "POST", cookie: nancy });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
     assert.equal(ok.body.status, "CLOSED_BY_HR");
-    const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id;
+    const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id;
     const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: r.body.id } });
     assert.deepEqual([row.tlUserId, row.hrUserId], [nancyId, nancyId]);
     assert.ok(await prisma.auditLog.findFirst({ where: { entity: "LeaveRequest", entityId: r.body.id, action: "close", userId: nancyId } }));

@@ -14,8 +14,8 @@ const P = `E2E-IMP${stamp}`;
 let manar: string, admin: string, sales: string, agent: string;
 
 before(async () => {
-  [manar, admin, sales] = await Promise.all(["manar.ahmed@places.com", "ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  agent = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).name;
+  [manar, admin, sales] = await Promise.all(["manarahmed@places-egy.com", "ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  agent = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).name;
 });
 
 after(async () => {

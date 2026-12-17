@@ -14,9 +14,9 @@ let admin: string, sales: string, mohsenId: string, amrId: string;
 const since = new Date();
 
 before(async () => {
-  [admin, sales] = await Promise.all(["ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true } }).then((e) => e.id);
-  [mohsenId, amrId] = await Promise.all([emp("m.mohsen@places.com"), emp("ahmed.amr@places.com")]);
+  [mohsenId, amrId] = await Promise.all([emp("mohamed.mohsen@places-egy.com"), emp("ahmed.amr@places-egy.com")]);
 });
 after(async () => {
   await prisma.salesTarget.deleteMany({ where: { month: { startsWith: `${YEAR}-` }, employeeId: { in: [mohsenId, amrId] } } });

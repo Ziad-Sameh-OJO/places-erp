@@ -22,15 +22,15 @@ let admin: string, sales: string, nancy: string, person: string, roleId: string,
 let dealA: string, dealB: string, leadB: string, unitB: string;
 
 before(async () => {
-  [admin, sales, nancy] = await Promise.all(["ahmed.islam@places.com", "ibrahim.samir@places.com", "nancy.islam@places.com"].map((e) => session(e)));
+  [admin, sales, nancy] = await Promise.all(["ahmed.eslam@places-egy.com", "ibrahem.samir@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E deal fields ${stamp}`, tier: "Executive Staff", scope: "ALL",
     permissions: { create: [{ module: "deals", actions: ["view", "create", "edit", "approve", "export"] }] } } });
   roleId = role.id;
   const email = `deal-fields-${stamp}@places.test`;
   userId = (await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: [{ roleId, primary: true }] } } })).id;
   person = await session(email);
-  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ibrahim.samir@places.com" } } });
-  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdelrahman.salah@places.com" } } });
+  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ibrahem.samir@places-egy.com" } } });
+  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdelrahman.salah@places-egy.com" } } });
   const lead = (n: string) => prisma.lead.create({ data: {
     code: `L-F${n}${stamp}`, name: `${C} عميل ${n}`, phones: [`010${n === "A" ? 6 : 7}${stamp.slice(-7)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     assignedToId: m.id, assignedAt: new Date(), createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true, createdAt: new Date(Date.now() - 3 * 24 * 3_600_000),

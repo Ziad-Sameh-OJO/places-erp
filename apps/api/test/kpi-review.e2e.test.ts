@@ -16,7 +16,7 @@ let admin: string, mokhtar: string, nancy: string, hidden: string, roleId = "", 
 const restore: Array<{ id: string; value: unknown; monthValue: unknown; monthOf: string | null }> = [];
 
 before(async () => {
-  [admin, mokhtar, nancy] = await Promise.all(["ahmed.islam@places.com", "mokhtar.gamal@places.com", "nancy.islam@places.com"].map((e) => session(e)));
+  [admin, mokhtar, nancy] = await Promise.all(["ahmed.eslam@places-egy.com", "mokhtar.gamal@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
   // sees the KPI money («kpis: edit») but HR hides the salary from it
   roleId = (await prisma.role.create({ data: { key: KEY, label: `E2E KPI review ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [
     { module: "hr", actions: ["view"] }, { module: "kpis", actions: ["view", "edit"] },
@@ -41,7 +41,7 @@ after(async () => {
 });
 
 test("L10 · «سلّم» twice at once: one hand-in, the item stays at 100%", async () => {
-  const card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employee: { user: { email: "mokhtar.gamal@places.com" } } }, select: { id: true } });
+  const card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employee: { user: { email: "mokhtar.gamal@places-egy.com" } } }, select: { id: true } });
   // its own item (weight 0: the card's score doesn't move), far from the seeded positions
   tempItem = (await prisma.kpiItem.create({ data: { cardId: card.id, position: 900 + (stamp % 90), title: `E2E ${stamp}`, weight: 0, targetText: "1", source: "e2e",
     method: "report", direction: "at-least", goal: 1, required: 1, enteredBy: ["follower"] } })).id;
@@ -74,7 +74,7 @@ test("L6 · first quarter: «الشيتات في ميعادها» is typed by it
       select: { id: true, value: true, monthValue: true, monthOf: true, card: { select: { id: true, employeeId: true, follower: { select: { user: { select: { email: true } } } } } } } });
     if (!it) return;
     restore.push(it);
-    const follower = await session(it.card.follower?.user.email ?? "ahmed.islam@places.com");
+    const follower = await session(it.card.follower?.user.email ?? "ahmed.eslam@places-egy.com");
     const view = (await call(`/kpis/cards/${it.card.id}`, { cookie: follower })).body.items.find((x: { id: string }) => x.id === it.id);
     assert.equal(view.canEnter, true);
     const path = `/kpis/cards/${it.card.id}/items/${it.id}/value`;
@@ -89,7 +89,7 @@ test("L5 · the quarter closed late: the job measures up to its end, the month f
   await kpiQuarterLock(async () => {
     const q = await prisma.kpiQuarter.findFirst({ orderBy: { id: "desc" } });
     if (q?.id !== "2026-Q4" || q.status !== "open") return;
-    const card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employee: { user: { email: "mokhtar.gamal@places.com" } } },
+    const card = await prisma.kpiCard.findFirstOrThrow({ where: { quarter: "2026-Q4", employee: { user: { email: "mokhtar.gamal@places-egy.com" } } },
       select: { employeeId: true, items: { where: { method: "system" }, select: { id: true, value: true, monthValue: true, monthOf: true } } } });
     restore.push(...card.items);
     await kpiRefreshTick(new Date("2027-01-05T17:00:00Z"), [card.employeeId]); // a Tuesday in the next quarter

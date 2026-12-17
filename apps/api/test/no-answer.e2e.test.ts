@@ -33,8 +33,8 @@ const lead = async (extra: object) => (await prisma.lead.create({ data: {
 
 before(async () => {
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  [s1, s2, hadeer, heba] = await Promise.all(["youssef.hosny@places.com", "ahmed.medhat@places.com", "hadeer.tarek@places.com", "heba.salah@places.com"].map(emp));
-  [c1, c2, cHadeer, cHeba, cHr] = await Promise.all(["youssef.hosny@places.com", "ahmed.medhat@places.com", "hadeer.tarek@places.com", "heba.salah@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [s1, s2, hadeer, heba] = await Promise.all(["youssef.hosny@places-egy.com", "ahmed.medhat@places-egy.com", "hadertarek@places-egy.com", "hebasalah@places-egy.com"].map(emp));
+  [c1, c2, cHadeer, cHeba, cHr] = await Promise.all(["youssef.hosny@places-egy.com", "ahmed.medhat@places-egy.com", "hadertarek@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   // pinned: lead-rules.e2e changes the saved rules while this file runs; the Telesales who receives is Hadeer
   rules = { ...DEFAULT_LEAD_RULES, noAnswer: { ...DEFAULT_LEAD_RULES.noAnswer, telesales: hadeer.userId } };
   await prisma.setting.upsert({ where: { key: "areaRouting" }, update: {}, create: { key: "areaRouting", value: {} } });

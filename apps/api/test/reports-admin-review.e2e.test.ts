@@ -16,7 +16,7 @@ const RUN = `E2E-RPT-ADMIN-${stamp}`;
 let admin: string, hosny: string, listed: string, roleId = "", userId = "", itemId = "", reportId = "";
 
 before(async () => {
-  [admin, hosny] = await Promise.all(["ahmed.islam@places.com", "youssef.hosny@places.com"].map((e) => session(e)));
+  [admin, hosny] = await Promise.all(["ahmed.eslam@places-egy.com", "youssef.hosny@places-egy.com"].map((e) => session(e)));
   // a TL-like role: his team's records only, the reports and HR to look at
   roleId = (await prisma.role.create({ data: { key: KEY, label: `E2E reports admin ${stamp}`, tier: "Executive Staff", scope: "TEAM", permissions: { create: [
     { module: "reports", actions: ["view"] }, { module: "hr", actions: ["view"] },
@@ -50,7 +50,7 @@ test("14.1 · listed for the reports with a team scope: his team's targets, not 
 });
 
 test("11.8 · a target is never negative", async () => {
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.hosny@places.com" } }, select: { id: true } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.hosny@places-egy.com" } }, select: { id: true } });
   const next = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 7);
   const r = await call("/reports/targets", { method: "PUT", cookie: admin, body: { employeeId: emp.id, month: next, value: "-500000", deals: 1, visits: 1 } });
   assert.equal(r.status, 400, JSON.stringify(r.body));
@@ -60,7 +60,7 @@ test("11.8 · a target is never negative", async () => {
 test("11.4 · 11.10 · a hand-in after the quarter closed doesn't count in that quarter's KPI item", () => kpiQuarterLock(async () => {
   const q = await prisma.kpiQuarter.findFirst({ orderBy: { id: "desc" } });
   if (!q || q.status !== "open") return;
-  const h = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.hosny@places.com" } }, select: { id: true, userId: true } });
+  const h = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.hosny@places-egy.com" } }, select: { id: true, userId: true } });
   const card = await prisma.kpiCard.findUniqueOrThrow({ where: { quarter_employeeId: { quarter: q.id, employeeId: h.id } } });
   itemId = (await prisma.kpiItem.create({ data: { cardId: card.id, position: 800 + (stamp % 90), title: `${RUN} تسليم`, weight: 0, targetText: RUN, direction: "at-least", goal: 5, method: "report", required: 5 } })).id;
   const today = localDate(new Date());

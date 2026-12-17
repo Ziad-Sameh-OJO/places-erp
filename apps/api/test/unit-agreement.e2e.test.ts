@@ -21,8 +21,8 @@ let admin: string, manar: string, sales: string, hr: string, person: string, rol
 const files: string[] = [];
 
 before(async () => {
-  [admin, manar, sales, hr] = await Promise.all(["ahmed.islam@places.com", "manar.ahmed@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [admin, manar, sales, hr] = await Promise.all(["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   // a role that edits the inventory, for the field permissions
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E agreement ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [{ module: "inventory", actions: ["view", "edit"] }] } } });
   roleId = role.id;

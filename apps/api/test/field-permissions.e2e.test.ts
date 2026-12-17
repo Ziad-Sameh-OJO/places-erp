@@ -17,7 +17,7 @@ const KEY = `e2e-fields-${stamp}`;
 let admin: string, sales: string, manar: string, person: string, roleId: string, userId: string, unitId: string;
 
 before(async () => {
-  [admin, sales, manar] = await Promise.all(["ahmed.islam@places.com", "m.mohsen@places.com", "manar.ahmed@places.com"].map((e) => session(e)));
+  [admin, sales, manar] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)));
   // a role that keeps the inventory (so the requirements' own rule shows it the owner's number) and one person on it
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E fields ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [{ module: "inventory", actions: ["view", "create", "edit"] }] } } });
   roleId = role.id;

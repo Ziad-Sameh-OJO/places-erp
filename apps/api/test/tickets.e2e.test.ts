@@ -9,12 +9,12 @@ import { prisma } from "@places/db";
 import { ticketSlaTick } from "../../worker/src/processors/ticket-sla.ts";
 import { call, session } from "./helpers.ts";
 
-const NO_TICKETS = "m.samy@places.com"; // gets a per-person override «tickets: nothing» for the 403 test
+const NO_TICKETS = "mohamed.sami@places-egy.com"; // gets a per-person override «tickets: nothing» for the 403 test
 let admin: string, sales: string, manar: string, rahma: string, noTickets: string, noTicketsId: string;
 const tickets: string[] = [];
 
 before(async () => {
-  [admin, sales, manar, rahma] = await Promise.all(["ahmed.islam@places.com", "anas@places.com", "manar.ahmed@places.com", "rahma.hassan@places.com"].map((e) => session(e)));
+  [admin, sales, manar, rahma] = await Promise.all(["ahmed.eslam@places-egy.com", "anasharirah@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com"].map((e) => session(e)));
   noTicketsId = (await prisma.user.findUniqueOrThrow({ where: { email: NO_TICKETS } })).id;
   await prisma.permissionOverride.upsert({ where: { userId_module: { userId: noTicketsId, module: "tickets" } }, create: { userId: noTicketsId, module: "tickets", actions: [] }, update: { actions: [] } });
   noTickets = await session(NO_TICKETS);
@@ -65,7 +65,7 @@ test("the flow: open → the department answers (In Progress) → transferred, h
   // Inventory sees it and was told; Marketing doesn't see another department's ticket
   assert.ok((await call("/tickets?view=assigned&pageSize=100", { cookie: manar })).body.items.some((x: { id: string }) => x.id === t.id));
   assert.equal((await call(`/tickets/${t.id}`, { cookie: rahma })).status, 404);
-  assert.ok(await prisma.notification.count({ where: { link: { contains: t.id }, userId: (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id } }));
+  assert.ok(await prisma.notification.count({ where: { link: { contains: t.id }, userId: (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id } }));
   // the one who opened it writes, the status stays; only the department moves it
   assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: sales, body: { text: "محتاجها النهارده" } })).body.status, "Open");
   assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: sales, body: { text: "x", status: "Resolved" } })).status, 403);
@@ -110,13 +110,13 @@ test("SLA (M-06 2.4 · 7.1): no reply in 24 working hours → escalated to Inven
   assert.ok(r!.events.some((e) => e.kind === "escalate" && e.byUserId === null));
   const told = async (id: string, email: string) =>
     prisma.notification.count({ where: { link: { contains: id }, important: true, userId: (await prisma.user.findUniqueOrThrow({ where: { email } })).id } });
-  assert.equal(await told(req.id, "manar.ahmed@places.com"), 1); // Inventory's Department Head
-  assert.equal(await told(req.id, "marwa.mostafa@places.com"), 0); // staff only got the new-ticket notice, not the escalation
-  assert.equal(await told(dispute.id, "nancy.islam@places.com"), 1);
+  assert.equal(await told(req.id, "manarahmed@places-egy.com"), 1); // Inventory's Department Head
+  assert.equal(await told(req.id, "marwamostafa@places-egy.com"), 0); // staff only got the new-ticket notice, not the escalation
+  assert.equal(await told(dispute.id, "nancy.eslam@places-egy.com"), 1);
   assert.equal(await prisma.auditLog.count({ where: { entityId: req.id, action: "escalate" } }), 1);
 
   await ticketSlaTick(now); // idempotent: the worker may run twice
-  assert.equal(await told(req.id, "manar.ahmed@places.com"), 1);
+  assert.equal(await told(req.id, "manarahmed@places-egy.com"), 1);
   assert.equal(await prisma.ticketEvent.count({ where: { ticketId: req.id, kind: "escalate" } }), 1);
 });
 
@@ -151,8 +151,8 @@ test("client 29/11: a late ticket moved to another department starts its SLA ove
 
 test("15 Nov: a ticket to a person in another department — they see it, reply and transfer it to a person; others don't see it", async () => {
   const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, employee: { select: { name: true } } } });
-  const [marwa, sara, abdo] = await Promise.all(["marwa.mostafa@places.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map(user));
-  const [marwaS, saraS, abdoS] = await Promise.all(["marwa.mostafa@places.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
+  const [marwa, sara, abdo] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map(user));
+  const [marwaS, saraS, abdoS] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
   const has = (body: { items: { id: string }[] }, id: string) => body.items.some((x) => x.id === id);
 
   assert.equal((await call("/tickets", { method: "POST", cookie: sales, body: { type: "request", assigneeIds: ["no-such-user"], title: "E2E لحد مش موجود" } })).status, 400);
@@ -201,7 +201,7 @@ test("15 Nov: a ticket to a person in another department — they see it, reply 
 
 test("15 Nov: a department's ticket works as before; «خدها» assigns it to whoever took it", async () => {
   const sara = await prisma.user.findUniqueOrThrow({ where: { email: "sara.abdelhalim@places.com" }, select: { id: true, employee: { select: { name: true } } } });
-  const [saraS, marwaS] = await Promise.all(["sara.abdelhalim@places.com", "marwa.mostafa@places.com"].map((e) => session(e)));
+  const [saraS, marwaS] = await Promise.all(["sara.abdelhalim@places.com", "marwamostafa@places-egy.com"].map((e) => session(e)));
   const t = await open(sales, { type: "request", department: "Inventory", title: "E2E لقسم الانفنتوري" });
   assert.ok((await call("/home/tickets", { cookie: marwaS })).body.some((x: { id: string }) => x.id === t.id));
   assert.equal((await call(`/tickets/${t.id}/take`, { method: "POST", cookie: rahma })).status, 404);

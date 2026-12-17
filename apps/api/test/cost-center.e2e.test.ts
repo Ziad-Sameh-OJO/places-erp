@@ -21,7 +21,7 @@ let dealId: string, campaignId: string, bankId: string, revenueId: string, buyer
 mark(stamp); // «D-CC… اتحصّلت بالكامل» to finance, the review mails
 
 before(async () => {
-  [mohsen, nancy, ashraf, admin] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   hadOpsPct = !!(await prisma.setting.findUnique({ where: { key: "opsCommissionPct" } }));
   const t = await prisma.user.create({
     data: { email: `e2e-cc-tl-${stamp}@cost-center.test`, status: "ACTIVE", employee: { create: { name: `${C} tl`, jobTitle: "Team Leader", department: "Sales", salary: 0 } } },
@@ -115,7 +115,7 @@ test("client 2/12: the client's example — 1,000,000 with every deduction posts
   assert.equal(code("5304"), -cents("50000")); // عمولات خارجية
   assert.equal(on((l) => l.account.name === EXTERNAL_COMMISSION_DUE_NAME), cents("50000"));
   assert.equal(code("5318"), -cents("4000")); // Nancy 0.5% of the NET
-  const nancyEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.islam@places.com" } } });
+  const nancyEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "nancy.eslam@places-egy.com" } } });
   assert.equal(on((l) => l.account.partyType === "sales" && l.account.partyId === nancyEmp.id), cents("4000"));
   assert.equal(code("5305"), -cents("32000")); // the TL: their team's tier, 4% (client 14/12)
   assert.equal(on((l) => l.account.partyType === "sales" && l.account.partyId === tl.id), cents("32000"));
