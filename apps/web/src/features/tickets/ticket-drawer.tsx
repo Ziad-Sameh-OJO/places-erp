@@ -53,7 +53,7 @@ export function TicketDrawer({ id, onClose }: { id: string; onClose: () => void 
       {handles && t.can.reply && <ReplyForm t={t} />}
       {handles && t.can.assign && <AssignForm t={t} onClose={onClose} />}
       {handles && t.can.transfer && <TransferForm t={t} onClose={onClose} />}
-      {handles && t.can.close && <CloseButton t={t} />}
+      {handles && (t.can.close || t.can.reopen) && <CloseButton t={t} />}
     </Drawer>
   );
 }
@@ -145,7 +145,9 @@ function CloseButton({ t }: { t: TicketDetail }) {
   const refresh = useRefreshTickets();
   return (
     <div className="row end">
-      <button className="btn" onClick={async () => (await ask({ verb: "close" })) && void run(async () => { await api.post(`/tickets/${t.id}/close`); await refresh(); }, tr("done"))}><Icon name="check" />{tr("button")}</button>
+      {/* client 17/12 «باك ستيج»: done too early → back to In Progress, before it's closed */}
+      {t.can.reopen && <button className="btn ghost" onClick={() => void run(async () => { await api.post(`/tickets/${t.id}/reopen`); await refresh(); }, tr("backDone"))}><Icon name="swap" />{tr("back")}</button>}
+      {t.can.close && <button className="btn" onClick={async () => (await ask({ verb: "close" })) && void run(async () => { await api.post(`/tickets/${t.id}/close`); await refresh(); }, tr("done"))}><Icon name="check" />{tr("button")}</button>}
     </div>
   );
 }

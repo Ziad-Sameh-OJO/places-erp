@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { type CostCenterView, type Settings } from "@places/contracts";
+import { type CostCenterView, type ExpenseStatement, type Settings } from "@places/contracts";
 import { DateInput, Card, Empty, Note, onFormSubmit, Table, useAction } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
@@ -29,6 +29,7 @@ export function CostCenter() {
   const max = Math.max(1, ...(v?.byChannel ?? []).map((c) => Number(c.marketing)));
   return (
     <>
+      <Expenses />
       <div className="toolbar">
         {sel("channel", t("cost.allChannels"), (s?.channels ?? []).map(({ value }) => [value, value]), t("cost.channel"))}
         {sel("campaignId", t("cost.allCampaigns"), (v?.options.campaigns ?? []).map((c) => [c.id, c.name]), t("cost.campaign"))}
@@ -58,6 +59,38 @@ export function CostCenter() {
       </>}
       {s && <Rates s={s} />}
     </>
+  );
+}
+
+/**
+ * Client 17/12 «كشف مصروف»: any expense (with its sub-accounts), any period, and who spent it — on the Cost Center,
+ * without going through the chart of accounts.
+ */
+function Expenses() {
+  const t = useTranslations("finance");
+  const [f, setF] = useState<Partial<Record<"accountId" | "from" | "to" | "person", string>>>({});
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+  const q = useQuery({ queryKey: ["finance", "cost-center", "expenses", qs], queryFn: () => api.get<ExpenseStatement>(`/finance/cost-center/expenses${qs ? `?${qs}` : ""}`) });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const v = q.data;
+  return (
+    <Card title={t("cost.expenses.title")} icon="wallet" sub={v ? t("cost.expenses.sub", { total: money(v.total), count: v.lines.length }) : ""}>
+      <div className="toolbar">
+        <select value={f.accountId ?? ""} onChange={set("accountId")} aria-label={t("cost.expenses.account")}>
+          <option value="">{t("cost.expenses.allAccounts")}</option>
+          {v?.options.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+        </select>
+        <select value={f.person ?? ""} onChange={set("person")} aria-label={t("cost.expenses.person")}>
+          <option value="">{t("cost.expenses.anyone")}</option>
+          {v?.options.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <label className="date-f"><span>{t("common.from")}</span><DateInput value={f.from ?? ""} onChange={set("from")} /></label>
+        <label className="date-f"><span>{t("common.until")}</span><DateInput value={f.to ?? ""} onChange={set("to")} /></label>
+      </div>
+      <Table head={[t("cost.expenses.date"), t("cost.expenses.entry"), t("cost.expenses.account"), t("cost.expenses.person"), t("cost.expenses.memo"), t("cost.expenses.amount")]}
+        empty={q.isPending ? t("common.loading") : t("cost.expenses.empty")}
+        rows={(v?.lines ?? []).map((l) => [l.date, <span key="n" className="mono">{l.no}</span>, l.account, l.person || "—", l.memo, <b key="a" className="n">{money(l.amount)}</b>])} />
+    </Card>
   );
 }
 

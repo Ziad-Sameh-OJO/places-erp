@@ -10,4 +10,5 @@ export const reports: readonly FieldDef[] = [
   { key: "achieved", label: "دخل في التارجت", covers: ["percent", "avg", "behind"] },
   { key: "commission", label: "عمولة الـ TL", covers: ["tierPercent"] },
   { key: "collected", label: "اتحصّل" },
+  { key: "kpi", label: "نسبة الـ KPIs", covers: ["kpiAvg"] }, // client 17/12
 ];

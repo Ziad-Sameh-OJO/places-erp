@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import type { AccountLedger, AccountNode, AccruedView, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
+import type { AccountLedger, AccountNode, ExpenseStatement, ExpenseStatementQuery, AccruedView, LedgerQuery, ChartView, EntrySaved, EntryView, IncomeView, JournalFilters, JournalView, ManualEntry, MoveEffect, NewAccount, OpeningBalances, PeriodView, YearCloseView } from "@places/contracts";
 import {
   ACCRUED_PARENT, PERIOD_STATUS_LABEL, RETAINED_EARNINGS, breakdown, incomeStatement, YEAR_RESULT, balanceOf, closedProblem, entryProblem, monthLabel, monthOf, periodStatus, fromDecimal, localDate, natureOf, nextChildCode, openingLines, reversalLines, rollUp, autoEntryReason, autoEntryWhy, formatEGP, isAutoEntry,
   toDecimal, nextQuarter, quarterDays, quarterLabel, usdBalance, USD_SAFE_ACCOUNT, YEAR_CLOSE, yearCloseLines, yearNet, yearStatus, type EntryLine, type Nature, type PeriodStatus, type Piasters,
@@ -529,6 +529,36 @@ export class LedgerService {
       account: { id: a.id, code: a.code, name: a.name, path: this.path(a, accounts), nature: a.nature as Nature },
       balance: toDecimal(range.from || range.to ? running : balance.get(a.id) ?? 0),
       lines: rows,
+    };
+  }
+
+  /**
+   * Client 17/12 «كشف مصروف» on the Cost Center: the expense lines (5…, the picked account with everything under it) in
+   * the period, and who spent each — the voucher's person (an advance's / reward's employee, a custody's holder) or its
+   * recipient's name. `person` keeps the lines of that employee: by id, or by the name typed as the recipient.
+   */
+  async expenses(q: ExpenseStatementQuery): Promise<ExpenseStatement> {
+    const [{ accounts }, people] = await Promise.all([this.balances(), this.repo.activePeople()]);
+    const expense = accounts.filter((a) => a.code.startsWith("5"));
+    const root = q.accountId ? expense.find((a) => a.id === q.accountId) : undefined;
+    if (q.accountId && !root) throw new NotFoundException(NO_ACCOUNT);
+    const under = (id: string): string[] => [id, ...expense.filter((a) => a.parentId === id).flatMap((a) => under(a.id))];
+    const lines = await this.repo.expenseLines(root ? under(root.id) : expense.map((a) => a.id), q);
+    const moves = new Map((await this.repo.movesOf(lines.map((l) => l.entryId))).map((m) => [m.entryId, m]));
+    const nameOf = new Map(people.map((p) => [p.userId, p.name]));
+    const who = q.person ? nameOf.get(q.person) ?? "" : "";
+    let total = 0;
+    const rows = lines.flatMap((l) => {
+      const m = moves.get(l.entryId), personId = m?.partyId ?? m?.account?.holderId ?? null;
+      const person = (personId ? nameOf.get(personId) : undefined) ?? m?.party ?? "";
+      if (q.person && personId !== q.person && !(who && m?.party.trim() === who)) return [];
+      const amount = dec(l.debit) - dec(l.credit);
+      total += amount;
+      return [{ entryId: l.entryId, no: entryNo(l.entry.no, l.entry.source), date: dayOf(l.entry.date), account: `${l.account.code} · ${l.account.name}`, person, memo: l.entry.memo, amount: toDecimal(amount) }];
+    });
+    return {
+      lines: rows, total: toDecimal(total),
+      options: { accounts: expense.map((a) => ({ id: a.id, code: a.code, name: a.name })), people: people.map((p) => ({ id: p.userId, name: p.name })) },
     };
   }
 

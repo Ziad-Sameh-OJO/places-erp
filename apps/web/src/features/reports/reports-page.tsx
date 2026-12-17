@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode, useEffect } from "react";
+import { PeopleAnalysis } from "./people-analysis";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ReportInput, type ReportsAccessView, type ReportsPage as ReportsData, type ScheduledReportView, type TargetRow, type TargetsView, type TeamRow, type TransactionRow } from "@places/contracts";
@@ -14,9 +15,9 @@ import { serverText } from "@/lib/server-text";
 import { Bar } from "@/features/kpis/kpis-page";
 import { TargetPlanner } from "./target-plan";
 
-type Tab = "targets" | "plan" | "tl" | "sched";
+type Tab = "targets" | "plan" | "tl" | "people" | "sched";
 /** client 16/12 (Nancy): each tab is a part of the page of its own (the API checks the same part on its endpoints) */
-const TAB_PART: Record<Tab, string> = { targets: "tabTargets", plan: "tabPlan", tl: "tabTls", sched: "tabSchedules" };
+const TAB_PART: Record<Tab, string> = { targets: "tabTargets", plan: "tabPlan", tl: "tabTls", people: "tabPeople", sched: "tabSchedules" };
 type T = ReturnType<typeof useTranslations<"reports">>;
 const FREQS: ReportInput["freq"][] = ["daily", "weekly", "monthly", "quarterly"];
 /** The formats as the API names them; the first («inside the system») is shown through `reports.fmtInSystem`. */
@@ -45,7 +46,7 @@ export function ReportsPage() {
   // 11.20: a link from before, or typed: whoever isn't a head or listed gets a plain «closed» (the API refuses anyway)
   if (!loading && !can("reports")) return <Card><Empty text={tr("access.closed")} icon="lock" /></Card>;
   if (!me) return <Empty text={tr("loading")} />;
-  const tabs = ([["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["sched", tr("tabs.sched")]] as [Tab, string][]).filter(([k]) => part("reports", TAB_PART[k]));
+  const tabs = ([["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["people", tr("tabs.people")], ["sched", tr("tabs.sched")]] as [Tab, string][]).filter(([k]) => part("reports", TAB_PART[k]));
   // a closed tab (picked, or the plan's link from the dashboard) falls back to the first open one
   const shown = tabs.find(([k]) => k === tab)?.[0] ?? tabs[0]?.[0];
   return (
@@ -53,7 +54,7 @@ export function ReportsPage() {
       <div className="row">{shown && <Tabs<Tab> items={tabs} value={shown} onChange={setTab} />}
         <span className="spacer" />{head && <WhoSees />}</div>
       {!shown ? <Note>{tr("noTabs")}</Note>
-        : shown === "sched" ? <Schedules /> : shown === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={shown === "tl"} />}
+        : shown === "people" ? <PeopleAnalysis /> : shown === "sched" ? <Schedules /> : shown === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={shown === "tl"} />}
     </>
   );
 }
@@ -81,7 +82,7 @@ function Targets({ tl }: { tl: boolean }) {
     [tr("inTarget"), (r) => money(r.achieved), "achieved"],
     [tr("percent"), (r) => <div key="b" className="cell-bar"><b className="num">{Math.round(r.percent)}%</b><Bar pct={r.percent} tone={pctTone(r.percent, v.dayPercent)} /></div>, "percent"],
     ["Transactions", (r) => `${r.transactions} / ${r.deals}`],
-    [tr("visits"), (r) => `${r.visitsDone} / ${r.visits}`],
+    [tr("kpi"), (r) => kpiCell(r.kpi), "kpi"], // client 17/12: the KPI score instead of the showings
     ["", (r) => <Status key="c" r={r} v={v} />],
   ];
   const shown = cols.filter(([, , k]) => !k || f.shows(k));
@@ -89,6 +90,7 @@ function Targets({ tl }: { tl: boolean }) {
     [tr("targets.team"), (x) => <b key="t">{tr("teamName", { team: x.team ?? "", tl: x.tl })}</b>],
     [tr("teamGoal"), (x) => money(x.goal), "goal"], [tr("teamAchieved"), (x) => money(x.achieved), "achieved"],
     [tr("percent"), (x) => `${Math.round(x.percent)}%`, "percent"], [tr("targets.salesAvg"), (x) => `${Math.round(x.avg)}%`, "avg"],
+    [tr("kpiAvg"), (x) => kpiCell(x.kpiAvg), "kpiAvg"],
   ];
   const teamShown = teamCols.filter(([, , k]) => !k || f.shows(k));
   return (
@@ -167,6 +169,9 @@ function Transactions({ month }: { month: string }) {
   );
 }
 
+/** Client 17/12: a KPI score of the quarter, «—» without a card. */
+const kpiCell = (v: number | null) => (v === null ? <span key="k" className="hint">—</span> : <div key="k" className="cell-bar"><b className="num">{Math.round(v)}%</b><Bar pct={v} tone={v >= 90 ? "ok" : v >= 70 ? "" : "warn"} /></div>);
+
 /** voice note 6: each TL's team, the team target (sum of its salespeople's), what's achieved, and the TL's tier. */
 function TeamLeaders({ v }: { v: TargetsView }) {
   const tr = useTranslations("reports");
@@ -175,6 +180,7 @@ function TeamLeaders({ v }: { v: TargetsView }) {
   const cols: [string, (r: TargetRow) => ReactNode, string?][] = [
     [tr("sales"), (r) => <b key="n">{r.name}</b>], [tr("tl.target"), (r) => money(r.value), "value"], [tr("inTarget"), (r) => money(r.achieved), "achieved"],
     [tr("percent"), (r) => <div key="b" className="cell-bar"><b className="num">{Math.round(r.percent)}%</b><Bar pct={r.percent} tone="" /></div>, "percent"],
+    [tr("kpi"), (r) => kpiCell(r.kpi), "kpi"],
   ];
   const shown = cols.filter(([, , k]) => !k || f.shows(k));
   return (
@@ -186,6 +192,7 @@ function TeamLeaders({ v }: { v: TargetsView }) {
           <div className="kpis sm">
             {f.shows("goal") && <KpiTile label={tr("teamGoal")} value={money(x.goal)} sub={tr("tl.goalSub")} icon="trend" />}
             {f.shows("achieved") && <KpiTile label={tr("teamAchieved")} value={money(x.achieved)} sub={tr("tl.achievedSub", { pct: String(Math.round(x.percent)) })} icon="check" tone={x.percent >= 70 ? "ok" : "warn"} />}
+            {f.shows("kpiAvg") && <KpiTile label={tr("kpiAvg")} value={x.kpiAvg === null ? "—" : `${Math.round(x.kpiAvg)}%`} sub={tr("kpiAvgSub")} icon="trend" />}
             {f.shows("tierPercent") && <KpiTile label={tr("tl.tier")} value={`${x.tierPercent}%`} sub={tr("tl.tierSub")} icon="star" />}
             {f.shows("commission") && <KpiTile label={tr("tl.commission")} value={money(x.commission)} sub={tr("tl.commissionSub")} icon="wallet" tone="ok" />}
           </div>

@@ -16,6 +16,8 @@ import { type TicketRecord, TicketsRepository } from "./tickets.repository";
 /** Out of scope or gone: the same answer, so it doesn't tell whether the ticket exists. */
 const NO_TICKET = "التذكرة دي مش موجودة أو مش من حقك تشوفها";
 const SETTLED = ["Resolved", "Closed"];
+/** Client 17/12: a Resolved ticket still takes a chat before it's closed (and can go back a stage); a Closed one doesn't. */
+const CHAT_STATUSES = [...OPEN_TICKET_STATUSES, "Resolved"];
 const code = (n: number) => `TK-${n}`;
 /** A system type (the Excuse, the List request) is decided in its own flow, so its status never moves from the tickets screen. */
 const SYSTEM_TICKET = "الطلب ده بيتقرر من شاشته (الـ Excuse من الـ HR، والـ List من الانفنتوري)";
@@ -89,10 +91,10 @@ export class TicketsService {
     return rows.map((r) => toRow(r, names, now, cal)).map((t) => ({ kind: "ticket", tone: t.late ? "bad" : "", id: t.id, values: { title: t.title, code: t.code, from: t.from.name, at: t.createdAt } }));
   }
 
-  /** The demo's four tiles: open, late, the average reply of my department this month, closed. */
+  /** The demo's four tiles: open, late, the average reply of my department this month, closed (the same tickets as the «اتقفلت» tab). */
   async summary(me: CurrentUser): Promise<TicketSummary> {
     const { scope } = await this.access(me);
-    const [cal, open, closed] = await Promise.all([this.time.calendar(), this.repo.open(scope), this.repo.count({ AND: [scope, { status: "Closed" }] })]);
+    const [cal, open, closed] = await Promise.all([this.time.calendar(), this.repo.open(scope), this.repo.count({ AND: [scope, { status: { in: SETTLED } }] })]);
     const now = new Date();
     const dept = me.department;
     const avgReplyMinutes = dept ? (await this.report({}, now)).rows.find((r) => r.department === dept)?.avgReplyMinutes ?? null : null;
@@ -103,12 +105,12 @@ export class TicketsService {
     const { t, handler } = await this.load(me, id);
     const cal = await this.time.calendar();
     const names = await this.names([...people(t), ...t.events.flatMap((e) => (e.byUserId ? [e.byUserId] : []))]);
-    const open = OPEN_TICKET_STATUSES.includes(t.status), system = !!ticketType(t.type)?.system;
+    const open = OPEN_TICKET_STATUSES.includes(t.status), system = !!ticketType(t.type)?.system, chat = CHAT_STATUSES.includes(t.status);
     const takes = open && !system && t.forDepartment && me.department === t.department && !t.assignees.some((a) => a.userId === me.id);
     return {
       ...toRow(t, names, new Date(), cal),
       events: t.events.map((e) => ({ kind: e.kind, text: e.text, by: e.byUserId ? { id: e.byUserId, name: names.get(e.byUserId) ?? "—" } : null, at: e.at.toISOString() })),
-      can: { reply: open && (handler || t.fromUserId === me.id), handle: open && handler, transfer: open && handler, close: handler && t.status === "Resolved", assign: open && handler && !system, take: takes },
+      can: { reply: chat && (handler || t.fromUserId === me.id), handle: chat && handler && !system, transfer: open && handler, close: handler && t.status === "Resolved", reopen: handler && !system && t.status === "Resolved", assign: open && handler && !system, take: takes },
     };
   }
 
@@ -161,7 +163,9 @@ export class TicketsService {
 
   /** A reply from the department or from whoever opened it; the department's reply can move the status (3.3). */
   async reply(me: CurrentUser, id: string, input: TicketReply) {
-    const { t, handler } = await this.openTicket(me, id);
+    const { t, handler } = await this.load(me, id);
+    // client 17/12: a Resolved ticket still takes a chat (and the handler may move it back to In Progress) until it's closed
+    if (!CHAT_STATUSES.includes(t.status)) throw new BadRequestException("التذكرة دي اتقفلت");
     if (!handler && t.fromUserId !== me.id) throw new ForbiddenException("الرد للقسم المسؤول ولصاحب التذكرة بس");
     if (input.status && !handler) throw new ForbiddenException("الحالة بيغيّرها القسم المسؤول");
     if (input.status && ticketType(t.type)?.system) throw new BadRequestException(SYSTEM_TICKET);
@@ -171,7 +175,7 @@ export class TicketsService {
     const firstReply = handlerReply && !t.firstReplyAt; // M-06 3.2: the department's first reply
     const deptReply = handlerReply && !t.deptReplyAt; // client 29/11: the current department's own first reply, for its SLA
     await this.db.$transaction(async (tx) => {
-      const data = { status, ...(firstReply ? { firstReplyAt: now } : {}), ...(deptReply ? { deptReplyAt: now } : {}), ...(status === "Resolved" ? { resolvedAt: now } : {}) };
+      const data = { status, ...(firstReply ? { firstReplyAt: now } : {}), ...(deptReply ? { deptReplyAt: now } : {}), ...(status === "Resolved" && t.status !== "Resolved" ? { resolvedAt: now } : {}), ...(t.status === "Resolved" && status !== "Resolved" ? { resolvedAt: null } : {}) };
       if ((await this.repo.update(tx, t.id, t.status, data)).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
       await this.repo.addEvent(tx, t.id, "reply", input.text, me.id);
       if (status !== t.status) await this.repo.addEvent(tx, t.id, "status", `الحالة بقت ${status}`, me.id);
@@ -259,6 +263,23 @@ export class TicketsService {
     return this.get(me, id);
   }
 
+  /**
+   * Client 17/12 «زرار باك ستيج»: done too early (Resolved, not closed yet) → back to In Progress, by whoever handles it.
+   * Its resolution is cleared, so the SLA report counts the time it's really settled.
+   */
+  async reopen(me: CurrentUser, id: string) {
+    const { t, handler } = await this.load(me, id);
+    if (!handler) throw new ForbiddenException("القسم المسؤول بس هو اللي يرجّع المرحلة");
+    if (ticketType(t.type)?.system) throw new BadRequestException(SYSTEM_TICKET);
+    if (t.status !== "Resolved") throw new BadRequestException("المرحلة بترجع من «اتحلت» بس، قبل ما التذكرة تتقفل");
+    await this.db.$transaction(async (tx) => {
+      if ((await this.repo.update(tx, t.id, t.status, { status: "In Progress", resolvedAt: null })).count === 0) throw new ConflictException("التذكرة اتغيّرت دلوقتي · افتحها تاني");
+      await this.repo.addEvent(tx, t.id, "status", "الحالة رجعت In Progress", me.id);
+      await this.audit.record({ module: "tickets", entity: "Ticket", entityId: t.id, action: "reopen", userId: me.id, before: { status: t.status }, after: { status: "In Progress" } }, tx);
+    });
+    return this.get(me, id);
+  }
+
   /** M-06 6.1 · per department, for a month (Cairo): closed in the SLA ÷ all tickets opened, and the average reply. */
   async report(q: SlaReportQuery, now = new Date()): Promise<SlaReport> {
     const month = q.month ?? localDate(now).slice(0, 7);
@@ -324,9 +345,11 @@ const people = (t: TicketRecord) => [t.fromUserId, ...t.assignees.map((a) => a.u
 
 function viewWhere(me: CurrentUser, view: TicketFilters["view"]): Prisma.TicketWhereInput {
   switch (view) {
-    case "mine": return { fromUserId: me.id };
-    case "forMe": return { assignees: { some: { userId: me.id } } };
-    case "assigned": return { department: me.department ?? "—" };
+    // client 17/12: once settled, a ticket leaves «طلباتي», «تيكتات ليا» and the department's tab for «اتقفلت»
+    case "mine": return { fromUserId: me.id, status: { in: [...OPEN_TICKET_STATUSES] } };
+    case "forMe": return { assignees: { some: { userId: me.id } }, status: { in: [...OPEN_TICKET_STATUSES] } };
+    case "assigned": return { department: me.department ?? "—", status: { in: [...OPEN_TICKET_STATUSES] } };
+    case "open": return { status: { in: [...OPEN_TICKET_STATUSES] } }; // client 17/12: the «مفتوحة» tile opens them
     case "closed": return { status: { in: SETTLED } };
     default: return {};
   }

@@ -174,6 +174,23 @@ export class LedgerRepository {
     return tx.journalEntry.findUnique({ where: { id }, include: { lines: { orderBy: { debit: "desc" } } } });
   }
 
+  /** Client 17/12: the lines on these (expense) accounts in the period, each with the voucher that made it (the person). */
+  expenseLines(accountIds: string[], range: { from?: string | undefined; to?: string | undefined }) {
+    const date = { ...(range.from ? { gte: new Date(`${range.from}T00:00:00Z`) } : {}), ...(range.to ? { lte: new Date(`${range.to}T00:00:00Z`) } : {}) };
+    return this.db.journalLine.findMany({
+      where: { accountId: { in: accountIds }, ...(range.from || range.to ? { entry: { date } } : {}) },
+      include: { entry: true, account: { select: { code: true, name: true } } }, orderBy: [{ entry: { date: "asc" } }, { entry: { no: "asc" } }],
+    });
+  }
+
+  movesOf(entryIds: string[]) {
+    return entryIds.length ? this.db.treasuryMove.findMany({ where: { entryId: { in: entryIds } }, select: { entryId: true, party: true, partyId: true, account: { select: { holderId: true } } } }) : Promise.resolve([]);
+  }
+
+  activePeople() {
+    return this.db.employee.findMany({ where: { user: { status: "ACTIVE" } }, select: { userId: true, name: true }, orderBy: { name: "asc" } });
+  }
+
   accountLines(accountId: string, range: { from?: string | undefined; to?: string | undefined } = {}) {
     const date = { ...(range.from ? { gte: new Date(`${range.from}T00:00:00Z`) } : {}), ...(range.to ? { lte: new Date(`${range.to}T00:00:00Z`) } : {}) };
     return this.db.journalLine.findMany({ where: { accountId, ...(range.from || range.to ? { entry: { date } } : {}) }, include: { entry: true }, orderBy: [{ entry: { date: "asc" } }, { entry: { no: "asc" } }] });

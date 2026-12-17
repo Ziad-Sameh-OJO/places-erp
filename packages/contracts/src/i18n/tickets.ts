@@ -14,6 +14,10 @@ export default [
   ["الحالة بيغيّرها القسم المسؤول", "The responsible department changes the status"],
   ["التذكرة اتغيّرت دلوقتي · افتحها تاني", "The ticket just changed · open it again"],
   ["الحالة بقت {status}", "Status is now {status}"],
+  // client 17/12 «رجوع مرحلة»
+  ["القسم المسؤول بس هو اللي يرجّع المرحلة", "Only the responsible department can move it back a stage"],
+  ["المرحلة بترجع من «اتحلت» بس، قبل ما التذكرة تتقفل", "A stage goes back only from «Resolved», before the ticket is closed"],
+  ["الحالة رجعت In Progress", "Status went back to In Progress"],
   ["التحويل للقسم المسؤول بس", "Only the responsible department can transfer it"],
   ["التذكرة في القسم ده أصلاً", "The ticket is already in this department"],
   ["اتحوّلت من {from} لـ {to}", "Transferred from {from} to {to}"],

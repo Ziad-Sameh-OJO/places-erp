@@ -11,9 +11,10 @@ export const useContracts = (q: string, ending: boolean, page: number, status?: 
   return useQuery({ queryKey: ["contracts", "list", q, ending, page, status], queryFn: () => api.get<Paged<ContractRow>>(`/contracts?${qs}`) });
 };
 export const useContract = (id: string | null) => useQuery({ queryKey: ["contracts", "one", id], queryFn: () => api.get<ContractDetail>(`/contracts/${id}`), enabled: !!id });
-export const useSummary = () => useQuery({ queryKey: ["contracts", "summary"], queryFn: () => api.get<ContractSummary>("/contracts/summary") });
+export const useSummary = (enabled = true) => useQuery({ queryKey: ["contracts", "summary"], queryFn: () => api.get<ContractSummary>("/contracts/summary"), enabled });
 export const useCalendar = (month: string) => useQuery({ queryKey: ["contracts", "calendar", month], queryFn: () => api.get<ContractCalendar>(`/contracts/calendar?month=${month}`) });
-export const useCollections = (month: string) => useQuery({ queryKey: ["contracts", "collections", month], queryFn: () => api.get<CollectionReport>(`/contracts/collections?month=${month}`) });
+/** `base` "/finance/collections": the same report under «المالية» (client 17/12), behind finance's permission. */
+export const useCollections = (month: string, base = "/contracts/collections") => useQuery({ queryKey: ["contracts", "collections", base, month], queryFn: () => api.get<CollectionReport>(`${base}?month=${month}`) });
 
 export const useRefreshContracts = () => {
   const qc = useQueryClient();

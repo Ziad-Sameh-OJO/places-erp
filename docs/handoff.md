@@ -1,20 +1,33 @@
 # Handoff — where the work stands (read first when you pick this project up)
 
 Written for the next AI model/session working with **Ahmed Elalfy** (developer, runs the live server; GitHub
-`ahmedelalfy20`) on `Ziad-Sameh-OJO/places-erp`. Last updated **Dec 17 2026**. Update this file at the end of every
+`ahmedelalfy20`) on `Ziad-Sameh-OJO/places-erp`. Last updated **Dec 17 2026 (evening)**. Update this file at the end of every
 session: what changed, what is waiting, what was decided.
 
 ## 1. State right now
-- `main` = `origin/main` at `845b7a98` (PR #721 merged, CI green). Nothing local waits to be pushed (except this
-  file's update, if `git status` shows it).
-- #721: the last two official emails (`ahmed.ashraf@places-egy.com`, `abdelrahman.bayomy@places-egy.com`, spelled as
-  the client sent it; no active account left on `@places.com`) and the fix of `procurementBigApprovers` (a setting
-  that stores **emails**; #719 had left it on the old ones, so Ahmed Islam and Mohamed Safwat lost the above-50,000
-  purchase approval). Migration `20261217140000_official_emails_bayomy_ashraf`, applied to the local dev DB.
+- `main` = `origin/main` at `845b7a98` (PR #721 merged, CI green).
+- **Two local branches, not pushed yet** (push only on «ارفع»), stacked:
+  1. `feature/leads-stage-cards` (4 commits, client 17/12 leads requests). It holds **two migrations**, so it should
+     be split into two PRs, or the migrations folded into one (one migration per PR).
+  2. `feature/client-17-12-meeting`, cut from (1). It has no migration. The client meeting of 17/12:
+     - tickets: «مفتوحة» tile + tab; settled tickets leave «طلباتي» / «تيكتات ليا» / the department tab for «اتقفلت»;
+       a Resolved ticket still takes a chat, and «رجوع مرحلة» moves it back to In Progress (`POST /tickets/:id/reopen`).
+     - finance: «التحصيلات» tab, straight under finance (`/finance/collections`, part `tabCollections`). It is the old
+       contracts collections report, with the contracts module still off.
+     - finance «Cost Center»: «كشف مصروف» (`/finance/cost-center/expenses`). Filters: an expense with its
+       sub-accounts, a period, the person (the voucher's partyId / the custody holder / the recipient's name).
+     - reports & targets: the KPI score of the quarter instead of the showings column; the team average
+       (`TargetRow.kpi`, `TeamRow.kpiAvg`, field key `kpi`).
+     - reports: «تحليل الموظفين» tab (part `tabPeople`, `/reports/people[/:id]`). Covers attendance, leaves,
+       penalties, tickets, tasks, KPIs, a salesperson's leads and target, a TL's team and 1:1s, month-by-month charts.
+  When pushing: merge (1) first, then (2) as its own PR.
+- «اعمل اد للـ KPIs عند السوبر ادمن والدايركتور» (17/12): the director here means the Office Manager, Nancy. It already
+  works: both roles hold every `kpis` action, and the «كل الشركة» tab lists everyone without a card, with «اعمل كارت».
+  The local DB has no cards (all removed), and 2026-Q4 is open. Covered by `kpi-office-manager.e2e.test.ts`.
 - **The live server has none of #719, #720 or #721 yet.** Ahmed deploys it himself. Before deploying, the
   server's API `.env` needs `DEFAULT_PASSWORD=…` (the company default; Ahmed has it), or nobody can sign in;
   migrations run on deploy (they change every email to `@places-egy.com` and put all accounts on the default).
-- Local run: Postgres, Redis, files, API :4000, web :3000 (production build), worker (one copy) — see
+- Local run: Postgres, Redis, files, API :4000, web :3000 (production build), worker (one copy). See
   `docs/testing.md` «Running the whole thing locally». Phone on the office Wi-Fi: `http://<ipconfig getifaddr en0>:3000`.
 
 ## 2. How Ahmed wants to work (follow exactly)

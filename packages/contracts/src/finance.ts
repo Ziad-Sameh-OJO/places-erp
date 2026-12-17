@@ -43,6 +43,18 @@ export interface AccountLedger { account: { id: string; code: string; name: stri
 export const LedgerQuery = z.object({ from: CalendarDay.optional(), to: CalendarDay.optional() });
 export type LedgerQuery = z.infer<typeof LedgerQuery>;
 
+/**
+ * Client 17/12 «Cost Center»: one expense (an account under 5, with its sub-accounts) or all of them, for any period, and
+ * the person who spent it (the voucher's recipient, or the custody's holder) — without going through the chart.
+ */
+export const ExpenseStatementQuery = z.object({ accountId: Id.optional(), from: CalendarDay.optional(), to: CalendarDay.optional(), person: Id.optional() });
+export type ExpenseStatementQuery = z.infer<typeof ExpenseStatementQuery>;
+export interface ExpenseStatementLine { entryId: string; no: string; date: string; account: string; person: string; memo: string; amount: string }
+export interface ExpenseStatement {
+  lines: ExpenseStatementLine[]; total: string;
+  options: { accounts: { id: string; code: string; name: string }[]; people: { id: string; name: string }[] };
+}
+
 export interface EntryLineView { accountId: string; code: string; name: string; path: string[]; debit: string; credit: string }
 /** `auto`: the system posted it (client 2/12), with `reason` = the step that made it (the memo says the rest), and the accountant's «اتراجع» mark. */
 export interface EntryView { id: string; no: string; date: string; nature: string; source: string; sourceId: string | null; memo: string; by: string; lines: EntryLineView[]; debit: string; credit: string;

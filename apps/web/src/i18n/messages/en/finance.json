@@ -39,6 +39,7 @@
     "exportExcel": "Export to Excel"
   },
   "tabs": {
+    "collections": "Collections",
     "allClosed": "All the finance tabs are closed for you. Ask whoever manages permissions if you need them.",
     "dash": "Dashboard",
     "cash": "Safes & moves",
@@ -328,7 +329,20 @@
     "ratesSub": "Of each collection's net (after taxes, invoice purchase and external commissions) · the charity rates finance picks from",
     "ops": "Operations",
     "om": "Nancy (Office Manager)",
-    "charity": "Charity"
+    "charity": "Charity",
+    "expenses": {
+      "title": "Expense statement",
+      "sub": "Total {total} · {count} lines",
+      "account": "Expense",
+      "allAccounts": "All expenses",
+      "person": "Spent by",
+      "anyone": "Anyone",
+      "date": "Date",
+      "entry": "Entry",
+      "memo": "Memo",
+      "amount": "Amount",
+      "empty": "No expenses for this filter"
+    }
   },
   "custody": {
     "note": "A custody or an advance is a payment voucher to a person. Each person has their own account in the chart (custody under 134, advances under 131), opened with the first move. Settlement: how much was spent and on which line, and how much cash came back and to which safe.",

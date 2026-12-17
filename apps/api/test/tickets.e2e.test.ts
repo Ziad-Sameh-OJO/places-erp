@@ -84,6 +84,18 @@ test("the flow: open → the department answers (In Progress) → transferred, h
   // close only after Resolved, and only by the department
   assert.equal((await call(`/tickets/${t.id}/close`, { method: "POST", cookie: rahma })).status, 400);
   assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: rahma, body: { text: "اتبعتت", status: "Resolved" } })).body.status, "Resolved");
+  // client 17/12: settled → off «طلباتي» and the «مفتوحة» list; a Resolved ticket still takes a chat and goes back a stage
+  const has = async (view: string, cookie: string) => (await call(`/tickets?view=${view}&pageSize=100`, { cookie })).body.items.some((x: { id: string }) => x.id === t.id);
+  assert.equal(await has("mine", sales), false);
+  assert.equal(await has("open", admin), false);
+  assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: sales, body: { text: "لسه موصلتش" } })).body.status, "Resolved");
+  assert.equal((await call(`/tickets/${t.id}/reopen`, { method: "POST", cookie: sales })).status, 403);
+  const back = (await call(`/tickets/${t.id}/reopen`, { method: "POST", cookie: rahma })).body;
+  assert.equal(back.status, "In Progress");
+  assert.equal(await has("mine", sales), true);
+  assert.equal(await has("open", admin), true);
+  assert.ok((await audit("reopen")) >= 1);
+  assert.equal((await call(`/tickets/${t.id}/replies`, { method: "POST", cookie: rahma, body: { text: "اتبعتت فعلاً", status: "Resolved" } })).body.status, "Resolved");
   assert.equal((await call(`/tickets/${t.id}/close`, { method: "POST", cookie: sales })).status, 403);
   const closed = await call(`/tickets/${t.id}/close`, { method: "POST", cookie: rahma });
   assert.equal(closed.body.status, "Closed");

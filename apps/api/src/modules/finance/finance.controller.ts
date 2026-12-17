@@ -6,7 +6,7 @@ import { BillsService } from "./bills.service";
 import { PayrollService } from "./payroll.service";
 import type { PrismaClient } from "@places/db";
 import type { PayrollField } from "@places/domain";
-import { AdvancePlan, OpsBonusQuery, RewardsQuery, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances, ReviewEntry } from "@places/contracts";
+import { AdvancePlan, OpsBonusQuery, RewardsQuery, BudgetPatch, type BudgetRow, ClosePeriod, CloseYear, IncomeQuery, NewUsdMove, LedgerQuery, ExpenseStatementQuery, PayDay, periodOf, PayrollAdjust, PayrollFieldParam, PayrollRunInput, JournalFilters, ManualEntry, NewBill, NewBudgetLine, SkipBill, MoveFilters, NewAccount, NewMove, OpeningBalances, ReviewEntry } from "@places/contracts";
 import { PRISMA } from "../../core/database/database.module";
 import { DocumentsService, sendPdf } from "../../core/documents/documents.service";
 import { ZodPipe } from "../../core/http/zod.pipe";
@@ -47,6 +47,14 @@ export class FinanceController {
   @Requires("finance", "view")
   async accountLedger(@Me() me: CurrentUser, @Param("id") id: string, @Query(new ZodPipe(LedgerQuery)) range: LedgerQuery) {
     return show(me, await this.ledger.ledger(id, range));
+  }
+
+  /** Client 17/12: «كشف مصروف» on the Cost Center tab — an expense, a period, the person who spent it. */
+  @Get("cost-center/expenses")
+  @Requires("finance", "view")
+  @Part("finance", "tabCostCenter")
+  async expenses(@Me() me: CurrentUser, @Query(new ZodPipe(ExpenseStatementQuery)) q: ExpenseStatementQuery) {
+    return show(me, await this.ledger.expenses(q));
   }
 
   @Post("accounts")

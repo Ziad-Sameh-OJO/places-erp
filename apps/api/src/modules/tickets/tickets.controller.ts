@@ -7,7 +7,7 @@ import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { TicketsService } from "./tickets.service";
 
 /** Client 16/12 (Nancy): each tab of «التذاكر» is a part of its own; the list's `view` is the tab asked for. */
-const TAB_PART: Record<TicketView, string> = { mine: "tabMine", forMe: "tabForMe", assigned: "tabDept", late: "tabLate", closed: "tabClosed", all: "tabAll" };
+const TAB_PART: Record<TicketView, string> = { mine: "tabMine", forMe: "tabForMe", assigned: "tabDept", late: "tabLate", open: "tabAll", closed: "tabClosed", all: "tabAll" };
 
 /** HTTP only: validate input, check the permission, call the service. Who may act on which ticket is the service's. */
 @Controller("tickets")
@@ -96,5 +96,14 @@ export class TicketsController {
   @Part("tickets", "btnHandle") // «الرد والتحويل والقفل»: reply, transfer, assign, take, close
   close(@Me() me: CurrentUser, @Param("id") id: string) {
     return this.tickets.close(me, id);
+  }
+
+  /** Client 17/12 «باك ستيج»: Resolved → In Progress before it's closed. */
+  @Post(":id/reopen")
+  @HttpCode(200)
+  @Requires("tickets", "edit")
+  @Part("tickets", "btnHandle") // «الرد والتحويل والقفل»
+  reopen(@Me() me: CurrentUser, @Param("id") id: string) {
+    return this.tickets.reopen(me, id);
   }
 }

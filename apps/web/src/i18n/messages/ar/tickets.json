@@ -39,7 +39,7 @@
       "label": "حوّلها لقسم",
       "button": "حوّلها"
     },
-    "close": { "done": "التذكرة اتقفلت", "button": "الطلب اتنفّذ · اقفلها" },
+    "close": { "done": "التذكرة اتقفلت", "button": "الطلب اتنفّذ · اقفلها", "back": "رجوع مرحلة · In Progress", "backDone": "رجعت In Progress" },
     "take": { "done": "خدتها · بقت عليك", "button": "خدها" },
     "assign": {
       "label": "حوّلها لشخص أو ضيف حد",
@@ -51,7 +51,7 @@
     }
   },
   "page": {
-    "tabs": { "mine": "طلباتي", "forMe": "تيكتات ليا", "assigned": "مسندة لقسم {department}", "late": "متأخرة", "closed": "اتقفلت", "all": "الكل" },
+    "tabs": { "mine": "طلباتي", "forMe": "تيكتات ليا", "assigned": "مسندة لقسم {department}", "late": "متأخرة", "open": "مفتوحة", "closed": "اتقفلت", "all": "الكل" },
     "kpi": {
       "open": "مفتوحة",
       "late": "متأخرة",

@@ -10,6 +10,7 @@ import { NotificationsService } from "../../core/notifications/notifications.ser
 import { BusinessTimeService } from "../../core/business-time/business-time.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { type DealRecord, ReportsRepository } from "./reports.repository";
+import { KpisService } from "./kpis.service";
 
 const MODULE = "reports";
 const LINK = "/reports";
@@ -44,10 +45,12 @@ export class TargetsService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly time: BusinessTimeService,
+    private readonly kpis: KpisService,
   ) {}
 
   /** The data scope goes into the query: the TL his team, the Sales Director his department, management everyone. */
-  private scope(me: CurrentUser): Prisma.EmployeeWhereInput {
+  /** The people whose figures I may see; public for «تحليل الموظفين» (client 17/12), which shows the same people. */
+  scope(me: CurrentUser): Prisma.EmployeeWhereInput {
     switch (me.grants.scope) {
       case "all": return {};
       case "dept": return { department: me.department ?? "-" };
@@ -66,7 +69,7 @@ export class TargetsService {
   /** M-02 5.10 «Achievements»: every salesperson's month and rank, which each of them sees (demo deals.js Leaderboard). */
   async leaderboard(me: CurrentUser, month?: string): Promise<Achievements> {
     const v = await this.board({}, month);
-    return { month: v.month, label: v.label, mine: me.employeeId, rows: v.rows.map((r) => ({ ...r, pending: undefined })) };
+    return { month: v.month, label: v.label, mine: me.employeeId, rows: v.rows.map((r) => ({ ...r, pending: undefined, kpi: null })) }; // everyone sees it: not the KPI scores
   }
 
   private async board(where: Prisma.EmployeeWhereInput, month?: string, period: string | null = null): Promise<Omit<TargetsView, "can">> {
@@ -74,10 +77,13 @@ export class TargetsService {
     const months = period ? quarterMonths(period) : [m], b = { from: monthBounds(months[0]!, cal).from, to: monthBounds(months.at(-1)!, cal).to, days: months.reduce((n, x) => n + monthBounds(x, cal).days, 0) };
     const people = await this.repo.salespeople(where);
     const ids = people.map((p) => p.id);
-    const [monthTargets, deals, visits, tiers, units, acts] = await Promise.all([
+    // client 17/12: the KPI score instead of the showings — cards are per quarter, so the picked quarter or the month's
+    const quarter = period ?? `${m.slice(0, 4)}-Q${Math.ceil(Number(m.slice(5, 7)) / 3)}`;
+    const [monthTargets, deals, visits, tiers, units, acts, kpi] = await Promise.all([
       Promise.all(months.map((x) => this.repo.targets(x, ids))), this.repo.deals(ids, b.from, b.to), this.repo.visits(people.map((p) => p.userId), b.from, b.to), this.repo.setting("tlTiers"),
-      this.repo.unitsBrought(ids, b.from, b.to), this.repo.activitiesDone(ids, b.from, b.to),
+      this.repo.unitsBrought(ids, b.from, b.to), this.repo.activitiesDone(ids, b.from, b.to), this.kpis.teamScores(ids, quarter),
     ]);
+    const kpiOf = new Map(kpi.cards.map((c) => [c.employeeId, c.score]));
     const visitsOf = (userId: string, kind: string) => visits.filter((v) => v.byUserId === userId && v.kind === kind).reduce((n, v) => n + v._count._all, 0);
     const actsOf = (id: string, kind: string) => acts.filter((a) => a.employeeId === id && a.kind.toLowerCase() === kind).reduce((n, a) => n + a._count._all, 0);
     const rows = deals.map(dealRow);
@@ -96,7 +102,7 @@ export class TargetsService {
           employeeId: p.id, name: p.name, team: p.team, tl: p.teamLeader?.name ?? null,
           value: toDecimal(goal), deals: mt.reduce((n, x) => n + (x?.deals ?? 0), 0), visits: mt.reduce((n, x) => n + (x?.visits ?? 0), 0), achieved: toDecimal(f.achieved), percent: Math.round(percent * 10) / 10,
           transactions: f.transactions, visitsDone: visitsOf(p.userId, "visit"), meetings: visitsOf(p.userId, "meeting"),
-          inventory: units.find((u) => u.agentId === p.id)?._count._all ?? 0, farming: actsOf(p.id, "farming"), approach: actsOf(p.id, "approach"),
+          inventory: units.find((u) => u.agentId === p.id)?._count._all ?? 0, farming: actsOf(p.id, "farming"), approach: actsOf(p.id, "approach"), kpi: kpiOf.get(p.id) ?? null,
           // no target (the TL's own row) is never «behind», as the TL's alert job (target-pace) reads it
           behind: live && goal > 0 && behindPace(percent, gone, b.days), pending: pendingOf(t?.pending ?? null),
         },
@@ -113,7 +119,7 @@ export class TargetsService {
         tlId, tl: tl.name, team: tl.team ?? members[0]!.p.team, members: members.map((x) => x.p.id),
         goal: toDecimal(goal), achieved: toDecimal(got), percent: Math.round(targetPercent(got, goal) * 10) / 10,
         avg: Math.round((members.reduce((s, x) => s + x.row.percent, 0) / members.length) * 10) / 10,
-        tierPercent: res?.tier.percent ?? 0, commission: toDecimal(res?.commission ?? 0),
+        tierPercent: res?.tier.percent ?? 0, commission: toDecimal(res?.commission ?? 0), kpiAvg: kpiAverage(members.map((x) => x.row.kpi)),
       });
     }
     return {
@@ -335,6 +341,24 @@ export class TargetsService {
   }
 
   /**
+   * Client 17/12 «تحليل الموظفين»: one salesperson's goal, what he achieved and his Transactions, month by month
+   * (11.18: a month without a target takes his standing one). null = not an active salesperson.
+   */
+  async monthFigures(employeeId: string, months: readonly string[]) {
+    if (!months.length) return null;
+    const cal = await this.time.calendar();
+    const [p] = await this.repo.salespeople({ id: employeeId });
+    if (!p) return null;
+    const b = months.map((m) => ({ m, ...monthBounds(m, cal) }));
+    const [targets, deals] = await Promise.all([Promise.all(months.map((m) => this.repo.targets(m, [employeeId]))).then((x) => x.flat()), this.repo.deals([employeeId], b[0]!.from, b.at(-1)!.to)]);
+    const rows = deals.map(dealRow);
+    return b.map((x) => {
+      const goal = piasters(targets.find((t) => t.month === x.m)?.value ?? p.target), f = periodFigures(employeeId, rows, x.from, x.to);
+      return { month: x.m, goal, achieved: f.achieved, transactions: f.transactions };
+    });
+  }
+
+  /**
    * M-05 «المسار الوظيفي»: each person's target achievement over a quarter's three months, as the quarterly sheet reads
    * it (11.18: the months' targets added up, else the person's standing target). null = no target («مالوش تارجت»).
    */
@@ -357,6 +381,12 @@ export class TargetsService {
  * M-09 field permissions: a hidden field's value never leaves the API (blank, its kind kept), with what it gives away
  * (the percent from the target and what's achieved). The ranking stays: it's the order, not the money.
  */
+/** The team's average KPI score over the salespeople who have a card (one without isn't a 0). */
+function kpiAverage(scores: (number | null)[]): number | null {
+  const has = scores.filter((s): s is number => s !== null);
+  return has.length ? Math.round((has.reduce((a, b) => a + b, 0) / has.length) * 10) / 10 : null;
+}
+
 function hideFields(v: Omit<TargetsView, "can">, hidden: ReadonlySet<string>): Omit<TargetsView, "can"> {
   if (!hidden.size) return v;
   const h = (k: string) => hidden.has(k);
@@ -364,11 +394,11 @@ function hideFields(v: Omit<TargetsView, "can">, hidden: ReadonlySet<string>): O
     ...v,
     rows: v.rows.map((r) => ({
       ...r, value: h("value") ? "" : r.value, pending: h("pending") ? null : r.pending, achieved: h("achieved") ? "" : r.achieved,
-      percent: h("percent") ? 0 : r.percent, behind: h("behind") ? false : r.behind,
+      percent: h("percent") ? 0 : r.percent, behind: h("behind") ? false : r.behind, kpi: h("kpi") ? null : r.kpi,
     })),
     teams: v.teams.map((x) => ({
       ...x, goal: h("goal") ? "" : x.goal, achieved: h("achieved") ? "" : x.achieved, percent: h("percent") ? 0 : x.percent, avg: h("avg") ? 0 : x.avg,
-      commission: h("commission") ? "" : x.commission, tierPercent: h("tierPercent") ? 0 : x.tierPercent,
+      commission: h("commission") ? "" : x.commission, tierPercent: h("tierPercent") ? 0 : x.tierPercent, kpiAvg: h("kpiAvg") ? null : x.kpiAvg,
     })),
   };
 }

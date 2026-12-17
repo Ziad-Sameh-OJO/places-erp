@@ -13,6 +13,7 @@ export const finance: ModuleParts = {
     tab("tabIncome", "قايمة الدخل", "Income statement", { in: "page" }),
     tab("tabBalance", "الميزانية العمومية", "Balance sheet", { in: "page" }),
     tab("tabBudget", "البادجت", "Budget", { in: "page" }),
+    tab("tabCollections", "التحصيلات", "Collections", { in: "page" }), // client 17/12: back, under finance, without the contracts
     tab("tabCostCenter", "Cost Center", "Cost Center", { in: "page" }),
     tab("tabTcrs", "الـ TCRs", "TCRs", { in: "page" }),
     tab("tabPayroll", "المرتبات والعمولات", "Payroll and commissions", { in: "page" }),
