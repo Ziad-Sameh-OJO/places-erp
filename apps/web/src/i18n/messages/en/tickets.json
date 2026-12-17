@@ -39,7 +39,7 @@
       "label": "Move to department",
       "button": "Move it"
     },
-    "close": { "done": "Ticket closed", "button": "Request done · close it" },
+    "close": { "done": "Ticket closed", "button": "Request done · close it", "back": "Back a stage · In Progress", "backDone": "Back to In Progress" },
     "take": { "done": "Taken · it's yours now", "button": "Take it" },
     "assign": {
       "label": "Transfer to someone or add people",
@@ -51,7 +51,7 @@
     }
   },
   "page": {
-    "tabs": { "mine": "My requests", "forMe": "Assigned to me", "assigned": "Assigned to {department}", "late": "Late", "closed": "Closed", "all": "All" },
+    "tabs": { "mine": "My requests", "forMe": "Assigned to me", "assigned": "Assigned to {department}", "late": "Late", "open": "Open", "closed": "Closed", "all": "All" },
     "kpi": {
       "open": "Open",
       "late": "Late",

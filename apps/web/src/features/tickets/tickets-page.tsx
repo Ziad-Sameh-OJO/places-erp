@@ -18,7 +18,7 @@ import { useRefreshTickets, useSlaReport, useTicketOptions, useTicketSummary, us
 
 const PAGE = 50;
 /** Client 16/12 (Nancy): each tab of the page is a part of its own (PARTS.tickets); the API checks the same key per view. */
-const TAB_PART: Record<TicketView, string> = { mine: "tabMine", forMe: "tabForMe", assigned: "tabDept", late: "tabLate", closed: "tabClosed", all: "tabAll" };
+const TAB_PART: Record<TicketView, string> = { mine: "tabMine", forMe: "tabForMe", assigned: "tabDept", late: "tabLate", open: "tabAll", closed: "tabClosed", all: "tabAll" };
 
 /**
  * M-06 · التذاكر (demo tickets.js): the four tiles, the tabs, the ticket list (late first in colour), the SLA note,
@@ -47,10 +47,10 @@ export function TicketsPage() {
   // the department comes from the tiles, or from «حسابي» when the tiles are closed for him (the same employee record)
   const myDept = s?.department ?? me?.profile.department ?? null;
   const dept = myDept && options?.departments.includes(myDept) ? myDept : null;
-  const allTabs: [TicketView, string, number?][] = [["mine", t("tabs.mine")], ["forMe", t("tabs.forMe")], ...(dept ? [["assigned", t("tabs.assigned", { department: serverText(dept) })] as [TicketView, string]] : []), ["late", t("tabs.late")], ["closed", t("tabs.closed")], ["all", t("tabs.all")]];
+  const allTabs: [TicketView, string, number?][] = [["mine", t("tabs.mine")], ["forMe", t("tabs.forMe")], ...(dept ? [["assigned", t("tabs.assigned", { department: serverText(dept) })] as [TicketView, string]] : []), ["late", t("tabs.late")], ["open", t("tabs.open")], ["closed", t("tabs.closed")], ["all", t("tabs.all")]];
   // a closed tab isn't offered; the one picked (or saved in «فلاتري») falls back to the first open tab
   const tabs = allTabs.filter(([v]) => part("tickets", TAB_PART[v]));
-  const order: TicketView[] = ["mine", "forMe", "assigned", "late", "closed", "all"];
+  const order: TicketView[] = ["mine", "forMe", "assigned", "late", "open", "closed", "all"];
   const shown: TicketView | null = part("tickets", TAB_PART[view]) ? view : order.find((v) => part("tickets", TAB_PART[v]) && (v !== "assigned" || !!dept)) ?? null;
   const list = useTickets(shown ?? "mine", q, page, PAGE, { assignee, department }, !!shown);
   const items = list.error ? [] : list.data?.items ?? [];
@@ -62,10 +62,10 @@ export function TicketsPage() {
     <>
       {tiles && (
         <div className="kpis">
-          <KpiTile label={t("kpi.open")} value={s ? num(s.open) : "…"} sub="Open · In Progress" icon="ticket" />
+          <KpiTile label={t("kpi.open")} value={s ? num(s.open) : "…"} sub="Open · In Progress" icon="ticket" {...(part("tickets", TAB_PART.open) ? { onClick: () => go("open") } : {})} />
           <KpiTile label={t("kpi.late")} value={s ? num(s.late) : "…"} sub={t("kpi.lateSub")} icon="alert" tone="bad" {...(part("tickets", "tabLate") ? { onClick: () => go("late") } : {})} />
           <KpiTile label={t("kpi.avgReply")} value={s?.avgReplyMinutes != null ? t("minutes", { n: num(s.avgReplyMinutes) }) : "—"} sub={dept ? t("kpi.avgReplySub", { department: serverText(dept) }) : ""} icon="clock" tone="warn" />
-          <KpiTile label={t("kpi.closed")} value={s ? num(s.closed) : "…"} sub={t("kpi.closedSub")} icon="check" tone="ok" />
+          <KpiTile label={t("kpi.closed")} value={s ? num(s.closed) : "…"} sub={t("kpi.closedSub")} icon="check" tone="ok" {...(part("tickets", "tabClosed") ? { onClick: () => go("closed") } : {})} />
         </div>
       )}
       <div className="row">

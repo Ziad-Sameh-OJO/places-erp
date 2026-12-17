@@ -3,7 +3,7 @@ import { TICKET_PRIORITIES, ticketType, type DepartmentSla } from "@places/domai
 import { Page } from "./common.ts";
 
 /** M-06 · the demo's tabs: طلباتي · مسندة لقسمي · متأخرة · اتقفلت · الكل, and «تيكتات ليا» (assigned to me by name, 15 Nov) */
-export const TicketView = z.enum(["mine", "forMe", "assigned", "late", "closed", "all"]);
+export const TicketView = z.enum(["mine", "forMe", "assigned", "late", "open", "closed", "all"]);
 export type TicketView = z.infer<typeof TicketView>;
 
 export const TicketFilters = Page.extend({
@@ -69,7 +69,7 @@ export interface TicketEventView { kind: string; text: string; by: { id: string;
 export interface TicketDetail extends Omit<TicketRow, "events"> {
   events: TicketEventView[];
   /** what the caller may do here (the server checks again on every action) */
-  can: { reply: boolean; handle: boolean; transfer: boolean; close: boolean; assign: boolean; take: boolean };
+  can: { reply: boolean; handle: boolean; transfer: boolean; close: boolean; reopen: boolean; assign: boolean; take: boolean };
 }
 
 export interface TicketSummary { open: number; late: number; closed: number; department: string | null; avgReplyMinutes: number | null }
