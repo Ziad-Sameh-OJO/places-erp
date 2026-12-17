@@ -173,8 +173,8 @@ test("14.5: the client's stages, no «Follow up …»; the tabs in order, Intere
   assert.deepEqual([...LEAD_STAGES], ["Fresh", "No Answer", "Interested", "Not Interested", "Visit", "Meeting", "Near to Close", "Done Deal", "Cancellation", "Hold"]);
   assert.ok(!LEAD_STAGES.some((s) => s.startsWith("Follow up")));
   assert.deepEqual([...LEAD_PIPELINE], ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Done Deal"]);
-  assert.deepEqual(STAGE_TABS.map((t) => t.stage), ["Fresh", "No Answer", "Interested", "Not Interested", "Near to Close", "Cancellation"]);
-  assert.deepEqual(STAGE_TABS.find((t) => t.stage === "Interested")?.sub, ["Visit", "Meeting"]);
+  assert.deepEqual(STAGE_TABS.map((t) => t.stage), ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Hold", "No Answer", "Not Interested", "Cancellation"]);
+  assert.equal(STAGE_TABS.find((t) => t.stage === "Interested")?.sub, undefined, "client 17/12: Interested alone");
   assert.ok(!STAGE_TABS.some((t) => (t.stage as string) === "Qualified"));
   assert.deepEqual([...PROPERTY_TYPES], ["Commercial", "Residential", "Admin office"]);
 });
@@ -258,4 +258,10 @@ test("client 17/12: a Rent lead goes to the rent people, a sale one to the sale 
   const r = new LeadRouter();
   const rent = () => r.next(routeKey("Zayed", "rent"), of("Rent")), sale = () => r.next(routeKey("Zayed", "sale"), of("Resale"));
   assert.deepEqual([rent(), sale(), rent(), sale(), rent()], ["b", "a", "c", "c", "b"]);
+});
+
+test("client 17/12: Qualified = Interested · Showing · Meeting · Near to Close, the stage cards in his order", async () => {
+  const { QUALIFIED_STAGES, STAGE_DASH } = await import("../src/index.ts");
+  assert.deepEqual(QUALIFIED_STAGES, ["Interested", "Visit", "Meeting", "Near to Close"]);
+  assert.deepEqual(STAGE_DASH, ["Fresh", "Interested", "Visit", "Meeting", "Near to Close", "Hold", "No Answer", "Not Interested", "Cancellation"]);
 });

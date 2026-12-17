@@ -89,6 +89,8 @@ const QueryInt = z.coerce.number().int().min(0).max(10_000_000);
 export const LeadFilters = Page.extend({
   q: z.string().trim().max(80).optional(),
   stage: z.enum(LEAD_STAGES).optional(),
+  // client 17/12: «Qualified» pressed — the leads at Interested · Showing · Meeting · Near to Close (domain QUALIFIED_STAGES)
+  stageGroup: z.enum(["qualified"]).optional(),
   area: z.string().trim().max(80).optional(), // typed or picked: any part of the area's name
   channel: z.string().optional(),
   channelType: z.string().trim().max(80).optional(), // «نوع الـ Channel» (22 Nov)

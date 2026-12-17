@@ -106,11 +106,12 @@ export class LeadsService {
     const now = Date.now(), DAY = 24 * 60 * 60 * 1000, period = periodOf(q); // 14.12: the leads that came in that quarter
     // the «Safwat Deals» tab's tiles are that channel's leads (both kinds), not the whole list's (client 2/12)
     const on: Prisma.LeadWhereInput = q.channel ? { channel: q.channel } : { kind: q.kind === "broker" ? "BROKER" : "CLIENT" };
-    const [[total, fresh, qualified, noAnswer, interested, thisWeek, lastWeek], byStage, rules, holidayMode] = await Promise.all([
+    const [[total, fresh, qualified, noAnswer, interested, thisWeek, lastWeek], byStage, notInterested, rules, holidayMode] = await Promise.all([
       this.repo.summary(leadScope(me) as never, on, new Date(now - 7 * DAY), new Date(now - 14 * DAY), period ? quarterBounds(period) : null),
-      this.repo.stageCounts(leadScope(me) as never, on), this.rules.get(), this.time.isHolidayToday(),
+      this.repo.stageCounts(leadScope(me) as never, on), this.repo.notInterested(leadScope(me) as never, on), this.rules.get(), this.time.isHolidayToday(),
     ]);
-    const stages = Object.fromEntries(byStage.map((c) => [STAGE_LABEL.get(c.stage) ?? c.stage, c._count._all]));
+    // client 17/12: the Not Interested card counts those waiting in the Draft Admin too
+    const stages = { ...Object.fromEntries(byStage.map((c) => [STAGE_LABEL.get(c.stage) ?? c.stage, c._count._all])), "Not Interested": notInterested };
     // client 16/12 (Nancy): the tiles, the stages dashboard and the archive tab are parts of the page — a closed one
     // comes empty; so does a closed tab's (the «البروكرز» / «Safwat Deals» tiles). The rules below serve every reader.
     const tabOpen = q.channel === SAFWAT_DEALS_CHANNEL ? me.parts.open("leads", "tabSafwat") : q.kind !== "broker" || me.parts.open("leads", "tabBrokers");

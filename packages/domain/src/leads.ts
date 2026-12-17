@@ -87,10 +87,18 @@ export const LEAD_PIPELINE: readonly LeadStage[] = ["Fresh", "Interested", "Visi
  * 14.5 · the stage tabs above the list, in this order (no «Qualified» tab any more); Interested opens Visit and
  * Meeting inside it.
  */
+// client 17/12: each stage on its own (Interested no longer opens Showing and Meeting inside it), in the client's order
 export const STAGE_TABS: readonly { readonly stage: LeadStage; readonly sub?: readonly LeadStage[] }[] = [
-  { stage: "Fresh" }, { stage: "No Answer" }, { stage: "Interested", sub: ["Visit", "Meeting"] }, { stage: "Not Interested" },
-  { stage: "Near to Close" }, { stage: "Cancellation" }, // no Done Deal: those leads are clients now (client 2/12)
+  { stage: "Fresh" }, { stage: "Interested" }, { stage: "Visit" }, { stage: "Meeting" }, { stage: "Near to Close" },
+  { stage: "Hold" }, { stage: "No Answer" }, { stage: "Not Interested" }, { stage: "Cancellation" }, // no Done Deal: clients now (2/12)
 ];
+/** Client 17/12: the stage cards over the leads list, in his order — Not Interested among them. */
+export const STAGE_DASH: readonly LeadStage[] = STAGE_TABS.map((t) => t.stage);
+/**
+ * Client 17/12 «الكواليفايد»: the leads that are qualified now — at Interested, Showing, Meeting or Near to Close. The
+ * «Qualified» tile counts them and, pressed, lists them.
+ */
+export const QUALIFIED_STAGES: readonly LeadStage[] = ["Interested", "Visit", "Meeting", "Near to Close"];
 
 /** 14.6 · what the space is for: a new field on the lead, optional (older leads have none), and a filter. */
 export const PROPERTY_TYPES = ["Commercial", "Residential", "Admin office"] as const;

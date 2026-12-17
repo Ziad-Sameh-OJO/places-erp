@@ -176,7 +176,7 @@ export function LeadsList() {
           : t.rich("callsWeek", { count: num(calls.count), target: calls.goal.target, b: (c) => <b>{c}</b> })}</Note>
       )}
       <ViewsBar f={f} views={saved.list} onPick={filter} onAdd={saved.add} onRemove={saved.remove} />
-      {s && part("leads", "secKpis") && <LeadKpis s={s} onReset={() => filter({})} />}
+      {s && part("leads", "secKpis") && <LeadKpis s={s} f={f} onPick={filter} onReset={() => filter({})} />}
       {s && part("leads", "secStages") && <StageDashboard s={s} f={f} onPick={filter} />}
       <LeadsToolbar f={f} set={filter} settings={settings.data} options={options.data} />
       {!!f.q && <DidYouMean q={f.q} onPick={(q) => filter({ ...f, q })} />}
