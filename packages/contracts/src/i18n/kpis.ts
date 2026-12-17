@@ -170,4 +170,7 @@ export default [
   ["رقم موجب", "A positive number"],
   ["العدد لازم يبقى رقم صحيح", "The count must be a whole number"],
   ["أداء السيلز الأسبوعي", "Weekly sales performance"],
+  // client 17/12 «تحليل الموظفين» and the reports' KPI column
+  ["الموظف ده مش موجود أو مش من حقك تشوفه", "This employee doesn't exist or you aren't allowed to see them"],
+  ["نسبة الـ KPIs", "KPI score"],
 ] satisfies Pair[];
