@@ -101,8 +101,9 @@ export class LeadsRepository {
   }
 
   /** Who may get a lead of `area` now, in today's rotation order (1.13 · 1.15 · 1.23), shared with the worker's jobs. */
-  areaPool(tx: Prisma.TransactionClient, area: string) {
-    return areaPool(tx, area, localDate(new Date()));
+  /** `type`: the lead's — its line's people only (client 17/12, sale / rent) */
+  areaPool(tx: Prisma.TransactionClient, area: string, type?: string) {
+    return areaPool(tx, area, localDate(new Date()), type);
   }
 
   /** A salesperson's account and their Team Leader's: who «owner» and «ownerTl» are in the lead rules. */
@@ -371,7 +372,7 @@ export class LeadsRepository {
   }
 
   openDraft(tx: Prisma.TransactionClient, id: string) {
-    return tx.leadDraft.findFirst({ where: { id, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, kind: true, fromId: true, keptAt: true, stage: true, lead: { select: { id: true, name: true, area: true } } } });
+    return tx.leadDraft.findFirst({ where: { id, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, kind: true, fromId: true, keptAt: true, stage: true, lead: { select: { id: true, name: true, area: true, type: true } } } });
   }
 
   /** New Leads from Telesales that Operations hasn't routed yet (1.17), oldest first; `still`: the lead still as she sent it. */

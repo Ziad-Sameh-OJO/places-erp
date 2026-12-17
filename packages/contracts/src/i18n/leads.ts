@@ -300,4 +300,5 @@ export default [
   ["رقم من الجديد موجود في ليد تاني ({codes}) · مااتضافش", "A number from the new entry is on another lead ({codes}) · it wasn't added"],
   ["الليد ده عليه Done Deal · مايتأرشفش", "This lead has a Done Deal · it can't be archived"],
   ["الـ Budget مايبقاش بالسالب", "The Budget can't be negative"],
+  ["اختار بيع أو إيجار أو الاتنين", "Pick sale, rent or both"],
 ] satisfies Pair[];

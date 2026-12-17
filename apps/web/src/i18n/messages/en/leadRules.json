@@ -31,7 +31,12 @@
     "viewOnlyChip": "View only",
     "empty": "No areas or salespeople yet",
     "salesCount": "{n} sales",
-    "hint": "If an area has more than one salesperson, its leads are split among them in today's rotation order. Salespeople on approved leave are taken out of the routing automatically."
+    "hint": "If an area has more than one salesperson, its leads are split among them in today's rotation order. Salespeople on approved leave are taken out of the routing automatically.",
+    "line": "Sale / rent",
+    "lineHint": "A Rent lead goes to the rent people, the rest to the sale people",
+    "lineBoth": "Sale and rent",
+    "lineSale": "Sale only",
+    "lineRent": "Rent only"
   },
   "saved": "Saved · applies right away",
   "loading": "Loading…",

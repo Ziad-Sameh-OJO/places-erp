@@ -247,3 +247,15 @@ test("client 2/12: the stage «Visit» reads «Showing»; every other stage keep
   assert.equal(stageLabel("Visit"), "Showing");
   for (const s of ["Fresh", "Meeting", "Done Deal", "Showing"]) assert.equal(stageLabel(s), s);
 });
+
+test("client 17/12: a Rent lead goes to the rent people, a sale one to the sale people; both take both; each line its own turn", async () => {
+  const { LeadRouter, lineOf, routeKey, takesLine } = await import("../src/index.ts");
+  const lines = { a: "sale", b: "rent" } as const; // c: both
+  const pool = ["a", "b", "c"];
+  const of = (type: string) => pool.filter((id) => takesLine(lines, id, lineOf(type)));
+  assert.deepEqual(of("Rent"), ["b", "c"]);
+  for (const t of ["Resale", "Primary", "Income"]) assert.deepEqual(of(t), ["a", "c"]);
+  const r = new LeadRouter();
+  const rent = () => r.next(routeKey("Zayed", "rent"), of("Rent")), sale = () => r.next(routeKey("Zayed", "sale"), of("Resale"));
+  assert.deepEqual([rent(), sale(), rent(), sale(), rent()], ["b", "a", "c", "c", "b"]);
+});

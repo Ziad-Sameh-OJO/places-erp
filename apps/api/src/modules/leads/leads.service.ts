@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import type { Prisma, PrismaClient } from "@places/db";
 import { RecommendAnswers, activeValues, periodOf, type Recommendations, type UnitListInput } from "@places/contracts";
 import type { DraftKind, LeadBulkFields, TrashLeadView, VisitUnitQuery, TlComment, TlNoteInput, LeadBatch, LeadBatchResult, UpdateLead, VisitInput, VisitOutcome, VisitRow, AddComment, AssignLead, ChangeStage, CreateLead, CreatedLead, DuplicateCheck, DuplicateCheckResult, LeadBoard, LeadLogRow, LogRoles, LeadTabCounts, MyCalls, SummaryQuery, LeadDetail, LeadFilters, LeadOptions, LeadRow, LeadSummary, Paged, SentLeads, SentLeadsQuery, DailyCallsInput } from "@places/contracts";
-import { TL_COMMENT, seesTlComments, LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, needsReferrer, stageLabel, callOnceKey } from "@places/domain";
+import { TL_COMMENT, seesTlComments, LEAD_STAGES, type VisitKind, visitStage, type LeadPlacement, type LeadStage, LeadRouter, isQualifiedAfter, placeNewLead, slaView, slaRulesOf, ruleRecipients, callGoal, callPeriodStart, firstCallOnTime, canSeeLeadLogs, ruleHas, fromDecimal, type ClientNeed, isNamedIn, goesToDraftAdmin, draftAdminAlarm, type LeadRules, changes, toDecimal, writesTlNote, sentNoAnswer, dayStart, localDate, dayCalls, TELESALES_CHANNEL, visitedFirst, commentVisible, commentsFromAfterTransfer, transferTargetAllowed, transfersLeads, quarterBounds, similarNames, channelTypeProblem, leadNeedsPhone, SAFWAT_DEALS_CHANNEL, needsReferrer, lineOf, routeKey, stageLabel, callOnceKey } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { AuditService } from "../../core/audit/audit.service";
@@ -477,7 +477,7 @@ export class LeadsService {
       );
       if (placement.kind === "hand") router.assignedByHand(placement.to);
       // the area's rotation in today's order (1.23), without anyone whose account was switched off since they were ticked (1.13) or who is on approved leave today (1.15, M-05 6.2)
-      const assignedToId = placement.kind === "route" ? router.next(input.area, await this.repo.areaPool(tx, input.area)) : placement.to;
+      const assignedToId = placement.kind === "route" ? router.next(routeKey(input.area, lineOf(input.type)), await this.repo.areaPool(tx, input.area, input.type)) : placement.to;
       await this.repo.saveRouting(tx, router.snapshot());
 
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
@@ -523,8 +523,8 @@ export class LeadsService {
    * The area's rotation as a new lead gets it, for the queues that route by it (New Lead 1.17, Draft 1.26): without
    * anyone switched off (1.13) or on approved leave today (1.15), in today's order (1.23). Inside the caller's transaction.
    */
-  areaPool(tx: Prisma.TransactionClient, area: string): Promise<string[]> {
-    return this.repo.areaPool(tx, area);
+  areaPool(tx: Prisma.TransactionClient, area: string, type?: string): Promise<string[]> {
+    return this.repo.areaPool(tx, area, type);
   }
 
   /** The lead rules' «ليد جديد اتوزع» for one lead and the salesperson it went to. */

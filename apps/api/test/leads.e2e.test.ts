@@ -224,7 +224,7 @@ before(async () => {
 cleanup(async () => {
   await prisma.lead.deleteMany({ where: { id: { in: teleLeads } } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = "value" - ${AREA} WHERE "key" = 'areaRouting'`;
-  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ${AREA}) WHERE "key" = 'routing' AND "value" ? 'cursor'`;
+  await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", '{cursor}', ("value"->'cursor') - ARRAY[${AREA}, ${`${AREA}|rent`}, ${`${AREA}|sale`}]::text[]) WHERE "key" = 'routing' AND "value" ? 'cursor'`;
 });
 
 const teleLead = async (cookie: string, n: number, extra: object) => {

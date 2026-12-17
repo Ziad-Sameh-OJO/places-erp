@@ -4,7 +4,7 @@
  * nobody yet last, Operations' order by hand for the day winning. Queries only; the rules are in @places/domain.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { type DayVisit, type RoutingState, dayRotation, dayStart, dayStartTime, pickDayVisit, routingForDay } from "@places/domain";
+import { type DayVisit, type RoutingState, type SalesLines, dayRotation, dayStart, dayStartTime, lineOf, pickDayVisit, routingForDay, takesLine } from "@places/domain";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 const asDay = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -70,9 +70,16 @@ export async function onLeave(db: Db, day: string): Promise<Set<string>> {
  * account was switched off and anyone on approved leave (1.15). A pull gives the one it leaves to LeadRouter.next as
  * `except` rather than dropping him here: the rotation's cursor is a position in this list.
  */
-export async function areaPool(db: Db, area: string, day: string): Promise<string[]> {
-  const pools = ((await db.setting.findUnique({ where: { key: "areaRouting" } }))?.value ?? {}) as Record<string, string[]>;
-  const ids = pools[area] ?? [];
+/**
+ * The area's people for a lead of `type` (client 17/12: a Rent lead's rent people, a sale lead's sale people — the
+ * «salesLines» setting; someone not set works both), active and not on leave, in the day's order.
+ */
+export async function areaPool(db: Db, area: string, day: string, type?: string): Promise<string[]> {
+  const [pools, lines] = await Promise.all([
+    db.setting.findUnique({ where: { key: "areaRouting" } }).then((s) => (s?.value ?? {}) as Record<string, string[]>),
+    type ? db.setting.findUnique({ where: { key: "salesLines" } }).then((s) => (s?.value ?? {}) as SalesLines) : Promise.resolve({} as SalesLines),
+  ]);
+  const ids = (pools[area] ?? []).filter((id) => !type || takesLine(lines, id, lineOf(type)));
   const [active, away] = await Promise.all([
     db.employee.findMany({ where: { id: { in: ids }, user: { status: { not: "DISABLED" } } }, select: { id: true } }),
     onLeave(db, day),

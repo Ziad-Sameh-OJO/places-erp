@@ -328,10 +328,18 @@ export const RoutingCell = z.object({
 });
 export type RoutingCell = z.infer<typeof RoutingCell>;
 /** The routing table: the active areas (M-13 lists), the salespeople, and who covers each area in rotation order. */
-export interface RoutingView { areas: string[]; salespeople: { id: string; name: string }[]; routing: Record<string, string[]> }
+export interface RoutingView { areas: string[]; salespeople: { id: string; name: string }[]; routing: Record<string, string[]>
+  /** client 17/12: who works sale leads only or rent only (someone missing works both) */
+  lines: Record<string, "sale" | "rent"> }
+/** Client 17/12: a salesperson's line — «sale» only, «rent» only, or «both». */
+export const SalesLineInput = z.object({
+  employeeId: z.string({ required_error: "اختار السيلز" }).min(1, "اختار السيلز").max(40),
+  line: z.enum(["sale", "rent", "both"], { errorMap: () => ({ message: "اختار بيع أو إيجار أو الاتنين" }) }),
+});
+export type SalesLineInput = z.infer<typeof SalesLineInput>;
 
 /** 1.30 · «بتروح لـ: …» under the new-lead form's Area: who covers it today, in rotation order (empty: Operations). */
-export const AreaRouteQuery = z.object({ area: z.string().trim().min(1, "اختار الـ Area").max(80) });
+export const AreaRouteQuery = z.object({ area: z.string().trim().min(1, "اختار الـ Area").max(80), type: z.enum(["Rent", "Resale", "Primary", "Income"]).optional() });
 export type AreaRouteQuery = z.infer<typeof AreaRouteQuery>;
 export interface AreaRoute { salespeople: { id: string; name: string }[] }
 

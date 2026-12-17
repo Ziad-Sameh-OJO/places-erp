@@ -6,10 +6,10 @@
  * assignedAt), each in the same transaction as what it sends, so a rerun or a parallel action never repeats them.
  */
 import { areaPool, lockRouting, prisma, saveRouting } from "@places/db";
-import { LeadRouter, type LeadRules, durationText, isHolidayNow, localDate, slaStep } from "@places/domain";
+import { LeadRouter, type LeadRules, durationText, isHolidayNow, localDate, slaStep, lineOf, routeKey } from "@places/domain";
 import { type Told, leadRules, officialHolidays, ownerOf, tellRule } from "../leads.ts";
 
-interface Lead { id: string; code: string; name: string; area: string; assignedToId: string | null; assignedAt: Date }
+interface Lead { id: string; code: string; name: string; area: string; type: string; assignedToId: string | null; assignedAt: Date }
 
 /** `pinned`: the saved «قواعد الليدز» unless given (the e2e pins them, so another test changing them meanwhile can't move its clock). */
 export async function leadSlaTick(now = new Date(), pinned?: LeadRules): Promise<{ warned: number; pulled: number }> {
@@ -20,7 +20,7 @@ export async function leadSlaTick(now = new Date(), pinned?: LeadRules): Promise
   const fresh = await prisma.lead.findMany({
     // draft null: a lead in his «Draft leads» (draft "calls", client 14/12) has no SLA until he moves it to his leads
     where: { stage: "FRESH", touched: false, ownedByTelesales: false, draft: null, assignedToId: { not: null }, assignedAt: { not: null }, archivedAt: null },
-    select: { id: true, code: true, name: true, area: true, assignedToId: true, assignedAt: true, slaWarnedAt: true },
+    select: { id: true, code: true, name: true, area: true, type: true, assignedToId: true, assignedAt: true, slaWarnedAt: true },
   });
   for (const l of fresh) {
     const lead = { ...l, assignedAt: l.assignedAt! };
@@ -54,7 +54,7 @@ async function pull(lead: Lead, rules: LeadRules, now: Date, holiday: boolean): 
     // the day's rotation order (1.23), the same one a new lead takes
     const router = new LeadRouter(await lockRouting(tx, localDate(now)));
     // the whole pool, the one it leaves skipped in place: a pool without him would shift whose turn the cursor points at
-    const next = router.next(lead.area, await areaPool(tx, lead.area, localDate(now)), lead.assignedToId);
+    const next = router.next(routeKey(lead.area, lineOf(lead.type)), await areaPool(tx, lead.area, localDate(now), lead.type), lead.assignedToId);
     if (!next) return null;
     // optimistic: a salesperson's action or a hand reassignment meanwhile wins, and the rotation keeps its turn
     const moved = await tx.lead.updateMany({ where: untouched(lead), data: { assignedToId: next, assignedAt: now, slaWarnedAt: null, commentsFrom: now } }); // 14.7: the new holder starts without the old comments (open question)

@@ -253,6 +253,17 @@ export class LeadRouter {
   }
 }
 
+/**
+ * Client 17/12: a sale team and a rent team. A salesperson works «sale» leads only, «rent» only, or (not set) both; a
+ * Rent lead goes to the area's rent people, Resale · Primary · Income to its sale people. Each line keeps its own turn
+ * in the area (routeKey), so one line never skips or doubles someone in the other.
+ */
+export type LeadLine = "sale" | "rent";
+export type SalesLines = Record<string, LeadLine>;
+export const lineOf = (type: string): LeadLine => (type === "Rent" ? "rent" : "sale");
+export const takesLine = (lines: SalesLines, employeeId: string, line: LeadLine): boolean => !lines[employeeId] || lines[employeeId] === line;
+export const routeKey = (area: string, line: LeadLine): string => `${area}|${line}`;
+
 /** Who covers each area (M-01 Q1: «هيتوزع على الناس اللي متحدده للـ area دي بس»), in the order they rotate. */
 export type AreaRouting = Record<string, string[]>;
 

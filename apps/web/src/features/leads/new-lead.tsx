@@ -49,6 +49,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const [phones, setPhones] = useState(from?.phone ?? "");
   const [channel, setChannel] = useState(from?.channel ?? "");
   const [area, setArea] = useState("");
+  const [leadType, setLeadType] = useState<string>("Rent"); // client 17/12: «بتروح لـ» follows the type's line (sale / rent)
   const [company, setCompany] = useState(from?.company ?? "");
   const [wa, setWa] = useState(""); // client 10/12: with a WhatsApp username the mobile may come later
   // client 17/12: a broker's lead asks whose the mobile is, and its company stays out of the Companies sheet
@@ -71,8 +72,8 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
   const channelTypes = channelTypesOf(settings.data?.channelTypes ?? {}, channel);
   // demo «بتروح لـ: …» (1.30): who the area's rotation would send it to — not shown on a salesperson's own lead
   const route = useQuery({
-    queryKey: ["area-route", area], enabled: !!area && !ownLead,
-    queryFn: () => api.get<AreaRoute>(`/leads/routing/area?area=${encodeURIComponent(area)}`),
+    queryKey: ["area-route", area, leadType], enabled: !!area && !ownLead,
+    queryFn: () => api.get<AreaRoute>(`/leads/routing/area?area=${encodeURIComponent(area)}&type=${encodeURIComponent(leadType)}`),
   }).data?.salespeople;
   // «اكتب أو اختار من شيت الشركات» (1.20): a name that isn't in the sheet is a new company
   const typedCompany = useSettled(company.trim());
@@ -168,7 +169,7 @@ export function NewLead({ onClose, onOpenLead, kind = "client", from }: {
           <select name="area" required value={area} onChange={(e) => setArea(e.target.value)}><option value="">{t("pick")}</option>{activeValues(settings.data?.areas ?? []).map((a) => <option key={a} value={a}>{serverText(a)}</option>)}</select>
           {route && <small className="hint">{route.length ? t("routesTo", { names: route.map((p) => p.name).join(t("nameSep")) }) : t("routesToOps")}</small>}
         </Field>, true)}
-        {only("type", <Field label="Type"><select name="type">{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>, true)}
+        {only("type", <Field label="Type"><select name="type" value={leadType} onChange={(e) => setLeadType(e.target.value)}>{TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>, true)}
         {only("propertyType", <Field label={t("propertyType")}><select name="propertyType"><option value="">—</option>{PROPERTY_TYPES.map((x) => <option key={x} value={x}>{serverText(x)}</option>)}</select></Field>)}
         {only("space", <Field label={t("spaceM")}><input name="space" type="number" min="1" step="1" /></Field>)}
         {only("condition", <Field label="Condition"><select name="condition"><option value="">—</option>{activeValues(settings.data?.finishings ?? []).map((c) => <option key={c} value={c}>{serverText(c)}</option>)}</select></Field>)}
