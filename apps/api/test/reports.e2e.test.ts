@@ -22,10 +22,10 @@ const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
 const cairoTime = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit" });
 
 before(async () => {
-  [admin, nancy, tlC, hosny, amr] = await Promise.all(["ahmed.islam@places.com", "nancy.islam@places.com", "abdelrahman.younes@places.com",
-    "youssef.hosny@places.com", "ahmed.amr@places.com"].map((e) => session(e)));
+  [admin, nancy, tlC, hosny, amr] = await Promise.all(["ahmed.eslam@places-egy.com", "nancy.eslam@places-egy.com", "abdelrhman.younes@places-egy.com",
+    "youssef.hosny@places-egy.com", "ahmed.amr@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  const [h, a, t, ad] = await Promise.all([emp("youssef.hosny@places.com"), emp("ahmed.amr@places.com"), emp("abdelrahman.younes@places.com"), emp("ahmed.islam@places.com")]);
+  const [h, a, t, ad] = await Promise.all([emp("youssef.hosny@places-egy.com"), emp("ahmed.amr@places-egy.com"), emp("abdelrhman.younes@places-egy.com"), emp("ahmed.eslam@places-egy.com")]);
   Object.assign(ids, { hosny: h.id, hosnyUser: h.userId, amrUser: a.userId, amrEmp: a.id, tlCEmp: t.id, tlCUser: t.userId, adminUser: ad.userId });
   // a hand-in item and a «typed in the daily report» item on Hosny's card this quarter (weight 0: the card stays at 100%)
   const q = await kpiQuarterLock(() => prisma.kpiQuarter.findFirstOrThrow({ orderBy: { id: "desc" } })); // not kpis.e2e's Q1 copy for a while
@@ -35,8 +35,8 @@ before(async () => {
   const sum = await prisma.kpiItem.create({ data: { ...base, position: 902, title: `${RUN} عدد الملاك`, method: "system", metric: "dailySum", params: {} } });
   Object.assign(ids, { sumItem: sum.id, sumKey: sum.key });
   const ads = await prisma.kpiItem.create({ data: { ...base, position: 903, title: `${RUN} إعلانات الويبسايت`, method: "system", metric: "webAds", goal: 25 } });
-  Object.assign(ids, { adsItem: ads.id, adsKey: ads.key, rahmaUser: (await emp("rahma.hassan@places.com")).userId });
-  rahma = await session("rahma.hassan@places.com");
+  Object.assign(ids, { adsItem: ads.id, adsKey: ads.key, rahmaUser: (await emp("rahma.hassan@places-egy.com")).userId });
+  rahma = await session("rahma.hassan@places-egy.com");
 });
 
 after(async () => {

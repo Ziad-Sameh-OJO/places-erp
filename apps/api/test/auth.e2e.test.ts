@@ -11,7 +11,7 @@ import { API, PW, call, login, mark } from "./helpers.ts";
 test("behind the web app's /api proxy the client's IP is used (rate limit, audit), not the proxy's (13.3)", async () => {
   const ip = `198.51.100.${1 + Math.floor(Math.random() * 254)}`;
   const res = await fetch(`${API}/auth/login`, {
-    method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ email: "m.mohsen@places.com", password: PW }),
+    method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: JSON.stringify({ email: "mohamed.mohsen@places-egy.com", password: PW }),
   });
   assert.equal(res.status, 200);
   const s = await prisma.session.findFirst({ where: { ip, createdAt: { gte: new Date(Date.now() - 60_000) } } });
@@ -25,14 +25,14 @@ test("closed by default: no session → 401", async () => {
 });
 
 test("wrong password and unknown email get the same answer", async () => {
-  const a = await login("m.mohsen@places.com", "wrong-password-1");
+  const a = await login("mohamed.mohsen@places-egy.com", "wrong-password-1");
   const b = await login("nobody@places.com", "wrong-password-1");
   assert.equal(a.status, 401);
   assert.deepEqual(a.body, b.body);
 });
 
 test("a salesperson signs in without OTP and sees only their own scope", async () => {
-  const s = await login("m.mohsen@places.com");
+  const s = await login("mohamed.mohsen@places-egy.com");
   assert.equal(s.status, 200);
   assert.equal(s.body.otpRequired, false);
   const me = await call("/auth/me", { cookie: s.cookie! });
@@ -44,15 +44,15 @@ test("a salesperson signs in without OTP and sees only their own scope", async (
 });
 
 test("HR has no leads permission → 403; a Team Leader works on the team scope", async () => {
-  const hr = await login("basant.elsawy@places.com");
+  const hr = await login("hr.manager@places-egy.com");
   assert.equal((await call("/leads", { cookie: hr.cookie! })).status, 403);
-  const tl = await login("mahmoud.ali@places.com");
+  const tl = await login("mahmoud.ali@places-egy.com");
   assert.equal((await call("/auth/me", { cookie: tl.cookie! })).body.scope, "team");
 });
 
 // client 14/12 (migration abdallah_sleem_team_leader_only): Abdallah is a Team Leader only, like the other three
 test("Abdallah Sleem is a Team Leader: his team's scope and the Team Leader's rights", async () => {
-  const s = await login("abdallah.sleem@places.com");
+  const s = await login("abdallah.sleem@places-egy.com");
   const me = (await call("/auth/me", { cookie: s.cookie! })).body;
   assert.equal(me.scope, "team");
   assert.deepEqual(me.roles, ["tl"]);
@@ -60,7 +60,7 @@ test("Abdallah Sleem is a Team Leader: his team's scope and the Team Leader's ri
 });
 
 test("logout ends the session at once", async () => {
-  const s = await login("m.eid@places.com");
+  const s = await login("mohamed.eid@places-egy.com");
   assert.equal((await call("/auth/logout", { method: "POST", cookie: s.cookie! })).status, 204);
   assert.equal((await call("/auth/me", { cookie: s.cookie! })).status, 401);
 });

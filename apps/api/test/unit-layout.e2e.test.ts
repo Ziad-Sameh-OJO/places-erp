@@ -25,7 +25,7 @@ let manar: string, sara: string, sales: string, hr: string, unitId: string;
 const files: string[] = [];
 
 before(async () => {
-  [manar, sara, sales, hr] = await Promise.all(["manar.ahmed@places.com", "sara.abdelhalim@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [manar, sara, sales, hr] = await Promise.all(["manarahmed@places-egy.com", "sara.abdelhalim@places.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   unitId = (await prisma.unit.create({ data: { code: `P1901-${stamp}`, type: "Rent", project: `E2E ${stamp} Layout`, area: "التجمع الخامس", space: 690, condition: "Core & Shell", pdfStatus: "confirmed" } })).id;
 });
 after(async () => {

@@ -33,7 +33,7 @@ async function upload(cookie: string, name: string, mime: string, body: Buffer, 
 }
 
 before(async () => {
-  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places.com", "rahma.hassan@places.com", "ahmed.ali@places.com", "nancy.islam@places.com"].map((e) => session(e)));
+  [accountant, marketing, sales, office] = await Promise.all(["ahmed.ashraf@places.com", "rahma.hassan@places-egy.com", "ahmed.ali@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
 });
 cleanup(async () => {
   const files = await prisma.file.findMany({ where: { name: { startsWith: NAME } }, select: { id: true } });
@@ -112,7 +112,7 @@ test("client 2/12 · «المساحة (م²)», «الحالة» (and «التش
 });
 
 test("client 2/12 · the owners' dashboard «Seats»: all the rows' m², then Available and Rented (no status = in the total only)", async () => {
-  const ahmed = await session("ahmed.islam@places.com");
+  const ahmed = await session("ahmed.eslam@places-egy.com");
   const seats = async () => ((await call("/dashboard/ahmed", { cookie: ahmed })).body as AhmedDashboard).strip.company.seats!;
   const grid = async () => {
     const g = (await call("/sheets/accounts", { cookie: accountant })).body as SheetGrid;

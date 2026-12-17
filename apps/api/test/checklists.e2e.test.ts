@@ -15,7 +15,7 @@ const T = `CHK${Date.now().toString(36)}`;
 let me: string, other: string, manager: string, listId: string, tickId: string, countId: string;
 
 before(async () => {
-  [me, other, manager] = await Promise.all(["m.mohsen@places.com", "anas@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
+  [me, other, manager] = await Promise.all(["mohamed.mohsen@places-egy.com", "anasharirah@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
 });
 after(async () => {
   await prisma.checklist.deleteMany({ where: { name: { startsWith: T } } }); // items and entries go with it (cascade)

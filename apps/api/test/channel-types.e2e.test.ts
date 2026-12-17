@@ -18,7 +18,7 @@ const types = async (cookie: string) => (await call("/settings", { cookie })).bo
 const put = (cookie: string, value: unknown) => call("/settings/channelTypes", { method: "PUT", cookie, body: { value } });
 
 before(async () => {
-  [rahma, heba, mohsen] = await Promise.all(["rahma.hassan@places.com", "heba.salah@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [rahma, heba, mohsen] = await Promise.all(["rahma.hassan@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const channels = ((await call("/settings", { cookie: rahma })).body.channels as Item[]).filter((c) => c.active).map((c) => c.value);
   [channel, other] = [channels[0]!, channels[1]!];
   before_ = (await prisma.setting.findUnique({ where: { key: "channelTypes" } }))?.value ?? null;
@@ -28,7 +28,7 @@ after(async () => {
   // the types can only be switched off through the API (never deleted): the test puts the setting back as it was
   if (before_ === null) await prisma.setting.deleteMany({ where: { key: "channelTypes" } });
   else await prisma.setting.update({ where: { key: "channelTypes" }, data: { value: before_ as never } });
-  await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: "channelTypes", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id, at: { gte: new Date(Number(stamp)) } } });
+  await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: "channelTypes", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id, at: { gte: new Date(Number(stamp)) } } });
   await prisma.$disconnect();
 });
 

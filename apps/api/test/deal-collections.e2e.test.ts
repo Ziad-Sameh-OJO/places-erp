@@ -21,9 +21,9 @@ let mohsen: string, nancy: string, ashraf: string, oldPct: unknown;
 let dealId: string, bankId: string, revenueId: string, clientAccountId: string, mohsenId: string;
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
-  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
-  const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places.com" } } });
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
+  const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } });
   mohsenId = m.id;
   oldPct = m.commissionPct;
   await prisma.employee.update({ where: { id: m.id }, data: { commissionPct: 30 } }); // the scheme isn't seeded (HR enters it)
@@ -149,7 +149,7 @@ test("client 2/12: on the remainder's day the accountant is told, once; it's on 
   await dealRestTick(t);
   assert.equal(await told(), 1); // once
   assert.ok((await prisma.payment.findFirstOrThrow({ where: { dealId } })).restNotifiedAt);
-  const admin = await session("ahmed.islam@places.com"); // management's dashboard, which reads finance
+  const admin = await session("ahmed.eslam@places-egy.com"); // management's dashboard, which reads finance
   const dash = (await call("/dashboard/ahmed", { cookie: admin })).body;
   const line = dash.attention?.find((x: { key: string }) => x.key === "dealRest");
   assert.ok(line?.items?.some((i: { href: string }) => i.href === `/deals?open=${dealId}`), JSON.stringify(dash.attention?.map((x: { key: string }) => x.key)));

@@ -15,8 +15,8 @@ const keys = { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg
 let sales: string, hr: string, salesId: string;
 
 before(async () => {
-  [sales, hr] = await Promise.all([session("m.mohsen@places.com"), session("basant.elsawy@places.com")]);
-  salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  [sales, hr] = await Promise.all([session("mohamed.mohsen@places-egy.com"), session("hr.manager@places-egy.com")]);
+  salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
 });
 
 after(async () => {
@@ -62,7 +62,7 @@ test("push: a salesperson turns it on for his device (audited), only he turns it
 
 test("12.10 «خروج» on a shared phone: signing out drops this device's push with the session; someone else's sign-out can't", async () => {
   const phone = `${endpoint}-shared`;
-  const [mine, other] = await Promise.all([session("m.mohsen@places.com"), session("basant.elsawy@places.com")]);
+  const [mine, other] = await Promise.all([session("mohamed.mohsen@places-egy.com"), session("hr.manager@places-egy.com")]);
   assert.equal((await call("/notifications/push/subscriptions", { method: "POST", cookie: mine, body: { endpoint: phone, keys } })).status, 204);
   // HR signing out naming his device: her session ends, his device stays
   assert.equal((await call("/auth/logout", { method: "POST", cookie: other, body: { endpoint: phone } })).status, 204);
@@ -72,5 +72,5 @@ test("12.10 «خروج» on a shared phone: signing out drops this device's push
   assert.equal(await prisma.pushSubscription.count({ where: { endpoint: phone } }), 0);
   assert.equal((await call("/auth/me", { cookie: mine })).status, 401);
   // a sign-out without push (no body) still works
-  assert.equal((await call("/auth/logout", { method: "POST", cookie: await session("basant.elsawy@places.com") })).status, 204);
+  assert.equal((await call("/auth/logout", { method: "POST", cookie: await session("hr.manager@places-egy.com") })).status, 204);
 });

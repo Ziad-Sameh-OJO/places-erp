@@ -5,7 +5,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import { call, lastMail, mark, session, tokenIn } from "./helpers.ts";
+import { call, firstSignIn, mark, session } from "./helpers.ts";
 
 const stamp = Date.now();
 const email = `e2e-parts-${stamp}@places.test`;
@@ -14,16 +14,15 @@ let nancy: string, admin: string, sales: string, me: string, roleKey: string, us
 
 mark(String(stamp), "E2E أجزاء");
 before(async () => {
-  [nancy, admin, sales] = await Promise.all([session("nancy.islam@places.com"), session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
+  [nancy, admin, sales] = await Promise.all([session("nancy.eslam@places-egy.com"), session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
   const role = await call("/access/roles", { method: "POST", cookie: nancy, body: { label: `E2E أجزاء ${stamp}`, tier: "Executive Staff", scope: "own", copyFrom: "sales" } });
   assert.equal(role.status, 201, JSON.stringify(role.body));
   roleKey = (role.body as { key: string }).key;
   const tl = await prisma.employee.findFirstOrThrow({ where: { name: "Mahmoud Ali" } });
-  const since = Date.now();
   const made = await call("/access/users", { method: "POST", cookie: nancy, body: { name: `E2E أجزاء ${stamp}`, email, department: "المبيعات", role: roleKey, extraRoles: [], teamLeaderId: tl.id } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   userId = (made.body as { id: string }).id;
-  assert.equal((await call("/auth/activate", { method: "POST", body: { token: tokenIn(lastMail(email, since).text), password: PASSWORD } })).status, 204);
+  await firstSignIn(email, PASSWORD);
   me = await session(email, PASSWORD);
 });
 

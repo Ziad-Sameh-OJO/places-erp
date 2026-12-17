@@ -17,7 +17,7 @@ const leadIds: string[] = [];
 let unitId: string, ownerId: string;
 
 before(async () => {
-  [mohsen, eid, randa, hr] = await Promise.all(["m.mohsen@places.com", "m.eid@places.com", "randa.mohamed@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [mohsen, eid, randa, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "mohamed.eid@places-egy.com", "randa.mohamed@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   // an owner already on file with one unit (2.11 makes these from the inventory form; here by hand)
   const owner = await prisma.client.create({ data: { name: `${P} مالك`, kind: "owner", phones: { create: [{ phone: phone(9) }] } } });
   ownerId = owner.id;

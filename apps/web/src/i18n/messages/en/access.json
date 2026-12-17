@@ -188,10 +188,11 @@
     "extraRoles": "Extra roles (if they do more than one job)",
     "endDate": "Last working day (the account stops after it)",
     "otp": "OTP code by email on every sign-in",
-    "newHint": "An employee file is created in HR, and they get an activation email to set their password.",
+    "newHint": "An HR employee file is made for them; they sign in with their email and the default password, and make their own at the first sign-in.",
     "cancel": "Cancel",
     "save": "Save",
-    "create": "Create the account and send activation"
+    "create": "Create the account",
+    "createdDefault": "Account created · they sign in with {email} and the default password, and make their own at the first sign-in"
   },
   "handover": {
     "sent": "Request sent to their direct manager for approval",

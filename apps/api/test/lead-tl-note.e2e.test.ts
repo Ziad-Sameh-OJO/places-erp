@@ -20,7 +20,7 @@ before(async () => {
     select: { id: true, userId: true, user: { select: { email: true } }, teamLeader: { select: { user: { select: { email: true } } } } },
   });
   salesUserId = member.userId!;
-  [tl, sales, other] = await Promise.all([member.teamLeader!.user!.email, member.user!.email, "heba.salah@places.com"].map((e) => session(e)));
+  [tl, sales, other] = await Promise.all([member.teamLeader!.user!.email, member.user!.email, "hebasalah@places-egy.com"].map((e) => session(e)));
   leadId = (await prisma.lead.create({ data: { code: `L-E2ETLN${stamp}`, name: NAME, phones: [], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     createdById: "e2e", assignedToId: member.id, assignedAt: new Date() } })).id;
 });

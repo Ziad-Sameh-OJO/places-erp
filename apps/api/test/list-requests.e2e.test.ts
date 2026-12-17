@@ -21,9 +21,9 @@ let kpiBefore: { id: string; value: unknown }[] = [];
 let requestId = "";
 
 before(async () => {
-  [tl, marwa, sales, manar] = await Promise.all(["mahmoud.ali@places.com", "marwa.mostafa@places.com", "hadeer.tarek@places.com", "manar.ahmed@places.com"].map((e) => session(e)));
-  tlId = (await prisma.user.findUniqueOrThrow({ where: { email: "mahmoud.ali@places.com" } })).id;
-  marwaEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "marwa.mostafa@places.com" } } })).id;
+  [tl, marwa, sales, manar] = await Promise.all(["mahmoud.ali@places-egy.com", "marwamostafa@places-egy.com", "hadertarek@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)));
+  tlId = (await prisma.user.findUniqueOrThrow({ where: { email: "mahmoud.ali@places-egy.com" } })).id;
+  marwaEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "marwamostafa@places-egy.com" } } })).id;
   kpiBefore = await prisma.kpiItem.findMany({ where: { card: { quarter: "2026-Q4", employeeId: marwaEmp } }, select: { id: true, value: true } });
   // U-101 updated this week · U-104 41 days ago (demo data.js) · a draft Manar hasn't confirmed
   for (const [k, project, days, confirmed] of [["fresh", "Mivida", 3, true], ["stale", "Eastown", 41, true], ["draft", "Hyde Park", 1, false]] as const) {
@@ -65,7 +65,7 @@ test("a TL asks: a «list» ticket opens for the inventory team; Telesales can't
   const ticket = await prisma.ticket.findUniqueOrThrow({ where: { id: row.ticketId! } });
   assert.deepEqual([ticket.type, ticket.department, ticket.status, ticket.fromUserId], ["list", "Inventory", "Open", tlId]);
   assert.equal(await prisma.auditLog.count({ where: { entity: "ListRequest", entityId: requestId, action: "create" } }), 1);
-  assert.ok(await prisma.notification.findFirst({ where: { text: { contains: P }, link: "/inventory?lists=1", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "marwa.mostafa@places.com" } })).id } }), "Marwa is told");
+  assert.ok(await prisma.notification.findFirst({ where: { text: { contains: P }, link: "/inventory?lists=1", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "marwamostafa@places-egy.com" } })).id } }), "Marwa is told");
 
   const mine = await lists(tl);
   assert.deepEqual([mine.canAsk, mine.canSend], [true, false]);

@@ -13,7 +13,7 @@ import { API, call, mark, session } from "./helpers.ts";
 
 const T = `CALLS${Date.now().toString(36)}`;
 const STARTED = new Date();
-const TL_A = "mostafa.ezzat@places.com", TL_B = "mahmoud.ali@places.com", MANAR = "manar.ahmed@places.com", HEBA = "heba.salah@places.com";
+const TL_A = "moustafa.ezzat@places-egy.com", TL_B = "mahmoud.ali@places-egy.com", MANAR = "manarahmed@places-egy.com", HEBA = "hebasalah@places-egy.com";
 let sales: string, other: string, tlA: string, tlB: string, manar: string, heba: string;
 let me: { id: string; userId: string }, otherEmp: { id: string };
 let requestId = "", draftLeadId = "", skipTurns: number | undefined;

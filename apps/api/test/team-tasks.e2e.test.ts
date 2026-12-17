@@ -14,7 +14,7 @@ let manar: string, randa: string, sara: string, marwa: string, sales: string;
 const users: Record<string, string> = {};
 
 before(async () => {
-  const emails = { manar: "manar.ahmed@places.com", randa: "randa.mohamed@places.com", sara: "sara.abdelhalim@places.com", marwa: "marwa.mostafa@places.com", sales: "m.mohsen@places.com" };
+  const emails = { manar: "manarahmed@places-egy.com", randa: "randa.mohamed@places-egy.com", sara: "sara.abdelhalim@places.com", marwa: "marwamostafa@places-egy.com", sales: "mohamed.mohsen@places-egy.com" };
   [manar, randa, sara, marwa, sales] = await Promise.all(Object.values(emails).map((e) => session(e)));
   for (const [k, email] of Object.entries(emails)) users[k] = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
 });

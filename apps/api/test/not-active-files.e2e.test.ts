@@ -13,8 +13,8 @@ const NAME = `E2E FILE ${stamp}`;
 let manar: string, marwa: string, sales: string, marwaId: string;
 
 before(async () => {
-  [manar, marwa, sales] = await Promise.all(["manar.ahmed@places.com", "marwa.mostafa@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  marwaId = (await prisma.user.findUniqueOrThrow({ where: { email: "marwa.mostafa@places.com" } })).id;
+  [manar, marwa, sales] = await Promise.all(["manarahmed@places-egy.com", "marwamostafa@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  marwaId = (await prisma.user.findUniqueOrThrow({ where: { email: "marwamostafa@places-egy.com" } })).id;
 });
 
 after(async () => {

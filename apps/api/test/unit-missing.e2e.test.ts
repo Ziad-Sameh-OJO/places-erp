@@ -13,9 +13,9 @@ let manar: string, randa: string, sales: string, hr: string, agentId: string;
 
 before(async () => {
   [manar, randa, sales, hr] = await Promise.all(
-    ["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)),
+    ["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)),
   );
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
 });
 after(async () => {
   const units = await prisma.unit.findMany({ where: { project: { startsWith: P } }, select: { id: true, ownerId: true } });
@@ -77,7 +77,7 @@ test("a unit saved with empty columns says what's missing until they are filled"
   const put = await call(`/inventory/units/${id}`, { method: "PUT", cookie: manar, body: rent({ maintenance: "15 / م", commission: "شهر", location: "30.02, 31.48" }) });
   assert.equal(put.status, 200, JSON.stringify(put.body));
   assert.deepEqual((put.body as { missing: string[] }).missing, ["Pic & Info"]);
-  const manarUser = (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
+  const manarUser = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
   const file = await prisma.file.create({ data: { key: `e2e/${P}.png`, name: `${P}.png`, mime: "image/png", size: 10, status: "READY", uploadedById: manarUser } });
   await prisma.unitPhoto.create({ data: { unitId: id, fileId: file.id, position: 0 } });
   try {

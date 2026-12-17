@@ -19,13 +19,13 @@ let admin: string, manar: string, sales: string, person: string, roleId: string,
 const ids: string[] = [];
 
 before(async () => {
-  [admin, manar, sales] = await Promise.all(["ahmed.islam@places.com", "manar.ahmed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, manar, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E unit export ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [{ module: "inventory", actions: ["view", "export"] }] } } });
   roleId = role.id;
   const email = `unit-export-${stamp}@places.test`;
   userId = (await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: [{ roleId, primary: true }] } } })).id;
   person = await session(email);
-  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, name: true } });
+  const agent = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true, name: true } });
   agentName = agent.name;
   // U-101 from the demo (95 m at 1,100 a month in Mivida), confirmed; and a Resale draft only the inventory team sees
   for (const [body, confirmed] of [

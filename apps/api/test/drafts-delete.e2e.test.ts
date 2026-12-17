@@ -14,7 +14,7 @@ const L: string[] = []; // the leads; L[0..2] in the Draft Admin, L[3] in the Ta
 const D: string[] = []; // their Draft rows
 
 before(async () => {
-  [admin, sales, ops] = await Promise.all(["ahmed.islam@places.com", "salah.eldin@places.com", "heba.salah@places.com"].map((e) => session(e)));
+  [admin, sales, ops] = await Promise.all(["ahmed.eslam@places-egy.com", "salah.eldeen@places-egy.com", "hebasalah@places-egy.com"].map((e) => session(e)));
   for (let n = 0; n < 4; n++) {
     const kind = n < 3 ? "admin" : "draft";
     const lead = await prisma.lead.create({ data: {

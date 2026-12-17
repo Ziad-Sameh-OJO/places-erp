@@ -16,8 +16,8 @@ let admin: string, sales: string;
 const ids: string[] = [];
 
 before(async () => {
-  [admin, sales] = await Promise.all(["ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  const mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true } });
+  [admin, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  const mohsen = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true } });
   for (let n = 1; n <= 4; n++) {
     const l = await prisma.lead.create({ data: {
       code: code(n), name: `${P} عميل ${n}`, phones: [phone(n)], area: "التجمع الخامس", type: "Rent", space: 100 * n, channel: "Facebook",

@@ -16,9 +16,9 @@ let mohsen: string, other: string, ops: string;
 
 before(async () => {
   const otherEmail = (await prisma.employee.findFirstOrThrow({
-    where: { teamLeader: { user: { email: "mahmoud.ali@places.com" } } }, select: { user: { select: { email: true } } },
+    where: { teamLeader: { user: { email: "mahmoud.ali@places-egy.com" } } }, select: { user: { select: { email: true } } },
   })).user.email;
-  [mohsen, other, ops] = await Promise.all(["m.mohsen@places.com", otherEmail, "heba.salah@places.com"].map((e) => session(e)));
+  [mohsen, other, ops] = await Promise.all(["mohamed.mohsen@places-egy.com", otherEmail, "hebasalah@places-egy.com"].map((e) => session(e)));
 });
 cleanup(async () => {
   await prisma.lead.deleteMany({ where: { id: { in: ids } } });

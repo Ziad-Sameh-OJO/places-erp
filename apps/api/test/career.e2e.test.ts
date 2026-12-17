@@ -16,10 +16,10 @@ let trackId = "";
 const made: string[] = [];
 
 before(async () => {
-  [basant, sales] = await Promise.all(["basant.elsawy@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  youssef = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places.com" } }, select: { id: true } });
+  [basant, sales] = await Promise.all(["hr.manager@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  youssef = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places-egy.com" } }, select: { id: true } });
   noTarget = await prisma.employee.findFirstOrThrow({
-    where: { target: 0, user: { status: "ACTIVE", email: { not: "basant.elsawy@places.com" }, roles: { none: { role: { key: "sales" } } } } },
+    where: { target: 0, user: { status: "ACTIVE", email: { not: "hr.manager@places-egy.com" }, roles: { none: { role: { key: "sales" } } } } },
     select: { id: true, name: true }, orderBy: { name: "asc" },
   });
 });

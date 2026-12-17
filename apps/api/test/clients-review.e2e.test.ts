@@ -47,7 +47,7 @@ async function collectedDeal(fileKey: string, n: number) {
 const account = (key: string) => prisma.account.findUnique({ where: { partyType_partyId: { partyType: "client", partyId: files[key]! } } });
 
 before(async () => {
-  [randa, heba, ashraf, mohsen] = await Promise.all(["randa.mohamed@places.com", "heba.salah@places.com", "ahmed.ashraf@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [randa, heba, ashraf, mohsen] = await Promise.all(["randa.mohamed@places-egy.com", "hebasalah@places-egy.com", "ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const dirEmail = `e2e-crv-dir-${stamp}@example-deal.test`, buyerEmail = `e2e-crv-buyer-${stamp}@example-deal.test`; // not @places.test: access.e2e removes those
   directorUser = (await prisma.user.create({ data: { email: dirEmail, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { primary: true, role: { connect: { key: "salesdir" } } } },
     employee: { create: { name: `${P} Sales Director`, jobTitle: "Sales Director", department: "Sales", salary: 0, target: 0, commissionPct: 0 } } } })).id;
@@ -68,7 +68,7 @@ before(async () => {
   await collectedDeal("B", 2);
   await collectedDeal("C", 3);
   await collectedDeal("D", 4);
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   leadIds.push((await prisma.lead.create({ data: { code: `L-CRO${stamp}`, name: `${P} O`, phones: [phone(5)], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignedToId: emp.id, createdById: "e2e", clientId: files.O! } })).id);
   await prisma.unit.update({ where: { id: unitId }, data: { ownerId: files.O!, lastOwnerUpdateAt: new Date(Date.now() - 50 * 86_400_000) } });
 });

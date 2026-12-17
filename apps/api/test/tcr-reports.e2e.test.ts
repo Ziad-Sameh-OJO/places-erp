@@ -17,10 +17,10 @@ let mohsen: string, nancy: string, ashraf: string;
 let dealId: string, dealCode: string, mohsenId: string, eidId: string;
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } } });
-  [mohsenId, eidId] = (await Promise.all([emp("m.mohsen@places.com"), emp("ahmed.younes@places.com")])).map((e) => e.id) as [string, string];
-  const ali = await emp("ahmed.ali@places.com");
+  [mohsenId, eidId] = (await Promise.all([emp("mohamed.mohsen@places-egy.com"), emp("ahmed.younis@places-egy.com")])).map((e) => e.id) as [string, string];
+  const ali = await emp("ahmed.ali@places-egy.com");
   const leadId = (await prisma.lead.create({ data: {
     code: `L-R${stamp}`, name: `${C} عميل`, phones: [`0106${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     assignedToId: mohsenId, assignedAt: new Date(), createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true, createdAt: new Date(Date.now() - 3 * 24 * 3_600_000),

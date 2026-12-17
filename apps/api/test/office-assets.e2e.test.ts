@@ -13,7 +13,7 @@ let mokhtar: string, nancy: string, hr: string;
 const reviewIds: string[] = [];
 
 before(async () => {
-  [mokhtar, nancy, hr] = await Promise.all(["mokhtar.gamal@places.com", "nancy.islam@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [mokhtar, nancy, hr] = await Promise.all(["mokhtar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
 });
 after(async () => {
   const assets = (await prisma.officeAsset.findMany({ where: { name: { startsWith: P } }, select: { id: true } })).map((a) => a.id);

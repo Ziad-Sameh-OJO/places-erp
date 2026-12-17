@@ -26,8 +26,8 @@ const lead = async (extra: object) => (await prisma.lead.create({ data: {
 
 before(async () => {
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  [s1, s2, hadeer, heba] = await Promise.all(["ahmed.khaled@places.com", "ziad.medhat@places.com", "hadeer.tarek@places.com", "heba.salah@places.com"].map(emp));
-  [c1, cHadeer, cHeba] = await Promise.all(["ahmed.khaled@places.com", "hadeer.tarek@places.com", "heba.salah@places.com"].map((e) => session(e)));
+  [s1, s2, hadeer, heba] = await Promise.all(["ahmed.khaled@places-egy.com", "zeyad.medhat@places-egy.com", "hadertarek@places-egy.com", "hebasalah@places-egy.com"].map(emp));
+  [c1, cHadeer, cHeba] = await Promise.all(["ahmed.khaled@places-egy.com", "hadertarek@places-egy.com", "hebasalah@places-egy.com"].map((e) => session(e)));
   skipBefore = ((await prisma.setting.findUnique({ where: { key: "routing" } }))?.value as { skipTurns?: Record<string, number> } | undefined)?.skipTurns?.[s2.id];
   L.toTelesales = await lead({});
   L.toSales = await lead({});

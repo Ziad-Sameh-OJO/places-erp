@@ -16,8 +16,8 @@ let ownerFile: string, clientFile: string;
 const leadIds: string[] = [];
 
 before(async () => {
-  [mohsen, randa, finance] = await Promise.all(["m.mohsen@places.com", "randa.mohamed@places.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [mohsen, randa, finance] = await Promise.all(["mohamed.mohsen@places-egy.com", "randa.mohamed@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   ownerFile = (await prisma.client.create({ data: { name: `${P} مالك وعميل`, kind: "both", phones: { create: [{ phone: phone(1) }] } } })).id;
   clientFile = (await prisma.client.create({ data: { name: `${P} عميل`, kind: "client", phones: { create: [{ phone: phone(2) }] } } })).id;
   for (const [n, clientId] of [[1, ownerFile], [2, clientFile]] as const) {
@@ -66,7 +66,7 @@ test("finance reads every file and its balance, read-only: no contact log, no me
 });
 
 test("client 14/12 · «العملاء» and «الملاك» apart: Manar (owners only) sees owners, never a client's data, and is told a number is in Clients", async () => {
-  const manar = await session("manar.ahmed@places.com");
+  const manar = await session("manarahmed@places-egy.com");
   const own = await prisma.client.create({ data: { name: `${P} مالك بس`, kind: "owner", phones: { create: [{ phone: phone(3) }] } } });
   try {
     const list = await call(`/clients?q=${encodeURIComponent(P)}`, { cookie: manar });

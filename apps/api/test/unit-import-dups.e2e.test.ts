@@ -17,8 +17,8 @@ let manar: string, sales: string, manarId: string;
 const phone = `0100${stamp.slice(-7)}`;
 
 before(async () => {
-  [manar, sales] = await Promise.all(["manar.ahmed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  manarId = (await prisma.user.findFirstOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
+  [manar, sales] = await Promise.all(["manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  manarId = (await prisma.user.findFirstOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
   // P1901 from the client's Rent sheet (9 Nov) is already in the inventory
   await prisma.unit.create({ data: { code: `P1901-${stamp}`, type: "Rent", project: `${P} Mivida Business Park`, area: "التجمع الخامس", space: 690, floor: "1", building: "P19", condition: "Core & Shell", ownerName: "أ. سمير", ownerPhone: phone, pricePerSqm: 900, totalPrice: 621000 } });
 });

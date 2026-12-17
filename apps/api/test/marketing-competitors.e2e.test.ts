@@ -13,7 +13,7 @@ const NOTE = `E2E-COMP-${Date.now()} تقرير المنافسين.pdf`;
 let rahma: string, sales: string, hosny: string;
 
 before(async () => {
-  [rahma, sales, hosny] = await Promise.all(["rahma.hassan@places.com", "anas@places.com", "youssef.hosny@places.com"].map((e) => session(e)));
+  [rahma, sales, hosny] = await Promise.all(["rahma.hassan@places-egy.com", "anasharirah@places-egy.com", "youssef.hosny@places-egy.com"].map((e) => session(e)));
 });
 
 after(async () => {

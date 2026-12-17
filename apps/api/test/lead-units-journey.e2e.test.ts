@@ -17,8 +17,8 @@ let lead: string, other: string;
 const unit: Record<"a" | "b" | "far", string> = { a: "", b: "", far: "" };
 
 before(async () => {
-  [mohsen, hr] = await Promise.all(["m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [mohsen, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenUser = emp.userId;
   const someoneElse = await prisma.employee.findFirstOrThrow({ where: { id: { not: emp.id }, user: { roles: { some: { role: { key: "sales" } } } } } });
   const mk = (n: number, assignedToId: string) => prisma.lead.create({ data: {

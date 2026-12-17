@@ -16,7 +16,7 @@ type Line = { kind: string; cardId: string; name: string; manual?: number; item?
 type Home = { mine: { id: string; follower: string; belowCount: number; below: { title: string }[] } | null; lines: Line[] };
 
 before(async () => {
-  [heba, basant, mohsen] = await Promise.all(["heba.salah@places.com", "basant.elsawy@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [heba, basant, mohsen] = await Promise.all(["hebasalah@places-egy.com", "hr.manager@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const role = await prisma.role.findFirstOrThrow({ where: { key: "sales" } });
   const user = await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: [{ roleId: role.id, primary: true }] },
     employee: { create: { name: `E2E كارت ${stamp}`, jobTitle: "Sales", department: "المبيعات", salary: 0 } } }, include: { employee: true } });
@@ -40,7 +40,7 @@ const home = async (cookie: string) => {
 test("my card with the items under target; the follower's «approve», HR's «enter», my «deliver»; others see nothing of it", () => kpiQuarterLock(async () => {
   const q = await prisma.kpiQuarter.findFirstOrThrow({ orderBy: { id: "desc" } });
   if (q.status !== "open") return; // a closed quarter has no lines (kpis.e2e reopens it)
-  const hebaEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "heba.salah@places.com" } } });
+  const hebaEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "hebasalah@places-egy.com" } } });
   cardId = (await prisma.kpiCard.create({ data: { quarter: q.id, employeeId, followerId: hebaEmp.id, items: { create: [
     { position: 0, title: "التقييم", weight: 40, targetText: "100%", method: "manual", goal: 100, enteredBy: ["follower"] },
     { position: 1, title: "الالتزام", weight: 30, targetText: "100%", method: "manual", goal: 100, enteredBy: ["hr"] },

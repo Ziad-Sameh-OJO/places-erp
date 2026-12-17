@@ -12,7 +12,7 @@ import { DASH_CARDS, STRIP_TILES } from "@places/domain";
 import { call, mark, session } from "./helpers.ts";
 
 const T = `DSH${Date.now().toString(36)}`;
-const SALES = "anas@places.com", MARKETING = "rahma.hassan@places.com";
+const SALES = "anasharirah@places-egy.com", MARKETING = "rahma.hassan@places-egy.com";
 const CHANNEL = `E2E ${T}`;
 let ahmed: string, safwat: string, sales: string, marketing: string, salesEmployeeId: string, leadId: string, unitId: string, dealId: string, contractId: string;
 const blockLeads: string[] = [];
@@ -20,10 +20,10 @@ const cairoDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone
 
 before(async () => {
   mark(T);
-  [ahmed, safwat, sales, marketing] = await Promise.all(["ahmed.islam@places.com", "m.safwat@places.com", SALES, MARKETING].map((e) => session(e)));
+  [ahmed, safwat, sales, marketing] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.safwat@places-egy.com", SALES, MARKETING].map((e) => session(e)));
   const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: SALES } }, select: { id: true } });
   salesEmployeeId = emp.id;
-  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" } });
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" } });
   leadId = (await prisma.lead.create({ data: { code: `L-${T}`, name: `${T} عميل`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "INTERESTED", qualified: true, assignedToId: emp.id, assignedAt: new Date(), createdById: admin.id } })).id;
   // a unit added and rented today on a 600 m² deal, its contract: one installment part paid today, one overdue since 2020
   unitId = (await prisma.unit.create({ data: { code: `U-${T}`, type: "Rent", project: `مشروع ${T}`, area: "التجمع الخامس", space: 600, condition: "Finished" } })).id;
@@ -259,10 +259,10 @@ test("client 29/11 · «عدد الإعلانات»: marketing types it, a sales
 });
 
 test("client 29/11 · «Block leads»: Operations hands 2 leads at once to a salesperson; one lead alone isn't a block", async () => {
-  const heba = await session("heba.salah@places.com");
+  const heba = await session("hebasalah@places-egy.com");
   const [from, hebaEmp] = await Promise.all([
-    prisma.employee.findFirstOrThrow({ where: { user: { email: "ziad.medhat@places.com" } }, select: { id: true } }),
-    prisma.employee.findFirstOrThrow({ where: { user: { email: "heba.salah@places.com" } }, select: { name: true } }),
+    prisma.employee.findFirstOrThrow({ where: { user: { email: "zeyad.medhat@places-egy.com" } }, select: { id: true } }),
+    prisma.employee.findFirstOrThrow({ where: { user: { email: "hebasalah@places-egy.com" } }, select: { name: true } }),
   ]);
   for (let n = 1; n <= 3; n++) {
     blockLeads.push((await prisma.lead.create({ data: {
@@ -298,7 +298,7 @@ test("client 29/11 · migration new_cairo_area: «القاهرة الجديدة�
 });
 
 test("client 2/12 · «المشتريات» and «الجزاءات»: what was bought and the penalties given in the period, with their totals", async () => {
-  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" }, select: { id: true } });
   const line = await prisma.account.findFirstOrThrow({ where: { code: { startsWith: "5" } }, select: { id: true } });
   const sum = (xs: string[]) => xs.reduce((s, x) => s + Math.round(Number(x) * 100), 0);
   const base = await get<AhmedDashboard>("/dashboard/ahmed", ahmed);
@@ -361,7 +361,7 @@ test("client 2/12 · «رتّب الداشبورد»: each person's own layout; 
 });
 
 test("client 2/12 · «دخل السيلز»: a commission paid in the period shows, one outside doesn't; «هولد» shows a commission not paid yet", async () => {
-  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" }, select: { id: true } });
   const [parent, expense] = await Promise.all(["21103", "5302"].map((code) => prisma.account.findUniqueOrThrow({ where: { code }, select: { id: true } })));
   const cents = (x: string) => Math.round(Number(x) * 100);
   const mine = (d: AhmedDashboard) => d.income!.rows.find((r) => r.employeeId === salesEmployeeId)!;
@@ -401,7 +401,7 @@ test("client 2/12 · «دخل السيلز»: a commission paid in the period sh
 });
 
 test("client 2/12 · «إجمالي الليدز في الشركة»: a lead waiting in the Draft Admin isn't counted, nor in «Rent X · Sale Y»", async () => {
-  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, select: { id: true } });
+  const admin = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" }, select: { id: true } });
   const lead = (n: string, draft: string | null) => prisma.lead.create({ data: {
     code: `L-${T}${n}`, name: `${T} ${n}`, phones: [], area: "التجمع", type: "Rent", channel: "Facebook", stage: "FRESH", draft, assignedToId: draft ? null : salesEmployeeId, assignedAt: new Date(), createdById: admin.id,
   } });

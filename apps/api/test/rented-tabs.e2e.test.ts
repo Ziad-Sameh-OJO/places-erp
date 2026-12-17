@@ -13,7 +13,7 @@ let manar: string, sales: string;
 const ids: string[] = [], tabIds: string[] = [];
 
 before(async () => {
-  [manar, sales] = await Promise.all(["manar.ahmed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [manar, sales] = await Promise.all(["manarahmed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   for (const area of ["التجمع الخامس", "الشيخ زايد", "التجمع الخامس"]) {
     const r = await call("/inventory/units", { method: "POST", cookie: manar, body: { type: "Rent", project: `${P} ${ids.length}`, area, space: 150, condition: "متشطب", pricePerSqm: "400" } });
     assert.equal(r.status, 201, JSON.stringify(r.body));

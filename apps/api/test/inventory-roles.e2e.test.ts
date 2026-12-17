@@ -11,7 +11,7 @@ const stamp = String(Date.now());
 let manar: string, marwa: string, unitId: string;
 
 before(async () => {
-  [manar, marwa] = await Promise.all(["manar.ahmed@places.com", "marwa.mostafa@places.com"].map((e) => session(e)));
+  [manar, marwa] = await Promise.all(["manarahmed@places-egy.com", "marwamostafa@places-egy.com"].map((e) => session(e)));
   unitId = (await prisma.unit.create({ data: { code: `U-R${stamp}`, type: "Rent", project: `E2E roles ${stamp}`, area: "التجمع الخامس", space: 100, condition: "Finished", pdfStatus: "confirmed" } })).id; // a specialist sees what sales sees: confirmed units
 });
 

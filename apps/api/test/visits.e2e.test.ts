@@ -17,8 +17,8 @@ let open: string, draft: string;
 const ids: Record<string, string> = {};
 
 before(async () => {
-  [mohsen, hr] = await Promise.all(["m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  [mohsen, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenUser = emp.userId;
   const lead = (n: number, stage: string) => prisma.lead.create({ data: {
     code: `L-V${stamp}${n}`, name: `E2E ${stamp} زيارة ${n}`, phones: [`0101${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent",
@@ -131,6 +131,6 @@ test("refused: a draft unit, a bad time, HR (no leads), someone else's lead", as
   assert.equal((await book(mohsen, ids.interested!, { kind: "Visit", at: "بكرة", unitIds: [] })).status, 400);
   assert.equal((await book(mohsen, ids.interested!, { kind: "Lunch", at: soon(10), unitIds: [] })).status, 400);
   assert.equal((await book(hr, ids.interested!, { kind: "Visit", at: soon(10), unitIds: [] })).status, 403);
-  const other = await session("mahmoud.ali@places.com"); // another team's TL: the lead is outside his scope
+  const other = await session("mahmoud.ali@places-egy.com"); // another team's TL: the lead is outside his scope
   assert.equal((await book(other, ids.interested!, { kind: "Visit", at: soon(10), unitIds: [] })).status, 404);
 });

@@ -23,9 +23,9 @@ const detail = async () => (await call(`/inventory/units/${unitId}`, { cookie: m
 const followup = () => prisma.task.create({ data: { kind: "followup", unitId, byUserId: null, toUserId: manarId, dueOn: new Date(), status: "todo", note: "last update عدّى عليه أكتر من شهر · كلّم المالك" } });
 
 before(async () => {
-  [manar, admin] = await Promise.all(["manar.ahmed@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
-  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
-  adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" } })).id;
+  [manar, admin] = await Promise.all(["manarahmed@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
+  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
+  adminId = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" } })).id;
   const r = await call("/inventory/units", { method: "POST", cookie: manar, body: body() });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   ({ id: unitId, code } = r.body as { id: string; code: string });

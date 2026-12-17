@@ -14,9 +14,9 @@ let mohsen: string, tl: string, basant: string, eid: string;
 let mohsenEmp: string, eidEmp: string;
 
 before(async () => {
-  [mohsen, tl, basant, eid] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "basant.elsawy@places.com", "m.eid@places.com"].map((e) => session(e)));
-  mohsenEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
-  eidEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.eid@places.com" } } })).id;
+  [mohsen, tl, basant, eid] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "hr.manager@places-egy.com", "mohamed.eid@places-egy.com"].map((e) => session(e)));
+  mohsenEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
+  eidEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.eid@places-egy.com" } } })).id;
   await prisma.excuseRequest.deleteMany({ where: { employeeId: { in: [mohsenEmp, eidEmp] }, day: { gte: new Date(`${today().slice(0, 7)}-01T00:00:00Z`) } } });
   await prisma.attendanceDay.deleteMany({ where: { employeeId: mohsenEmp, day: new Date(`${today()}T00:00:00Z`) } });
 });
@@ -55,7 +55,7 @@ test("Excuse #1: ticket → TL → HR; the day stops being «متأخر» and co
 
 test("the 5th Excuse in a month is refused at once and management is alerted (Q31)", async () => {
   const first = new Date(`${today().slice(0, 7)}-01T00:00:00Z`);
-  const me = (await prisma.user.findUniqueOrThrow({ where: { email: "m.eid@places.com" } })).id;
+  const me = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.eid@places-egy.com" } })).id;
   await prisma.excuseRequest.createMany({ data: [1, 2, 3, 4].map((n) => ({ employeeId: eidEmp, day: first, reason: "E2E", number: n, status: "confirmed", createdById: me })) });
   const r = await call("/hr/excuses", { method: "POST", cookie: eid, body: { day: today(), reason: "خامس" } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
@@ -67,7 +67,7 @@ test("the 5th Excuse in a month is refused at once and management is alerted (Q3
 
 test("review L13: an Excuse confirmed on a day of approved outside work leaves the day as it is (same as the other order)", async () => {
   // another member of the same Team Leader's team, so Mohsen's day above stays his
-  const mate = await prisma.employee.findFirstOrThrow({ where: { teamLeader: { user: { email: "abdallah.sleem@places.com" } }, id: { not: mohsenEmp }, user: { status: "ACTIVE" } }, select: { id: true, user: { select: { email: true } } } });
+  const mate = await prisma.employee.findFirstOrThrow({ where: { teamLeader: { user: { email: "abdallah.sleem@places-egy.com" } }, id: { not: mohsenEmp }, user: { status: "ACTIVE" } }, select: { id: true, user: { select: { email: true } } } });
   const day = new Date(`${today()}T00:00:00Z`);
   const clean = async () => {
     const ex = await prisma.excuseRequest.findMany({ where: { employeeId: mate.id, day: { gte: new Date(`${today().slice(0, 7)}-01T00:00:00Z`) } } });
@@ -100,8 +100,8 @@ test("review L13: an Excuse confirmed on a day of approved outside work leaves t
 });
 
 test("client 29/11: HR's own Excuse → HR can't decide it → the Office Manager confirms it in one step", async () => {
-  const basantEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "basant.elsawy@places.com" } } })).id;
-  const nancy = await session("nancy.islam@places.com");
+  const basantEmp = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "hr.manager@places-egy.com" } } })).id;
+  const nancy = await session("nancy.eslam@places-egy.com");
   const [y, m] = today().split("-").map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // the month's last day: no fingerprint on it yet
   const r = await call("/hr/excuses", { method: "POST", cookie: basant, body: { day: last, reason: "E2E" } });

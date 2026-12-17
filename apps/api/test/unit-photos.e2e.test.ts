@@ -22,8 +22,8 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const PDF = Buffer.from("%PDF-1.4\n%\n");
 
 before(async () => {
-  [manar, randa, sara, sales, hr] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com", "sara.abdelhalim@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [manar, randa, sara, sales, hr] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "sara.abdelhalim@places.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   unitId = (await prisma.unit.create({ data: {
     code: `U-P${stamp}`, type: "Rent", project: `E2E ${stamp} صور`, area: "التجمع الخامس", space: 95, condition: "متشطب", agentId, pdfStatus: "confirmed",
   } })).id;

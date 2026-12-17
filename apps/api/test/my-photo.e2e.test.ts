@@ -22,8 +22,8 @@ const upload = async (cookie: string, name = "me.png", mime = "image/png", body:
 };
 
 before(async () => {
-  [me, other] = await Promise.all(["m.mohsen@places.com", "nancy.islam@places.com"].map((e) => session(e)));
-  myId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  [me, other] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com"].map((e) => session(e)));
+  myId = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
 });
 after(async () => {
   if (myId) {

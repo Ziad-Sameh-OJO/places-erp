@@ -18,7 +18,7 @@ const phone = `011${String(stamp).slice(-7)}1`, phone2 = `011${String(stamp).sli
 let admin: string, person: string, roleId: string, userId: string, leadId: string, unitId: string, campaignId: string;
 
 before(async () => {
-  admin = await session("ahmed.islam@places.com");
+  admin = await session("ahmed.eslam@places-egy.com");
   campaignId = (await prisma.campaign.create({ data: { name: `${P} كامبين`, channel: "Facebook", startsOn: new Date("2026-01-01"), endsOn: new Date("2026-12-31"), budget: "1000" } })).id;
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E lead fields ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [{ module: "leads", actions: ["view", "create", "edit", "export"] }] } } });
   roleId = role.id;

@@ -15,10 +15,10 @@ let manar: string, randa: string, sales: string, rahma: string, hr: string, agen
 
 before(async () => {
   [manar, randa, sales, rahma, hr] = await Promise.all(
-    ["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com", "rahma.hassan@places.com", "basant.elsawy@places.com"].map((e) => session(e)),
+    ["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com", "rahma.hassan@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)),
   );
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
-  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id;
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
+  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id;
 });
 after(async () => {
   const units = await prisma.unit.findMany({ where: { project: { startsWith: P } }, select: { id: true, ownerId: true } });
@@ -75,7 +75,7 @@ test("only Manar and Randa add and edit (Q18): sales and marketing read, HR has 
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: sales })).status, 403);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: randa })).status, 403); // archiving is Manar's
   // client 10/12: Manar only — not the Super Admin either (the delete is gated by role, whatever the matrix says)
-  assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: await session("ahmed.islam@places.com") })).status, 403);
+  assert.equal((await call(`/inventory/units/${u.id}`, { method: "DELETE", cookie: await session("ahmed.eslam@places-egy.com") })).status, 403);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "PUT", cookie: randa, body: resale({ floor: "3" }) })).status, 200);
   assert.equal((await call(`/inventory/units/${u.id}`, { method: "PUT", cookie: manar, body: resale({ floor: "4" }) })).status, 200);
   // sales' failed edit changed nothing
@@ -269,7 +269,7 @@ test("the form's options come from the settings' lists (12.7): the defaults, and
 });
 
 test("lists (12.7): a switched-off finishing can't be picked for a new unit, an old unit keeps it; nothing is deleted", async () => {
-  const admin = await session("ahmed.islam@places.com");
+  const admin = await session("ahmed.eslam@places-egy.com");
   const saved = await prisma.setting.findMany({ where: { key: { in: ["finishings", "paymentPlans"] } } });
   const finishings = (await call("/settings", { cookie: manar })).body.finishings as { value: string; active: boolean }[];
   const u = await create(manar, rent({ project: `${P} Lists`, condition: "نص تشطيب", paymentMethod: undefined }));

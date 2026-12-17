@@ -19,7 +19,7 @@ const files: string[] = [];
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [basant, admin, tl, sales] = await Promise.all(["basant.elsawy@places.com", adminEmail, "mahmoud.ali@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [basant, admin, tl, sales] = await Promise.all(["hr.manager@places-egy.com", adminEmail, "mahmoud.ali@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const role = await prisma.role.findUniqueOrThrow({ where: { key: "sales" } });
   // INVITED: a salesperson for the coverage, never paid by payroll while this file runs
   const u = await prisma.user.create({ data: { email: `e2e-file-${START.getTime()}@hr.test`, status: "INVITED", roles: { create: { roleId: role.id } }, employee: { create: { name: P, jobTitle: "Sales", department: "Sales", salary: 0 } } }, include: { employee: true } });

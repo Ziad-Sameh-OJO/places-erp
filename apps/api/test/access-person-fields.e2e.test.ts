@@ -8,11 +8,11 @@ import { prisma } from "@places/db";
 import type { PersonFieldsView } from "@places/contracts";
 import { call, session } from "./helpers.ts";
 
-const ANAS = "anas@places.com", OTHER = "m.mohsen@places.com";
+const ANAS = "anasharirah@places-egy.com", OTHER = "mohamed.mohsen@places-egy.com";
 let admin: string, anas: string, other: string, anasId: string;
 
 before(async () => {
-  [admin, anas, other] = await Promise.all(["ahmed.islam@places.com", ANAS, OTHER].map((e) => session(e)));
+  [admin, anas, other] = await Promise.all(["ahmed.eslam@places-egy.com", ANAS, OTHER].map((e) => session(e)));
   anasId = (await prisma.user.findUniqueOrThrow({ where: { email: ANAS }, select: { id: true } })).id;
 });
 

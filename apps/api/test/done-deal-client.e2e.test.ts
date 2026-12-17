@@ -17,9 +17,9 @@ let omar: string, mohsen: string, ahmed: string;
 let leadId: string, unitId: string;
 
 before(async () => {
-  [omar, mohsen, ahmed] = await Promise.all(["omar.gamal@places.com", "m.mohsen@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
-  const omarId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "omar.gamal@places.com" } } })).id;
-  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places.com" } } })).id;
+  [omar, mohsen, ahmed] = await Promise.all(["omar.gamal@places-egy.com", "mohamed.mohsen@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
+  const omarId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "omar.gamal@places-egy.com" } } })).id;
+  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } })).id;
   leadId = (await prisma.lead.create({ data: {
     code: `L-DDC${stamp}`, name: `${C} عميل`, phones: [`0106${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     assignedToId: omarId, assignedAt: new Date(), touched: true, createdById: "e2e", stage: "NEAR_TO_CLOSE", qualified: true, createdAt: OLD,

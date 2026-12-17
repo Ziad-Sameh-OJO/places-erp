@@ -13,11 +13,11 @@ let mohsen: string, tl: string, ops: string, hr: string;
 const code = (n: number) => `L-E2E${stamp}${n}`;
 
 before(async () => {
-  [mohsen, tl, ops, hr] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "heba.salah@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [mohsen, tl, ops, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const emp = async (email: string) => (await prisma.employee.findFirstOrThrow({ where: { user: { email } } })).id;
-  const mohsenId = await emp("m.mohsen@places.com");
-  const teammate = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("abdallah.sleem@places.com"), id: { not: mohsenId } } })).id;
-  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places.com") } })).id;
+  const mohsenId = await emp("mohamed.mohsen@places-egy.com");
+  const teammate = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("abdallah.sleem@places-egy.com"), id: { not: mohsenId } } })).id;
+  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places-egy.com") } })).id;
   const lead = (n: number, assignedToId: string | null, extra: object = {}) => ({
     code: code(n), name: `E2E ${stamp} عميل ${n}`, phones: [`0100${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent",
     channel: "Facebook", assignedToId, createdById: "e2e", ...extra,
@@ -109,7 +109,7 @@ test("0.15 sort by a column in the API, across pages; the scope still holds; an 
 const idOf = async (n: number) => (await prisma.lead.findUniqueOrThrow({ where: { code: code(n) } })).id;
 let nancy: string; // Office Manager: leads «view» only
 let apiLeadId: string | undefined;
-before(async () => { nancy = await session("nancy.islam@places.com"); });
+before(async () => { nancy = await session("nancy.eslam@places-egy.com"); });
 cleanup(async () => { if (apiLeadId) await prisma.lead.delete({ where: { id: apiLeadId } }).catch(() => {}); });
 
 test("details: in scope 200 with the drawer's fields; out of scope 404 (not 403); no leads permission 403", async () => {
@@ -158,7 +158,7 @@ test("comment: empty is 400, view-only is 403, someone else's lead is 404", asyn
 });
 
 test("a new lead's Activity starts with who entered it and who it went to (demo wording)", async () => {
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const created = await call("/leads", { method: "POST", cookie: ops, body: {
     name: "عميل تجربة التفاصيل", phones: [`015${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
     assignToId: mohsenId, note: "عايز مكتب قريب من التسعين",
@@ -175,14 +175,14 @@ test("a new lead's Activity starts with who entered it and who it went to (demo 
 
 test("choosing the salesperson by hand is Operations': a salesperson can't, and the id must be someone in the rotation", async () => {
   const body = (n: number, assignToId: string) => ({ name: `E2E-H ${stamp} ${n}`, phones: [`011${stamp.slice(-7)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignToId });
-  const tlId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mahmoud.ali@places.com" } } })).id;
+  const tlId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mahmoud.ali@places-egy.com" } } })).id;
   assert.equal((await call("/leads", { method: "POST", cookie: mohsen, body: body(1, tlId) })).status, 400); // sales: his lead stays his
   assert.equal((await call("/leads", { method: "POST", cookie: ops, body: body(2, "not-an-employee") })).status, 400); // was a 500
   assert.equal(await prisma.lead.count({ where: { name: { startsWith: `E2E-H ${stamp}` } } }), 0);
 });
 
 test("lead codes come from the sequence: L-1001…, never shared even when created at the same moment", async () => {
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const made = await Promise.all([1, 2, 3].map((i) => call("/leads", { method: "POST", cookie: ops, body: {
     name: `عميل كود ${i}`, phones: [`012${stamp.slice(-7)}${i}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignToId: mohsenId,
   } })));
@@ -214,8 +214,8 @@ const AREA = `E2E منطقة ${stamp}`;
 let hadeer: string;
 const teleLeads: string[] = [];
 before(async () => {
-  hadeer = await session("hadeer.tarek@places.com");
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  hadeer = await session("hadertarek@places-egy.com");
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   // a test area covered by Mohsen only, so «التوزيع» has someone to go to. Only that area is touched, in one
   // statement: the routing tests (1.12) change other areas at the same time.
   await prisma.setting.upsert({ where: { key: "areaRouting" }, update: {}, create: { key: "areaRouting", value: {} } });
@@ -303,7 +303,7 @@ test("a mobile we already have: no new lead, the arrival counts for its channel,
   assert.equal(d.body.activities[0].text, `Hadeer Tarek حاول يدخّل العميل ده تاني (${P2} / ${P1}) · مستني قرار الأوبريشن`);
   assert.equal(d.body.firstActionAt, null); // someone else's attempt isn't the salesperson's action
 
-  const heba = await prisma.user.findUniqueOrThrow({ where: { email: "heba.salah@places.com" } });
+  const heba = await prisma.user.findUniqueOrThrow({ where: { email: "hebasalah@places-egy.com" } });
   assert.ok(await prisma.notification.findFirst({ where: { userId: heba.id, text: `عميل مكرر: E2E-D ${stamp} التاني موجود في ${dupCode} · قرّري أنهي بيانات تفضل` } }));
 });
 
@@ -352,7 +352,7 @@ const slaCodes: string[] = [];
 cleanup(async () => { await prisma.lead.deleteMany({ where: { code: { in: slaCodes } } }); });
 
 test("list rows carry the SLA: a Fresh untouched lead assigned a month ago is pulled (100%); touched, with Telesales or unassigned → none", async () => {
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const monthAgo = new Date(Date.now() - 30 * 24 * 3600e3);
   const mk = (n: number, extra: object) => {
     const c = `L-E2ES${stamp}${n}`; slaCodes.push(c);
@@ -391,7 +391,7 @@ test("filter choices: sales get no salespeople, a TL his team only, operations e
   assert.deepEqual(await names(mohsen), []);
   const team = await names(tl);
   assert.ok(team.includes("Mohamed Mohsen"));
-  const otherTeamMember = (await prisma.employee.findFirstOrThrow({ where: { teamLeader: { user: { email: "mahmoud.ali@places.com" } } } })).name;
+  const otherTeamMember = (await prisma.employee.findFirstOrThrow({ where: { teamLeader: { user: { email: "mahmoud.ali@places-egy.com" } } } })).name;
   assert.ok(!team.includes(otherTeamMember));
   const all = await names(ops);
   assert.ok(all.includes("Mohamed Mohsen") && all.includes(otherTeamMember) && all.includes("Hadeer Tarek (Telesales)")); // demo: Telesales by name with «(Telesales)»
@@ -425,7 +425,7 @@ test("board: every stage once, each lane's total is the list's count for that st
 /* ---------------- 1.8 the new-lead form: mobiles checked while typed; the answer says who it went to ---------------- */
 
 test("duplicate-check: the code for anyone who may create; the lead's id only for someone who may open it (M-01 Q7)", async () => {
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const phone = `0128${stamp.slice(-7)}`;
   const made = await call("/leads", { method: "POST", cookie: ops, body: { name: `E2E-N ${stamp}`, phones: [phone], area: "التجمع الخامس", type: "Primary", channel: "Facebook", assignToId: mohsenId, note: "دور أرضي" } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
@@ -473,7 +473,7 @@ test("a call needs leads: edit and the lead in scope; goals by role (Telesales 1
 
 let admin: string, savedLogRoles: unknown, logLeadId: string;
 before(async () => {
-  admin = await session("ahmed.islam@places.com");
+  admin = await session("ahmed.eslam@places-egy.com");
   savedLogRoles = (await prisma.setting.findUnique({ where: { key: "leadLogRoles" } }))?.value;
 });
 cleanup(async () => {
@@ -484,7 +484,7 @@ cleanup(async () => {
 
 test("Logs: only the admin by default — others don't get the tab and the endpoint refuses them", async () => {
   await call("/settings/leadLogRoles", { method: "PUT", cookie: admin, body: { value: [] } });
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const made = await call("/leads", { method: "POST", cookie: admin, body: { name: `E2E-L ${stamp}`, phones: [`0127${stamp.slice(-7)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignToId: mohsenId } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   logLeadId = made.body.id;
@@ -513,7 +513,7 @@ test("Logs: the admin opens it to a role → that role sees it; still only insid
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: ops })).status, 200);
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: mohsen })).status, 200); // his lead
   assert.equal((await call(`/leads/${await idOf(3)}/logs`, { cookie: mohsen })).status, 404); // another team's: out of scope
-  const tlOnly = await session("mahmoud.ali@places.com"); // a Team Leader: «tl» wasn't picked
+  const tlOnly = await session("mahmoud.ali@places-egy.com"); // a Team Leader: «tl» wasn't picked
   assert.equal((await call(`/leads/${logLeadId}/logs`, { cookie: tlOnly })).status, 403);
   // client 14/12: Abdallah is a Team Leader only now (migration abdallah_sleem_team_leader_only), like the other three
   assert.equal((await call(`/leads/${logLeadId}`, { cookie: tl })).body.canSeeLogs, false);
@@ -545,7 +545,7 @@ const kindLeads: string[] = [];
 cleanup(async () => { await prisma.lead.deleteMany({ where: { id: { in: kindLeads } } }); });
 
 test("a broker isn't in «الليدز»; the filters apply to both tabs and their counts; selfEntered marks a salesperson's own lead", async () => {
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const mk = async (cookie: string, n: number, extra: object) => {
     const r = await call("/leads", { method: "POST", cookie, body: { name: `E2E-K ${stamp} ${n}`, phones: [`0129${stamp.slice(-6)}${n}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", ...extra } });
     assert.equal(r.status, 201, JSON.stringify(r.body)); kindLeads.push(r.body.id); return r.body.id as string;
@@ -561,7 +561,7 @@ test("a broker isn't in «الليدز»; the filters apply to both tabs and the
   const tabs = async (cookie: string, q: string) => (await call(`/leads/tabs?q=${encodeURIComponent(`E2E-K ${stamp}`)}${q}`, { cookie })).body;
   assert.deepEqual(await tabs(ops, ""), { client: 2, broker: 1, safwat: 0, doneDeal: 0 });
   assert.deepEqual(await tabs(ops, `&assignedToId=${mohsenId}&kind=broker`), { client: 2, broker: 1, safwat: 0, doneDeal: 0 }); // the tab itself doesn't narrow the counts
-  const eidId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.eid@places.com" } } })).id;
+  const eidId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.eid@places-egy.com" } } })).id;
   assert.deepEqual(await tabs(ops, `&assignedToId=${eidId}`), { client: 0, broker: 0, safwat: 0, doneDeal: 0 }); // the salesperson filter applies to both
   assert.deepEqual(await tabs(mohsen, ""), { client: 2, broker: 1, safwat: 0, doneDeal: 0 }); // all three are his
   assert.equal((await call("/leads/tabs", { cookie: hr })).status, 403);
@@ -585,7 +585,7 @@ cleanup(async () => {
   await prisma.notification.deleteMany({ where: { text: { contains: `E2E-G ${stamp}` } } });
 });
 const ownerEmail = async (leaderEmail: string) => (await prisma.user.findFirstOrThrow({
-  where: { email: { not: "m.mohsen@places.com" }, employee: { teamLeader: { user: { email: leaderEmail } } } } })).email;
+  where: { email: { not: "mohamed.mohsen@places-egy.com" }, employee: { teamLeader: { user: { email: leaderEmail } } } } })).email;
 const gapLead = async (n: number, email: string, extra: object = {}) => {
   const owner = (await prisma.employee.findFirstOrThrow({ where: { user: { email } } })).id;
   return (await prisma.lead.create({ data: { code: gapCode(n), name: `E2E-G ${stamp} ${n}`, phones: [gapPhone(n)], area: "التجمع الخامس",
@@ -595,8 +595,8 @@ const gapLead = async (n: number, email: string, extra: object = {}) => {
 const stageTo = (id: string, cookie: string, stage: string) => call(`/leads/${id}/stage`, { method: "PATCH", cookie, body: { stage, ...(stage === "Cancellation" ? { reason: "Rent Outside" } : {}) } });
 
 test("Qualified through the API (M-01 2.7, Q8): Cancellation / Hold before Interested don't qualify; once Interested it never goes back", async () => {
-  const id = await gapLead(1, "m.mohsen@places.com");
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  const id = await gapLead(1, "mohamed.mohsen@places-egy.com");
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const qualified = async () => (await call(`/leads/${id}`, { cookie: ops })).body.qualified as boolean;
   // Not Interested / Cancellation go to the Draft Admin (1.27): Operations sends the lead back to him, as Fresh
   const backFromDraftAdmin = async () => {
@@ -625,8 +625,8 @@ test("Qualified through the API (M-01 2.7, Q8): Cancellation / Hold before Inter
 });
 
 test("scope on writes: outside it a stage change, a comment or a call is 404 and changes nothing; view-only is 403", async () => {
-  const otherTeam = await gapLead(2, await ownerEmail("mahmoud.ali@places.com"));
-  const teammate = await gapLead(3, await ownerEmail("abdallah.sleem@places.com"));
+  const otherTeam = await gapLead(2, await ownerEmail("mahmoud.ali@places-egy.com"));
+  const teammate = await gapLead(3, await ownerEmail("abdallah.sleem@places-egy.com"));
   for (const [cookie, id] of [[mohsen, otherTeam], [mohsen, teammate], [tl, otherTeam], [hadeer, otherTeam]] as const) {
     assert.equal((await stageTo(id, cookie, "Interested")).status, 404);
     assert.equal((await call(`/leads/${id}/comments`, { method: "POST", cookie, body: { text: "x" } })).status, 404);
@@ -644,7 +644,7 @@ test("scope on writes: outside it a stage change, a comment or a call is 404 and
 });
 
 test("a duplicate is found however the mobile is written, in any of the lead's mobiles; the same mobile twice in one form is kept once", async () => {
-  const id = await gapLead(4, "m.mohsen@places.com", { phones: [gapPhone(4), gapPhone(5)] });
+  const id = await gapLead(4, "mohamed.mohsen@places-egy.com", { phones: [gapPhone(4), gapPhone(5)] });
   const spaced = `${gapPhone(5).slice(0, 4)} ${gapPhone(5).slice(4, 7)}-${gapPhone(5).slice(7)}`;
   const r = await call("/leads", { method: "POST", cookie: tl, body: { name: `E2E-G ${stamp} تاني`, phones: [spaced], area: "التجمع الخامس", type: "Rent", channel: "Instagram" } });
   assert.equal(r.status, 409, JSON.stringify(r.body));

@@ -17,9 +17,9 @@ let mohsen: string, tl: string, ops: string, hadeer: string, hr: string;
 const ids: Record<string, string> = {};
 
 before(async () => {
-  [mohsen, tl, ops, hadeer, hr] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "heba.salah@places.com", "hadeer.tarek@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [mohsen, tl, ops, hadeer, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "hebasalah@places-egy.com", "hadertarek@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const emp = async (email: string) => (await prisma.employee.findFirstOrThrow({ where: { user: { email } } })).id;
-  const [mohsenId, hadeerId] = await Promise.all([emp("m.mohsen@places.com"), emp("hadeer.tarek@places.com")]);
+  const [mohsenId, hadeerId] = await Promise.all([emp("mohamed.mohsen@places-egy.com"), emp("hadertarek@places-egy.com")]);
   const lead = async (key: string, n: number, assignedToId: string, extra: object = {}) => {
     ids[key] = (await prisma.lead.create({ data: { code: `L-E2EHM${stamp}${n}`, name: `${NAME} ${key}`, phones: [], area: "التجمع الخامس", type: "Rent",
       channel: "Facebook", assignedToId, assignedAt: new Date(), touched: true, createdById: "e2e", ...extra } })).id;
@@ -30,7 +30,7 @@ before(async () => {
   await lead("drafted", 4, mohsenId, { stage: "NOT_INTERESTED", draft: "admin" });
   await prisma.leadDraft.create({ data: { leadId: ids.drafted!, kind: "admin", at: new Date("2020-01-01T09:00:00Z"), fromId: mohsenId, stage: "NOT_INTERESTED" } });
   await lead("postponed", 5, mohsenId, { stage: "VISIT" });
-  const user = (await prisma.user.findFirstOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const user = (await prisma.user.findFirstOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
   await prisma.leadVisit.create({ data: { leadId: ids.postponed!, at: new Date(Date.now() + DAY), byUserId: user, postponeStatus: "pending", postponeReason: "العميل مسافر" } });
   const week = new Date(Date.now() - 7 * DAY);
   await lead("noAnswer", 6, mohsenId, { stage: "NO_ANSWER", naMarkedAt: week, naMarkedById: mohsenId });
@@ -58,7 +58,7 @@ test("Operations: the New Lead from Telesales, late on its clock, and the Draft 
   const alarm = items.find((x) => x.kind === "draftAdmin");
   assert.ok(alarm?.drafts && alarm.drafts.waiting >= 1);
   assert.equal(alarm.tone, "bad");
-  assert.deepEqual(alarm.drafts.leads[0], { name: `${NAME} drafted`, stage: "Not Interested", from: (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).name });
+  assert.deepEqual(alarm.drafts.leads[0], { name: `${NAME} drafted`, stage: "Not Interested", from: (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).name });
   assert.deepEqual(ours(items), ["newLead:newLead"]); // nobody's No Answer, Telesales or postponement lines
 });
 

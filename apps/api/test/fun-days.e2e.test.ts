@@ -18,8 +18,8 @@ const addDays = (n: number) => new Date(Date.parse(`${localDate(new Date())}T00:
 
 before(async () => {
   mark(T);
-  [hr, sales, marketing] = await Promise.all(["basant.elsawy@places.com", "anas@places.com", "rahma.hassan@places.com"].map((e) => session(e)));
-  [salesId, marketingId] = await Promise.all(["anas@places.com", "rahma.hassan@places.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
+  [hr, sales, marketing] = await Promise.all(["hr.manager@places-egy.com", "anasharirah@places-egy.com", "rahma.hassan@places-egy.com"].map((e) => session(e)));
+  [salesId, marketingId] = await Promise.all(["anasharirah@places-egy.com", "rahma.hassan@places-egy.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
 });
 
 after(async () => {

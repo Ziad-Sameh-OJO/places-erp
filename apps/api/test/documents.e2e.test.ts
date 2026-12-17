@@ -9,7 +9,7 @@ const skip = !up && !process.env.CI ? "file storage isn't running (pnpm files:lo
 let admin: string, sales: string;
 
 before(async () => {
-  [admin, sales] = await Promise.all([session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
+  [admin, sales] = await Promise.all([session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
 });
 after(() => prisma.$disconnect());
 

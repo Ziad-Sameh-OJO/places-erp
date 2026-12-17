@@ -16,7 +16,7 @@ const bad = `e2e-mail-bad-${stamp}@places.test`;
 let admin: string, sales: string, adminIds: string[];
 
 before(async () => {
-  [admin, sales] = await Promise.all([session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
+  [admin, sales] = await Promise.all([session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
   adminIds = (await prisma.user.findMany({ where: { status: "ACTIVE", roles: { some: { role: { key: "admin" } } } }, select: { id: true } })).map((u) => u.id);
 });
 
@@ -33,9 +33,9 @@ test("12.14 · «ابعت إيميل تجربة»: to the one pressing it, named
   const since = new Date(Date.now() - 2_000);
   const r = await call("/notifications/mail/test", { method: "POST", cookie: admin });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.to, "ahmed.islam@places.com");
+  assert.equal(r.body.to, "ahmed.eslam@places-egy.com");
   assert.ok(r.body.from.includes("@"));
-  const row = await prisma.mailLog.findFirst({ where: { to: "ahmed.islam@places.com", subject: "إيميل تجربة · Places ERP", createdAt: { gte: since } } });
+  const row = await prisma.mailLog.findFirst({ where: { to: "ahmed.eslam@places-egy.com", subject: "إيميل تجربة · Places ERP", createdAt: { gte: since } } });
   assert.ok(row, "the test email is in the send log");
   assert.ok(row.text.includes(r.body.from));
   const log = await call("/notifications/mail-log?pageSize=100", { cookie: admin });
@@ -46,26 +46,26 @@ test("12.14 · «ابعت إيميل تجربة»: to the one pressing it, named
 test("the send log is the Super Admin's: sales 403; an email the API sends shows as «اتبعت»", async () => {
   assert.equal((await call("/notifications/mail-log", { cookie: sales })).status, 403);
   const since = new Date(Date.now() - 2_000);
-  assert.equal((await call("/auth/forgot", { method: "POST", body: { email: "m.mohsen@places.com" } })).status, 204);
+  assert.equal((await call("/auth/forgot", { method: "POST", body: { email: "mohamed.mohsen@places-egy.com" } })).status, 204);
   const log = await call("/notifications/mail-log?status=sent&pageSize=100", { cookie: admin });
   assert.equal(log.status, 200);
-  const row = log.body.items.find((m: { to: string }) => m.to === "m.mohsen@places.com");
+  const row = log.body.items.find((m: { to: string }) => m.to === "mohamed.mohsen@places-egy.com");
   assert.ok(row, "the reset email is in the log");
   assert.equal(row.status, "sent");
   assert.equal((await call("/notifications/mail-log?status=nonsense", { cookie: admin })).status, 400);
   // a real person's reset link: not left behind (the token still works for 30 minutes)
-  await prisma.authToken.deleteMany({ where: { kind: "RESET", user: { email: "m.mohsen@places.com" }, createdAt: { gte: since } } });
-  await prisma.mailLog.deleteMany({ where: { to: "m.mohsen@places.com", subject: { startsWith: "تغيير الباسورد" }, createdAt: { gte: since } } });
+  await prisma.authToken.deleteMany({ where: { kind: "RESET", user: { email: "mohamed.mohsen@places-egy.com" }, createdAt: { gte: since } } });
+  await prisma.mailLog.deleteMany({ where: { to: "mohamed.mohsen@places-egy.com", subject: { startsWith: "تغيير الباسورد" }, createdAt: { gte: since } } });
 });
 
 test("«اتقرا»: a sent email whose in-app copy was opened (M-14 3.1 · 3.3)", async () => {
-  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  const salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
   const n = await prisma.notification.create({ data: { userId: salesId, text: `E2E ${stamp} إشعار` } });
-  const m = await prisma.mailLog.create({ data: { to: "m.mohsen@places.com", subject: `E2E ${stamp} موضوع`, text: "x", status: "sent", sentAt: new Date(), notificationId: n.id } });
+  const m = await prisma.mailLog.create({ data: { to: "mohamed.mohsen@places-egy.com", subject: `E2E ${stamp} موضوع`, text: "x", status: "sent", sentAt: new Date(), notificationId: n.id } });
   const statusOf = async (s: string) => (await call(`/notifications/mail-log?status=${s}&pageSize=100`, { cookie: admin })).body.items.some((r: { id: string }) => r.id === m.id);
   assert.equal(await statusOf("sent"), true);
   // the salesperson opens it from the bell
-  assert.equal((await call(`/notifications/${n.id}/read`, { method: "POST", cookie: await session("m.mohsen@places.com") })).status, 204);
+  assert.equal((await call(`/notifications/${n.id}/read`, { method: "POST", cookie: await session("mohamed.mohsen@places-egy.com") })).status, 204);
   assert.equal(await statusOf("read"), true);
   assert.equal(await statusOf("sent"), false);
   const row = (await call("/notifications/mail-log?status=read&pageSize=100", { cookie: admin })).body.items.find((r: { id: string }) => r.id === m.id);
@@ -156,12 +156,12 @@ test("M-14 3.1 · «إيميل الإرسال»: the Super Admin saves the serve
     assert.ok(trail.every((a) => { const s = JSON.stringify([a.before, a.after]); return !s.includes(pass) && !s.includes(stored); }), "no password in the audit");
     const test = await call("/notifications/mail/test", { method: "POST", cookie: admin });
     assert.equal(test.status, 400, JSON.stringify(test.body));
-    const failed = await prisma.mailLog.findFirst({ where: { to: "ahmed.islam@places.com", subject: "إيميل تجربة · Places ERP", status: "failed", createdAt: { gte: new Date(stamp) } } });
+    const failed = await prisma.mailLog.findFirst({ where: { to: "ahmed.eslam@places-egy.com", subject: "إيميل تجربة · Places ERP", status: "failed", createdAt: { gte: new Date(stamp) } } });
     assert.ok(failed?.error, "the failure is in the send log with its reason");
   } finally {
     await prisma.setting.deleteMany({ where: { key: { in: keys } } });
     for (const s of saved) await prisma.setting.create({ data: { key: s.key, value: s.value as never } });
-    await prisma.mailLog.deleteMany({ where: { to: "ahmed.islam@places.com", subject: "إيميل تجربة · Places ERP", createdAt: { gte: new Date(stamp) } } });
+    await prisma.mailLog.deleteMany({ where: { to: "ahmed.eslam@places-egy.com", subject: "إيميل تجربة · Places ERP", createdAt: { gte: new Date(stamp) } } });
     await prisma.auditLog.deleteMany({ where: { entity: "Setting", entityId: "mailServer", at: { gte: new Date(stamp) } } });
   }
 });

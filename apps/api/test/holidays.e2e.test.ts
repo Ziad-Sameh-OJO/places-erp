@@ -9,7 +9,7 @@ const label = `E2E ${Date.now()} إجازة`;
 let nancy: string, sales: string, id: string;
 
 before(async () => {
-  [nancy, sales] = await Promise.all(["nancy.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [nancy, sales] = await Promise.all(["nancy.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
 });
 
 after(async () => {

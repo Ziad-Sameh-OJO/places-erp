@@ -30,8 +30,8 @@ const rules = DEFAULT_LEAD_RULES; // pinned: lead-rules.e2e changes the saved ru
 
 before(async () => {
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, userId: true } });
-  [s1, s2, heba] = await Promise.all(["salah.eldin@places.com", "m.mamdouh@places.com", "heba.salah@places.com"].map(emp));
-  [c1, cHeba, cHr] = await Promise.all(["salah.eldin@places.com", "heba.salah@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [s1, s2, heba] = await Promise.all(["salah.eldeen@places-egy.com", "mohamed.mamdouh@places-egy.com", "hebasalah@places-egy.com"].map(emp));
+  [c1, cHeba, cHr] = await Promise.all(["salah.eldeen@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   await prisma.setting.upsert({ where: { key: "areaRouting" }, update: {}, create: { key: "areaRouting", value: {} } });
   await prisma.$executeRaw`UPDATE "system"."Setting" SET "value" = jsonb_set("value", ARRAY[${AREA}], ${JSON.stringify([s1.id, s2.id])}::jsonb) WHERE "key" = 'areaRouting'`;
   const routing = (await prisma.setting.findUnique({ where: { key: "routing" } }))?.value as { skipTurns?: Record<string, number> } | undefined;

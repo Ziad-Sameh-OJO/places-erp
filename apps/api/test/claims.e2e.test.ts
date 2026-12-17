@@ -21,7 +21,7 @@ let stampBefore: unknown;
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [acc, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "m.mohsen@places.com", adminEmail].map((e) => session(e)));
+  [acc, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
   safe = await fresh(acc, P, "112", "بنك");
   income = await fresh(acc, P, "41", "عمولات");
   stampBefore = (await prisma.setting.findUnique({ where: { key: "stamp" } }))?.value;
@@ -173,7 +173,7 @@ test("client 2/12 «المطالبة باسم»: finance / the Office Manager ad
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.equal((await call("/settings/entities", { method: "POST", cookie: acc, body: { name: `${P} شركة تالتة` } })).status, 409); // once
   const id = r.body.id as string;
-  const nancy = await session("nancy.islam@places.com");
+  const nancy = await session("nancy.eslam@places-egy.com");
   assert.equal((await call(`/settings/entities/${id}/name`, { method: "PUT", cookie: nancy, body: { name: `${P} شركة تالتة للدعاية` } })).status, 204);
   assert.equal((await call(`/settings/entities/places/name`, { method: "PUT", cookie: sales, body: { name: "x" } })).status, 403);
   const list = (await call("/claims?status=open", { cookie: sales })).body.entities as Array<{ id: string; name: string }>;

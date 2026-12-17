@@ -18,9 +18,9 @@ let ctx: Ctx, units: Units;
 let unitId: string, locked: string, free: string;
 
 before(async () => {
-  [manar, nancy, mohsen] = await Promise.all(["manar.ahmed@places.com", "nancy.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
-  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [manar, nancy, mohsen] = await Promise.all(["manarahmed@places-egy.com", "nancy.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
+  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   const core = await import("@nestjs/core");
   const app = await import("../dist/app.module.js" as string) as { AppModule: unknown };
   const svc = await import("../dist/modules/inventory/units.service.js" as string) as { UnitsService: unknown };
@@ -62,7 +62,7 @@ test("cancelling a deal that closed its unit: sales can't; Nancy can, and the un
   // client 29/11: the reopened Rent side drops «مؤجرة لحد» and its alarm
   assert.deepEqual([reopened.rentedUntil, reopened.rentAlertOn, reopened.rentAlertSentAt], [null, null, null]);
   assert.equal(await prisma.unitLock.count({ where: { unitId } }), 0);
-  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "release", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id } }));
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "Unit", entityId: unitId, action: "release", userId: (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id } }));
 });
 
 test("cancelling a deal with no lock on its unit works as before", async () => {

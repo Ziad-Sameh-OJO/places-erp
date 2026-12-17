@@ -25,9 +25,9 @@ let unitId: string, code: string;
 const deals: Record<"rent" | "rent2" | "resale", string> = { rent: "", rent2: "", resale: "" };
 
 before(async () => {
-  [manar, randa, sales] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  [manarId, randaId] = await Promise.all(["manar.ahmed@places.com", "randa.mohamed@places.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [manar, randa, sales] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [manarId, randaId] = await Promise.all(["manarahmed@places-egy.com", "randa.mohamed@places-egy.com"].map(async (email) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id));
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   // the service as the deals module gets it: from the built API (CI and the local e2e build it first)
   const core = await import("@nestjs/core");
   const app = await import("../dist/app.module.js" as string) as { AppModule: unknown };

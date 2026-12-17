@@ -11,7 +11,7 @@ const SOURCES = ["/home/collect", "/claims?status=open", "/finance/commissions",
 let ashraf: string, mohsen: string;
 
 before(async () => {
-  [ashraf, mohsen] = await Promise.all(["ahmed.ashraf@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [ashraf, mohsen] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
 });
 after(async () => { await prisma.$disconnect(); });
 

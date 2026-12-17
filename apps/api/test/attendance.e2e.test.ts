@@ -23,9 +23,9 @@ const upload = (path: string, file: Blob, cookie: string) => {
 };
 
 before(async () => {
-  [basant, sales, tl] = await Promise.all(["basant.elsawy@places.com", "m.mohsen@places.com", "mahmoud.ali@places.com"].map((e) => session(e)));
+  [basant, sales, tl] = await Promise.all(["hr.manager@places-egy.com", "mohamed.mohsen@places-egy.com", "mahmoud.ali@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, name: true } });
-  [nancy, hr, mokhtar] = await Promise.all([emp("nancy.islam@places.com"), emp("basant.elsawy@places.com"), emp("mokhtar.gamal@places.com")]);
+  [nancy, hr, mokhtar] = await Promise.all([emp("nancy.eslam@places-egy.com"), emp("hr.manager@places-egy.com"), emp("mokhtar.gamal@places-egy.com")]);
   await prisma.attendanceDay.deleteMany({ where: { employeeId: { in: [nancy.id, hr.id, mokhtar.id] }, day: new Date(`${DAY}T00:00:00Z`) } });
 });
 after(async () => {

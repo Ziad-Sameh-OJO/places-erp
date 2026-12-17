@@ -18,8 +18,8 @@ let manar: string, sara: string, sales: string, manarId: string;
 let unitId: string, code: string;
 
 before(async () => {
-  [manar, sara, sales] = await Promise.all(["manar.ahmed@places.com", "sara.abdelhalim@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manar.ahmed@places.com" } })).id;
+  [manar, sara, sales] = await Promise.all(["manarahmed@places-egy.com", "sara.abdelhalim@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  manarId = (await prisma.user.findUniqueOrThrow({ where: { email: "manarahmed@places-egy.com" } })).id;
   const r = await call("/inventory/units", { method: "POST", cookie: manar, body: { type: "Rent", project: P, area: "التجمع الخامس", space: 200, condition: "متشطب", pricePerSqm: "800" } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   ({ id: unitId, code } = r.body as { id: string; code: string });

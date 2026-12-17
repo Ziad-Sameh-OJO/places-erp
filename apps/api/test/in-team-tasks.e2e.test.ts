@@ -19,9 +19,9 @@ const departments = async (cookie: string) =>
 
 before(async () => {
   [admin, manar, rahma, bayoumi, sales] = await Promise.all(
-    ["ahmed.islam@places.com", "manar.ahmed@places.com", "rahma.hassan@places.com", "abdelrahman.bayoumi@places.com", "anas@places.com"].map((e) => session(e)),
+    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayoumi@places.com", "anasharirah@places-egy.com"].map((e) => session(e)),
   );
-  [bayoumiId, saraId, marwaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "sara.abdelhalim@places.com", "marwa.mostafa@places.com"].map(userId));
+  [bayoumiId, saraId, marwaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "sara.abdelhalim@places.com", "marwamostafa@places-egy.com"].map(userId));
   unitId = (await prisma.unit.create({ data: { code: `U-IT${stamp}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 300, condition: "Finished", ownerName: "مالك تجربة", ownerPhone: "01000000000" } })).id;
 });
 
@@ -44,7 +44,7 @@ test("the departments: Rahma her own team only; the Super Admin any department",
   const mine = await departments(rahma);
   assert.deepEqual(mine.map((d) => d.name), ["Marketing"]);
   assert.ok(mine[0]!.people.some((p) => p.id === bayoumiId));
-  const rahmaId = await userId("rahma.hassan@places.com");
+  const rahmaId = await userId("rahma.hassan@places-egy.com");
   assert.ok(!mine[0]!.people.some((p) => p.id === rahmaId)); // never herself
   const all = (await departments(admin)).map((d) => d.name);
   assert.ok(["Marketing", "Inventory", "المبيعات"].every((d) => all.includes(d)), all.join());

@@ -3,7 +3,7 @@
     "ref": "u1",
     "name": "Ahmed Islam",
     "nameAr": "أحمد إسلام",
-    "email": "ahmed.islam@places.com",
+    "email": "ahmed.eslam@places-egy.com",
     "dashboard": "ahmed",
     "department": "الإدارة",
     "roles": [
@@ -14,7 +14,7 @@
     "ref": "u2",
     "name": "Mohamed Safwat",
     "nameAr": "محمد صفوت",
-    "email": "m.safwat@places.com",
+    "email": "mohamed.safwat@places-egy.com",
     "dashboard": "ahmed",
     "department": "الإدارة",
     "roles": [
@@ -25,7 +25,7 @@
     "ref": "u4",
     "name": "Abdallah Sleem",
     "nameAr": "عبدالله سليم",
-    "email": "abdallah.sleem@places.com",
+    "email": "abdallah.sleem@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "tl"
@@ -36,7 +36,7 @@
     "ref": "u19",
     "name": "Mahmoud Ali",
     "nameAr": "محمود علي",
-    "email": "mahmoud.ali@places.com",
+    "email": "mahmoud.ali@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "tl"
@@ -47,7 +47,7 @@
     "ref": "u23",
     "name": "Abdelrahman Younes",
     "nameAr": "عبدالرحمن يونس",
-    "email": "abdelrahman.younes@places.com",
+    "email": "abdelrhman.younes@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "tl"
@@ -58,7 +58,7 @@
     "ref": "u24",
     "name": "Mostafa Ezzat",
     "nameAr": "مصطفى عزت",
-    "email": "mostafa.ezzat@places.com",
+    "email": "moustafa.ezzat@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "tl"
@@ -69,7 +69,7 @@
     "ref": "s1",
     "name": "Mohamed Mohsen",
     "nameAr": "محمد محسن",
-    "email": "m.mohsen@places.com",
+    "email": "mohamed.mohsen@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -81,7 +81,7 @@
     "ref": "s2",
     "name": "Mohamed Eid",
     "nameAr": "محمد عيد",
-    "email": "m.eid@places.com",
+    "email": "mohamed.eid@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -93,7 +93,7 @@
     "ref": "s17",
     "name": "Ahmed Ali",
     "nameAr": "أحمد علي",
-    "email": "ahmed.ali@places.com",
+    "email": "ahmed.ali@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -105,7 +105,7 @@
     "ref": "s18",
     "name": "Ahmed Younes",
     "nameAr": "أحمد يونس",
-    "email": "ahmed.younes@places.com",
+    "email": "ahmed.younis@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -117,7 +117,7 @@
     "ref": "s3",
     "name": "Omar Gamal",
     "nameAr": "عمر جمال",
-    "email": "omar.gamal@places.com",
+    "email": "omar.gamal@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -129,7 +129,7 @@
     "ref": "s14",
     "name": "Ahmed Amr",
     "nameAr": "أحمد عمرو",
-    "email": "ahmed.amr@places.com",
+    "email": "ahmed.amr@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -141,7 +141,7 @@
     "ref": "s15",
     "name": "Ahmed Medhat",
     "nameAr": "أحمد مدحت",
-    "email": "ahmed.medhat@places.com",
+    "email": "ahmed.medhat@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -153,7 +153,7 @@
     "ref": "s16",
     "name": "Youssef Hosny",
     "nameAr": "يوسف حسني",
-    "email": "youssef.hosny@places.com",
+    "email": "youssef.hosny@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -165,7 +165,7 @@
     "ref": "s4",
     "name": "Youssef Safwat",
     "nameAr": "يوسف صفوت",
-    "email": "youssef.safwat@places.com",
+    "email": "youssef.safwat@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -177,7 +177,7 @@
     "ref": "s5",
     "name": "Ziad Medhat",
     "nameAr": "زياد مدحت",
-    "email": "ziad.medhat@places.com",
+    "email": "zeyad.medhat@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -189,7 +189,7 @@
     "ref": "s7",
     "name": "Ahmed Khaled",
     "nameAr": "أحمد خالد",
-    "email": "ahmed.khaled@places.com",
+    "email": "ahmed.khaled@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -201,7 +201,7 @@
     "ref": "s8",
     "name": "Salah Eldin",
     "nameAr": "صلاح الدين",
-    "email": "salah.eldin@places.com",
+    "email": "salah.eldeen@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -213,7 +213,7 @@
     "ref": "s9",
     "name": "Mohamed Mamdouh",
     "nameAr": "محمد ممدوح",
-    "email": "m.mamdouh@places.com",
+    "email": "mohamed.mamdouh@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -225,7 +225,7 @@
     "ref": "s6",
     "name": "Mohamed Khaled",
     "nameAr": "محمد خالد",
-    "email": "m.khaled@places.com",
+    "email": "mohamed.khaled@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -237,7 +237,7 @@
     "ref": "s10",
     "name": "Abdelrahman Salah",
     "nameAr": "عبدالرحمن صلاح",
-    "email": "abdelrahman.salah@places.com",
+    "email": "abdelrahman.salah@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -249,7 +249,7 @@
     "ref": "s11",
     "name": "Ibrahim Samir",
     "nameAr": "إبراهيم سمير",
-    "email": "ibrahim.samir@places.com",
+    "email": "ibrahem.samir@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -261,7 +261,7 @@
     "ref": "s12",
     "name": "Anas",
     "nameAr": "أنس",
-    "email": "anas@places.com",
+    "email": "anasharirah@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -273,7 +273,7 @@
     "ref": "s13",
     "name": "Mohamed Samy",
     "nameAr": "محمد سامي",
-    "email": "m.samy@places.com",
+    "email": "mohamed.sami@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "sales"
@@ -285,7 +285,7 @@
     "ref": "u5",
     "name": "Hadeer Tarek",
     "nameAr": "هدير طارق",
-    "email": "hadeer.tarek@places.com",
+    "email": "hadertarek@places-egy.com",
     "department": "المبيعات",
     "roles": [
       "telesales"
@@ -296,7 +296,7 @@
     "ref": "u6",
     "name": "Heba Salah",
     "nameAr": "هبة صلاح",
-    "email": "heba.salah@places.com",
+    "email": "hebasalah@places-egy.com",
     "department": "Operations",
     "roles": [
       "ops"
@@ -307,7 +307,7 @@
     "ref": "u7",
     "name": "Manar Ahmed",
     "nameAr": "منار أحمد",
-    "email": "manar.ahmed@places.com",
+    "email": "manarahmed@places-egy.com",
     "department": "Inventory",
     "roles": [
       "inventory"
@@ -318,7 +318,7 @@
     "ref": "u8",
     "name": "Randa Mohamed",
     "nameAr": "رندا محمد",
-    "email": "randa.mohamed@places.com",
+    "email": "randa.mohamed@places-egy.com",
     "department": "Inventory",
     "roles": [
       "resale"
@@ -340,7 +340,7 @@
     "ref": "u10",
     "name": "Marwa Mostafa",
     "nameAr": "مروة مصطفى",
-    "email": "marwa.mostafa@places.com",
+    "email": "marwamostafa@places-egy.com",
     "department": "Inventory",
     "roles": [
       "inventory_staff"
@@ -351,7 +351,7 @@
     "ref": "u11",
     "name": "Rahma Hassan",
     "nameAr": "رحمة حسن",
-    "email": "rahma.hassan@places.com",
+    "email": "rahma.hassan@places-egy.com",
     "department": "Marketing",
     "roles": [
       "marketing"
@@ -373,7 +373,7 @@
     "ref": "u14",
     "name": "HR Manager",
     "nameAr": "بسنت الصاوي",
-    "email": "basant.elsawy@places.com",
+    "email": "hr.manager@places-egy.com",
     "department": "HR",
     "roles": [
       "hr"
@@ -384,7 +384,7 @@
     "ref": "u16",
     "name": "Mokhtar Gamal",
     "nameAr": "مختار جمال",
-    "email": "mokhtar.gamal@places.com",
+    "email": "mokhtar.gamal@places-egy.com",
     "department": "Accounts",
     "roles": [
       "procurement"
@@ -407,7 +407,7 @@
     "ref": "u21",
     "name": "Nancy Islam",
     "nameAr": "نانسي إسلام",
-    "email": "nancy.islam@places.com",
+    "email": "nancy.eslam@places-egy.com",
     "department": "الإدارة",
     "dashboard": "nancy",
     "roles": [

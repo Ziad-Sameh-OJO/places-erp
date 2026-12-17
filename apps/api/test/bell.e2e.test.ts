@@ -12,8 +12,8 @@ const stamp = Date.now();
 let sales: string, hr: string, salesId: string;
 
 before(async () => {
-  [sales, hr] = await Promise.all([session("m.mohsen@places.com"), session("basant.elsawy@places.com")]);
-  salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "m.mohsen@places.com" } })).id;
+  [sales, hr] = await Promise.all([session("mohamed.mohsen@places-egy.com"), session("hr.manager@places-egy.com")]);
+  salesId = (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id;
 });
 
 after(async () => {

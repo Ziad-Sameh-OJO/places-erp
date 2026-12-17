@@ -19,7 +19,7 @@ const ids: string[] = [];
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 before(async () => {
-  [admin, sales] = await Promise.all([session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
+  [admin, sales] = await Promise.all([session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
 });
 after(async () => {
   await prisma.file.deleteMany({ where: { id: { in: ids } } });
@@ -105,8 +105,8 @@ test("a READY file can't be swapped through its upload link, still valid for a f
 
 test("each account may have 20 unfinished uploads at a time (S12); no daily size cap (client 14/12)", async () => {
   // rows made straight in the DB for someone no other test signs in as, removed right after
-  const mamdouh = await session("m.mamdouh@places.com");
-  const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { email: "m.mamdouh@places.com" } });
+  const mamdouh = await session("mohamed.mamdouh@places-egy.com");
+  const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mamdouh@places-egy.com" } });
   const fill = (n: number, size: number, status: "PENDING" | "READY") => prisma.file.createManyAndReturn({ data: Array.from({ length: n }, () => ({ key: `test/${crypto.randomUUID()}`, name: "x.png", mime: "image/png", size, status, uploadedById: userId })), select: { id: true } });
   const pending = await fill(20, 10, "PENDING");
   ids.push(...pending.map((f) => f.id));

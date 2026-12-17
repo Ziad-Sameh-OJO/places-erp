@@ -17,10 +17,10 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/C
 const plus = (n: number) => { const d = new Date(`${today()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 before(async () => {
-  [mohsen, tl, hr] = await Promise.all(["m.mohsen@places.com", "abdallah.sleem@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  const tlId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdallah.sleem@places.com" } } })).id;
+  [mohsen, tl, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "abdallah.sleem@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  const tlId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "abdallah.sleem@places-egy.com" } } })).id;
   // a teammate of Mohsen's (the leaves test asks with Mohsen himself), the first by name
-  const e = await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: tlId, user: { email: { not: "m.mohsen@places.com" }, status: "ACTIVE" } }, orderBy: { name: "asc" }, select: { id: true, user: { select: { email: true } } } });
+  const e = await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: tlId, user: { email: { not: "mohamed.mohsen@places-egy.com" }, status: "ACTIVE" } }, orderBy: { name: "asc" }, select: { id: true, user: { select: { email: true } } } });
   mateId = e.id;
   mate = await session(e.user!.email);
 });

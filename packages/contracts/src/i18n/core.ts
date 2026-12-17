@@ -21,6 +21,9 @@ export default [
   ["فعّل حسابك على Places ERP", "Activate your Places ERP account"],
   ["اتعملك حساب بدور {role}. افتح اللينك ده واعمل الباسورد بتاعك (صالح 7 أيام):\n{origin}/activate?token={t}", "An account was created for you as {role}. Open this link and set your password (valid for 7 days):\n{origin}/activate?token={t}"],
   ["الباسورد الحالي غلط", "The current password is wrong"],
+  ["اعمل باسورد خاص بيك الأول", "Make your own password first"],
+  ["اختار باسورد غير الباسورد الافتراضي", "Pick a password other than the default one"],
+  ["الباسورد بتاعك اتعمل قبل كده", "Your password is already set"],
   // documents (test PDF; the PDF itself is printed in Arabic)
   ["مستند تجريبي", "Test document"],
   ["مستند تجريبي.pdf", "Test document.pdf"],

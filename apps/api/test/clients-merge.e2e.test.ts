@@ -20,7 +20,7 @@ const file = (key: string, kind: "client" | "owner", n: number) =>
   prisma.client.create({ data: { name: `${P} ${key}`, kind, phones: { create: [{ phone: phone(n) }] } } }).then((c) => { files[key] = c.id; return c.id; });
 
 before(async () => {
-  [randa, heba, mohsen] = await Promise.all(["randa.mohamed@places.com", "heba.salah@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [randa, heba, mohsen] = await Promise.all(["randa.mohamed@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   await file("A", "owner", 1);
   await file("B", "client", 2);
   await file("C", "owner", 3);
@@ -28,7 +28,7 @@ before(async () => {
   await file("E", "owner", 5);
   await file("F", "owner", 6);
   unitId = (await prisma.unit.create({ data: { code: `U-M${stamp}`, type: "Rent", project: `${P} مشروع`, area: "التجمع الخامس", space: 90, condition: "Finished", ownerId: files.A! } })).id;
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   const lead = await prisma.lead.create({ data: { code: `L-M${stamp}`, name: `${P} B`, phones: [phone(2)], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignedToId: emp.id, createdById: "e2e", clientId: files.B! } });
   leadIds.push(lead.id);
   await prisma.clientInteraction.create({ data: { clientId: files.B!, kind: "مكالمة", text: `${P} مكالمة`, byId: emp.userId } });

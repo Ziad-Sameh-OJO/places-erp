@@ -17,9 +17,9 @@ let leadId: string;
 let toleranceBefore: unknown;
 
 before(async () => {
-  [mohsen, eid, hr, admin] = await Promise.all(["m.mohsen@places.com", "m.eid@places.com", "basant.elsawy@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
+  [mohsen, eid, hr, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "mohamed.eid@places-egy.com", "hr.manager@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   toleranceBefore = (await prisma.setting.findUnique({ where: { key: "recommendTolerancePct" } }))?.value;
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   leadId = (await prisma.lead.create({ data: {
     code: `L-R${stamp}`, name: `E2E ${stamp} ترشيح`, phones: [`0102${stamp.slice(-7)}1`], area: "التجمع الخامس", type: "Rent", space: 100,
     condition: finish, budget: "120000", channel: "Facebook", assignedToId: emp.id, assignedAt: new Date(), createdById: "e2e",

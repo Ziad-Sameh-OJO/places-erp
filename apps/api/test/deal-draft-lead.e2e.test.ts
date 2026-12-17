@@ -15,9 +15,9 @@ let omar: string, mohsen: string;
 let omarId: string, leadId: string, unitId: string, stayId: string;
 
 before(async () => {
-  [omar, mohsen] = await Promise.all(["omar.gamal@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  omarId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "omar.gamal@places.com" } } })).id;
-  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places.com" } } })).id;
+  [omar, mohsen] = await Promise.all(["omar.gamal@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  omarId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "omar.gamal@places-egy.com" } } })).id;
+  const agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } })).id;
   // pulled to the Draft the way the job does it (worker/processors/draft.ts): no salesperson, an open stay from Omar
   leadId = (await prisma.lead.create({ data: {
     code: `L-DDL${stamp}`, name: `${C} عميل`, phones: [`0105${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",
@@ -76,7 +76,7 @@ test("the deal brings the lead back to him, out of the Draft, audited, with Oper
   assert.ok(deal.participants.some((p) => p.employeeId === omarId && p.side === "BUYER")); // he closed it, not whoever clicked
   assert.equal(await prisma.auditLog.count({ where: { entity: "Lead", entityId: leadId, action: "draft-route" } }), 1);
   assert.match((await prisma.leadActivity.findFirstOrThrow({ where: { leadId, kind: "assign" } })).text, new RegExp(`^رجع من الـ Taken back لـ .+ بصفقة ${deal.code}$`));
-  const heba = await prisma.user.findFirstOrThrow({ where: { email: "heba.salah@places.com" } });
+  const heba = await prisma.user.findFirstOrThrow({ where: { email: "hebasalah@places-egy.com" } });
   assert.equal(await prisma.notification.count({ where: { userId: heba.id, text: { contains: `فتح صفقة ${deal.code} على ${C} عميل من الـ Taken back` } } }), 1);
   // out of the Draft tab now: a second deal on it is an ordinary one of his leads
   assert.equal(((await call("/deals/form", { cookie: omar })).body.leads as FormLead[]).find((x) => x.id === leadId)?.draft, null);
@@ -86,7 +86,7 @@ test("client 14/12 · closed from the Taken back: Alarm, out of the target; the 
   const d = await prisma.deal.findFirstOrThrow({ where: { company: { startsWith: C } }, select: { id: true, fromTakenBack: true, offTarget: true } });
   assert.equal(d.fromTakenBack, true);
   assert.equal(d.offTarget, true);
-  const nancy = await session("nancy.islam@places.com");
+  const nancy = await session("nancy.eslam@places-egy.com");
   const view = await call(`/deals/${d.id}`, { cookie: nancy });
   assert.equal(view.body.fromTakenBack, true);
   const r = await call(`/deals/${d.id}/review`, { method: "POST", cookie: nancy, body: { decision: "approve", inTarget: true } });

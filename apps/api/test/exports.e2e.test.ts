@@ -23,7 +23,7 @@ let mohsenName = "";
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } }, status: "ACTIVE" }, select: { email: true } })).email;
-  [admin, basant, ashraf, mohsen, tl, mokhtar] = await Promise.all([adminEmail, "basant.elsawy@places.com", "ahmed.ashraf@places.com", "m.mohsen@places.com", "mahmoud.ali@places.com", "mokhtar.gamal@places.com"].map((e) => session(e)));
+  [admin, basant, ashraf, mohsen, tl, mokhtar] = await Promise.all([adminEmail, "hr.manager@places-egy.com", "ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", "mahmoud.ali@places-egy.com", "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
   // its own account, so a shared role's permissions never change under the other test files
   const ops = await prisma.role.findUniqueOrThrow({ where: { key: "ops" } });
   ids.user = (await prisma.user.create({ data: { email: `export-${stamp}@places.test`, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { roleId: ops.id, primary: true } }, overrides: { create: [{ module: "clients", actions: ["view", "export"] }, { module: "owners", actions: ["view", "export"] }] } } })).id; // client 14/12: owners are their own permission
@@ -32,12 +32,12 @@ before(async () => {
   ids.clients.push((await prisma.client.create({ data: { name: `${P} مالك`, kind: "owner", phones: { create: [{ phone: phone(1) }] } } })).id);
   ids.clients.push((await prisma.client.create({ data: { name: `${P} عميل`, kind: "client", company: `${P} شركة`, phones: { create: [{ phone: phone(2) }] } } })).id);
 
-  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } }, select: { id: true, name: true } });
+  const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } }, select: { id: true, name: true } });
   mohsenName = emp.name;
   ids.attendance = (await prisma.attendanceDay.create({ data: { employeeId: emp.id, day: new Date(`${DAY}T00:00:00Z`), checkInAt: new Date(`${DAY}T09:36:00Z`), lateMinutes: 36, deduction: 0.25, source: "sheet" } })).id;
 
   const line = await prisma.account.findFirstOrThrow({ where: { code: "5207" }, select: { id: true } });
-  const mokhtarId = (await prisma.user.findUniqueOrThrow({ where: { email: "mokhtar.gamal@places.com" } })).id;
+  const mokhtarId = (await prisma.user.findUniqueOrThrow({ where: { email: "mokhtar.gamal@places-egy.com" } })).id;
   for (const [n, status] of [[1, "Pending"], [2, "Approved"]] as const) {
     ids.purchases.push((await prisma.purchase.create({ data: { item: `${P} ${n}`, amount: "1250.50", accountId: line.id, vendor: P, status, createdById: mokhtarId } })).id);
   }
@@ -47,7 +47,7 @@ cleanup(async () => {
   await prisma.purchase.deleteMany({ where: { id: { in: ids.purchases } } });
   await prisma.attendanceDay.deleteMany({ where: { id: ids.attendance } });
   await prisma.client.deleteMany({ where: { id: { in: ids.clients } } });
-  await prisma.auditLog.deleteMany({ where: { at: { gte: START }, action: "export", entityId: "export", entity: { in: ["Client", "AttendanceDay", "Purchase"] }, userId: { in: [ids.user, ...(await prisma.user.findMany({ where: { email: { in: ["basant.elsawy@places.com", "ahmed.ashraf@places.com"] } }, select: { id: true } })).map((u) => u.id)] } } });
+  await prisma.auditLog.deleteMany({ where: { at: { gte: START }, action: "export", entityId: "export", entity: { in: ["Client", "AttendanceDay", "Purchase"] }, userId: { in: [ids.user, ...(await prisma.user.findMany({ where: { email: { in: ["hr.manager@places-egy.com", "ahmed.ashraf@places.com"] } }, select: { id: true } })).map((u) => u.id)] } } });
   if (ids.user) {
     await prisma.auditLog.deleteMany({ where: { OR: [{ userId: ids.user }, { entityId: ids.user }] } });
     await prisma.user.delete({ where: { id: ids.user } });

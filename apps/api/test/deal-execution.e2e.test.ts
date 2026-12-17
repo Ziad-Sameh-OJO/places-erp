@@ -21,13 +21,13 @@ let dealId: string, pendingId: string, nancyUser: string;
 let kpiBefore: Array<{ id: string; value: unknown }> = [];
 
 before(async () => {
-  [nancy, ashraf, mohsen] = await Promise.all(["nancy.islam@places.com", "ahmed.ashraf@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [nancy, ashraf, mohsen] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const email = `e2e-exec-dir-${stamp}@example-deal.test`; // not @places.test: access.e2e removes those at its end
   await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW), roles: { create: { primary: true, role: { connect: { key: "salesdir" } } } },
     employee: { create: { name: `${C} Sales Director`, jobTitle: "Sales Director", department: "Sales", salary: 0, target: 0, commissionPct: 0 } } } }); // «dept» scope: sees every deal
   director = await session(email);
-  nancyUser = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id;
-  const mohsenEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } });
+  nancyUser = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id;
+  const mohsenEmp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   unitId = (await prisma.unit.create({ data: { code: `U-EX${stamp}`, type: "Rent", project: `${C} مشروع`, area: "التجمع الخامس", space: 300, condition: "Finished", pdfStatus: "confirmed" } })).id;
   const deal = (code: string, status: "APPROVED" | "PENDING_REVIEW") => prisma.deal.create({ data: {
     code, unitId, type: "Rent", space: 300, location: `${C} مشروع`, company: `${C} شركة`, source: "Facebook", status,

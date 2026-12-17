@@ -22,7 +22,7 @@ let rahmaId: string, bayoumiId: string, unitId: string, sheetId: string, salesId
 const campaignIds: string[] = [], taskIds: string[] = [];
 
 before(async () => {
-  [admin, sales] = await Promise.all(["ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [admin, sales] = await Promise.all(["ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const role = await prisma.role.create({ data: { key: KEY, label: `E2E fields ops ${stamp}`, tier: "Executive Staff", scope: "ALL", permissions: { create: [
     { module: "marketing", actions: ["view", "create", "edit"] }, { module: "tasks", actions: ["view", "create", "edit"] },
     { module: "notactive", actions: ["view", "edit", "approve"] }, { module: "reports", actions: ["view", "edit", "approve"] },
@@ -34,12 +34,12 @@ before(async () => {
   await prisma.reportsAccess.create({ data: { userId, grantedById: userId } }); // 11.20: a head opened «التقارير والتارجت» for this role's person
   channel = ((await call("/marketing/campaigns/channels", { cookie: admin })).body as string[])[0]!;
   const id = async (e: string) => (await prisma.user.findUniqueOrThrow({ where: { email: e } })).id;
-  [rahmaId, bayoumiId] = await Promise.all([id("rahma.hassan@places.com"), id("abdelrahman.bayoumi@places.com")]);
+  [rahmaId, bayoumiId] = await Promise.all([id("rahma.hassan@places-egy.com"), id("abdelrahman.bayoumi@places.com")]);
   unitId = (await prisma.unit.create({ data: { code: `U-F${stamp}`, type: "Rent", project: `${P} مشروع`, area: "التجمع الخامس", space: 120, condition: "Finished", floor: "3", building: "B7", ownerName: "أ. سمير", ownerPhone: "01000000777" } })).id;
   sheetId = (await prisma.notActiveSheet.create({ data: { name: P, dedupeBy: ["الكود"], numberBy: "الرقم", columns: ["الكود", "المالك", "الرقم"] } })).id;
   // seeded people only (other files make «E2E …» salespeople, sorted first, and delete them meanwhile), and not the two
   // reports.e2e works on (it clears their targets while running beside this file)
-  salesIds = (await prisma.employee.findMany({ where: { user: { status: "ACTIVE", email: { endsWith: "@places.com", notIn: ["youssef.hosny@places.com", "ahmed.amr@places.com"] }, roles: { some: { role: { key: "sales" } } } } }, select: { id: true }, orderBy: { name: "asc" }, take: 2 })).map((e) => e.id);
+  salesIds = (await prisma.employee.findMany({ where: { user: { status: "ACTIVE", email: { endsWith: "@places-egy.com", notIn: ["youssef.hosny@places-egy.com", "ahmed.amr@places-egy.com"] }, roles: { some: { role: { key: "sales" } } } } }, select: { id: true }, orderBy: { name: "asc" }, take: 2 })).map((e) => e.id);
 });
 after(async () => {
   await prisma.auditLog.deleteMany({ where: { OR: [{ entityId: { in: [roleId, sheetId, ...campaignIds, ...taskIds, ...salesIds.map((e) => `${e}:${MONTH}`)] } }, { userId }] } });

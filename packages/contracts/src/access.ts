@@ -115,6 +115,9 @@ export const Otp = z.object({ email: z.string().trim().toLowerCase().email(), co
 export const SetPassword = z.object({ token: z.string().min(20).max(100), password: Password });
 export const Forgot = z.object({ email: z.string().trim().toLowerCase().email() });
 export const ChangePassword = z.object({ current: z.string().min(1).max(200), next: Password });
+/** Client 17/12: the first sign-in on the default password: his own password, nothing else asked. */
+export const FirstPassword = z.object({ next: Password });
+export type FirstPassword = z.infer<typeof FirstPassword>;
 /** client 14/12: «حسابي» — my photo, an image I just uploaded */
 export const SetPhoto = z.object({ fileId: Id });
 export type SetPhoto = z.infer<typeof SetPhoto>;

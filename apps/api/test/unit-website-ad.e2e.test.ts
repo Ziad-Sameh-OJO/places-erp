@@ -13,9 +13,9 @@ let manar: string, rahma: string, admin: string, sales: string, rahmaId: string;
 
 before(async () => {
   [manar, rahma, admin, sales] = await Promise.all(
-    ["manar.ahmed@places.com", "rahma.hassan@places.com", "ahmed.islam@places.com", "m.mohsen@places.com"].map((e) => session(e)),
+    ["manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "ahmed.eslam@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)),
   );
-  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id;
+  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id;
 });
 after(async () => {
   const units = await prisma.unit.findMany({ where: { project: { startsWith: P } }, select: { id: true } });

@@ -13,8 +13,8 @@ const P = `e2e-ideal-${Date.now()}`;
 let basant: string, sales: string, youssef: { id: string };
 
 before(async () => {
-  [basant, sales] = await Promise.all(["basant.elsawy@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  youssef = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places.com" } }, select: { id: true } });
+  [basant, sales] = await Promise.all(["hr.manager@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  youssef = await prisma.employee.findFirstOrThrow({ where: { user: { email: "youssef.safwat@places-egy.com" } }, select: { id: true } });
 });
 after(async () => {
   await prisma.penalty.deleteMany({ where: { text: P } });
@@ -23,7 +23,7 @@ after(async () => {
 
 test("7.11 · HR sees each team's ideal employee and fund; a penalty (even pending) rules one out, at the bottom; sales 403", async () => {
   assert.equal((await call("/hr/ideal", { cookie: sales })).status, 403);
-  const admin = (await prisma.user.findFirstOrThrow({ where: { email: "basant.elsawy@places.com" } })).id;
+  const admin = (await prisma.user.findFirstOrThrow({ where: { email: "hr.manager@places-egy.com" } })).id;
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
   await prisma.penalty.create({ data: { employeeId: youssef.id, day: new Date(`${today}T00:00:00Z`), text: P, byUserId: admin, status: "pending" } });
   const r = await call("/hr/ideal", { cookie: basant });

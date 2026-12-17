@@ -9,7 +9,7 @@ import { prisma } from "@places/db";
 import { call, session } from "./helpers.ts";
 
 const stamp = String(Date.now());
-const emails = { mohsen: "m.mohsen@places.com", ali: "ahmed.ali@places.com", eid: "m.eid@places.com", anas: "anas@places.com", abdallah: "abdallah.sleem@places.com", mostafa: "mostafa.ezzat@places.com" };
+const emails = { mohsen: "mohamed.mohsen@places-egy.com", ali: "ahmed.ali@places-egy.com", eid: "mohamed.eid@places-egy.com", anas: "anasharirah@places-egy.com", abdallah: "abdallah.sleem@places-egy.com", mostafa: "moustafa.ezzat@places-egy.com" };
 type K = keyof typeof emails;
 const ck = {} as Record<K, string>, emp = {} as Record<K, string>;
 let leadId: string;

@@ -1,9 +1,11 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { IS_PUBLIC } from "./public.decorator";
+import { BEFORE_OWN_PASSWORD, IS_PUBLIC } from "./public.decorator";
 import { AuthService } from "./auth.service";
 import { SESSION_COOKIE } from "./auth.controller";
 import { GrantsService } from "../authz/grants.service";
+
+export const OWN_PASSWORD_FIRST = "اعمل باسورد خاص بيك الأول";
 
 /** Closed by default: every endpoint needs a valid session unless it is marked @Public(). */
 @Injectable()
@@ -15,6 +17,9 @@ export class SessionGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest();
     const user = await this.auth.resolve(req.cookies?.[SESSION_COOKIE]);
     if (!user) throw new UnauthorizedException();
+    // client 17/12: on the default password nothing opens until he makes his own
+    if (user.defaultPassword && !this.reflector.getAllAndOverride<boolean>(BEFORE_OWN_PASSWORD, [ctx.getHandler(), ctx.getClass()]))
+      throw new ForbiddenException(OWN_PASSWORD_FIRST);
     req.user = await this.grants.currentUser(user.id);
     return true;
   }

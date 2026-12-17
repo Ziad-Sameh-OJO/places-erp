@@ -13,7 +13,7 @@ let manar: string, sales: string, unitId: string;
 const agentIds: string[] = [];
 
 before(async () => {
-  [manar, sales] = await Promise.all(["manar.ahmed@places.com", "anas@places.com"].map((e) => session(e)));
+  [manar, sales] = await Promise.all(["manarahmed@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)));
   unitId = (await prisma.unit.create({ data: { code: `U-${T}`, type: "Rent", project: `${T} مشروع`, area: "التجمع الخامس", space: 300, condition: "Finished" } })).id;
 });
 

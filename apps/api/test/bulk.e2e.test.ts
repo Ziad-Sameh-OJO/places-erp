@@ -16,10 +16,10 @@ let hadeer: string, heba: string, mohsen: string, hr: string, hadeerUser: string
 const bulkIds: string[] = [];
 
 before(async () => {
-  [hadeer, heba, mohsen, hr] = await Promise.all(["hadeer.tarek@places.com", "heba.salah@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
-  hadeerUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hadeer.tarek@places.com" } })).id;
-  hebaUser = (await prisma.user.findUniqueOrThrow({ where: { email: "heba.salah@places.com" } })).id;
-  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
+  [hadeer, heba, mohsen, hr] = await Promise.all(["hadertarek@places-egy.com", "hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  hadeerUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hadertarek@places-egy.com" } })).id;
+  hebaUser = (await prisma.user.findUniqueOrThrow({ where: { email: "hebasalah@places-egy.com" } })).id;
+  const mohsenId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
   // a lead that already has two of the sheet's numbers (11 and 12)
   existingLead = (await prisma.lead.create({ data: { code: `L-E2EB${stamp}`, name: `E2E-B ${stamp} موجود`, phones: [num(11), num(12)], area: "التجمع الخامس",
     type: "Rent", channel: "Facebook", assignedToId: mohsenId, assignedAt: new Date(), createdById: "e2e" } })).id;

@@ -50,9 +50,9 @@ const filled = async (id: string, cookie: string) => {
 };
 
 before(async () => {
-  [office, sales, hr] = await Promise.all(["nancy.islam@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [office, sales, hr] = await Promise.all(["nancy.eslam@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } }).then((u) => u.id);
-  [officeUser, salesUser] = await Promise.all([user("nancy.islam@places.com"), user("m.mohsen@places.com")]);
+  [officeUser, salesUser] = await Promise.all([user("nancy.eslam@places-egy.com"), user("mohamed.mohsen@places-egy.com")]);
 });
 after(async () => {
   const templates = await prisma.wordTemplate.findMany({ where: { name: { startsWith: NAME } }, select: { id: true, fileId: true } });

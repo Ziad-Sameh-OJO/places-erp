@@ -20,9 +20,9 @@ let mohsenId: string, eidId: string, amrId: string, tlD: string, companyId: stri
 const ids: Record<string, string> = {};
 
 before(async () => {
-  [ops, mohsen, hr] = await Promise.all(["heba.salah@places.com", "m.mohsen@places.com", "basant.elsawy@places.com"].map((e) => session(e)));
+  [ops, mohsen, hr] = await Promise.all(["hebasalah@places-egy.com", "mohamed.mohsen@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } }, select: { id: true, teamLeaderId: true } });
-  const [m, e, a] = await Promise.all([emp("m.mohsen@places.com"), emp("m.eid@places.com"), emp("ahmed.amr@places.com")]);
+  const [m, e, a] = await Promise.all([emp("mohamed.mohsen@places-egy.com"), emp("mohamed.eid@places-egy.com"), emp("ahmed.amr@places-egy.com")]);
   [mohsenId, eidId, amrId, tlD] = [m.id, e.id, a.id, m.teamLeaderId!];
   companyId = (await prisma.company.create({ data: { name: `${NAME} Co`, category: "IT", number: `N${stamp}` } })).id;
   const lead = async (key: string, n: number, assignedToId: string, extra: object) => {
@@ -125,7 +125,7 @@ test("14.5: the stage tabs' counts by stage, no «Qualified» or «Follow up …
 });
 
 test("the client's filters (22 Nov): type, company, space, budget, duplicated, created by, assign from / date, action, cancel reason", async () => {
-  const K = `${NAME} K`, opsUser = await prisma.user.findUniqueOrThrow({ where: { email: "heba.salah@places.com" }, select: { id: true } });
+  const K = `${NAME} K`, opsUser = await prisma.user.findUniqueOrThrow({ where: { email: "hebasalah@places-egy.com" }, select: { id: true } });
   const make = async (n: number, extra: object) => (await prisma.lead.create({ data: { code: `L-LK${stamp}${n}`, name: `${K}${n}`, phones: [phone(6 + n)], area: "التجمع الخامس",
     channel: "Facebook", stage: "INTERESTED", createdById: "e2e", ...extra } })).id;
   const k1 = await make(1, { type: "Resale", space: 120, budget: "500000", companyId, createdById: opsUser.id, assignedToId: mohsenId, assignedAt: new Date() });

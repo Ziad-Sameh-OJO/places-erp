@@ -17,10 +17,10 @@ let mohsen: string, ops: string, hr: string, admin: string, person: string, role
 type Hit = { kind: string; id: string; label: string; sub: string[] };
 
 before(async () => {
-  [mohsen, ops, hr, admin] = await Promise.all(["m.mohsen@places.com", "heba.salah@places.com", "basant.elsawy@places.com", "ahmed.islam@places.com"].map((e) => session(e)));
+  [mohsen, ops, hr, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "hebasalah@places-egy.com", "hr.manager@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   const emp = async (email: string) => (await prisma.employee.findFirstOrThrow({ where: { user: { email } } })).id;
-  const mohsenId = await emp("m.mohsen@places.com");
-  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places.com") } })).id;
+  const mohsenId = await emp("mohamed.mohsen@places-egy.com");
+  const otherTeam = (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: await emp("mahmoud.ali@places-egy.com") } })).id;
   const lead = (n: number, assignedToId: string) => ({ code: `L-E2EQ${stamp}${n}`, name: `${P} عميل ${n}`, phones: [phone(n)], area: "التجمع الخامس", type: "Rent", channel: "Facebook", assignedToId, createdById: "e2e" });
   await prisma.lead.createMany({ data: [lead(1, mohsenId), lead(2, otherTeam), ...[3, 4, 5, 6, 7].map((n) => lead(n, otherTeam))] });
   // a role that only views leads, with the mobile hidden (M-09)

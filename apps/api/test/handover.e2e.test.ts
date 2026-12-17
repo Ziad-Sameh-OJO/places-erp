@@ -19,8 +19,8 @@ async function account(tag: string, managerId: string | null, status: "ACTIVE" |
 }
 
 before(async () => {
-  [nancy, boss, sales] = await Promise.all([session("nancy.islam@places.com"), session("ahmed.islam@places.com"), session("m.mohsen@places.com")]);
-  const b = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.islam@places.com" }, include: { employee: true } });
+  [nancy, boss, sales] = await Promise.all([session("nancy.eslam@places-egy.com"), session("ahmed.eslam@places-egy.com"), session("mohamed.mohsen@places-egy.com")]);
+  const b = await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.eslam@places-egy.com" }, include: { employee: true } });
   bossId = b.id;
   leaver = await account("leaver", b.employee!.id, "DISABLED");
   heir = await account("heir", null, "ACTIVE");

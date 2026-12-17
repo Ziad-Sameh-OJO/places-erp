@@ -6,7 +6,7 @@ import type { Paged, UserStatusCounts } from "@places/contracts";
 import { DASHBOARD_LAYOUTS, type ModuleKey, canSendReset } from "@places/domain";
 import { api } from "@/lib/api";
 import { useFields, useMe } from "@/lib/me";
-import { DateInput, Avatar, Chip, ExportButton, Field, Icon, Modal, Note, onFormSubmit, Table, useAction, useConfirm } from "@/components/ui";
+import { DateInput, Avatar, Chip, ExportButton, Field, Icon, Modal, Note, onFormSubmit, Table, useAction, useConfirm, useToast } from "@/components/ui";
 import type { IconName } from "@places/ui";
 import { KpiTile } from "@/components/blocks";
 import { Matrix, type MatrixValue } from "./matrix";
@@ -107,6 +107,7 @@ export function UsersTab() {
 function UserForm({ user, onClose, onSaved }: { user: UserRow | null; onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("access.userForm");
   const run = useAction();
+  const toast = useToast();
   const { me, can } = useMe();
   const roles = useQuery({ queryKey: ["roles"], queryFn: () => api.get<RoleRow[]>("/access/roles") });
   const tls = useQuery({ queryKey: ["users", "tl"], queryFn: () => api.get<Paged<UserRow>>("/access/users?role=tl&pageSize=50") });
@@ -131,8 +132,14 @@ function UserForm({ user, onClose, onSaved }: { user: UserRow | null; onClose: (
       teamLeaderId: f.has("tl") ? f.get("tl") || null : undefined, managerId: f.has("manager") ? f.get("manager") || null : undefined,
       endDate: f.get("endDate") || null, otpRequired: f.get("otp") === "on",
     };
-    await run(async () => { await (user ? api.put(`/access/users/${user.id}`, body) : api.post("/access/users", body)); onSaved(); },
-      user ? t("saved") : t("created", { email: String(body.email) }));
+    if (user) return run(async () => { await api.put(`/access/users/${user.id}`, body); onSaved(); }, t("saved"));
+    // client 17/12: with the company's default password on the server the account works at once on it (ACTIVE);
+    // without it, the activation email as before (INVITED)
+    await run(async () => {
+      const made = await api.post<{ status: string }>("/access/users", body);
+      onSaved();
+      toast(made.status === "ACTIVE" ? t("createdDefault", { email: String(body.email) }) : t("created", { email: String(body.email) }));
+    });
   }
   // C1: the selects below are uncontrolled, so their defaultValue only takes when the options are already there
   if ([roles, tls, everyone].some((q) => q.isPending)) return <Modal title={user ? t("editTitle", { name: user.employee?.name ?? "" }) : t("newTitle")} onClose={onClose}><p className="hint">{t("loading")}</p></Modal>;

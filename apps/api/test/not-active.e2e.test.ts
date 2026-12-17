@@ -14,7 +14,7 @@ const NAME = `E2E CFC ${stamp}`;
 let manar: string, marwa: string, sales: string;
 
 before(async () => {
-  [manar, marwa, sales] = await Promise.all(["manar.ahmed@places.com", "marwa.mostafa@places.com", "m.mohsen@places.com"].map((e) => session(e)));
+  [manar, marwa, sales] = await Promise.all(["manarahmed@places-egy.com", "marwamostafa@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
 });
 
 after(async () => {

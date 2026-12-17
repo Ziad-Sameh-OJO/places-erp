@@ -11,9 +11,9 @@ const P = `E2E-MKU ${Date.now().toString(36)}`;
 let manar: string, rahma: string, sales: string, rahmaId: string, agentId: string;
 
 before(async () => {
-  [manar, rahma, sales] = await Promise.all(["manar.ahmed@places.com", "rahma.hassan@places.com", "m.mohsen@places.com"].map((e) => session(e)));
-  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "m.mohsen@places.com" } } })).id;
-  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places.com" } })).id;
+  [manar, rahma, sales] = await Promise.all(["manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  agentId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } })).id;
+  rahmaId = (await prisma.user.findUniqueOrThrow({ where: { email: "rahma.hassan@places-egy.com" } })).id;
 });
 
 after(async () => {

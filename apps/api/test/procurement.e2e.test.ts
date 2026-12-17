@@ -41,8 +41,8 @@ const upload = async () => {
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [mokhtar, nancy, ashraf, admin, sales] = await Promise.all(["mokhtar.gamal@places.com", "nancy.islam@places.com", "ahmed.ashraf@places.com", adminEmail, "m.mohsen@places.com"].map((e) => session(e)));
-  mokhtarId = (await prisma.user.findUniqueOrThrow({ where: { email: "mokhtar.gamal@places.com" } })).id;
+  [mokhtar, nancy, ashraf, admin, sales] = await Promise.all(["mokhtar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", adminEmail, "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  mokhtarId = (await prisma.user.findUniqueOrThrow({ where: { email: "mokhtar.gamal@places-egy.com" } })).id;
 });
 after(async () => {
   const purchases = await prisma.purchase.findMany({ where: { OR: [{ id: { in: ids.purchases } }, { item: { startsWith: P } }] }, select: { id: true, moveId: true } });
@@ -194,7 +194,7 @@ test("2.4 · the approvers are reminded after one working day, once (the job run
   const now = new Date();
   assert.ok((await procurementReminderTick(now)) >= 1);
   await procurementReminderTick(now);
-  const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.islam@places.com" } })).id;
+  const nancyId = (await prisma.user.findUniqueOrThrow({ where: { email: "nancy.eslam@places-egy.com" } })).id;
   const sent = await prisma.notification.findMany({ where: { userId: nancyId, text: { contains: r.body.no + " " } } });
   assert.equal(sent.length, 1);
   await prisma.notification.deleteMany({ where: { text: { contains: r.body.no + " " }, createdAt: { gte: START } } });
