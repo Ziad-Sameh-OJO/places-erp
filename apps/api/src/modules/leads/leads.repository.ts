@@ -162,7 +162,7 @@ export class LeadsRepository {
 
   /** What the client wants and the narrowing answers (2.12), when the lead is in the caller's scope. */
   clientNeed(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient = this.db) {
-    return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] }, select: { name: true, type: true, space: true, condition: true, budget: true, area: true, answers: true } });
+    return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] }, select: { name: true, type: true, space: true, condition: true, budget: true, budgetUnit: true, area: true, answers: true } });
   }
 
   /** The units sent to the client (2.13): a unit sent again keeps its first time. */
@@ -325,7 +325,7 @@ export class LeadsRepository {
   /** What «تعديل البيانات» changes, when the lead is in the caller's scope (M-01 «تعديل البيانات»). */
   editable(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient) {
     return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] },
-      select: { id: true, code: true, name: true, kind: true, phones: true, email: true, whatsappUsername: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true, company: { select: { name: true } } } });
+      select: { id: true, code: true, name: true, kind: true, phones: true, email: true, whatsappUsername: true, channel: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, note: true, company: { select: { name: true } } } });
   }
 
   /** Every arrival counts for its channel / campaign, the duplicate ones too (M-04 Q22). */
@@ -418,7 +418,7 @@ export class LeadsRepository {
 const LEAD_HOLDERS = ["sales", "tl", "telesales"] as const;
 
 const LEAD_ROW = {
-  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
+  id: true, code: true, name: true, phones: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, budget: true, budgetUnit: true, phoneOwner: true, brokerCompany: true, channel: true, stage: true, qualified: true, touched: true, ownedByTelesales: true, kind: true,
   assignedToId: true, assignedAt: true, arrivedAt: true, createdAt: true, campaign: { select: { id: true, name: true } }, company: { select: { name: true } },
 } satisfies Prisma.LeadSelect;
 export type LeadRecord = Prisma.LeadGetPayload<{ select: typeof LEAD_ROW }>;
@@ -480,7 +480,7 @@ function leadWhere(scope: Prisma.LeadWhereInput, f: LeadQuery): Prisma.LeadWhere
       // the whole mobile (the GIN index), any part of the name or the company's name, the company's number, or the code typed in any case («l-1001»)
       f.q ? { OR: [{ name: { contains: f.q, mode: "insensitive" } }, { code: f.q.toUpperCase() }, ...(digits.length >= 10 && f.phoneSearch !== false ? [{ phones: { has: digits } }] : []),
         // `companyIds`: the companies whose name holds the search spelled either way (the service's, @places/domain)
-        ...(f.companySearch !== false ? [{ companyId: { in: f.companyIds ?? [] } }, { company: { number: f.q } }] : [])] } : {},
+        ...(f.companySearch !== false ? [{ companyId: { in: f.companyIds ?? [] } }, { company: { number: f.q } }, { brokerCompany: { contains: f.q, mode: "insensitive" as const } }] : [])] } : {},
       // Cairo days, «to» included: up to the start of the next day
       f.from || f.to ? { createdAt: days(f.from, f.to) } : {},
       // the client's list (22 Nov)

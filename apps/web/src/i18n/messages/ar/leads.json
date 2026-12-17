@@ -310,7 +310,15 @@
     "companyCategory": "كاتيجوري الشركة",
     "pickCategory": "اختار الكاتيجوري",
     "straightToSheet": "«{name}» شركة جديدة: هتتضاف على شيت الشركات على طول بالكاتيجوري دي",
-    "propertyType": "النوع"
+    "propertyType": "النوع",
+    "brokerCompanyNote": "شركة البروكر مش بتتسجل في شيت الشركات · شيت الشركات للعملاء بس",
+    "unknownCategory": "لسه مانعرفش (Waiting to know)",
+    "phoneOwner": "الرقم ده بتاع مين؟",
+    "phoneOfBroker": "رقم البروكر",
+    "phoneOfClient": "رقم الكلاينت",
+    "budgetUnit": "الـ Budget",
+    "budgetTotal": "Total (الإجمالي)",
+    "budgetSqm": "للمتر (m²)"
   },
   "drawer": {
     "whatsappUsername": "يوزر نيم الواتساب",

@@ -27,6 +27,10 @@ export const LeadFields = z.object({
   space: z.number().int("المساحة رقم صحيح").positive("المساحة لازم تبقى أكبر من صفر").optional(),
   condition: z.string().optional(),
   budget: Budget.optional(), // UpdateLead, LeadBulkFields and the leads import template pick it from here
+  // client 17/12: «sqm» = the budget is per m² (the rent or the price per metre); none = the total
+  budgetUnit: z.enum(["total", "sqm"]).optional(),
+  // client 17/12, a broker's lead: whose the mobiles are — the broker's own, or the client's he brought direct
+  phoneOwner: z.enum(["broker", "client"]).optional(),
   channel: z.string().min(1, "اختار الـ Channel"),
   channelType: z.string().trim().max(80).optional(), // «نوع الـ Channel»: one of the channel's types in the settings (22 Nov)
   campaignId: Id.optional(),
@@ -46,7 +50,10 @@ export type CreateLead = z.infer<typeof CreateLead>;
  * «تعديل البيانات» (demo leads.js leadEdit): the whole form again; a field left empty is cleared. The mobiles go
  * through the same duplicate check as a new lead (M-01 Q7).
  */
-export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, note: true })
+/** Client 17/12: the company category «لسه مانعرفش» — on the lead form and the Companies sheet, outside the settings list. */
+export const UNKNOWN_CATEGORY = "Waiting to know";
+
+export const UpdateLead = LeadFields.pick({ name: true, kind: true, company: true, phones: true, email: true, whatsappUsername: true, area: true, type: true, propertyType: true, space: true, condition: true, budget: true, budgetUnit: true, phoneOwner: true, note: true })
   // M-09: a field the person may not change (hidden or read only) isn't in their form; left out, it keeps its value.
   // No mobile is checked against the lead's channel in the service (client 2/12)
   .partial({ phones: true, area: true, type: true });
@@ -132,6 +139,8 @@ export type AddComment = z.infer<typeof AddComment>;
 /** One row of the leads list: what the table and the Kanban card show, nothing more. */
 export interface LeadRow {
   id: string; code: string; name: string; company: string | null; phones: string[]; area: string; type: string; space: number | null; budget: string | null; channel: string;
+  /** client 17/12: «sqm» = `budget` is per m²; null = the total. `phoneOwner` (a broker's lead): whose the mobiles are */
+  budgetUnit: "sqm" | null; phoneOwner: "broker" | "client" | null;
   propertyType: string | null; // 14.6: Commercial · Residential · Admin office (older leads: null)
   campaign: { id: string; name: string } | null; stage: string; qualified: boolean; touched: boolean; kind: LeadKind;
   ownedByTelesales: boolean; // demo: «مع Telesales» — she keeps it to call herself, no SLA

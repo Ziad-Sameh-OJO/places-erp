@@ -454,6 +454,9 @@ model Lead {
   space          Int?
   condition      String?
   budget         Decimal?      @db.Decimal(14, 2)
+  budgetUnit     String?       // client 17/12: «sqm» = the budget is per m² (a rent or a sale price per metre); null = the total
+  phoneOwner     String?       // client 17/12, a broker's lead: whose the mobiles are — «broker» or «client» (the broker brought a client direct)
+  brokerCompany  String?       // client 17/12: a broker's company (a brokerage) — kept on the lead, never in the Companies sheet
   channel        String
   campaignId     String?
   campaign       Campaign?     @relation(fields: [campaignId], references: [id])
