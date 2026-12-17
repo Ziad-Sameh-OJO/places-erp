@@ -5,16 +5,13 @@ Written for the next AI model/session working with **Ahmed Elalfy** (developer, 
 session: what changed, what is waiting, what was decided.
 
 ## 1. State right now
-- `main` = `origin/main` at `1098161b` (PR #720 merged, CI green).
-- **Local branch not pushed yet: `fix/official-emails-bayomy-ashraf`** (commit `ab095b7d` + this file):
-  - the last two official emails: `ahmed.ashraf@places-egy.com`, `abdelrahman.bayomy@places-egy.com` (spelled as the
-    client sent it); no active account is left on `@places.com`;
-  - fixes `procurementBigApprovers` (a setting that stores **emails**; #719 left it on the old ones, so Ahmed Islam and
-    Mohamed Safwat lost the above-50,000 purchase approval);
-  - migration `20261217140000_official_emails_bayomy_ashraf`, already applied to the local dev DB; full e2e 894/894.
-  - **Next step:** when Ahmed says «ارفع»: push, open the PR (Arabic description), merge (squash) after CI passes,
-    then `git checkout main && git pull`.
-- **The live server has none of #719, #720 or this branch yet.** Ahmed deploys it himself. Before deploying, the
+- `main` = `origin/main` at `845b7a98` (PR #721 merged, CI green). Nothing local waits to be pushed (except this
+  file's update, if `git status` shows it).
+- #721: the last two official emails (`ahmed.ashraf@places-egy.com`, `abdelrahman.bayomy@places-egy.com`, spelled as
+  the client sent it; no active account left on `@places.com`) and the fix of `procurementBigApprovers` (a setting
+  that stores **emails**; #719 had left it on the old ones, so Ahmed Islam and Mohamed Safwat lost the above-50,000
+  purchase approval). Migration `20261217140000_official_emails_bayomy_ashraf`, applied to the local dev DB.
+- **The live server has none of #719, #720 or #721 yet.** Ahmed deploys it himself. Before deploying, the
   server's API `.env` needs `DEFAULT_PASSWORD=…` (the company default; Ahmed has it), or nobody can sign in;
   migrations run on deploy (they change every email to `@places-egy.com` and put all accounts on the default).
 - Local run: Postgres, Redis, files, API :4000, web :3000 (production build), worker (one copy) — see
@@ -61,7 +58,7 @@ session: what changed, what is waiting, what was decided.
 ## 6. What happened recently (for context)
 - Dec 14–16: client requests from 14/12 and Nancy's per-part permissions (#705–#718).
 - Dec 17: official emails + default password (#719); a full logic review of every area, ~55 fixes, new tests,
-  `docs/testing.md` (#720); the last two official emails + the approvers' list fix (local branch above).
+  `docs/testing.md` (#720); the last two official emails + the approvers' list fix + this handoff file (#721).
 
 ## 7. Where to look
 - `CLAUDE.md` / `AGENTS.md`: project rules and structure. `docs/testing.md`: how to test and run locally.
