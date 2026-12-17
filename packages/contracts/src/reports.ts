@@ -168,3 +168,34 @@ export interface TargetsView {
   can: { edit: boolean; approve: boolean };
 }
 export interface TransactionRow { dealId: string; code: string; type: string; company: string; status: string; collected: string; firstAt: string; people: string }
+
+// ───────── client 17/12 «تحليل الموظفين» ─────────
+
+/** The period analysed (days, Cairo); without one, the last six months up to today. */
+export const PeopleAnalysisQuery = z.object({ from: day.optional(), to: day.optional() });
+export type PeopleAnalysisQuery = z.infer<typeof PeopleAnalysisQuery>;
+export interface AnalysisPerson { id: string; name: string; jobTitle: string; department: string; team: string | null; tl: string | null }
+export interface AnalysisMonth {
+  month: string; absent: number; late: number; tasksDone: number; calls: number; showings: number;
+  /** target achievement % (a salesperson with a goal), else null */
+  percent: number | null;
+  /** the KPI score of the month's quarter, null without a card */
+  kpi: number | null;
+}
+export interface EmployeeAnalysis {
+  person: AnalysisPerson & { manager: string | null; joinedAt: string | null; sales: boolean; leadsTeam: boolean };
+  from: string; to: string;
+  attendance: { days: number; absent: number; late: number; lateMinutes: number; excuses: number; forgot: number; deductionDays: number };
+  leaves: { days: number; requests: number; balance: number; byType: { type: string; days: number }[] };
+  discipline: { penalties: number; warnings: number };
+  tickets: { opened: number; handled: number; settled: number; open: number; avgReplyMinutes: number | null };
+  tasks: { assigned: number; done: number; onTime: number; overdue: number };
+  kpi: { quarter: string; score: number }[];
+  sales: null | {
+    leadsNow: { stage: string; count: number }[]; leadsNew: number; calls: number; showings: number; meetings: number;
+    transactions: number; goal: string; achieved: string; percent: number | null; units: number; farming: number; approach: number;
+  };
+  /** a Team Leader: his team now and his one-to-ones in the period */
+  team: null | { members: { id: string; name: string; oneOnOnes: number; lastOneOnOne: string | null }[]; oneOnOnes: number; percent: number | null };
+  months: AnalysisMonth[];
+}

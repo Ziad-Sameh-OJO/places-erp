@@ -7,6 +7,8 @@ import { ReportsController } from "./reports.controller";
 import { ReportsRepository } from "./reports.repository";
 import { ReportsService } from "./reports.service";
 import { TargetsService } from "./targets.service";
+import { PeopleAnalysisService } from "./people-analysis.service";
+import { PeopleAnalysisRepository } from "./people-analysis.repository";
 import { HistoryController } from "./history.controller";
 import { HistoryRepository } from "./history.repository";
 import { HistoryService } from "./history.service";
@@ -18,5 +20,5 @@ import { HistoryService } from "./history.service";
  * ReportsService for marketing: the «تقرير المنافسين الشهري» card on its dashboard (4.11);
  * TargetsService for deals: the TL's commission that becomes due with each collection (5.8) and Achievements (5.10).
  */
-@Module({ controllers: [KpisController, ReportsController, KpisTodayController, HistoryController], providers: [KpisService, KpisRepository, ReportsService, ReportsRepository, TargetsService, HistoryService, HistoryRepository], exports: [KpisService, TargetsService, ReportsService] })
+@Module({ controllers: [KpisController, ReportsController, KpisTodayController, HistoryController], providers: [KpisService, KpisRepository, ReportsService, ReportsRepository, TargetsService, HistoryService, HistoryRepository, PeopleAnalysisService, PeopleAnalysisRepository], exports: [KpisService, TargetsService, ReportsService] })
 export class KpisModule {}

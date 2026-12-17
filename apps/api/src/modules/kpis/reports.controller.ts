@@ -1,12 +1,13 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
-import { DailyFieldInput, DailyInput, ReportsAccessInput, DayQuery, HandInInput, TargetMonthQuery, ReportInput, periodOf, TargetInput, TransactionsQuery, TargetPlanQuery, TargetPlanSave } from "@places/contracts";
+import { DailyFieldInput, DailyInput, ReportsAccessInput, DayQuery, HandInInput, TargetMonthQuery, ReportInput, periodOf, TargetInput, TransactionsQuery, TargetPlanQuery, TargetPlanSave, Id, PeopleAnalysisQuery } from "@places/contracts";
 import { ZodPipe } from "../../core/http/zod.pipe";
 import { sendXlsx } from "../../core/http/excel";
 import { Part, Requires, SignedIn } from "../../core/authz/requires.decorator";
 import { Me, type CurrentUser } from "../../core/auth/current-user.decorator";
 import { ReportsService } from "./reports.service";
 import { TargetsService } from "./targets.service";
+import { PeopleAnalysisService } from "./people-analysis.service";
 
 /**
  * HTTP only (M-12 · 11.8 · 11.10 · 11.12). The schedules and the targets need their «reports» grant; handing in and the
@@ -14,7 +15,7 @@ import { TargetsService } from "./targets.service";
  */
 @Controller("reports")
 export class ReportsController {
-  constructor(private readonly reports: ReportsService, private readonly targets: TargetsService) {}
+  constructor(private readonly reports: ReportsService, private readonly targets: TargetsService, private readonly analysis: PeopleAnalysisService) {}
 
   /** 11.20 · «مين يشوف التقارير»: the heads only (the service checks the role, not the «reports» grant it gates). */
   @Get("access")
@@ -124,6 +125,21 @@ export class ReportsController {
   @SignedIn()
   copyFields(@Me() me: CurrentUser, @Param("userId") userId: string) {
     return this.reports.copyFields(me, userId);
+  }
+
+  /** Client 17/12 «تحليل الموظفين»: the people I may analyse (the same as my targets'). */
+  @Get("people")
+  @Requires("reports", "view")
+  @Part("reports", "tabPeople")
+  people(@Me() me: CurrentUser) {
+    return this.analysis.people(me);
+  }
+
+  @Get("people/:id")
+  @Requires("reports", "view")
+  @Part("reports", "tabPeople")
+  person(@Me() me: CurrentUser, @Param("id", new ZodPipe(Id)) id: string, @Query(new ZodPipe(PeopleAnalysisQuery)) q: PeopleAnalysisQuery) {
+    return this.analysis.analysis(me, id, q);
   }
 
   // the targets and the Team Leaders tabs read the same month

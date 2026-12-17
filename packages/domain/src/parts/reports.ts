@@ -7,6 +7,7 @@ export const reports: ModuleParts = {
     tab("tabTargets", "تاب التارجت والـ Transactions", "Targets and transactions tab", { in: "page" }),
     tab("tabPlan", "تاب خطة التارجت", "Target plan tab", { in: "page" }),
     tab("tabTls", "تاب الـ Team Leaders", "Team Leaders tab", { in: "page" }),
+    tab("tabPeople", "تاب تحليل الموظفين", "Employee analysis tab", { in: "page" }), // client 17/12
     tab("tabSchedules", "تاب التقارير ومواعيدها", "Reports and schedules tab", { in: "page" }),
     button("btnSendNow", "ابعت التقرير دلوقتي", "Send the report now", { in: "page" }),
     button("btnEditTarget", "تعديل التارجت والخطة", "Edit targets and the plan", { in: "page", needs: "edit" }),

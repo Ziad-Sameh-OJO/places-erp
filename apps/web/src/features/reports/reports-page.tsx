@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode, useEffect } from "react";
+import { PeopleAnalysis } from "./people-analysis";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ReportInput, type ReportsAccessView, type ReportsPage as ReportsData, type ScheduledReportView, type TargetRow, type TargetsView, type TeamRow, type TransactionRow } from "@places/contracts";
@@ -14,9 +15,9 @@ import { serverText } from "@/lib/server-text";
 import { Bar } from "@/features/kpis/kpis-page";
 import { TargetPlanner } from "./target-plan";
 
-type Tab = "targets" | "plan" | "tl" | "sched";
+type Tab = "targets" | "plan" | "tl" | "people" | "sched";
 /** client 16/12 (Nancy): each tab is a part of the page of its own (the API checks the same part on its endpoints) */
-const TAB_PART: Record<Tab, string> = { targets: "tabTargets", plan: "tabPlan", tl: "tabTls", sched: "tabSchedules" };
+const TAB_PART: Record<Tab, string> = { targets: "tabTargets", plan: "tabPlan", tl: "tabTls", people: "tabPeople", sched: "tabSchedules" };
 type T = ReturnType<typeof useTranslations<"reports">>;
 const FREQS: ReportInput["freq"][] = ["daily", "weekly", "monthly", "quarterly"];
 /** The formats as the API names them; the first («inside the system») is shown through `reports.fmtInSystem`. */
@@ -45,7 +46,7 @@ export function ReportsPage() {
   // 11.20: a link from before, or typed: whoever isn't a head or listed gets a plain «closed» (the API refuses anyway)
   if (!loading && !can("reports")) return <Card><Empty text={tr("access.closed")} icon="lock" /></Card>;
   if (!me) return <Empty text={tr("loading")} />;
-  const tabs = ([["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["sched", tr("tabs.sched")]] as [Tab, string][]).filter(([k]) => part("reports", TAB_PART[k]));
+  const tabs = ([["targets", tr("tabs.targets")], ["plan", tr("tabs.plan")], ["tl", tr("tabs.tl")], ["people", tr("tabs.people")], ["sched", tr("tabs.sched")]] as [Tab, string][]).filter(([k]) => part("reports", TAB_PART[k]));
   // a closed tab (picked, or the plan's link from the dashboard) falls back to the first open one
   const shown = tabs.find(([k]) => k === tab)?.[0] ?? tabs[0]?.[0];
   return (
@@ -53,7 +54,7 @@ export function ReportsPage() {
       <div className="row">{shown && <Tabs<Tab> items={tabs} value={shown} onChange={setTab} />}
         <span className="spacer" />{head && <WhoSees />}</div>
       {!shown ? <Note>{tr("noTabs")}</Note>
-        : shown === "sched" ? <Schedules /> : shown === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={shown === "tl"} />}
+        : shown === "people" ? <PeopleAnalysis /> : shown === "sched" ? <Schedules /> : shown === "plan" ? <TargetPlanner key={planAt?.year ?? 0} startYear={planAt?.year ?? new Date().getFullYear()} startQuarter={planAt?.q ?? Math.floor(new Date().getMonth() / 3) + 1} /> : <Targets tl={shown === "tl"} />}
     </>
   );
 }

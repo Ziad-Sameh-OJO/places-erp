@@ -22,6 +22,7 @@ export * from "./attendance.ts";
 export * from "./leaves.ts";
 export * from "./kpi.ts";
 export * from "./kpi-sheet.ts";
+export * from "./people-analysis.ts";
 export * from "./ideal-employee.ts";
 export * from "./permissions.ts";
 export * from "./fields.ts";

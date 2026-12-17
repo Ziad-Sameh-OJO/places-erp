@@ -49,7 +49,8 @@ export class TargetsService {
   ) {}
 
   /** The data scope goes into the query: the TL his team, the Sales Director his department, management everyone. */
-  private scope(me: CurrentUser): Prisma.EmployeeWhereInput {
+  /** The people whose figures I may see; public for «تحليل الموظفين» (client 17/12), which shows the same people. */
+  scope(me: CurrentUser): Prisma.EmployeeWhereInput {
     switch (me.grants.scope) {
       case "all": return {};
       case "dept": return { department: me.department ?? "-" };
@@ -337,6 +338,24 @@ export class TargetsService {
       goal: months.reduce((s, m) => s + piasters(targets.find((t) => t.employeeId === p.id && t.month === m)?.value ?? p.target), 0),
       achieved: periodFigures(p.id, rows, from, to).achieved,
     }));
+  }
+
+  /**
+   * Client 17/12 «تحليل الموظفين»: one salesperson's goal, what he achieved and his Transactions, month by month
+   * (11.18: a month without a target takes his standing one). null = not an active salesperson.
+   */
+  async monthFigures(employeeId: string, months: readonly string[]) {
+    if (!months.length) return null;
+    const cal = await this.time.calendar();
+    const [p] = await this.repo.salespeople({ id: employeeId });
+    if (!p) return null;
+    const b = months.map((m) => ({ m, ...monthBounds(m, cal) }));
+    const [targets, deals] = await Promise.all([Promise.all(months.map((m) => this.repo.targets(m, [employeeId]))).then((x) => x.flat()), this.repo.deals([employeeId], b[0]!.from, b.at(-1)!.to)]);
+    const rows = deals.map(dealRow);
+    return b.map((x) => {
+      const goal = piasters(targets.find((t) => t.month === x.m)?.value ?? p.target), f = periodFigures(employeeId, rows, x.from, x.to);
+      return { month: x.m, goal, achieved: f.achieved, transactions: f.transactions };
+    });
   }
 
   /**
