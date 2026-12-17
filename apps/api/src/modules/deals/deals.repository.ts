@@ -189,6 +189,11 @@ export class DealsRepository {
     return tx.dealParticipant.updateMany({ where: { dealId, employeeId }, data: { commissionPct: pct } });
   }
 
+  /** Q1 (review): the % each salesperson's posted commission on the deal used (only those already posted). */
+  frozenPcts(tx: Prisma.TransactionClient, dealId: string) {
+    return tx.dealParticipant.findMany({ where: { dealId, commissionPct: { not: null } }, select: { employeeId: true, commissionPct: true } });
+  }
+
   /** 5.4: Manar's approval puts the waiting Seller on the deal. */
   approveSellers(tx: Prisma.TransactionClient, dealId: string) {
     return tx.dealParticipant.updateMany({ where: { dealId, side: "SELLER", approved: false }, data: { approved: true } });

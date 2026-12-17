@@ -161,7 +161,9 @@ export class KpisRepository {
   /** 11.15 · the New Lead requests this person routed, and the ones still waiting (same rows as the daily job). */
   async newLeadTasks(from: Date, userId: string) {
     const l = await this.db.lead.findMany({
-      where: { archivedAt: null, newLeadRequestedAt: { gte: from }, OR: [{ newLeadRoutedById: null }, { newLeadRoutedById: userId }] },
+      // an unrouted request counts only while it can still be routed (new-leads.service STILL_ASKED): one overtaken (the
+      // lead assigned by hand, sent to a Draft) can't be, and would otherwise stay late for good
+      where: { archivedAt: null, newLeadRequestedAt: { gte: from }, OR: [{ newLeadRoutedById: null, ownedByTelesales: true, stage: "INTERESTED", draft: null }, { newLeadRoutedById: userId }] },
       select: { name: true, newLeadRequestedAt: true, newLeadRoutedAt: true },
     });
     return l.map((x) => ({ name: x.name, at: x.newLeadRequestedAt!, doneAt: x.newLeadRoutedAt }));

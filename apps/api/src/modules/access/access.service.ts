@@ -4,7 +4,7 @@ import type { Prisma, PrismaClient } from "@places/db";
 import type { AuditFilters, Matrix, Overrides, PersonFieldsInput, PersonFieldsView, PersonPartsInput, PersonPartsView, RoleFieldsInput, RolePartsInput, RolePartsView, RoleInput, RoleUpdate, UserDashboardInput, UserFilters, UserInput, UserStatusCounts, UserUpdate } from "@places/contracts";
 import {
   ACTIONS, ACTION_LABEL, PARTS, partDef, partNeeds, partsRidingOn, type Action, type DataScope, MODULES, MODULE_LABEL, type ModuleKey, OPS_HEAD, effectiveGrants, keepsAccessAdmin,
-  type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, mergeFieldRules, normalizeActions, withPersonFields, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
+  FIELDS, type FieldMode, type FieldRules, canSendReset, defaultFieldRules, fieldRuleProblem, fieldWithinOwn, mergeFieldRules, normalizeActions, withPersonFields, readsWholeAuditLog, teamUnder, withinOwnPermissions, withoutFields,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
@@ -82,7 +82,8 @@ export class AccessService {
     const roleKeys = this.roleKeys(me, b, []);
     const roles = await this.checkRoles(roleKeys);
     this.giveOnlyMine(me, roleKeys, [], roles);
-    if (await this.db.user.findUnique({ where: { email: b.email } })) throw new ConflictException("الإيميل ده عليه حساب قبل كده");
+    const taken = () => new ConflictException("الإيميل ده عليه حساب قبل كده");
+    if (await this.db.user.findUnique({ where: { email: b.email } })) throw taken();
     const user = await this.db.$transaction(async (tx) => {
       // client 17/12: with the company's default password set on the server, the account works at once on it (the person
       // makes his own at the first sign-in); without it, the activation email as before
@@ -94,7 +95,7 @@ export class AccessService {
       await tx.employee.create({ data: { userId: u.id, ...this.employeeData(b, roles.get(roleKeys[0]!)!.label), salary: 0 } });
       await this.audit.record({ module: "access", entity: "User", entityId: u.id, action: "create", userId: me.id, after: { ...b, email: b.email } }, tx);
       return u;
-    });
+    }).catch(emailTaken(taken)); // a double submit passes the check above twice: the unique email stops the second
     if (!env.DEFAULT_PASSWORD) await this.auth.sendInvite(user.id, user.email, roles.get(roleKeys[0]!)!.label);
     return this.userFor(me, user.id);
   }
@@ -112,8 +113,9 @@ export class AccessService {
     const roleKeys = this.roleKeys(me, b, before.roles.map((r) => r.role.key));
     const roles = await this.checkRoles(roleKeys);
     this.giveOnlyMine(me, roleKeys, before.roles.map((r) => r.role.key), roles);
+    const taken = () => new ConflictException("الإيميل ده عليه حساب تاني");
     const clash = await this.db.user.findUnique({ where: { email: b.email } });
-    if (clash && clash.id !== id) throw new ConflictException("الإيميل ده عليه حساب تاني");
+    if (clash && clash.id !== id) throw taken();
     await this.db.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { email: b.email, phone: b.phone ?? null, otpRequired: b.otpRequired, endDate: b.endDate ?? null } });
       await tx.userRole.deleteMany({ where: { userId: id } });
@@ -123,7 +125,7 @@ export class AccessService {
       if (emailChanged) { await tx.authToken.deleteMany({ where: { userId: id } }); await tx.session.deleteMany({ where: { userId: id } }); }
       await this.audit.record({ module: "access", entity: "User", entityId: id, action: "update", userId: me.id, before, after: b }, tx);
       await this.keepSelfAdmin(me, tx);
-    });
+    }).catch(emailTaken(taken)); // another account took the address between the check and the save
     // not activated yet: the activation link goes to the new address instead
     if (emailChanged && before.status === "INVITED") await this.auth.sendInvite(id, b.email, roles.get(roleKeys[0]!)!.label);
     const was = before.roles.map((r) => r.role.key).join(",");
@@ -141,11 +143,14 @@ export class AccessService {
     await this.guardSuperAdmin(me, id);
     const u = await this.db.user.findUnique({ where: { id } });
     if (!u) throw new NotFoundException();
+    // client 17/12: an account on the company's default password has no hash of its own and still signs in: it comes back
+    // ACTIVE, not INVITED (no activation link would ever reach it)
+    const back = u.passwordHash || u.defaultPassword ? "ACTIVE" : "INVITED";
     await this.db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: active ? { status: u.passwordHash ? "ACTIVE" : "INVITED", endDate: null, failedLogins: 0, lockedUntil: null } : { status: "DISABLED" } });
+      await tx.user.update({ where: { id }, data: active ? { status: back, endDate: null, failedLogins: 0, lockedUntil: null } : { status: "DISABLED" } });
       if (!active) { await tx.session.deleteMany({ where: { userId: id } }); await tx.authToken.deleteMany({ where: { userId: id } }); } // a live reset / invite link must not reopen it
       await this.audit.record({ module: "access", entity: "User", entityId: id, action: active ? "enable" : "disable", userId: me.id,
-        before: { status: u.status }, after: { status: active ? (u.passwordHash ? "ACTIVE" : "INVITED") : "DISABLED" } }, tx);
+        before: { status: u.status }, after: { status: active ? back : "DISABLED" } }, tx);
     });
   }
 
@@ -272,8 +277,15 @@ export class AccessService {
   /** Sets (or, null, drops) the person's own mode for some fields of one module; one the roles already give is dropped. Audited. */
   async setPersonFields(me: CurrentUser, id: string, b: PersonFieldsInput): Promise<PersonFieldsView> {
     await this.guardSuperAdmin(me, id);
-    if (!(await this.editReach(me, id))) throw new ForbiddenException(me.roles.includes(OPS_HEAD) ? "بتعدّل صلاحيات فريقك بس" : undefined);
+    const reach = await this.editReach(me, id);
+    if (!reach) throw new ForbiddenException(me.roles.includes(OPS_HEAD) ? "بتعدّل صلاحيات فريقك بس" : undefined);
     const { fromRoles, own, effective } = await this.personFields(me, id);
+    if (reach === "team") {
+      // inside his own permissions, as for the buttons and the parts: a field opens for his team no wider than for him; a
+      // dropped exception (null) gives back the roles' mode, so that one is what counts
+      const outside = Object.entries(b.rules).filter(([field, mode]) => !fieldWithinOwn(me.fields.mode(b.module, field), mode ?? fromRoles[b.module]?.[field] ?? "show"));
+      if (outside.length) throw new ForbiddenException(`مش في حدود صلاحياتك: ${outside.map(([field]) => FIELDS[b.module]?.find((f) => f.key === field)?.label ?? field).join("، ")}`);
+    }
     const creates = ((await this.permissionsOf(id)).effective[b.module] ?? []).includes("create");
     for (const [field, mode] of Object.entries(b.rules)) {
       const problem = mode ? fieldRuleProblem(b.module, field, mode, creates) : null;
@@ -517,14 +529,14 @@ export class AccessService {
   /* ---------------- audit log ---------------- */
 
   async auditLog(me: CurrentUser, f: AuditFilters) {
-    const [items, total] = await this.repo.audit(f, unseenModules(me));
+    const [items, total] = await this.repo.audit(f, seenModules(me));
     // BigInt ids don't serialise to JSON
     return { items: items.map((x) => ({ ...seenRecord(me, x), id: x.id.toString() })), total, page: f.page, pageSize: f.pageSize };
   }
 
   /** The filtered log for the Excel export (Q0.11 · M-09 6.1), with names; the export itself is audited. */
   async auditForExport(me: CurrentUser, f: AuditFilters) {
-    const [rows, people] = await Promise.all([this.repo.allAudit(f, EXPORT_LIMIT, unseenModules(me)), this.repo.names()]);
+    const [rows, people] = await Promise.all([this.repo.allAudit(f, EXPORT_LIMIT, seenModules(me)), this.repo.names()]);
     const name = new Map(people.map((p) => [p.userId, p.name]));
     await this.audit.record({ module: "access", entity: "AuditLog", entityId: "export", action: "export", userId: me.id, after: { filters: f, rows: rows.length } });
     return rows.map((x) => ({ ...seenRecord(me, x), who: x.userId ? name.get(x.userId) ?? x.userId : "السيستم", on: x.entity === "User" ? name.get(x.entityId) ?? x.entityId : x.entityId }));
@@ -617,9 +629,16 @@ export class AccessService {
 
 /**
  * The Audit Log reaches only the modules the reader may open (M-09 4.1: the Operations Head and HR don't see finance),
- * except for the Super Admin and the Office Manager, who see all of it (client 29/11 «كله»).
+ * except for the Super Admin and the Office Manager, who see all of it (client 29/11 «كله»). null = every row.
+ * A list of what he may see, not of what he may not: a row written under a name outside MODULES isn't shown by default.
+ * Today that is «files» (uploads, core/files): its row names the file but not the page it belongs to (an HR paper, a
+ * purchase invoice, a unit's photo), so only a reader who opens every module sees it.
  */
-const unseenModules = (me: CurrentUser): string[] => readsWholeAuditLog(me.roles) ? [] : MODULES.filter((m) => !me.grants.can(m, "view"));
+const seenModules = (me: CurrentUser): string[] | null => {
+  if (readsWholeAuditLog(me.roles)) return null;
+  const open = MODULES.filter((m) => me.grants.can(m, "view"));
+  return open.length === MODULES.length ? null : open;
+};
 /** …and a record's before / after lose the fields hidden from the reader in its module (M-09 field permissions). */
 function seenRecord<T extends { module: string; before: unknown; after: unknown }>(me: CurrentUser, x: T): T {
   if (readsWholeAuditLog(me.roles)) return x;
@@ -628,3 +647,8 @@ function seenRecord<T extends { module: string; before: unknown; after: unknown 
 }
 
 const up = (s: string) => s.toUpperCase() as "OWN" | "TEAM" | "DEPT" | "ALL";
+/** The unique email (P2002) caught what the check before the transaction let through: the same 409, not a 500. */
+const emailTaken = (taken: () => Error) => (e: unknown): never => {
+  if ((e as { code?: unknown } | null)?.code === "P2002") throw taken();
+  throw e;
+};

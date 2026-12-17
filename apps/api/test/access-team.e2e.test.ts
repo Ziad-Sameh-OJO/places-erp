@@ -77,6 +77,26 @@ test("12.2 the Operations Head edits his team's exceptions, inside his own permi
   assert.equal((await call(`/access/users/${member}/permissions`, { cookie: head })).body.editable, true);
 });
 
+test("12.2 the Operations Head opens his team's columns only as far as they're open for him", async () => {
+  // his own «Space» read only (the Super Admin's exception on his account)
+  assert.equal((await call(`/access/users/${headUser}/fields`, { method: "PUT", cookie: admin, body: { module: "inventory", rules: { space: "read" } } })).status, 200);
+  const put = (rules: Record<string, string | null>, id = member) => call(`/access/users/${id}/fields`, { method: "PUT", cookie: head, body: { module: "inventory", rules } });
+  // as open as his or narrower: his to give
+  assert.equal((await put({ space: "hide" })).status, 200);
+  assert.equal((await put({ space: "read", floor: "hide" })).status, 200);
+  // wider than his own: refused, nothing saved
+  const wide = await put({ space: "show" });
+  assert.equal(wide.status, 403);
+  assert.match(wide.body.error, /حدود صلاحياتك/);
+  // dropping the exception gives back the role's «ظاهر»: wider than his own too
+  assert.equal((await put({ space: null })).status, 403);
+  assert.equal((await prisma.fieldOverride.findUniqueOrThrow({ where: { userId_module_field: { userId: member, module: "inventory", field: "space" } } })).mode, "read");
+  assert.equal((await put({ space: "hide" }, outsider)).status, 403); // outside his team, whatever the mode
+  // the Super Admin isn't bound by the head's columns
+  assert.equal((await call(`/access/users/${member}/fields`, { method: "PUT", cookie: admin, body: { module: "inventory", rules: { space: "show", floor: null } } })).status, 200);
+  await prisma.fieldOverride.deleteMany({ where: { userId: { in: [member, headUser] } } });
+});
+
 test("12.2 … and nobody outside his team, nor himself, nor his own roles", async () => {
   const r = await call(`/access/users/${outsider}/permissions`, { method: "PATCH", cookie: head, body: { inventory: ["view"] } });
   assert.equal(r.status, 403);
@@ -174,7 +194,7 @@ test("the Audit Log shows a reader only the modules he may open, and an exceptio
   assert.equal(mine.deals, undefined); // the Operations Head has no «الصفقات»
   assert.equal((await call("/access/audit?module=deals", { cookie: head })).body.total, 0);
   assert.equal((await call("/access/audit?module=hr", { cookie: head })).body.total, 0);
-  for (const x of (await call("/access/audit?pageSize=100", { cookie: head })).body.items as { module: string }[]) assert.ok(mine[x.module] || x.module === "files", x.module);
+  for (const x of (await call("/access/audit?pageSize=100", { cookie: head })).body.items as { module: string }[]) assert.ok(mine[x.module], x.module);
   const log = await call(`/access/audit?entityId=${member}&module=access`, { cookie: nancy });
   const change = (log.body.items as { entity: string; before: unknown; after: unknown }[]).find((x) => x.entity === "PermissionOverride");
   assert.deepEqual(change?.before, { inventory: null });
@@ -183,15 +203,18 @@ test("the Audit Log shows a reader only the modules he may open, and an exceptio
 
 test("client 29/11 «كله»: the Office Manager and the Super Admin read the whole Audit Log, HR and finance too; the Operations Head doesn't", async () => {
   const entityId = `e2e-audit-${Date.now()}`;
+  // «files» (uploads) names the file, not the page it belongs to: only for whoever reads every module
   await prisma.auditLog.createMany({ data: [
     { module: "hr", entity: "Employee", entityId, action: "update", after: { salary: "12000.00" } },
     { module: "finance", entity: "Expense", entityId, action: "create", after: { amount: "500.00" } },
+    { module: "files", entity: "File", entityId, action: "create", after: { name: "salaries.pdf" } },
   ] });
   try {
     const modules = async (cookie: string) => ((await call(`/access/audit?entityId=${entityId}`, { cookie })).body.items as { module: string }[]).map((x) => x.module).sort();
-    assert.deepEqual(await modules(nancy), ["finance", "hr"]);
-    assert.deepEqual(await modules(admin), ["finance", "hr"]);
+    assert.deepEqual(await modules(nancy), ["files", "finance", "hr"]);
+    assert.deepEqual(await modules(admin), ["files", "finance", "hr"]);
     assert.deepEqual(await modules(head), []);
+    assert.equal((await call(`/access/audit?entityId=${entityId}&module=files`, { cookie: head })).body.total, 0);
     const hrRow = (await call(`/access/audit?entityId=${entityId}&module=hr`, { cookie: nancy })).body.items[0];
     assert.deepEqual(hrRow.after, { salary: "12000.00" }); // every field, nothing stripped
   } finally {

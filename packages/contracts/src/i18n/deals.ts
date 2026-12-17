@@ -11,6 +11,7 @@ export default [
   ["عمولة {name} (Team Leader) · {month} · شريحة تحقيق الفريق", "{name}'s commission (Team Leader) · {month} · team achievement band"],
   ["عمولة اوبريشن وعمولة خارجية على {code} · {company}", "Operations and external commission on {code} · {company}"],
   ["عمولة السيلز على {code} · اتحصّلت بالكامل", "Sales commission on {code} · fully collected"],
+  ["عمولة السيلز على {code} · تعديل تحصيل {tcr}", "Sales commission on {code} · collection correction {tcr}"],
   ["صرف عمولة {name} على {code}", "Commission payout to {name} on {code}"],
   ["صرف عمولة {name} (Team Leader)", "Commission payout to {name} (Team Leader)"],
   ["عمولة {name} على {code}", "{name}'s commission on {code}"],

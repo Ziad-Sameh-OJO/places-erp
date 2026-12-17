@@ -44,6 +44,8 @@ test("sales can't see or plan posts (403); a bad time and a channel off the list
   assert.equal((await call("/marketing/posts", { cookie: sales })).status, 403);
   assert.equal((await call("/marketing/posts", { method: "POST", cookie: sales, body: { title: "x", channel, at: cairoAt(5) } })).status, 403);
   assert.equal((await call("/marketing/posts", { method: "POST", cookie: rahma, body: { title: "E2E", channel, at: "2026-11-05 19:00" } })).status, 400);
+  // a day that doesn't exist is a 400 too, never an invalid date saved (500)
+  for (const at of ["2026-13-45T10:00", "2026-02-30T10:00"]) assert.equal((await call("/marketing/posts", { method: "POST", cookie: rahma, body: { title: "E2E", channel, at } })).status, 400, at);
   assert.equal((await call("/marketing/posts", { method: "POST", cookie: rahma, body: { title: "E2E", channel: "مش في القايمة", at: cairoAt(5) } })).status, 400);
 });
 

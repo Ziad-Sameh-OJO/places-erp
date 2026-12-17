@@ -43,3 +43,6 @@ export const percentOf = (amount: Piasters, percent: number): Piasters => Math.r
 /** An amount in a message: Arabic words but 0-9 digits («2,750.50 ج.م.»), like every number on the screens. */
 export const formatEGP = (p: Piasters): string =>
   new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: "EGP", maximumFractionDigits: 2 }).format(toPounds(p));
+/** The same for dollars (in cents, «2,750.50 US$»): a dollar contract's money stays in USD (client 29/11). */
+export const formatUSD = (cents: Piasters): string =>
+  new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(toPounds(cents));

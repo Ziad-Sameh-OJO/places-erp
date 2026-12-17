@@ -1,12 +1,11 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { PrismaClient } from "@places/db";
 import type { RentedTabInput, RentedTabView, UnitFilters } from "@places/contracts";
-import { keepsInventory, staleBefore } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
 import { AuditService } from "../../core/audit/audit.service";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { InventoryRepository } from "./inventory.repository";
-import { shownFilters, webAdFilter, withMissing } from "./inventory.service";
+import { shownFilters, unitScope, webAdFilter, withMissing } from "./inventory.service";
 
 const NO_TAB = "التاب ده مش موجود";
 
@@ -22,8 +21,9 @@ export class RentedTabsService {
   async list(me: CurrentUser, filters: UnitFilters): Promise<RentedTabView[]> {
     const tabs = await this.repo.rentedTabs();
     const hidden = me.fields.hidden("inventory"), f = webAdFilter(shownFilters(filters, hidden), me);
-    const s = { insider: keepsInventory(me.grants), staleBefore: staleBefore(new Date()), hidden };
-    const counts = await this.repo.rentedTabCounts(s, await withMissing(this.repo, s, { ...f, rentedTabId: undefined }), tabs);
+    const s = unitScope(me); // the list's own scope: the ?q= search never matches an owner field hidden from the person (M-09)
+    // the Rented sheet's list keeps an area tab picked on another tab (it counts within it), so its tab counts do too
+    const counts = await this.repo.rentedTabCounts(s, await withMissing(this.repo, s, { ...f, rentedTabId: undefined }), tabs, f.tabId ? await this.repo.areaTabs() : []);
     return tabs.map((t, i) => ({ ...t, count: counts[i]! }));
   }
 

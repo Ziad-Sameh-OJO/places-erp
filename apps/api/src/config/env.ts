@@ -4,6 +4,9 @@ import { z } from "zod";
 // locally the settings come from the repo-root .env (scripts run from apps/api); in production from the container
 if (existsSync("../../.env")) process.loadEnvFile("../../.env");
 
+/** `KEY=` left empty (as .env.example ships the optional ones) means unset, not an empty value that fails the checks. */
+const unsetIfEmpty = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === "" ? undefined : v), t);
+
 /** The app refuses to start with a missing or malformed setting — fail at boot, not at 2 a.m. */
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -15,9 +18,9 @@ const Env = z.object({
   WEB_ORIGIN: z.string().url(), // also the base of links in emails (activation, password reset)
   // client 17/12: the one password every account starts on (new accounts too); each person makes his own at the first
   // sign-in. Only here, on the server, never in the code. Empty = new accounts get the activation email as before.
-  DEFAULT_PASSWORD: z.string().min(10).regex(/[A-Za-z]/).regex(/\d/).optional(),
+  DEFAULT_PASSWORD: unsetIfEmpty(z.string().min(10).regex(/[A-Za-z]/).regex(/\d/).optional()),
   // M-14 3.1: the mail server is set on the notifications page; these stay as the fallback when it isn't
-  SMTP_URL: z.string().url().optional(),
+  SMTP_URL: unsetIfEmpty(z.string().url().optional()),
   MAIL_FROM: z.string().default("Places ERP <notifications@places.com>"),
   // M-14 (51) push notifications: the VAPID key pair (secrets). Empty = push is off and the rest works as before.
   VAPID_PUBLIC_KEY: z.string().optional(),

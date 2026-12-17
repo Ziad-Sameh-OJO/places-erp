@@ -22,6 +22,7 @@ import { RENT_CLEARED, rentDays, sideStatus } from "./rent-days";
 import { IMPORT_TX, type ImportReport, type ParsedSheet } from "../../core/http/import";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import { UnitPhotosService } from "./unit-photos.service";
+import { closeUnitFollowups } from "./unit-followups";
 
 const NO_UNIT = "الوحدة مش موجودة";
 /** How many open units a recommendation reads at most, and how many it shows (best first). */
@@ -168,8 +169,7 @@ export class InventoryService {
   }
 
   private scope(me: CurrentUser, now = new Date()): UnitScope {
-    const hidden = me.fields.hidden("inventory");
-    return { insider: keepsInventory(me.grants), ownerData: me.ownerData, staleBefore: staleBefore(now), hidden, owners: { name: !hidden.has("ownerName"), phone: !hidden.has("ownerPhone") } };
+    return unitScope(me, now);
   }
 
   async list(me: CurrentUser, filters: UnitFilters): Promise<Paged<UnitRow>> {
@@ -361,9 +361,23 @@ export class InventoryService {
     const input = keepFixed(sheet, null, me.fields.fixed("inventory"));
     await this.check(input, null);
     const unit = await this.db.$transaction((tx) => this.insert(tx, me, input));
-    // to marketing's board of new units (M-04 4.4), not the unit: it isn't published until Manar confirms its PDF (Q15, 2.8)
-    await this.notifications.notify({ event: "unit.new", text: `Live Alert: وحدة جديدة ${unit.code} (${unit.project}) اتضافت للانفنتوري`, link: "/marketing?tab=units" });
+    await this.announce(unit);
     return { id: unit.id, code: unit.code };
+  }
+
+  /**
+   * `create` inside the caller's transaction (Not Active «Done», M-03 7.1: the row's claim and its unit together). The
+   * caller sends `announce` once it's committed (a rolled-back unit must not reach marketing's board).
+   */
+  async createIn(tx: Prisma.TransactionClient, me: CurrentUser, sheet: UnitInput) {
+    const input = keepFixed(sheet, null, me.fields.fixed("inventory"));
+    await this.check(input, null);
+    return this.insert(tx, me, input);
+  }
+
+  /** To marketing's board of new units (M-04 4.4), not the unit: it isn't published until Manar confirms its PDF (Q15, 2.8). */
+  announce(unit: { code: string; project: string }) {
+    return this.notifications.notify({ event: "unit.new", text: `Live Alert: وحدة جديدة ${unit.code} (${unit.project}) اتضافت للانفنتوري`, link: "/marketing?tab=units" });
   }
 
   /**
@@ -426,6 +440,7 @@ export class InventoryService {
     await tx.unit.update({ where: { id: u.id }, data });
     await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "update", userId: me.id,
       before: { pricePerSqm: u.pricePerSqm?.toFixed(2) ?? null, ownerName: u.ownerName, lastOwnerUpdateAt: u.lastOwnerUpdateAt }, after: { ...data, merged: "import" } }, tx);
+    await this.closeFollowups(tx, me, u.id, new Date()); // its Last update is today now (2.17)
   }
 
   /** The serial code, the owner's file and the audit, in the caller's transaction. */
@@ -622,10 +637,8 @@ export class InventoryService {
   }
 
   /** The unit's open «متابعة مع المالك» tasks are done: the inventory's own (the stale-units job makes them; the tasks module imports this one). Audited. */
-  private async closeFollowups(tx: Prisma.TransactionClient, me: CurrentUser, unitId: string, now: Date) {
-    const open = await tx.task.findMany({ where: { unitId, kind: "followup", status: { not: "done" } }, select: { id: true, status: true } });
-    await tx.task.updateMany({ where: { id: { in: open.map((t) => t.id) } }, data: { status: "done", doneAt: now } });
-    for (const t of open) await this.audit.record({ module: "tasks", entity: "Task", entityId: t.id, action: "status", userId: me.id, before: { status: t.status }, after: { status: "done" } }, tx);
+  private closeFollowups(tx: Prisma.TransactionClient, me: CurrentUser, unitId: string, now: Date) {
+    return closeUnitFollowups(tx, this.audit, me.id, [unitId], now);
   }
 
   /**
@@ -648,11 +661,18 @@ export class InventoryService {
     return this.get(me, id);
   }
 
-  /** Archived, never deleted: deals and visits still point at it. */
+  /**
+   * Archived, never deleted: deals and visits still point at it. Not while a Done Deal is on it (Q16 · Q17): an archived
+   * unit can't be confirmed closed, and its Rented / Sold line would leave the sheet; the deal is released first. Under
+   * the row lock, so a lock asked for meanwhile is seen.
+   */
   async archive(me: CurrentUser, id: string) {
     await this.db.$transaction(async (tx) => {
+      await this.repo.lockRow(id, tx);
       const u = await this.repo.detail(this.scope(me), id, tx);
       if (!u) throw new NotFoundException(NO_UNIT);
+      const held = (await this.repo.locks(id, tx))[0];
+      if (held) throw new ConflictException(`${u.code} عليها Done Deal ${held.deal.code} · مينفعش تتأرشف`);
       await tx.unit.update({ where: { id }, data: { archivedAt: new Date() } });
       await this.audit.record({ module: "inventory", entity: "Unit", entityId: id, action: "archive", userId: me.id, before: { code: u.code } }, tx);
     });
@@ -741,6 +761,15 @@ function hideFields(r: UnitRow, hidden: ReadonlySet<string>): UnitRow {
 }
 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/**
+ * Who reads the sheet: the list, its tiles and every tab count share it, so a count never searches what the list
+ * hides (M-09: an owner name / number hidden from the person; client 29/11: or not opened to them by Manar).
+ */
+export function unitScope(me: CurrentUser, now = new Date()): UnitScope {
+  const hidden = me.fields.hidden("inventory");
+  return { insider: keepsInventory(me.grants), ownerData: me.ownerData, staleBefore: staleBefore(now), hidden, owners: { name: !hidden.has("ownerName"), phone: !hidden.has("ownerPhone") } };
+}
 
 /** 4.13: the «Website Ads» filter is marketing's; anyone else's is dropped (a match would tell them the field). */
 export const webAdFilter = (f: UnitFilters, me: CurrentUser): UnitFilters => (seesWebsiteAds(me.roles) ? f : { ...f, websiteAd: undefined });

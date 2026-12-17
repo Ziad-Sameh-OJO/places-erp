@@ -74,7 +74,7 @@ export function ClientDrawer({ ids, id, file, error, onGo, onClose }: {
         </Card>
       )}
       <PrivacyBits file={p} />
-      <LogForm file={p} />
+      <LogForm key={p.id} file={p} />
       <SuggestMergeForm file={p} />
       {fields.shows("timeline") && side("drawerHistory") && <h4 className="mini-h">{t("history")}</h4>}
       {!fields.shows("timeline") || !side("drawerHistory") ? null : p.timeline.length

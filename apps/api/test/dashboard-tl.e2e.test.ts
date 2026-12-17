@@ -53,7 +53,9 @@ before(async () => {
   tlDashboards = [by(TL_A), by(TL_B)].map((u) => ({ id: u.id, dashboard: u.dashboard }));
   await prisma.user.updateMany({ where: { id: { in: tlDashboards.map((u) => u.id) } }, data: { dashboard: null } });
   salesUserId = by(SALES).id; salesDashboard = by(SALES).dashboard;
-  const memberOf = async (tl: string) => (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: by(tl).employee!.id, user: { status: "ACTIVE" } }, select: { id: true } })).id;
+  // never SALES himself (he's on TL_A's team): the test checks he doesn't see the member's deal; a fixed order, or
+  // Postgres hands back whichever row it reaches first
+  const memberOf = async (tl: string) => (await prisma.employee.findFirstOrThrow({ where: { teamLeaderId: by(tl).employee!.id, user: { status: "ACTIVE", email: { not: SALES } } }, orderBy: { id: "asc" }, select: { id: true } })).id;
   [memberA, memberB] = await Promise.all([memberOf(TL_A), memberOf(TL_B)]);
   const adminId = by(ADMIN).id;
   await teamData(memberA, adminId, "A");

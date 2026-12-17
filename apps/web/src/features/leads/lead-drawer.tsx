@@ -77,7 +77,7 @@ export function LeadDrawer({ ids, id, onGo, onClose, visit }: { ids: string[]; i
       {/* a closed tab isn't offered; the one asked for (a Kanban drop opens «الزيارات») falls back to the first open one */}
       <Tabs value={shown ?? tab} onChange={setTab} items={tabs} />
       {dealFor && <DealForm leadId={dealFor} onClose={() => setDealFor(null)} onSaved={() => { setDealFor(null); void refresh(dealFor); }} />}
-      {shown === "overview" ? <Overview l={l} onDeal={openDeal} onArchived={onClose} /> : shown === "units" ? <LeadUnitsTab id={l.id} name={l.name} /> : shown === "visits" ? <Visits l={l} kind={visitKind} />
+      {shown === "overview" ? <Overview l={l} onDeal={openDeal} onArchived={onClose} /> : shown === "units" ? <LeadUnitsTab key={l.id} id={l.id} name={l.name} /> : shown === "visits" ? <Visits key={l.id} l={l} kind={visitKind} />
         : shown === "logs" ? <Logs id={l.id} /> : shown === "activity" ? <Activity key={l.id} l={l} onDeal={openDeal} onGone={onClose} onVisit={(k) => { setVisitKind(k); setTab("visits"); }} />
         : <Note>{t("drawer.allClosed")}</Note>}
     </Drawer>

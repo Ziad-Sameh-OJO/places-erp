@@ -85,6 +85,7 @@ export class LeadBulkService {
   async decide(me: CurrentUser, id: string, d: BulkDecision) {
     if (!d.approve) return this.reject(me, id, d.reason ?? "");
     const done = await this.db.$transaction(async (tx) => {
+      await this.repo.lockRouting(tx); // the lock a new lead takes: one entered by hand meanwhile can't take one of these mobiles too (Q7)
       const b = await this.repo.lockPending(tx, id);
       const existing = await this.repo.existingPhones(b.numbers, tx);
       const fresh = b.numbers.filter((n) => !existing.has(n));

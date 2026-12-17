@@ -74,6 +74,9 @@ test("client 14/12 · the date filter is whole Cairo days, either side open", as
   assert.equal(r.gte!.toISOString(), "2026-11-30T22:00:00.000Z"); // Cairo midnight (UTC+2)
   assert.equal(r.lt!.toISOString(), "2026-12-14T22:00:00.000Z"); // the 14th counted whole
   assert.deepEqual(Object.keys(callsRange("2026-12-01", undefined)!), ["gte"]);
+  // Egypt's clock changes: the last day ends at the next day's midnight, whatever the day's length
+  assert.equal(callsRange(undefined, "2026-10-29")!.lt!.toISOString(), "2026-10-29T22:00:00.000Z"); // 25 hours long: +24h would drop its last hour
+  assert.equal(callsRange(undefined, "2026-04-24")!.lt!.toISOString(), "2026-04-24T21:00:00.000Z"); // 23 hours long: +24h would take the 25th's first hour
 });
 
 test("client 14/12 · a Team Leader sends a Taken back lead to his own team only; Operations anywhere", async () => {

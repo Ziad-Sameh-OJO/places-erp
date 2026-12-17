@@ -8,6 +8,9 @@ import { NotificationsService } from "../../core/notifications/notifications.ser
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { leadScope } from "./lead-scope";
 
+/** Who can be tagged: a salesperson or a Team Leader (who sells too) still working here — the picker's list. */
+const TAGGABLE = { user: { status: { not: "DISABLED" as const }, roles: { some: { role: { key: { in: ["sales", "tl"] } } } } } };
+
 /**
  * M-01 · Tags (client, 11 Nov): a salesperson tags the others working the same deal on the lead; the Team Leader
  * approves (domain tagApprover) and the tagged salesperson then sees and works it with its owner (leadScope).
@@ -18,10 +21,7 @@ export class LeadTagsService {
 
   /** The salespeople one can tag (and the Team Leaders who sell). */
   people() {
-    return this.db.employee.findMany({
-      where: { user: { status: { not: "DISABLED" }, roles: { some: { role: { key: { in: ["sales", "tl"] } } } } } },
-      select: { id: true, name: true }, orderBy: { name: "asc" },
-    });
+    return this.db.employee.findMany({ where: TAGGABLE, select: { id: true, name: true }, orderBy: { name: "asc" } });
   }
 
   async request(me: CurrentUser, input: TagRequest): Promise<LeadTags> {
@@ -33,7 +33,8 @@ export class LeadTagsService {
     if (problem) throw new BadRequestException(problem);
     const [by, tagged] = await Promise.all([
       this.db.employee.findUniqueOrThrow({ where: { id: me.employeeId }, select: { id: true, teamLeaderId: true } }),
-      this.db.employee.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, teamLeaderId: true, userId: true } }),
+      // only someone the picker offers: a tag gives the lead to whoever it names (leadScope), so not HR, a disabled account…
+      this.db.employee.findMany({ where: { AND: [TAGGABLE, { id: { in: ids } }] }, select: { id: true, name: true, teamLeaderId: true, userId: true } }),
     ]);
     if (tagged.length !== ids.length) throw new BadRequestException("اختار سيلز من القايمة");
     const asker = { employeeId: by.id, teamLeaderId: by.teamLeaderId, isTl: me.roles.includes("tl") };

@@ -134,3 +134,17 @@ test("refused: a draft unit, a bad time, HR (no leads), someone else's lead", as
   const other = await session("mahmoud.ali@places-egy.com"); // another team's TL: the lead is outside his scope
   assert.equal((await book(other, ids.interested!, { kind: "Visit", at: soon(10), unitIds: [] })).status, 404);
 });
+
+test("1.24: a visit whose postponement waits or was approved gets no «دوس Done» Alarm (Done is refused on it); once rejected, it does", async () => {
+  const v = await prisma.leadVisit.create({ data: { leadId: ids.near!, kind: "visit", at: new Date(Date.now() - 3 * 60_000), byUserId: mohsenUser, postponeStatus: "pending", postponeReason: "العميل سافر" } });
+  const alarms = () => prisma.notification.count({ where: { userId: mohsenUser, event: "lead.visit_due", text: { contains: `E2E ${stamp} زيارة 1` } } });
+  await visitAlarmTick();
+  assert.equal(await alarms(), 0);
+  await prisma.leadVisit.update({ where: { id: v.id }, data: { postponeStatus: "approved" } });
+  await visitAlarmTick();
+  assert.equal(await alarms(), 0);
+  assert.equal((await prisma.leadVisit.findUniqueOrThrow({ where: { id: v.id } })).alarmedAt, null);
+  await prisma.leadVisit.update({ where: { id: v.id }, data: { postponeStatus: "rejected" } });
+  await visitAlarmTick();
+  assert.equal(await alarms(), 1);
+});

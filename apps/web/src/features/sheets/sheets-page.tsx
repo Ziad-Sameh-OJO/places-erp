@@ -58,6 +58,7 @@ function AccountsCard() {
   const { part } = useMe();
   const qc = useQueryClient();
   const run = useAction();
+  const saveCell = useAction({ queue: true }); // two cells edited in a row both save (never dropped while one saves)
   const ask = useConfirm();
   const q = useQuery({ queryKey: GRID, queryFn: () => api.get<SheetGrid>("/sheets/accounts") });
   const [search, setSearch] = useState("");
@@ -79,7 +80,7 @@ function AccountsCard() {
   const save = (r: SheetRowView, c: SheetColumnView, value: string) => {
     setEditing(null);
     if (value.trim() === (r.cells[c.id] ?? "")) return;
-    void run(async () => { await api.patch(`/sheets/accounts/rows/${r.id}`, { columnId: c.id, value }); await refresh(); });
+    void saveCell(async () => { await api.patch(`/sheets/accounts/rows/${r.id}`, { columnId: c.id, value }); await refresh(); });
   };
   return (
     <Card title={t("title")} icon="list" sub={t("sub")} extra={
@@ -299,7 +300,7 @@ function FoldersCard() {
           <button className="btn ghost sm"><Icon name="plus" />{t("new")}</button>
         </form>
       )}
-      {open && <FolderFiles folder={open} onClose={() => setOpen(null)} />}
+      {open && <FolderFiles folder={folders.find((f) => f.id === open.id) ?? open} onClose={() => setOpen(null)} />}
     </Card>
   );
 }
@@ -338,7 +339,7 @@ function FolderFiles({ folder, onClose }: { folder: SheetFolderView; onClose: ()
       )}
       {edits && (
         <form className="row" onSubmit={onFormSubmit(rename)}>
-          <input name="name" required maxLength={80} defaultValue={folder.name} aria-label={t("name")} />
+          <input key={folder.name} name="name" required maxLength={80} defaultValue={folder.name} aria-label={t("name")} />
           <button className="btn ghost sm">{t("rename")}</button>
         </form>
       )}

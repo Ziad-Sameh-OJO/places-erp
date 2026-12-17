@@ -59,3 +59,12 @@ test("client 14/12 · an official holiday inside a leave is a day off for everyo
   assert.equal(leaveDays("2027-03-07", "2027-03-11", [{ from: "2027-03-10", to: "2027-03-12" }]), 3);
   assert.equal(leaveProblem({ type: "اعتيادي", from: "2027-01-03", to: "2027-01-07", today: "2027-01-01", left: 4, hasDocument: false, holidays: [{ from: "2027-01-07", to: "2027-01-07" }] }), null);
 });
+
+test("client 14/12 · the report's period column counts a leave over a holiday as its own total does", () => {
+  const xmas = [{ from: "2027-01-07", to: "2027-01-07" }];
+  // Tue 29 Dec 2026 → Thu 7 Jan 2027, January only: Sun 3 → Thu 7 = 5 working days, Thu 7 Jan a holiday → 4
+  assert.equal(daysWithin("2026-12-29", "2027-01-07", "2027-01-01", "2027-01-31", xmas), 4);
+  assert.equal(daysWithin("2027-01-03", "2027-01-07", "2027-01-01", "2027-01-31", xmas), leaveDays("2027-01-03", "2027-01-07", xmas));
+  // a holiday outside the period changes nothing in it
+  assert.equal(daysWithin("2026-12-29", "2027-01-07", "2026-12-01", "2026-12-31", xmas), 3); // Tue 29, Wed 30, Thu 31
+});

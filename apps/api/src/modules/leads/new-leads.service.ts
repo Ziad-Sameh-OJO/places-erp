@@ -13,6 +13,12 @@ import { KpisService } from "../kpis/kpis.service";
 
 const NO_LEAD = "الليد ده مش موجود أو مبقاش معاك";
 const DECIDED = "القرار ده اتاخد قبل كده";
+const STALE = "الليد مبقاش Interested مع Telesales · الطلب ده اتلغى";
+/**
+ * A request is still the lead's while the lead is as Telesales sent it: with her, Interested, in no Draft tab. Moved on
+ * since (by hand, to a Draft, another stage), routing the old request would take it from its new holder.
+ */
+const STILL_ASKED = { archivedAt: null, ownedByTelesales: true, stage: "INTERESTED", draft: null } as const;
 
 /**
  * 1.17 · M-01 2.3: a lead that came to Telesales on the third No Answer rotation and became Interested goes back to the
@@ -50,7 +56,7 @@ export class NewLeadsService {
   /** Operations' queue, with each request's clock (the KPI item's minutes, 30 by default). */
   async pending(me: CurrentUser, now = new Date()): Promise<NewLeadRequestRow[]> {
     const hideArea = me.fields.hidden("leads").has("area"); // M-09
-    const [rows, { newLeadMin }] = await Promise.all([this.repo.pendingNewLeads(), this.kpis.leadClocks()]);
+    const [rows, { newLeadMin }] = await Promise.all([this.repo.pendingNewLeads(STILL_ASKED), this.kpis.leadClocks()]);
     const people = new Map((await this.repo.userNames([...new Set(rows.map((r) => r.newLeadRequestedById).filter((x): x is string => !!x))])).map((p) => [p.userId, p.name]));
     return rows.map((r) => ({
       id: r.id, code: r.code, name: r.name, area: hideArea ? "" : r.area, requestedAt: r.newLeadRequestedAt!.toISOString(),
@@ -71,13 +77,14 @@ export class NewLeadsService {
       const lead = await tx.lead.findFirst({ where: { id, archivedAt: null, newLeadRequestedAt: { not: null } }, select: { name: true, area: true, assignedToId: true, newLeadRequestedAt: true, newLeadRoutedAt: true } });
       if (!lead) throw new NotFoundException("الطلب ده مش موجود");
       if (lead.newLeadRoutedAt) throw new ConflictException(DECIDED);
+      if (!(await tx.lead.count({ where: { id, ...STILL_ASKED } }))) throw new ConflictException(STALE);
       const router = new LeadRouter(await this.repo.lockRouting(tx));
       const to = picked?.id ?? router.next(lead.area, await this.leads.areaPool(tx, lead.area));
       if (!to) throw new BadRequestException("مفيش سيلز متاح على الـ area دي · اختار سيلز معيّن");
       if (picked) router.assignedByHand(picked.id);
       const now = new Date();
       const done = await tx.lead.updateMany({
-        where: { id, newLeadRoutedAt: null },
+        where: { id, newLeadRoutedAt: null, ...STILL_ASKED },
         data: { assignedToId: to, assignedAt: now, ownedByTelesales: false, stage: "FRESH", touched: false, firstActionAt: null, slaWarnedAt: null,
           rotation: 1, noAnswerCount: 0, naMarkedAt: null, naMarkedById: null, naRemindedAt: null, newLeadRoutedAt: now, newLeadRoutedById: me.id },
       });

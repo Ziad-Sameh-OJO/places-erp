@@ -93,3 +93,21 @@ test("a rejected request moves nothing", async () => {
   assert.equal((await prisma.lead.findUniqueOrThrow({ where: { code: `L-HO${stamp}-1` } })).assignedToId, leaver.employeeId);
   assert.equal((await prisma.handover.findUniqueOrThrow({ where: { id } })).status, "rejected");
 });
+
+test("M-09 2.4 · the heir's last working day passed after the request: approving is refused and nothing moves; rejecting still closes it", async () => {
+  await prisma.lead.update({ where: { code: `L-HO${stamp}-1` }, data: { assignedToId: leaver.employeeId } });
+  const r = await ask(nancy, heir.userId);
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const id = r.body.id as string;
+  await prisma.user.update({ where: { id: heir.userId }, data: { endDate: new Date(Date.now() - 3 * 86_400_000) } });
+  try {
+    const late = await call(`/access/handovers/${id}/decision`, { method: "POST", cookie: boss, body: { approve: true } });
+    assert.equal(late.status, 400);
+    assert.match(late.body.error, /مبقاش شغال/);
+    assert.equal((await prisma.lead.findUniqueOrThrow({ where: { code: `L-HO${stamp}-1` } })).assignedToId, leaver.employeeId);
+    assert.equal((await prisma.handover.findUniqueOrThrow({ where: { id } })).status, "pending");
+    assert.equal((await call(`/access/handovers/${id}/decision`, { method: "POST", cookie: boss, body: { approve: false } })).status, 204);
+  } finally {
+    await prisma.user.update({ where: { id: heir.userId }, data: { endDate: null } });
+  }
+});

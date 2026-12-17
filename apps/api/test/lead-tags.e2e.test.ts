@@ -38,6 +38,12 @@ const tagsOf = async (who: K) => (await call(`/lead-tags?leadId=${leadId}`, { co
 test("what can't be tagged: yourself, the owner; a lead you don't reach is 404", async () => {
   assert.equal((await ask("mohsen", [emp.mohsen])).status, 400);
   assert.equal((await ask("ali", [emp.eid])).status, 404); // Ahmed Ali doesn't reach Mohsen's lead (yet)
+  // only someone the picker lists (a salesperson or a Team Leader still working here): a tag opens the lead to them
+  const hrId = (await prisma.employee.findFirstOrThrow({ where: { user: { email: "hr.manager@places-egy.com" } } })).id;
+  const hr = await ask("mohsen", [hrId]);
+  assert.equal(hr.status, 400);
+  assert.equal(hr.body.error, "اختار سيلز من القايمة");
+  assert.equal(await prisma.leadTag.count({ where: { leadId, employeeId: hrId } }), 0);
 });
 
 test("Mohsen tags Ahmed Ali → Pending with Abdallah; another TL can't decide; approved, Ahmed Ali sees and works the lead", async () => {

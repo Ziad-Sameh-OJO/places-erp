@@ -1,5 +1,5 @@
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import type { PrismaClient } from "@places/db";
+import type { Prisma, PrismaClient } from "@places/db";
 import type { OwnerDataAccessView } from "@places/contracts";
 import { OWNER_DATA_ELIGIBLE, UNIT_PRIVATE_ROLE, grantsOwnerData } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -25,12 +25,14 @@ export class OwnerDataService {
 
   /**
    * Who it may be opened to: the Office Manager and the Super Admins (client 14/12), active, but never the Inventory
-   * Manager (she always sees it) or the one asking.
+   * Manager (she always sees it) or the one asking. `granted`: people who hold it whatever they are now (their role
+   * changed, they left): the grant still applies (GrantsService), so they're listed to be switched off.
    */
-  private people(me: CurrentUser) {
+  private people(me: CurrentUser, granted: string[] = []) {
+    const eligible: Prisma.UserWhereInput = { status: "ACTIVE",
+      AND: [{ roles: { none: { role: { key: UNIT_PRIVATE_ROLE } } } }, { roles: { some: { role: { key: { in: [...OWNER_DATA_ELIGIBLE] } } } } }] };
     return this.db.user.findMany({
-      where: { status: "ACTIVE", employee: { isNot: null }, id: { not: me.id },
-        AND: [{ roles: { none: { role: { key: UNIT_PRIVATE_ROLE } } } }, { roles: { some: { role: { key: { in: [...OWNER_DATA_ELIGIBLE] } } } } }] },
+      where: { employee: { isNot: null }, id: { not: me.id }, OR: [eligible, ...(granted.length ? [{ id: { in: granted } }] : [])] },
       select: { id: true, employee: { select: { name: true } }, roles: { select: { primary: true, role: { select: { label: true } } } } },
       orderBy: { employee: { name: "asc" } },
     });
@@ -38,7 +40,8 @@ export class OwnerDataService {
 
   async list(me: CurrentUser): Promise<OwnerDataAccessView> {
     this.grantor(me);
-    const [people, on] = await Promise.all([this.people(me), this.db.ownerDataAccess.findMany({ select: { userId: true } })]);
+    const on = await this.db.ownerDataAccess.findMany({ select: { userId: true } });
+    const people = await this.people(me, on.map((x) => x.userId));
     return {
       people: people.map((u) => ({ userId: u.id, name: u.employee?.name ?? "", role: (u.roles.find((r) => r.primary) ?? u.roles[0])?.role.label ?? "" })),
       on: on.map((x) => x.userId),
@@ -47,10 +50,11 @@ export class OwnerDataService {
 
   async set(me: CurrentUser, userId: string, on: boolean) {
     this.grantor(me);
-    const person = (await this.people(me)).find((u) => u.id === userId);
+    const had = !!(await this.db.ownerDataAccess.findUnique({ where: { userId } }));
+    // opening it needs someone it may be opened to; a grant already there can always be switched off
+    const person = (await this.people(me, had ? [userId] : [])).find((u) => u.id === userId);
     if (!person) throw new NotFoundException("الشخص ده مش موجود");
     const name = person.employee?.name ?? "";
-    const had = !!(await this.db.ownerDataAccess.findUnique({ where: { userId } }));
     if (had === on) return;
     await this.db.$transaction(async (tx) => {
       if (on) await tx.ownerDataAccess.create({ data: { userId, grantedById: me.id } });

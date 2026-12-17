@@ -36,14 +36,18 @@ before(async () => {
   // New Lead: in time (10 min) · late (45 min) · waiting past 30 min · waiting 5 min (not counted) · routed by someone else (not hers)
   await lead({ newLeadRequestedAt: ago(2 * HOUR), newLeadRoutedAt: ago(2 * HOUR - 10 * MIN), newLeadRoutedById: heba.userId });
   await lead({ newLeadRequestedAt: ago(3 * HOUR), newLeadRoutedAt: ago(3 * HOUR - 45 * MIN), newLeadRoutedById: heba.userId });
-  await lead({ newLeadRequestedAt: ago(2 * HOUR) });
-  await lead({ newLeadRequestedAt: ago(5 * MIN) });
+  // a request still waiting is on an Interested lead with Telesales, out of any Draft (as Operations' queue has it)
+  const waiting = { ownedByTelesales: true, draft: null };
+  await lead({ newLeadRequestedAt: ago(2 * HOUR), ...waiting });
+  await lead({ newLeadRequestedAt: ago(5 * MIN), ...waiting });
   await lead({ newLeadRequestedAt: ago(4 * HOUR), newLeadRoutedAt: ago(3 * HOUR), newLeadRoutedById: other });
   // Draft: kept after 10 h · Draft Admin waiting 30 h · Draft waiting 2 h (not counted)
   const d = async (kind: string, at: Date, keptAt: Date | null = null) => prisma.leadDraft.create({ data: { leadId: await lead({ draft: kind }), kind, at, keptAt, stage: "INTERESTED" } });
   await d("draft", ago(30 * HOUR), ago(20 * HOUR));
   await d("admin", ago(30 * HOUR));
   await d("draft", ago(2 * HOUR));
+  // overtaken: requested 3 hours ago, then the lead went to the Draft Admin — it can't be routed any more, so not late
+  await lead({ newLeadRequestedAt: ago(3 * HOUR), draft: "admin" });
 });
 
 after(async () => {
@@ -68,7 +72,7 @@ test("11.15 · New Lead within 30 minutes and Draft decisions within 24 hours on
   assert.match(nl, /^\d+ في الميعاد من \d+ · اتأخرت في: /);
   assert.ok(nl.includes(`${NAME} 2 (45 د)`), nl);
   assert.ok(nl.includes(`${NAME} 3 (120 د، لسه مستني)`), nl);
-  for (const x of [1, 4, 5]) assert.ok(!nl.includes(`${NAME} ${x} (`), `${x}: in time, still in time, or routed by someone else`);
+  for (const x of [1, 4, 5, 9]) assert.ok(!nl.includes(`${NAME} ${x} (`), `${x}: in time, still in time, routed by someone else, or overtaken by a Draft`);
   const dr = detail("draftAction");
   assert.ok(dr.includes(`${NAME} 7 (Draft Admin · 30 س، لسه مستني)`), dr);
   for (const x of [6, 8]) assert.ok(!dr.includes(`${NAME} ${x} (`), `${x}: decided in time, or still in time`);

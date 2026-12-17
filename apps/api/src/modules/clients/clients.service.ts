@@ -9,6 +9,7 @@ import { ownedBy } from "../../core/authz/scope";
 import { EXPORT_LIMIT } from "../../core/http/excel";
 import type { CurrentUser } from "../../core/auth/current-user.decorator";
 import { SettingsService } from "../settings/settings.service";
+import { closeUnitFollowups } from "../inventory/unit-followups";
 import { type ClientSearch, ClientsRepository, type ClientRowRecord, type FileDealRecord } from "./clients.repository";
 
 const NO_CLIENT = "الملف ده مش موجود أو مش معاك";
@@ -106,6 +107,8 @@ export class ClientsService {
         for (const u of units) {
           await this.audit.record({ module: "inventory", entity: "Unit", entityId: u.id, action: "update", userId: me.id, before: { lastOwnerUpdateAt: u.lastOwnerUpdateAt }, after: { lastOwnerUpdateAt: row.at } }, tx);
         }
+        // as the unit's own button does (2.29): their follow-ups are done, or the stale-units job never opens the next one
+        await closeUnitFollowups(tx, this.audit, me.id, units.map((u) => u.id), row.at);
       }
       return { id: row.id, at: row.at.toISOString() };
     });

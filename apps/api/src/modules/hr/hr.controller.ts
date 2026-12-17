@@ -4,7 +4,7 @@ import type { Response } from "express";
 import type { PrismaClient } from "@places/db";
 import { ExcuseAsk, NewOneOnOne, NewPenalty, OneQuestions, LeaveAsk, LeaveReject, MonthQuery, BalancesQuery, AttendanceDayQuery, AttendanceEntry, DecideDay, HrSettings, AttendanceExport, AttendanceRange, EmployeeFilters, EmployeePatch, FINGERPRINT_COLUMNS, FingerprintRow, LinkUnmatched } from "@places/contracts";
 import { sendXlsx } from "../../core/http/excel";
-import { IMPORT_MAX_BYTES, parseSheet, preview, type UploadedSheet } from "../../core/http/import";
+import { IMPORT_MAX_BYTES, IMPORT_TX, parseSheet, preview, type UploadedSheet } from "../../core/http/import";
 import { AttendanceService } from "./attendance.service";
 import { LeavesService } from "./leaves.service";
 import { PeopleCareService } from "./people-care.service";
@@ -31,6 +31,8 @@ export class HrController {
   constructor(private readonly hr: HrService, private readonly attendance: AttendanceService, private readonly leaves: LeavesService, private readonly care: PeopleCareService, private readonly excuses: ExcusesService, @Inject(PRISMA) private readonly db: PrismaClient) {}
 
   private readonly run = <T>(fn: (tx: Tx) => Promise<T>) => this.db.$transaction(fn);
+  /** A fingerprint sheet (up to thousands of rows, a few queries each) or a name's waiting days: longer than Prisma's 5 s default. */
+  private readonly importRun = <T>(fn: (tx: Tx) => Promise<T>) => this.db.$transaction(fn, IMPORT_TX);
 
   @Get("employees")
   @Requires("hr", "view")
@@ -146,7 +148,7 @@ export class HrController {
   @Requires("hr", "edit")
   @Part("hr", "btnAttendance") // «ربط الأسماء»
   link(@Me() me: CurrentUser, @Param("id") id: string, @Body(new ZodPipe(LinkUnmatched)) body: { employeeId: string }) {
-    return this.attendance.link(me, id, body.employeeId, this.run);
+    return this.attendance.link(me, id, body.employeeId, this.importRun);
   }
 
   @Get("attendance/import/template")
@@ -167,7 +169,7 @@ export class HrController {
   @Requires("hr", "import") @UseInterceptors(sheet) @HttpCode(200)
   @Part("hr", "btnAttendanceUpload")
   async importSheet(@Me() me: CurrentUser, @UploadedFile() file?: UploadedSheet) {
-    return this.attendance.importSheet(me, await parseSheet(file, FINGERPRINT_COLUMNS, FingerprintRow, byPersonDay), this.run);
+    return this.attendance.importSheet(me, await parseSheet(file, FINGERPRINT_COLUMNS, FingerprintRow, byPersonDay), this.importRun);
   }
 
   /* ---- 7.5 · 7.6 · leaves ---- */

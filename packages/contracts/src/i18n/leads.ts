@@ -294,4 +294,9 @@ export default [
   ["اختار نتيجة المكالمة أو اكتب فيدباك", "Pick the call result or write feedback"],
   ["اكتب رقم أو اسم أو شركة", "Write a number, a name or a company"],
   ["التيم ليدر بيبعت لسيلز من التيم بتاعه بس", "A Team Leader sends only to salespeople on their team"],
+  // the leads review: a stale New Lead request, a duplicate's number on another lead, a Done Deal to a Draft tab, a negative budget
+  ["الليد مبقاش Interested مع Telesales · الطلب ده اتلغى", "The lead is no longer Interested with Telesales · this request was cancelled"],
+  ["رقم من الجديد موجود في ليد تاني ({codes}) · مااتضافش", "A number from the new entry is on another lead ({codes}) · it wasn't added"],
+  ["الليد ده عليه Done Deal · مايتأرشفش", "This lead has a Done Deal · it can't be archived"],
+  ["الـ Budget مايبقاش بالسالب", "The Budget can't be negative"],
 ] satisfies Pair[];

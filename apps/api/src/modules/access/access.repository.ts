@@ -55,9 +55,9 @@ export class AccessRepository {
     return this.db.role.findMany({ where: { key: { in: keys } }, include: { permissions: true, fieldRules: true, partRules: true } });
   }
 
-  /** `unseen`: the modules whose records the reader may not see. */
-  audit(f: AuditFilters, unseen: string[]) {
-    const where = auditWhere(f, unseen);
+  /** `seen`: the modules whose records the reader may see (null = all of them). */
+  audit(f: AuditFilters, seen: string[] | null) {
+    const where = auditWhere(f, seen);
     return this.db.$transaction([
       this.db.auditLog.findMany({ where, orderBy: { at: "desc" }, skip: (f.page - 1) * f.pageSize, take: f.pageSize }),
       this.db.auditLog.count({ where }),
@@ -65,8 +65,8 @@ export class AccessRepository {
   }
 
   /** Same filters, every row (the Excel export), capped by the caller. */
-  allAudit(f: AuditFilters, take: number, unseen: string[]) {
-    return this.db.auditLog.findMany({ where: auditWhere(f, unseen), orderBy: { at: "desc" }, take });
+  allAudit(f: AuditFilters, take: number, seen: string[] | null) {
+    return this.db.auditLog.findMany({ where: auditWhere(f, seen), orderBy: { at: "desc" }, take });
   }
 
   /** Who each account is, for the log's «مين» and «على» columns. */
@@ -93,8 +93,8 @@ export class AccessRepository {
   }
 }
 
-const auditWhere = (f: AuditFilters, unseen: string[]): Prisma.AuditLogWhereInput => ({
-  module: { ...(f.module ? { equals: f.module } : {}), notIn: unseen },
+const auditWhere = (f: AuditFilters, seen: string[] | null): Prisma.AuditLogWhereInput => ({
+  module: { ...(f.module ? { equals: f.module } : {}), ...(seen ? { in: seen } : {}) },
   ...(f.entityId ? { entityId: f.entityId } : {}),
   ...(f.userId ? { userId: f.userId } : {}),
   // Cairo calendar days: from the start of `from` to the end of `to`

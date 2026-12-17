@@ -346,6 +346,32 @@ test("Operations decides: chosen fields and the channel move, both mobiles stay,
   assert.equal((await call(`/leads/duplicates/${dupId}/decide`, { method: "POST", cookie: ops, body: { name: "maybe" } })).status, 400);
 });
 
+test("Q7: a mobile of the entry that became another lead meanwhile isn't added to the old one; the rest of the decision applies", async () => {
+  const PA = `011${stamp.slice(-7)}7`, PB = `011${stamp.slice(-7)}8`;
+  const base = { area: "التجمع الخامس", type: "Rent", channel: "Facebook" };
+  const old = await call("/leads", { method: "POST", cookie: mohsen, body: { ...base, name: `E2E-D ${stamp} قديم`, phones: [PA] } });
+  assert.equal(old.status, 201, JSON.stringify(old.body));
+  dupLeads.push(old.body.id);
+  assert.equal((await call("/leads", { method: "POST", cookie: hadeer, body: { ...base, name: `E2E-D ${stamp} مكرر`, phones: [PB, PA], keep: true } })).status, 409);
+  // before Operations decides, PB comes in on its own and becomes a lead
+  const other = await call("/leads", { method: "POST", cookie: mohsen, body: { ...base, name: `E2E-D ${stamp} لوحده`, phones: [PB] } });
+  assert.equal(other.status, 201, JSON.stringify(other.body));
+  dupLeads.push(other.body.id);
+
+  const row = (await call("/leads/duplicates", { cookie: ops })).body.find((x: { lead: { id: string } }) => x.lead.id === old.body.id);
+  assert.ok(row);
+  const r = await call(`/leads/duplicates/${row.id}/decide`, { method: "POST", cookie: ops, body: { name: "new" } });
+  assert.equal(r.status, 204, JSON.stringify(r.body));
+  const lead = await prisma.lead.findUniqueOrThrow({ where: { id: old.body.id } });
+  assert.deepEqual(lead.phones, [PA]); // PB stays on its own lead only
+  assert.equal(lead.name, `E2E-D ${stamp} مكرر`); // the rest of the decision applies
+  assert.equal(await prisma.lead.count({ where: { phones: { has: PB }, archivedAt: null } }), 1);
+  const lines = (await prisma.leadActivity.findMany({ where: { leadId: old.body.id, kind: "duplicate" }, select: { text: true } })).map((a) => a.text);
+  assert.ok(lines.includes(`رقم من الجديد موجود في ليد تاني (${other.body.code}) · مااتضافش`), lines.join("\n"));
+  const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: old.body.id, action: "duplicate-decision" } });
+  assert.deepEqual((audit.after as { notAdded?: string[] }).notAdded, [PB]);
+});
+
 /* ---------------- 1.6 the list's SLA column, the KPI tiles, the filters' choices ---------------- */
 
 const slaCodes: string[] = [];

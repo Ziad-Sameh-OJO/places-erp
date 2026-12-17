@@ -294,27 +294,24 @@ export class NotActiveService {
 
   /**
    * Done (M-03 1.1 · 7.1): the unit from this number, with the main inventory's fields; it's a draft until Manar
-   * confirms it (Q15), and Manar gets the Alarm that a new unit is to be added. The row is claimed first.
+   * confirms it (Q15), and Manar gets the Alarm that a new unit is to be added. The row is claimed first, and the claim,
+   * the unit and the row's link to it are one transaction: a unit that can't be made leaves the row as it was, and a
+   * row is never Done without its unit.
    */
   async done(me: CurrentUser, rowId: string, input: UnitInput): Promise<CreatedUnit> {
     const row = await this.repo.row(rowId, this.scope(me));
     if (!row) throw new NotFoundException(NO_ROW);
-    if (!(await this.repo.claimDone(rowId)).count) throw new BadRequestException("الصف ده Done خلاص");
-    let unit: CreatedUnit;
-    try {
-      unit = await this.inventory.create(me, input);
-    } catch (e) {
-      await this.repo.restore(rowId, row.status, row.feedback);
-      throw e;
-    }
-    const sheet = await this.db.$transaction(async (tx) => {
+    const { unit, sheet } = await this.db.$transaction(async (tx) => {
+      if (!(await this.repo.claimDone(tx, rowId)).count) throw new BadRequestException("الصف ده Done خلاص");
+      const unit = await this.inventory.createIn(tx, me, input);
       await this.repo.setUnit(tx, rowId, unit.id);
       await this.audit.record({ module: "notactive", entity: "NotActiveRow", entityId: rowId, action: "done", userId: me.id,
         before: { status: row.status }, after: { status: "Done", unitId: unit.id, code: unit.code } }, tx);
-      return this.repo.sheet(row.sheetId, tx);
+      return { unit, sheet: await this.repo.sheet(row.sheetId, tx) };
     });
+    await this.inventory.announce(unit); // marketing's Live Alert, as for any new unit, once it's saved
     await this.notifications.notify({ event: "notactive.done", text: `${me.name} جابت وحدة جديدة ${unit.code} من شيت ${sheet?.name ?? ""} · تتضاف للانفنتوري`, link: `/inventory?unit=${unit.id}` });
-    return unit;
+    return { id: unit.id, code: unit.code };
   }
 
   /** M-09 field permissions: a hidden number (the sheet's «Number» column) or feedback never leaves the API. */

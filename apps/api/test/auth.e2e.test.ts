@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hash } from "@node-rs/argon2";
 import { prisma } from "@places/db";
-import { API, PW, call, login, mark } from "./helpers.ts";
+import { API, PW, call, lastMail, login, mark } from "./helpers.ts";
 
 test("behind the web app's /api proxy the client's IP is used (rate limit, audit), not the proxy's (13.3)", async () => {
   const ip = `198.51.100.${1 + Math.floor(Math.random() * 254)}`;
@@ -93,6 +93,50 @@ test("5 wrong passwords lock the account for 15 minutes, then it opens by itself
     await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
     await prisma.user.delete({ where: { id: u.id } });
     await prisma.$disconnect();
+  }
+});
+
+test("wrong passwords sent at once all count: the 5th locks, once (M-09 2.4)", async () => {
+  const email = `lock-burst-${Date.now()}@places.test`;
+  mark(email);
+  const u = await prisma.user.create({ data: { email, status: "ACTIVE", passwordHash: await hash(PW) } });
+  const burst = async (n: number) => (await Promise.all(Array.from({ length: n }, () => login(email, "wrong-password-1")))).map((r) => r.status);
+  try {
+    assert.deepEqual(await burst(4), [401, 401, 401, 401]);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).failedLogins, 4); // none lost
+    assert.equal((await login(email)).status, 200); // 4 leave it open; the session starts the count again
+    assert.deepEqual(await burst(5), [401, 401, 401, 401, 401]);
+    await lockedFor15(u.id);
+    assert.match((await login(email)).body.error, /مقفول ربع ساعة/);
+    assert.equal(await prisma.auditLog.count({ where: { entityId: u.id, action: "locked" } }), 1);
+  } finally {
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
+    await prisma.user.delete({ where: { id: u.id } });
+  }
+});
+
+test("M-09 2.4 · past the last working day the emailed code opens nothing; the day back, the same code works", async () => {
+  const email = `otp-ended-${Date.now()}@places.test`;
+  mark(email);
+  const u = await prisma.user.create({ data: { email, status: "ACTIVE", otpRequired: true, passwordHash: await hash(PW) } });
+  try {
+    const since = Date.now();
+    assert.equal((await login(email)).body.otpRequired, true);
+    const code = lastMail(email, since).text.match(/\d{6}/)![0];
+    // his last working day ended after the password step (HR set it, or midnight passed)
+    await prisma.user.update({ where: { id: u.id }, data: { endDate: new Date(Date.now() - 3 * 86_400_000) } });
+    const late = await call("/auth/otp", { method: "POST", body: { email, code } });
+    assert.deepEqual([late.status, late.cookie], [401, undefined]);
+    await prisma.user.update({ where: { id: u.id }, data: { endDate: null } });
+    const ok = await call("/auth/otp", { method: "POST", body: { email, code } });
+    assert.equal(ok.status, 200);
+    assert.equal((await call("/auth/me", { cookie: ok.cookie })).status, 200);
+  } finally {
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await prisma.authToken.deleteMany({ where: { userId: u.id } });
+    await prisma.auditLog.deleteMany({ where: { entityId: u.id } });
+    await prisma.user.delete({ where: { id: u.id } });
   }
 });
 

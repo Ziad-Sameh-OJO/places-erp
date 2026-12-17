@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from "@nestjs/common";
 import type { Prisma, PrismaClient } from "@places/db";
 import type { CallActionInput, CallDraftView, CallLinesView, CallResultInput, CallRowView, CallSendInput, CallSheetDecision, CallSheetInput, CallSheetView, CallsPage, CallsQuery, CallsTab, CreateLead, CreatedLead, DraftCallInput, QuickCallInput, UpdateLead } from "@places/contracts";
@@ -14,6 +15,7 @@ import { ListRequestsService } from "../inventory/list-requests.service";
 import { NotActiveService } from "../inventory/not-active.service";
 
 const NO_ROW = "الرقم ده مش موجود", NO_SHEET = "الشيت ده مش موجود", LINK = "/calls";
+const CONVERTED = "الرقم ده اتحوّل ليد قبل كده";
 const STAGE = new Map<string, string>(LEAD_STAGES.map((s) => [s.toUpperCase().replace(/ /g, "_"), s]));
 const MAX_DRAFTS = 200;
 /** client 14/12: «+ رقم» goes into one sheet of his, open as long as he adds to it */
@@ -358,8 +360,18 @@ export class CallsService implements OnApplicationBootstrap {
   async toLead(me: CurrentUser, id: string, body: CreateLead): Promise<CreatedLead> {
     if (!me.grants.can("leads", "create")) throw new ForbiddenException("مش مسموحلك تضيف ليد");
     const r = await this.ownRow(me, id);
-    if (r.leadId) throw new BadRequestException("الرقم ده اتحوّل ليد قبل كده");
-    const lead = await this.leads.create(me, body);
+    if (r.leadId) throw new BadRequestException(CONVERTED);
+    // the row is claimed with the new lead's id before the lead is made: a double click's second request stops here,
+    // instead of making a second lead or, with the first one's number already a lead, a duplicate for Operations (Q7)
+    const leadId = randomUUID();
+    if (!(await this.db.callRow.updateMany({ where: { id, leadId: null }, data: { leadId } })).count) throw new BadRequestException(CONVERTED);
+    let lead: CreatedLead;
+    try {
+      lead = await this.leads.create(me, body, leadId);
+    } catch (e) {
+      await this.db.callRow.updateMany({ where: { id, leadId }, data: { leadId: null } }); // no lead made: the row is free again
+      throw e;
+    }
     const now = new Date();
     await this.db.$transaction(async (tx) => {
       await tx.callRow.update({ where: { id }, data: { leadId: lead.id, outcome: "interested", actedAt: now } });

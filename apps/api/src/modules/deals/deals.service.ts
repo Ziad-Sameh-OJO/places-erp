@@ -541,6 +541,7 @@ export class DealsService {
         after: { amount: toDecimal(amount), status: toDb(status), collected: toDecimal(collected(after)), reason: input.reason, tcr: code, ...posted, ...(entry ? { collectionEntry: entry } : {}), ...(legacy ? {} : { net: toDecimal(split.net) }), ...(resigners.length ? { signaturesReset: resigners } : {}) } }, tx);
       const date = localDate(new Date());
       if (status === "Fully Collected" && money.status !== "Fully Collected") await this.commissionsDue(tx, me, d, after, date);
+      else if (status === "Fully Collected") await this.commissionsCorrected(tx, me, d, after, date, code);
       await this.tlDue(tx, me, [...after.buyers, ...after.sellers], [p.receivedAt.toISOString().slice(0, 7)], date); // 5.8: the month's collections changed
       return { full: status === "Fully Collected" && money.status !== "Fully Collected", code: d.code, tcr: code, resigners };
     });
@@ -703,6 +704,31 @@ export class DealsService {
       await this.repo.freezePct(tx, d.id, s.salesId, s.schemePercent); // Q1: his due follows this entry's %, not a later one
     }
     await this.ledger.post(me, { date, nature: "عمولة مبيعات مستحقة", source: "deal", sourceId: d.id, memo: `عمولة السيلز على ${d.code} · اتحصّلت بالكامل`, lines }, tx);
+  }
+
+  /**
+   * 5.15 on a deal fully collected before and after: the corrected NET moves each salesperson's commission, which was
+   * already due on his 21103 account. Only the difference from what the deal posted there is booked, under the same
+   * source, so «كشف عمولة» (worked out from the collections) and his balance agree, and a cancel still reverses it all.
+   * Q1: at the % frozen when it was posted; today's scheme only for someone with nothing posted yet.
+   */
+  private async commissionsCorrected(tx: Prisma.TransactionClient, me: CurrentUser, d: DealRecord, money: DealMoney, date: string, tcr: string) {
+    const frozen = new Map((await this.repo.frozenPcts(tx, d.id)).map((p) => [p.employeeId, Number(p.commissionPct)]));
+    const people = new Map((await this.repo.schemes([...money.buyers, ...money.sellers], tx)).map((e) => [e.id, e]));
+    const shares = splitDeal(money, (sid) => frozen.get(sid) ?? Number(people.get(sid)?.commissionPct ?? 0)).filter((s) => s.commission > 0 || frozen.has(s.salesId));
+    if (!shares.length) return;
+    const { accounts } = await this.ledger.balances(tx);
+    const expense = accounts.find((a) => a.code === SALES_COMMISSION_EXPENSE);
+    if (!expense) throw new BadRequestException("حساب «عمولة مبيعات» مش موجود في الشجرة");
+    const lines: EntryLine[] = [];
+    for (const s of shares) {
+      const acc = await this.ledger.partyAccount(me, SALES_COMMISSION_PARENT, { type: "sales", id: s.salesId, name: people.get(s.salesId)!.name }, tx);
+      const diff = tlAdjustment(s.commission, await this.ledger.creditedBy(acc.id, "deal", d.id, tx), expense.id, acc.id);
+      if (!diff) continue;
+      lines.push(...diff);
+      if (!frozen.has(s.salesId)) await this.repo.freezePct(tx, d.id, s.salesId, s.schemePercent);
+    }
+    if (lines.length) await this.ledger.post(me, { date, nature: "عمولة مبيعات مستحقة", source: "deal", sourceId: d.id, memo: `عمولة السيلز على ${d.code} · تعديل تحصيل ${tcr}`, lines }, tx);
   }
 
   /** What the Office Manager changed before approving, old next to new; amounts as decimal strings, never floats. */

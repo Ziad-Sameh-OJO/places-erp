@@ -201,6 +201,23 @@ test("5.3 · 9.12: the rest → Fully Collected; each salesperson's commission i
   assert.equal((await collect(ashraf, { side: "owner", toId: bankId, amount: "1", revenueId })).status, 400);
 });
 
+test("5.15 on a fully collected deal: a corrected collection moves the Buyer's due on 21103 by the difference, at his frozen %", async () => {
+  const tcr = ((await call(`/deals/${dealId}`, { cookie: ashraf })).body.tcrs as Array<{ id: string; side: string }>).find((t) => t.side === "owner")!;
+  const edit = (cookie: string, amount: string, reason: string) => call(`/deals/${dealId}/tcrs/${tcr.id}`, { method: "PUT", cookie, body: { amount, reason } });
+  const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
+  assert.equal((await edit(mohsen, "60000", "المالك دفع زيادة")).status, 403); // sales: no finance edit
+  assert.equal(await dealBalance(due.id), cents("15000"));
+  await prisma.employee.update({ where: { id: mohsenId }, data: { commissionPct: 40 } }); // Q1: a later scheme doesn't move this deal
+  const r = await edit(ashraf, "60000", "المالك دفع زيادة");
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.status, "Fully Collected");
+  assert.equal(await dealBalance(due.id), cents("16500")); // the Buyer half of 110,000 at the 30% frozen when it was posted
+  const back = await edit(ashraf, "50000", "رجوع للمبلغ الصح");
+  assert.equal(back.status, 200, JSON.stringify(back.body));
+  assert.equal(await dealBalance(due.id), cents("15000")); // booked back the other way
+  await prisma.employee.update({ where: { id: mohsenId }, data: { commissionPct: 30 } });
+});
+
 test("12 · 9.6: cancelling the collected deal reverses its revenue and commission once; the cash stays owed to the client", async () => {
   const cancel = (cookie: string, reason = "العميل رجع في كلامه") => call(`/deals/${dealId}/cancel`, { method: "POST", cookie, body: { reason } });
   assert.equal((await cancel(mohsen)).status, 403);
@@ -209,7 +226,7 @@ test("12 · 9.6: cancelling the collected deal reverses its revenue and commissi
   const r = await cancel(nancy);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.status, "Cancelled");
-  assert.equal(r.body.reversed.length, 4); // the sales commission entry and each of the 3 collections' own entry
+  assert.equal(r.body.reversed.length, 6); // the sales commission entry, its 2 corrections (5.15) and each of the 3 collections' own entry
   const due = await prisma.account.findUniqueOrThrow({ where: { partyType_partyId: { partyType: "sales", partyId: mohsenId } } });
   assert.equal(await balance(ashraf, revenueId), 0);
   assert.equal(await dealBalance(due.id), 0);
@@ -218,7 +235,7 @@ test("12 · 9.6: cancelling the collected deal reverses its revenue and commissi
   assert.equal((await cancel(nancy)).status, 400); // once
   const payments = (await prisma.payment.findMany({ where: { dealId }, select: { id: true } })).map((p) => p.id);
   const posted = (await prisma.journalEntry.findMany({ where: { sourceId: { in: [dealId, ...payments] } }, select: { id: true } })).map((e) => e.id);
-  assert.equal(await prisma.journalEntry.count({ where: { source: "reversal", sourceId: { in: posted } } }), 6); // + the 2 the corrections reversed (5.15)
+  assert.equal(await prisma.journalEntry.count({ where: { source: "reversal", sourceId: { in: posted } } }), 10); // + the 4 the corrections reversed (5.15)
   assert.ok(await prisma.auditLog.findFirst({ where: { module: "deals", entityId: dealId, action: "cancel" } }));
 });
 

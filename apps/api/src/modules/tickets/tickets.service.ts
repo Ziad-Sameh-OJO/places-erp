@@ -332,10 +332,12 @@ function viewWhere(me: CurrentUser, view: TicketFilters["view"]): Prisma.TicketW
   }
 }
 
+const INT_MAX = 2_147_483_647;
 function searchWhere(q: string | undefined): Prisma.TicketWhereInput {
   if (!q) return {};
   const n = q.match(/^(?:tk-?)?(\d+)$/i);
-  if (n) return { number: Number(n[1]) };
+  // only a number a Postgres int holds: a longer one can't be a ticket's, and as a filter it would fail the query (500)
+  if (n && Number(n[1]) <= INT_MAX) return { number: Number(n[1]) };
   return { title: { contains: q, mode: "insensitive" } };
 }
 

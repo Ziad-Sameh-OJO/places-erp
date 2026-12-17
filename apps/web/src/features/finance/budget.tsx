@@ -24,6 +24,7 @@ export function Budget() {
   const { can, part } = useMe();
   const q = useBudget();
   const run = useAction();
+  const saveRow = useAction({ queue: true }); // inline edits (amount, period, alert, owner) all save, one after the other
   const refresh = useRefreshFinance();
   const [f, setF] = useState<Filter>("");
   const [ledger, setLedger] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export function Budget() {
   const { rows, totals, people } = q.data;
   const budgeted = rows.filter((r) => r.budget).length;
   const period = (p: string) => t(`budget.period.${p as Period}`);
-  const save = (r: BudgetRow, patch: Record<string, unknown>) => run(async () => { await api.patch(`/finance/budget/${r.accountId}`, patch); await refresh(); }, t("common.saved"));
+  const save = (r: BudgetRow, patch: Record<string, unknown>) => saveRow(async () => { await api.patch(`/finance/budget/${r.accountId}`, patch); await refresh(); }, t("common.saved"));
   const shown = rows.filter((r) => !f || (f === "over" ? r.level === "warn" || r.level === "bad" : f === "none" ? !r.budget : f === "other" ? !/^5[23]/.test(r.code) : r.code.startsWith(f)));
   const add = onFormSubmit(async (d) => run(async () => {
     await api.post("/finance/budget", { parent: d.get("parent"), name: d.get("name"), budget: d.get("budget"), period: d.get("period"), alert: Number(d.get("alert")), ...(d.get("ownerId") ? { ownerId: d.get("ownerId") } : {}) });

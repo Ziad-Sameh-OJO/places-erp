@@ -117,6 +117,15 @@ test("client 2/12 · «المساحة (م²)», «الحالة» (and «التش
   assert.equal((await cell(space.id, "كبيرة")).status, 400);
   assert.equal((await cell(space.id, "37.5")).status, 200);
   assert.deepEqual((await cell(status.id, "Available")).body.cells, { [space.id]: "37.5", [status.id]: "Available" });
+
+  // quick edits on one row at once: each waits for the other (the row's cells are one JSON), so none is lost
+  const fitout = grid.columns[2]!;
+  const other = await call("/sheets/accounts/rows", { method: "POST", cookie: accountant });
+  rowIds.push(other.body.id);
+  const at = (columnId: string, value: string) => call(`/sheets/accounts/rows/${other.body.id}`, { method: "PATCH", cookie: accountant, body: { columnId, value } });
+  const saved = await Promise.all([at(space.id, "50"), at(status.id, "Rented"), at(fitout.id, "1200")]);
+  assert.deepEqual(saved.map((r) => r.status), [200, 200, 200]);
+  assert.deepEqual((await prisma.sheetRow.findUniqueOrThrow({ where: { id: other.body.id } })).cells, { [space.id]: "50", [status.id]: "Rented", [fitout.id]: "1200" });
 });
 
 test("client 2/12 · the owners' dashboard «Seats»: all the rows' m², then Available and Rented (no status = in the total only)", async () => {

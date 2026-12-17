@@ -5,10 +5,10 @@
  * SheetDueAlert (row + column + occurrence + stage) in the same transaction as the notification, so it goes once.
  */
 import { prisma } from "@places/db";
-import { eventByKey, seatDueText, seatsDue, type SeatDueKind, type SeatRepeat } from "@places/domain";
+import { eventByKey, restedSince, seatDueText, seatsDue, type SeatDueKind, type SeatRepeat } from "@places/domain";
 import { pushEvent } from "../push.ts";
 import { tellEvent } from "../notify.ts";
-import { workingDay } from "../calendar.ts";
+import { workCalendar, workingDay } from "../calendar.ts";
 
 const EVENT = "seats.due";
 const LINK = "/sheets";
@@ -36,6 +36,9 @@ export async function seatsDueTick(now = new Date()): Promise<number> {
     columns.map((c) => ({ ...c, dueKind: c.dueKind as SeatDueKind | null, repeat: c.repeat as SeatRepeat | null })),
     rows.map((r) => ({ id: r.id, cells: (r.cells ?? {}) as Record<string, string> })),
     today,
+    // a contract end / increase / other date that fell on the days off before today: its on-the-day alert goes out now,
+    // late (the claim below keeps it to once; a collection or payment is already looked for 7 days back)
+    restedSince(today, await workCalendar()),
   );
   if (!items.length) return 0;
   const userIds = await audience();

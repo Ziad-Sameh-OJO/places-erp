@@ -173,8 +173,13 @@ test("client 2/12 · «زوّد بنفسك»: his own sheet waits for Heba; refu
 
 test("client 2/12 · «حوّله ليد»: the row becomes a lead with its number; the row keeps it and counts the day's call", async () => {
   const row = (await page(sales, `?tab=own&sheetId=${sheetIds[1]}`)).rows!.items.find((r) => r.phone === "01001112225")!;
-  const r = await call(`/calls/rows/${row.id}/lead`, { method: "POST", cookie: sales, body: { name: `${T} هاني`, phones: [row.phone], area: "التجمع", type: "Rent", channel: "Facebook" } });
-  assert.equal(r.status, 201, JSON.stringify(r.body));
+  const post = () => call(`/calls/rows/${row.id}/lead`, { method: "POST", cookie: sales, body: { name: `${T} هاني`, phones: [row.phone], area: "التجمع", type: "Rent", channel: "Facebook" } });
+  // a double click: one lead; the other press is refused (no second lead, no duplicate for Operations to decide)
+  const [x, y] = await Promise.all([post(), post()]);
+  assert.deepEqual([x.status, y.status].sort(), [201, 400], JSON.stringify([x.body, y.body]));
+  const r = x.status === 201 ? x : y;
+  assert.equal(await prisma.lead.count({ where: { phones: { has: row.phone }, archivedAt: null } }), 1);
+  assert.equal(await prisma.leadDuplicate.count({ where: { leadId: (r.body as { id: string }).id } }), 0);
   const lead = await prisma.lead.findUniqueOrThrow({ where: { id: (r.body as { id: string }).id }, select: { phones: true, assignedToId: true } });
   assert.deepEqual(lead.phones, ["01001112225"]);
   const after = (await page(sales, `?tab=own&sheetId=${sheetIds[1]}`)).rows!.items.find((x) => x.id === row.id)!;

@@ -84,7 +84,8 @@ export function ClientsList() {
         {staleShown && <label className="tog"><input type="checkbox" checked={!!f.stale} onChange={(e) => filter({ ...f, stale: e.target.checked ? "true" : undefined })} /><span>{t("stale")}</span></label>}
         <label className="tog"><input type="checkbox" checked={f.status === "inactive"} onChange={(e) => filter({ ...f, status: e.target.checked ? "inactive" : undefined })} /><span>Inactive</span></label>
         <span className="spacer" />
-        {exports && <ExportButton module="clients" path="/clients/export" query={filterQuery(f)} filename={t("exportFile")} label={t("export")} />}
+        {/* an owners-only exporter has the button too (the API takes clients or owners «export») */}
+        {exports && <ExportButton module={f.kind === "owner" || !can("clients", "export") ? "owners" : "clients"} path="/clients/export" query={filterQuery(f)} filename={t("exportFile")} label={t("export")} />}
       </div>
       <div className="row"><span className="hint num">{t("files", { count: total, n: num(total) })}</span></div>
       {/* client 14/12: the number is in a file this person may not open — that it's there, without its data */}

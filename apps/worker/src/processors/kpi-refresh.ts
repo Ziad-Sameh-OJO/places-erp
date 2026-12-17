@@ -66,7 +66,8 @@ async function fresh(c: Ctx, where: Prisma.UnitWhereInput) {
 /** 11.15 · the same rows the KPI card lists under the item (kpis.repository). */
 async function newLeadTasks(from: Date, to: Date, userId: string) {
   const l = await prisma.lead.findMany({
-    where: { archivedAt: null, newLeadRequestedAt: { gte: from, lte: to }, OR: [{ newLeadRoutedById: null }, { newLeadRoutedById: userId }] },
+    // as the KPI card: an unrouted request counts only while it can still be routed (not overtaken by a hand assign or a Draft)
+    where: { archivedAt: null, newLeadRequestedAt: { gte: from, lte: to }, OR: [{ newLeadRoutedById: null, ownedByTelesales: true, stage: "INTERESTED", draft: null }, { newLeadRoutedById: userId }] },
     select: { name: true, newLeadRequestedAt: true, newLeadRoutedAt: true },
   });
   return l.map((x) => ({ name: x.name, at: x.newLeadRequestedAt!, doneAt: x.newLeadRoutedAt }));

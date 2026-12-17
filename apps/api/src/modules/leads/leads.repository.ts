@@ -316,6 +316,12 @@ export class LeadsRepository {
     return tx.lead.findFirst({ where: { phones: { hasSome: phones }, archivedAt: null, ...(except ? { id: { not: except } } : {}) }, select: { id: true, code: true } });
   }
 
+  /** The live leads (other than `except`) that have any of these mobiles, with only those of their mobiles. */
+  async leadsWithPhones(phones: string[], except: string, tx: Prisma.TransactionClient) {
+    const rows = await tx.lead.findMany({ where: { phones: { hasSome: phones }, archivedAt: null, id: { not: except } }, select: { id: true, code: true, phones: true } });
+    return rows.map((r) => ({ ...r, phones: r.phones.filter((p) => phones.includes(p)) }));
+  }
+
   /** What «تعديل البيانات» changes, when the lead is in the caller's scope (M-01 «تعديل البيانات»). */
   editable(scope: Prisma.LeadWhereInput, id: string, tx: Prisma.TransactionClient) {
     return tx.lead.findFirst({ where: { AND: [scope, { id, archivedAt: null }] },
@@ -368,10 +374,10 @@ export class LeadsRepository {
     return tx.leadDraft.findFirst({ where: { id, decidedAt: null, lead: { archivedAt: null } }, select: { id: true, kind: true, fromId: true, keptAt: true, stage: true, lead: { select: { id: true, name: true, area: true } } } });
   }
 
-  /** New Leads from Telesales that Operations hasn't routed yet (1.17), oldest first. */
-  pendingNewLeads() {
+  /** New Leads from Telesales that Operations hasn't routed yet (1.17), oldest first; `still`: the lead still as she sent it. */
+  pendingNewLeads(still: Prisma.LeadWhereInput) {
     return this.db.lead.findMany({
-      where: { newLeadRequestedAt: { not: null }, newLeadRoutedAt: null, archivedAt: null },
+      where: { AND: [still, { newLeadRequestedAt: { not: null }, newLeadRoutedAt: null }] },
       select: { id: true, code: true, name: true, area: true, newLeadRequestedAt: true, newLeadRequestedById: true }, orderBy: { newLeadRequestedAt: "asc" },
     });
   }

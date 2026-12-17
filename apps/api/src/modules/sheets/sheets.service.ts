@@ -163,6 +163,7 @@ export class SheetsService {
   /** One cell typed in, checked against its column's type; an empty value clears it. */
   setCell(me: CurrentUser, id: string, input: SheetCellInput): Promise<SheetRowView> {
     return this.repo.db.$transaction(async (tx) => {
+      await this.repo.lockRow(tx, id); // read-modify-write of the row's cells: a second quick edit waits for this one
       const [row, col] = await Promise.all([this.repo.row(tx, id), this.repo.column(tx, input.columnId)]);
       if (!row) throw new NotFoundException(NO_ROW);
       if (!col) throw new NotFoundException(NO_COLUMN);

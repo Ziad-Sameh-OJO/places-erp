@@ -7,6 +7,9 @@ import { CalendarDay, EgyptianMobile, Id, Money, Page, SortDir } from "./common.
 export const LeadKind = z.enum(["client", "broker"]);
 export type LeadKind = z.infer<typeof LeadKind>;
 
+/** The client's budget is never below zero (Money itself allows negatives for refunds and balances elsewhere). */
+const Budget = Money.refine((m) => !m.startsWith("-"), "الـ Budget مايبقاش بالسالب");
+
 /** Messages are shown to the person as they are: Arabic, like the demo. */
 export const LeadFields = z.object({
   name: z.string().trim().min(2, "الاسم قصير").max(120, "الاسم طويل"),
@@ -23,7 +26,7 @@ export const LeadFields = z.object({
   propertyType: z.enum(PROPERTY_TYPES).optional(), // 14.6: Commercial · Residential · Admin office
   space: z.number().int("المساحة رقم صحيح").positive("المساحة لازم تبقى أكبر من صفر").optional(),
   condition: z.string().optional(),
-  budget: Money.optional(),
+  budget: Budget.optional(), // UpdateLead, LeadBulkFields and the leads import template pick it from here
   channel: z.string().min(1, "اختار الـ Channel"),
   channelType: z.string().trim().max(80).optional(), // «نوع الـ Channel»: one of the channel's types in the settings (22 Nov)
   campaignId: Id.optional(),

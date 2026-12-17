@@ -34,8 +34,9 @@ export class LeadImportService {
     return this.each(sheet, save, async (tx, typed) => {
       const r = { ...typed, ...(fixed.has("space") ? { space: undefined } : {}), ...(fixed.has("budget") ? { budget: undefined } : {}),
         ...(fixed.has("note") ? { note: undefined } : {}), ...(fixed.has("company") ? { company: undefined } : {}) };
-      // a «Safwat Deals» row may have no mobile (client 2/12): nothing to repeat
-      if (r.phones.some((p) => seen.has(p)) || (r.phones.length && await tx.lead.findFirst({ where: { phones: { hasSome: r.phones } }, select: { id: true } }))) return false;
+      // a «Safwat Deals» row may have no mobile (client 2/12): nothing to repeat. A lead in the Trash doesn't count,
+      // as for a lead entered by hand (findByPhone): its number may come in again, and «رجّع» then refuses it (Q7)
+      if (r.phones.some((p) => seen.has(p)) || (r.phones.length && await this.repo.findByPhone(r.phones, undefined, tx))) return false;
       r.phones.forEach((p) => seen.add(p));
       if (!save) return true;
       const [{ n }] = (await this.repo.nextCode(tx)) as [{ n: bigint }];
@@ -57,7 +58,7 @@ export class LeadImportService {
         await tx.lead.update({ where: { id: lead.id }, data: { companyId } });
       }
       return true;
-    });
+    }); // no routing lock here: a big sheet saves for up to 2 minutes, and new leads (and the SLA pulls) would wait on it all that time
   }
 
   async companies(me: CurrentUser, sheet: ParsedSheet<CompanyImportRow>, save: boolean) {

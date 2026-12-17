@@ -216,14 +216,17 @@ export class LeavesService {
     const month = q.month ?? (q.from ?? q.to ?? localDate(new Date())).slice(0, 7);
     const monthEnd = (m: string) => iso(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)));
     const start = q.from ?? (q.to ? `${q.to.slice(0, 7)}-01` : `${month}-01`), end = q.to ?? monthEnd(start.slice(0, 7));
-    const [emps, inPeriod] = await Promise.all([
+    const [emps, inPeriod, holidays] = await Promise.all([
       this.db.employee.findMany({ where: { AND: [scope, { user: { status: "ACTIVE" } }] }, select: { id: true, name: true, department: true, leaveBalance: true }, orderBy: { name: "asc" } }),
       this.onLeave(start, end, me),
+      // client 14/12: a holiday inside a leave isn't a leave day — the period's column counts like the request's total
+      this.db.holiday.findMany({ where: { from: { lte: day(end) }, to: { gte: day(start) } }, select: { from: true, to: true } })
+        .then((hs) => hs.map((h) => ({ from: iso(h.from), to: iso(h.to) }))),
     ]);
     const rows = await Promise.all(emps.map(async (e) => {
       const b = (await this.balances(e, end.slice(0, 4))).filter((x) => x.type === ANNUAL);
       return { employeeId: e.id, name: e.name, department: e.department, byType: Object.fromEntries(b.map((x) => [x.type, { total: x.total, used: x.used, left: x.left,
-        month: inPeriod.filter((r) => r.employeeId === e.id && r.type === x.type).reduce((s, r) => s + daysWithin(iso(r.fromDay), iso(r.toDay), start, end), 0) }])) };
+        month: inPeriod.filter((r) => r.employeeId === e.id && r.type === x.type).reduce((s, r) => s + daysWithin(iso(r.fromDay), iso(r.toDay), start, end, holidays), 0) }])) };
     }));
     return { month, from: start, to: end, types: [ANNUAL], rows };
   }
