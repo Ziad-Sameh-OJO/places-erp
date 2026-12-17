@@ -8,7 +8,7 @@
  * in the app on the start date (9.5).
  *
  * Accounts are created on the company's default password (client 17/12: DEFAULT_PASSWORD on the server; each person
- * makes his own at the first sign-in). Only in development, when SEED_DEV_PASSWORD is set in .env, they are ACTIVE with
+ * may change it from «حسابي»). Only in development, when SEED_DEV_PASSWORD is set in .env, they are ACTIVE with
  * that password so the team can sign in locally.
  */
 import { readFileSync } from "node:fs";

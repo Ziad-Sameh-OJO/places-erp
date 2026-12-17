@@ -2,11 +2,11 @@ import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Post
 import type { Request, Response } from "express";
 import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
-import { ChangePassword, FirstPassword, Forgot, Login, Logout, Otp, SetPassword, SetPhoto } from "@places/contracts";
+import { ChangePassword, Forgot, Login, Logout, Otp, SetPassword, SetPhoto } from "@places/contracts";
 import { MODULES } from "@places/domain";
 import { ZodPipe } from "../http/zod.pipe";
 import { SignedIn } from "../authz/requires.decorator";
-import { BeforeOwnPassword, Public } from "./public.decorator";
+import { Public } from "./public.decorator";
 import { Me, type CurrentUser } from "./current-user.decorator";
 import { AuthService } from "./auth.service";
 
@@ -58,10 +58,8 @@ export class AuthController {
   }
 
   /** Who is signed in and what they may do: the web app hides what isn't allowed (the API still checks every call). */
-  @SignedIn() @BeforeOwnPassword() @Get("me")
+  @SignedIn() @Get("me")
   async me(@Me() me: CurrentUser) {
-    // client 17/12: on the default password the screens show only «make your password»
-    if (await this.auth.onDefaultPassword(me.id)) return { id: me.id, name: me.name, email: me.email, ownPasswordFirst: true };
     const permissions = Object.fromEntries(MODULES.map((m) => [m, [...me.grants.actions(m)]] as const).filter(([, a]) => a.length));
     // client 16/12: each page's open parts (tabs, sections, buttons): the screens show those only
     const parts = Object.fromEntries(MODULES.map((m) => [m, me.parts.openIn(m)] as const).filter(([, p]) => p.length));
@@ -69,12 +67,6 @@ export class AuthController {
     const shut = Object.fromEntries(MODULES.map((m) => [m, me.parts.shutIn(m)] as const).filter(([, p]) => p.length));
     return { id: me.id, employeeId: me.employeeId, name: me.name, email: me.email, emailNotifications: me.emailNotifications, roles: me.roles, roleLabels: me.roleLabels, scope: me.grants.scope, permissions, parts, shut, fields: me.fieldRules, ownerData: me.ownerData,
       profile: await this.auth.profile(me.id) };
-  }
-
-  /** Client 17/12: the first sign-in on the company's default password: he makes his own before anything else. */
-  @SignedIn() @BeforeOwnPassword() @Post("password/first") @HttpCode(204) @Throttle(SIGN_IN_LIMIT)
-  firstPassword(@Me() me: CurrentUser, @Body(new ZodPipe(FirstPassword)) b: FirstPassword, @Req() req: Request) {
-    return this.auth.firstPassword(me.id, b.next, req.cookies?.[SESSION_COOKIE]);
   }
 
   @SignedIn() @Post("password") @HttpCode(204) @Throttle(SIGN_IN_LIMIT)
@@ -102,7 +94,7 @@ export class AuthController {
     res.type(p.mime).send(p.body);
   }
 
-  @SignedIn() @BeforeOwnPassword() @Post("logout") @HttpCode(204)
+  @SignedIn() @Post("logout") @HttpCode(204)
   async logout(@Me() me: CurrentUser, @Body(new ZodPipe(Logout)) b: Logout, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(req.cookies?.[SESSION_COOKIE], me.id, b.endpoint);
     res.clearCookie(SESSION_COOKIE, { path: "/" });

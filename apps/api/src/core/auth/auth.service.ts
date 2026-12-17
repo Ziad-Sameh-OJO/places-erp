@@ -18,7 +18,7 @@ import { accountEnded } from "@places/domain";
 const DUMMY_HASH = hashPassword(randomBytes(16).toString("hex"));
 /**
  * Client 17/12: the company's default password (DEFAULT_PASSWORD, set on the server only). An account on it signs in
- * with it, then must make its own. Hashed once: checking it costs what any sign-in costs. Unset = nobody signs in with it.
+ * with it and works on it; he may change it from «حسابي» whenever he likes (client 17/12: no forced change). Hashed once: checking it costs what any sign-in costs. Unset = nobody signs in with it.
  */
 const DEFAULT_HASH = env.DEFAULT_PASSWORD ? hashPassword(env.DEFAULT_PASSWORD) : null;
 const storedFor = async (u: { defaultPassword: boolean; passwordHash: string | null }) => (u.defaultPassword ? (DEFAULT_HASH ? await DEFAULT_HASH : null) : u.passwordHash);
@@ -241,28 +241,6 @@ export class AuthService {
       await tx.session.deleteMany({ where: { userId, id: { not: sha256(keepToken) } } });
       await this.audit.record({ module: "access", entity: "User", entityId: userId, action: "password-changed", userId }, tx);
     });
-  }
-
-  /**
-   * Client 17/12: the first sign-in on the default password. He just signed in with it, so he only picks his own (the
-   * company's one can't be kept). Every other device is signed out; this one goes on, now into the system.
-   */
-  async firstPassword(userId: string, next: string, keepToken: string) {
-    const user = await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultPassword: true } });
-    if (!user.defaultPassword) throw new BadRequestException("الباسورد بتاعك اتعمل قبل كده");
-    if (next === env.DEFAULT_PASSWORD) throw new BadRequestException(NOT_THE_DEFAULT);
-    const passwordHash = await hashPassword(next);
-    await this.db.$transaction(async (tx) => {
-      const { count } = await tx.user.updateMany({ where: { id: userId, defaultPassword: true }, data: { passwordHash, defaultPassword: false, passwordChangedAt: new Date() } });
-      if (!count) throw new BadRequestException("الباسورد بتاعك اتعمل قبل كده");
-      await tx.session.deleteMany({ where: { userId, id: { not: sha256(keepToken) } } });
-      await this.audit.record({ module: "access", entity: "User", entityId: userId, action: "password-set-first", userId }, tx);
-    });
-  }
-
-  /** Client 17/12: still on the default password (the screens show only «make your password» then). */
-  async onDefaultPassword(userId: string) {
-    return (await this.db.user.findUniqueOrThrow({ where: { id: userId }, select: { defaultPassword: true } })).defaultPassword;
   }
 }
 

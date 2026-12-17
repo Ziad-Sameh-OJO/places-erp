@@ -5,7 +5,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import { call, firstSignIn, mark, session } from "./helpers.ts";
+import { call, ownPassword, mark, session } from "./helpers.ts";
 
 const stamp = Date.now();
 const email = `e2e-parts-${stamp}@places.test`;
@@ -22,7 +22,7 @@ before(async () => {
   const made = await call("/access/users", { method: "POST", cookie: nancy, body: { name: `E2E أجزاء ${stamp}`, email, department: "المبيعات", role: roleKey, extraRoles: [], teamLeaderId: tl.id } });
   assert.equal(made.status, 201, JSON.stringify(made.body));
   userId = (made.body as { id: string }).id;
-  await firstSignIn(email, PASSWORD);
+  await ownPassword(email, PASSWORD);
   me = await session(email, PASSWORD);
 });
 

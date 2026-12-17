@@ -12,7 +12,6 @@ export interface Me {
   /** client 29/11: Manar opened the owners' data (owner name / phone) to this person */
   ownerData: boolean;
   /** client 17/12: still on the company's default password — the screens show only «make your password» (the rest is left out) */
-  ownPasswordFirst?: boolean;
   /** 12.15 «حسابي» */
   profile: { phone: string | null; department: string | null; teamLeader: string | null; lastLoginAt: string | null; passwordChangedAt: string | null; photoId: string | null };
 }

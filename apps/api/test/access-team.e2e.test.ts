@@ -7,7 +7,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
 import ExcelJS from "exceljs";
-import { API, call, firstSignIn, login, mark, session } from "./helpers.ts";
+import { API, call, ownPassword, login, mark, session } from "./helpers.ts";
 
 const PW = "OrgTest12345x";
 const stamp = Date.now();
@@ -15,11 +15,11 @@ const mail = (who: string) => `${who}-${stamp}@org.test`;
 let nancy: string, admin: string, hr: string, sales: string;
 let head: string, headUser: string, headEmployee: string, member: string, outsider: string, nancyId: string;
 
-/** Created by Nancy (Office Manager), first signed in on the default password like a real person (client 17/12). */
+/** Created by Nancy (Office Manager), then its owner changes the default password to his own (client 17/12). */
 async function account(who: string, role: string, managerId: string | null = null) {
   const r = await call("/access/users", { method: "POST", cookie: nancy, body: { name: `تجربة ${who}`, email: mail(who), department: "Inventory", role, managerId } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  await firstSignIn(mail(who), PW);
+  await ownPassword(mail(who), PW);
   return r.body as { id: string; employee: { id: string; managerId: string | null } };
 }
 

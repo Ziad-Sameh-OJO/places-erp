@@ -49,7 +49,7 @@ DELETE FROM "access"."Session" s USING "access"."User" u WHERE s."userId" = u."i
 DELETE FROM "access"."AuthToken" t USING "access"."User" u WHERE t."userId" = u."id" AND u."email" = 'sara.abdelhalim@places.com';
 
 -- client 17/12: one default password for every account, set on the server only (DEFAULT_PASSWORD, never in the code).
--- An account on it signs in with it and must make its own password before anything else.
+-- An account on it signs in with it; he may change it from «حسابي» (not forced).
 ALTER TABLE "access"."User" ADD COLUMN "defaultPassword" BOOLEAN NOT NULL DEFAULT false;
 UPDATE "access"."User"
 SET "defaultPassword" = true, "status" = 'ACTIVE', "failedLogins" = 0, "lockedUntil" = NULL

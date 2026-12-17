@@ -40,31 +40,26 @@ test("a salesperson can't open user management", async () => {
   assert.equal((await call("/access/users", { cookie: sales })).status, 403);
 });
 
-test("client 17/12 · a new account works at once on the default password; nothing opens until he makes his own, then only his own works", async () => {
+test("client 17/12 · a new account works at once on the default password, into the system; changing it is his choice, from «حسابي»", async () => {
   const r = await call("/access/users", { method: "POST", cookie: nancy, body: input() });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   newId = r.body.id;
   assert.equal(r.body.status, "ACTIVE");
   assert.equal((await login(email, NEW_PW)).status, 401); // not his own yet
   const first = await session(email, DEFAULT_PW);
-  const me0 = await call("/auth/me", { cookie: first });
-  assert.equal(me0.body.ownPasswordFirst, true);
-  assert.equal(me0.body.permissions, undefined); // the screens get nothing else yet
-  assert.equal((await call("/leads", { cookie: first })).status, 403);
-  assert.equal((await call("/access/users", { cookie: first })).status, 403);
-  assert.equal((await call("/auth/password", { method: "POST", cookie: first, body: { current: DEFAULT_PW, next: NEW_PW } })).status, 403); // only «make your password»
-  const set = (next: string) => call("/auth/password/first", { method: "POST", cookie: first, body: { next } });
-  assert.equal((await set("short1")).status, 400);
-  assert.equal((await set(DEFAULT_PW)).status, 400); // the company's one can't be kept
-  assert.equal((await set(NEW_PW)).status, 204);
-  assert.equal((await set(`${NEW_PW}2`)).status, 400); // once
-  const me = await call("/auth/me", { cookie: first }); // this device goes on, into the system
-  assert.equal(me.body.ownPasswordFirst, undefined);
+  const me = await call("/auth/me", { cookie: first }); // straight into the system: no forced change (client 17/12)
   assert.equal(me.body.name, "تجربة E2E");
   assert.deepEqual(me.body.roles, ["sales"]);
+  assert.ok(me.body.permissions.leads?.length);
+  assert.equal((await call("/leads", { cookie: first })).status, 200);
+  assert.equal((await call("/access/users", { cookie: first })).status, 403); // his role's rights, nothing more
+  const change = (current: string, next: string) => call("/auth/password", { method: "POST", cookie: first, body: { current, next } });
+  assert.equal((await change(DEFAULT_PW, "short1")).status, 400);
+  assert.equal((await change(DEFAULT_PW, DEFAULT_PW)).status, 400); // the company's one isn't «his own»
+  assert.equal((await change(DEFAULT_PW, NEW_PW)).status, 204);
   assert.equal((await login(email, DEFAULT_PW)).status, 401); // the default one no longer opens it
   assert.equal((await login(email, NEW_PW)).status, 200);
-  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "User", entityId: newId, action: "password-set-first" } }));
+  assert.ok(await prisma.auditLog.findFirst({ where: { entity: "User", entityId: newId, action: "password-changed" } }));
   const emp = await prisma.employee.findUniqueOrThrow({ where: { userId: newId } });
   assert.equal(emp.teamLeaderId, tlEmployeeId);
 });
@@ -296,7 +291,7 @@ test("Q5 · a copied role hides what the original hides (field rules copied, not
 test("every change is in the audit log", async () => {
   const r = await call(`/access/audit?entityId=${newId}&pageSize=100`, { cookie: nancy });
   const actions = r.body.items.map((x: { action: string }) => x.action);
-  for (const a of ["create", "password-set-first", "update", "disable", "enable", "locked", "unlock", "password-reset"]) assert.ok(actions.includes(a), a);
+  for (const a of ["create", "password-changed", "update", "disable", "enable", "locked", "unlock", "password-reset"]) assert.ok(actions.includes(a), a);
 });
 
 test("settings: everyone reads the lists, only master:edit changes them, bad values are refused", async () => {
