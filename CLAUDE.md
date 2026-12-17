@@ -3,6 +3,9 @@
 ERP/CRM for **Places** (Egyptian real-estate brokerage), built by RECA TECH. Arabic RTL, mobile-first.
 The developer talking to you usually writes Egyptian Arabic: answer in the language they use.
 
+**Picking the work up from another session or model? Read `docs/handoff.md` first**: where the work stands, what is
+waiting, and how the developer wants to work.
+
 ## Before writing code for a task
 Tasks come as a number from `docs/tasks.md` (e.g. `1.6`) and a card from `docs/roadmap.md` (e.g. `T-03`; same text in the GitHub issue).
 1. Read the card: its goal, steps, «اقرا» sources, and «موجود بالفعل» (what already exists — reuse it).
