@@ -21,8 +21,9 @@ session: what changed, what is waiting, what was decided.
      - reports: «تحليل الموظفين» tab (part `tabPeople`, `/reports/people[/:id]`). Covers attendance, leaves,
        penalties, tickets, tasks, KPIs, a salesperson's leads and target, a TL's team and 1:1s, month-by-month charts.
   When pushing: merge (1) first, then (2) as its own PR.
-- **Waiting on Ahmed (meeting 17/12):** «اعمل اد للـ KPIs عند السوبر ادمن والدايركتور». Not done: who «the director»
-  is, and what exactly «add» means, are not settled.
+- «اعمل اد للـ KPIs عند السوبر ادمن والدايركتور» (17/12): the director here means the Office Manager, Nancy. It already
+  works: both roles hold every `kpis` action, and the «كل الشركة» tab lists everyone without a card, with «اعمل كارت».
+  The local DB has no cards (all removed), and 2026-Q4 is open. Covered by `kpi-office-manager.e2e.test.ts`.
 - **The live server has none of #719, #720 or #721 yet.** Ahmed deploys it himself. Before deploying, the
   server's API `.env` needs `DEFAULT_PASSWORD=…` (the company default; Ahmed has it), or nobody can sign in;
   migrations run on deploy (they change every email to `@places-egy.com` and put all accounts on the default).
