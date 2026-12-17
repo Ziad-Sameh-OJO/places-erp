@@ -34,7 +34,7 @@ async function person(key: "tl" | "buyer" | "seller", pct: number) {
 }
 
 before(async () => {
-  [mohsen, nancy, ashraf, manar, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "manarahmed@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
+  [mohsen, nancy, ashraf, manar, admin] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "manarahmed@places-egy.com", "ahmed.eslam@places-egy.com"].map((e) => session(e)));
   await person("tl", 0);
   await person("buyer", 30);
   await person("seller", 20);

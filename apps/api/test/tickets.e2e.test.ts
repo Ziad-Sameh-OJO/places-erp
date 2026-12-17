@@ -151,8 +151,8 @@ test("client 29/11: a late ticket moved to another department starts its SLA ove
 
 test("15 Nov: a ticket to a person in another department — they see it, reply and transfer it to a person; others don't see it", async () => {
   const user = (email: string) => prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true, employee: { select: { name: true } } } });
-  const [marwa, sara, abdo] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map(user));
-  const [marwaS, saraS, abdoS] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayoumi@places.com"].map((e) => session(e)));
+  const [marwa, sara, abdo] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayomy@places-egy.com"].map(user));
+  const [marwaS, saraS, abdoS] = await Promise.all(["marwamostafa@places-egy.com", "sara.abdelhalim@places.com", "abdelrahman.bayomy@places-egy.com"].map((e) => session(e)));
   const has = (body: { items: { id: string }[] }, id: string) => body.items.some((x) => x.id === id);
 
   assert.equal((await call("/tickets", { method: "POST", cookie: sales, body: { type: "request", assigneeIds: ["no-such-user"], title: "E2E لحد مش موجود" } })).status, 400);

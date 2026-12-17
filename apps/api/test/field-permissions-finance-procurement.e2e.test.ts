@@ -23,7 +23,7 @@ let safe: { id: string }, safe2: { id: string }, line: { id: string };
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [admin, ahmed, mokhtar] = await Promise.all([adminEmail, "ahmed.ashraf@places.com", "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
+  [admin, ahmed, mokhtar] = await Promise.all([adminEmail, "ahmed.ashraf@places-egy.com", "mokhtar.gamal@places-egy.com"].map((e) => session(e)));
   const person = async (key: string, permissions: { module: string; actions: string[] }[]) => {
     const role = await prisma.role.create({ data: { key, label: `E2E ${key}`, tier: "Executive Staff", scope: "ALL", permissions: { create: permissions } } });
     roleIds.push(role.id);

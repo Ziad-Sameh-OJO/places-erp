@@ -15,7 +15,7 @@ let ahmed: string, sales: string;
 let a: { userId: string; id: string }, b: { userId: string; id: string }, safe: { id: string };
 
 before(async () => {
-  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   const person = async (n: string) => {
     const u = await prisma.user.create({ data: { email: `e2e-rw-${n}-${START.getTime()}@rewards.test`, status: "ACTIVE", employee: { create: { name: `${P} ${n}`, jobTitle: "Sales", department: "Sales", salary: 0 } } }, include: { employee: true } });
     return { userId: u.id, id: u.employee!.id };

@@ -15,7 +15,7 @@ let ahmed: string, sales: string;
 let safe: { id: string }, rev: { id: string; code: string }, exp: { id: string; code: string };
 
 before(async () => {
-  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
+  [ahmed, sales] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com"].map((e) => session(e)));
   safe = await fresh(ahmed, P, "111", "خزينة", "10000");
   rev = await fresh(ahmed, P, "42", "استشارات");
   exp = await fresh(ahmed, P, "52", "صيانة");

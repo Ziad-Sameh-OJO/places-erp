@@ -23,7 +23,7 @@ const cents = (s: string) => Math.round(Number(s) * 100);
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
+  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
 });
 after(async () => {
   const accounts = (await prisma.account.findMany({ where: { name: { startsWith: P } }, select: { id: true } })).map((a) => a.id);

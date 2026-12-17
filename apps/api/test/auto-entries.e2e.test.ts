@@ -19,8 +19,8 @@ let mohsen: string, nancy: string, ashraf: string, ashrafUser: string;
 let dealId: string, dealCode: string, bankId: string, revenueId: string, expenseId: string, manualId: string;
 
 before(async () => {
-  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com"].map((e) => session(e)));
-  ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
+  [mohsen, nancy, ashraf] = await Promise.all(["mohamed.mohsen@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com"].map((e) => session(e)));
+  ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } })).id;
   const m = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   const ali = await prisma.employee.findFirstOrThrow({ where: { user: { email: "ahmed.ali@places-egy.com" } } });
   const leadId = (await prisma.lead.create({ data: {

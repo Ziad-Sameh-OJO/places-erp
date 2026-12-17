@@ -17,7 +17,7 @@ const bill = async (name: string, day: number, cookie = ahmed) => call("/finance
 
 before(async () => {
   const adminEmail = (await prisma.user.findFirstOrThrow({ where: { roles: { some: { role: { key: "admin" } } } }, select: { email: true } })).email;
-  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
+  [ahmed, sales, admin] = await Promise.all(["ahmed.ashraf@places-egy.com", "mohamed.mohsen@places-egy.com", adminEmail].map((e) => session(e)));
   bank = await fresh(ahmed, P, "112", "بنك", "20000");
   line = await fresh(ahmed, P, "5317", "بروبيرتي فايندر");
 });

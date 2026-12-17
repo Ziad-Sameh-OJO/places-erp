@@ -17,10 +17,10 @@ let mohsen: string, ashraf: string, omar: string, hr: string;
 let mohsenUser: string, ashrafUser: string, code: string, first: string, second: string;
 
 before(async () => {
-  [mohsen, ashraf, omar, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "ahmed.ashraf@places.com", "omar.gamal@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  [mohsen, ashraf, omar, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "ahmed.ashraf@places-egy.com", "omar.gamal@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenUser = emp.userId;
-  ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
+  ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } })).id;
   const lead = await prisma.lead.create({ data: { code: `L-Q${stamp}`, name: C, phones: [`0105${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook", createdById: "e2e", assignedToId: emp.id } });
   const unit = await prisma.unit.create({ data: { code: `U-Q${stamp}`, type: "Rent", project: C, area: "التجمع الخامس", space: 200, condition: "Finished", pdfStatus: "confirmed" } });
   const deal = await prisma.deal.create({ data: {

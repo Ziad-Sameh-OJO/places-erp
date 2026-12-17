@@ -19,7 +19,7 @@ let dealId: string, bankId: string, revenueId: string, mohsenId: string, eidId: 
 let first: { id: string; code: string }, eids: { id: string; code: string };
 
 before(async () => {
-  [mohsen, eid, nancy, ashraf, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "ahmed.younis@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "hr.manager@places-egy.com"].map((e) => session(e)));
+  [mohsen, eid, nancy, ashraf, hr] = await Promise.all(["mohamed.mohsen@places-egy.com", "ahmed.younis@places-egy.com", "nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "hr.manager@places-egy.com"].map((e) => session(e)));
   const emp = (email: string) => prisma.employee.findFirstOrThrow({ where: { user: { email } } });
   [mohsenId, eidId] = (await Promise.all([emp("mohamed.mohsen@places-egy.com"), emp("ahmed.younis@places-egy.com")])).map((e) => e.id) as [string, string];
   const ali = await emp("ahmed.ali@places-egy.com");

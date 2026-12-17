@@ -19,9 +19,9 @@ const departments = async (cookie: string) =>
 
 before(async () => {
   [admin, manar, rahma, bayoumi, sales] = await Promise.all(
-    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayoumi@places.com", "anasharirah@places-egy.com"].map((e) => session(e)),
+    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayomy@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)),
   );
-  [bayoumiId, saraId, marwaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "sara.abdelhalim@places.com", "marwamostafa@places-egy.com"].map(userId));
+  [bayoumiId, saraId, marwaId] = await Promise.all(["abdelrahman.bayomy@places-egy.com", "sara.abdelhalim@places.com", "marwamostafa@places-egy.com"].map(userId));
   unitId = (await prisma.unit.create({ data: { code: `U-IT${stamp}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 300, condition: "Finished", ownerName: "مالك تجربة", ownerPhone: "01000000000" } })).id;
 });
 

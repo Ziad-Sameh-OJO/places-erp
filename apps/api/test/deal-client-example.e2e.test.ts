@@ -34,7 +34,7 @@ async function person(key: Key) {
 }
 
 before(async () => {
-  [nancy, ashraf, manar] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places.com", "manarahmed@places-egy.com"].map((e) => session(e)));
+  [nancy, ashraf, manar] = await Promise.all(["nancy.eslam@places-egy.com", "ahmed.ashraf@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)));
   for (const k of ["a", "b", "seller"] as const) await person(k);
   leadId = (await prisma.lead.create({ data: {
     code: `L-X${stamp}`, name: `${C} عميل`, phones: [`0106${stamp.slice(-8)}`], area: "التجمع الخامس", type: "Rent", channel: "Facebook",

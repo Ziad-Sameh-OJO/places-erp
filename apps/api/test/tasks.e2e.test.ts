@@ -17,9 +17,9 @@ const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" 
 
 before(async () => {
   [admin, manar, rahma, bayoumi, randa, sales] = await Promise.all(
-    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayoumi@places.com", "randa.mohamed@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)),
+    ["ahmed.eslam@places-egy.com", "manarahmed@places-egy.com", "rahma.hassan@places-egy.com", "abdelrahman.bayomy@places-egy.com", "randa.mohamed@places-egy.com", "anasharirah@places-egy.com"].map((e) => session(e)),
   );
-  [bayoumiId, rahmaId, randaId] = await Promise.all(["abdelrahman.bayoumi@places.com", "rahma.hassan@places-egy.com", "randa.mohamed@places-egy.com"].map(userId));
+  [bayoumiId, rahmaId, randaId] = await Promise.all(["abdelrahman.bayomy@places-egy.com", "rahma.hassan@places-egy.com", "randa.mohamed@places-egy.com"].map(userId));
   unitId = (await prisma.unit.create({ data: { code: `U-T${stamp}`, type: "Rent", project: `مشروع ${stamp}`, area: "التجمع الخامس", space: 500, condition: "Finished", ownerName: "مالك تجربة", ownerPhone: "01000000000" } })).id;
 });
 

@@ -23,7 +23,7 @@ let pdf: string, pdf2: string, pdf3: string, pdf4: string, pdf5: string, image: 
 
 before(async () => {
   [mohsen, ashraf, omar, nancy, hr, heba, manar] = await Promise.all(
-    ["mohamed.mohsen@places-egy.com", "ahmed.ashraf@places.com", "omar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "hr.manager@places-egy.com", "hebasalah@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)),
+    ["mohamed.mohsen@places-egy.com", "ahmed.ashraf@places-egy.com", "omar.gamal@places-egy.com", "nancy.eslam@places-egy.com", "hr.manager@places-egy.com", "hebasalah@places-egy.com", "manarahmed@places-egy.com"].map((e) => session(e)),
   );
   const emp = await prisma.employee.findFirstOrThrow({ where: { user: { email: "mohamed.mohsen@places-egy.com" } } });
   mohsenEmp = emp.id; mohsenUser = emp.userId;
@@ -207,7 +207,7 @@ test("«قرّبت تخلص» for an active rent with 90 days or less left", asy
 });
 
 test("6.3 · M-11 2.4 · 7.1: 60 days left → one renewal alert to the salesperson and Finance, and a renewal lead with him; once", () => calendarLock(async () => {
-  const ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places.com" } })).id;
+  const ashrafUser = (await prisma.user.findUniqueOrThrow({ where: { email: "ahmed.ashraf@places-egy.com" } })).id;
   const mine = (userId: string) => prisma.notification.findMany({ where: { userId, event: "contract.renewal", text: { contains: C } } });
   const workday = await workingNow(); // the job rests on days off (a Friday run of the suite)
   await contractRenewalTick(workday);
