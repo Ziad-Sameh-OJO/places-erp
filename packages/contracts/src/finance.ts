@@ -49,7 +49,7 @@ export type LedgerQuery = z.infer<typeof LedgerQuery>;
  */
 export const ExpenseStatementQuery = z.object({ accountId: Id.optional(), from: CalendarDay.optional(), to: CalendarDay.optional(), person: Id.optional() });
 export type ExpenseStatementQuery = z.infer<typeof ExpenseStatementQuery>;
-export interface ExpenseStatementLine { entryId: string; no: string; date: string; account: string; person: string; memo: string; amount: string }
+export interface ExpenseStatementLine { entryId: string; no: string; date: string; account: { code: string; name: string }; person: string; memo: string; amount: string }
 export interface ExpenseStatement {
   lines: ExpenseStatementLine[]; total: string;
   options: { accounts: { id: string; code: string; name: string }[]; people: { id: string; name: string }[] };

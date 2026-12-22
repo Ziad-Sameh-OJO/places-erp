@@ -8,7 +8,7 @@ import { useFields, useMe } from "@/lib/me";
 import { only } from "./field-lock";
 import { money } from "./money";
 import { serverText } from "@/lib/server-text";
-import { useBills, useCash, useRefreshFinance } from "./use-finance";
+import { useAccountLabel, useBills, useCash, useRefreshFinance } from "./use-finance";
 import { MoveForm, type MovePrefill } from "./move-form";
 import { Voucher, VoucherById } from "./voucher";
 
@@ -47,13 +47,14 @@ export function DueBillsCard({ cash }: { cash: CashView }) {
   const { can, part } = useMe();
   const q = useBills();
   const a = useBillActions(cash, q.data?.label ?? "");
+  const acct = useAccountLabel(1); // client 2/12: the account under its parent
   const due = q.data?.items.filter((b) => b.state === "due") ?? [];
   if (!due.length) return a.ui;
   return (
     <>
       <Card title={t("bills.dueTitle")} icon="calendar" sub={t("bills.dueSub")} className="attn" extra={<Chip tone="warn">{due.length}</Chip>}>
         <Table head={[t("bills.bill"), t("common.item"), t("bills.due"), t("bills.usualAmount"), ""]} rows={due.map((b) => [
-          <span key="n"><b>{b.name}</b><span className="sub">{b.vendor}</span></span>, serverText(b.account.name), t("bills.dayOf", { day: String(b.day) }), <b key="a">{money(b.amount)}</b>,
+          <span key="n"><b>{b.name}</b><span className="sub">{b.vendor}</span></span>, acct(b.account), t("bills.dayOf", { day: String(b.day) }), <b key="a">{money(b.amount)}</b>,
           can("finance", "create") && part("finance", "btnPay") ? <span key="x" className="row"><button className="btn sm" onClick={() => a.open(b)}>{t("bills.approvePay")}</button><button className="btn ghost sm" onClick={() => a.skip(b)}>{t("bills.notThisMonth")}</button></span> : "",
         ])} />
       </Card>
@@ -71,6 +72,7 @@ export function Bills() {
   const run = useAction();
   const refresh = useRefreshFinance();
   const a = useBillActions(cash.data, q.data?.label ?? "");
+  const acct = useAccountLabel(1);
   const [voucher, setVoucher] = useState<string | null>(null);
   const fields = useFields("finance");
   if (!q.data || !cash.data) return <Empty text={t("common.loading")} icon="clock" />;
@@ -86,7 +88,7 @@ export function Bills() {
       <Note>{t("bills.note")}</Note>
       <Table head={[t("bills.bill"), t("common.item"), t("common.from"), t("bills.day"), ...(fields.shows("amount") ? [t("common.amount")] : []), serverText(q.data.label), ""]} empty={t("bills.empty")}
         rows={q.data.items.map((b) => [
-          <span key="n"><b>{b.name}</b>{b.vendor && <span className="sub">{b.vendor}</span>}</span>, `${b.account.code} · ${serverText(b.account.name)}`, serverText(b.from.name), b.day, ...(fields.shows("amount") ? [money(b.amount)] : []),
+          <span key="n"><b>{b.name}</b>{b.vendor && <span className="sub">{b.vendor}</span>}</span>, acct(b.account), serverText(b.from.name), b.day, ...(fields.shows("amount") ? [money(b.amount)] : []),
           <span key="s"><Chip tone={TONE[b.state]}>{serverText(b.stateLabel)}</Chip>{b.move && <> <a className="mono click" onClick={() => setVoucher(b.move!.id)}>{b.move.no}</a></>}{b.reason && <span className="sub">{b.reason}</span>}</span>,
           <span key="x" className="row">
             {canPost && (b.state === "due" || b.state === "soon") && <button className="btn sm" onClick={() => a.open(b)}>{t("bills.approvePay")}</button>}
@@ -98,10 +100,10 @@ export function Bills() {
         <form className="card flat grid" onSubmit={add}>
           <Field label={t("bills.bill")} req><input name="name" required placeholder={t("bills.namePlaceholder")} /></Field>
           {only(fields, "vendor", <Field label={t("bills.vendor")} req><input name="vendor" required /></Field>)}
-          <Field label={t("common.item")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.expenses.map((e) => <option key={e.id} value={e.id}>{e.code} · {serverText(e.name)}</option>)}</select></Field>
+          <Field label={t("common.item")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.expenses.map((e) => <option key={e.id} value={e.id}>{acct(e)}</option>)}</select></Field>
           <Field label={t("bills.usualAmount")} req><MoneyInput name="amount" required /></Field>
           <Field label={t("bills.dayOfMonth")} req><input name="day" type="number" min={1} max={28} defaultValue={1} required /></Field>
-          <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((x) => <option key={x.id} value={x.id}>{serverText(x.name)}</option>)}</select></Field>
+          <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((x) => <option key={x.id} value={x.id}>{acct(x)}</option>)}</select></Field>
           <div className="row end wide"><button className="btn"><Icon name="plus" />{t("bills.add")}</button></div>
         </form>
       )}

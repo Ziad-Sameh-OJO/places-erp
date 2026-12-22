@@ -11,7 +11,7 @@ import { money } from "./money";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { NewClaim } from "@/components/new-claim";
-import { useCash, useRefreshFinance } from "./use-finance";
+import { useAccountLabel, useCash, useRefreshFinance } from "./use-finance";
 import { VoucherById } from "./voucher";
 
 type Filter = "open" | "requested" | "approved" | "paid" | "all";
@@ -104,12 +104,13 @@ export function Claims() {
 function Collect({ c, incomes, onSave, onClose }: { c: ClaimView; incomes: ClaimsView["incomes"]; onSave: (b: unknown) => void; onClose: () => void }) {
   const t = useTranslations("finance");
   const cash = useCash().data;
+  const acct = useAccountLabel(1); // client 2/12: the account under its parent
   return (
     <Modal title={t("claims.collectTitle", { no: c.no })} onClose={onClose}>
       <form className="grid" onSubmit={onFormSubmit((d) => onSave({ toId: d.get("toId"), accountId: d.get("accountId"), date: d.get("date") }))}>
         <Note>{c.company} · <b>{money(c.amount)}</b> · {serverText(c.kind)} · {t("claims.collectNote")}</Note>
-        <Field label={t("claims.collectedIn")} req><select name="toId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash?.accounts.map((a) => <option key={a.id} value={a.id}>{serverText(a.name)}</option>)}</select></Field>
-        <Field label={t("claims.incomeLine")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{incomes.map((a) => <option key={a.id} value={a.id}>{a.code} · {serverText(a.name)}</option>)}</select></Field>
+        <Field label={t("claims.collectedIn")} req><select name="toId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash?.accounts.map((a) => <option key={a.id} value={a.id}>{acct(a)}</option>)}</select></Field>
+        <Field label={t("claims.incomeLine")} req><select name="accountId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{incomes.map((a) => <option key={a.id} value={a.id}>{acct(a)}</option>)}</select></Field>
         <Field label={t("common.date")} req><DateInput name="date" defaultValue={localDate(new Date())} max={localDate(new Date())} required /></Field>
         <div className="row end wide"><button type="button" className="btn ghost" onClick={onClose}>{t("common.cancel")}</button><button className="btn"><Icon name="check" />{t("claims.collectSave")}</button></div>
       </form>

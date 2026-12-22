@@ -554,7 +554,7 @@ export class LedgerService {
       if (q.person && personId !== q.person && !(who && m?.party.trim() === who)) return [];
       const amount = dec(l.debit) - dec(l.credit);
       total += amount;
-      return [{ entryId: l.entryId, no: entryNo(l.entry.no, l.entry.source), date: dayOf(l.entry.date), account: `${l.account.code} · ${l.account.name}`, person, memo: l.entry.memo, amount: toDecimal(amount) }];
+      return [{ entryId: l.entryId, no: entryNo(l.entry.no, l.entry.source), date: dayOf(l.entry.date), account: { code: l.account.code, name: l.account.name }, person, memo: l.entry.memo, amount: toDecimal(amount) }];
     });
     return {
       lines: rows, total: toDecimal(total),

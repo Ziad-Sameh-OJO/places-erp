@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { money } from "./money";
 import { serverText } from "@/lib/server-text";
-import { useCash, usePayroll, useRefreshFinance } from "./use-finance";
+import { useAccountLabel, useCash, usePayroll, useRefreshFinance } from "./use-finance";
 import { VoucherById } from "./voucher";
 import { LedgerModal } from "./ledger-modal";
 import { TlYearEndCard } from "./tl-year-end";
@@ -28,6 +28,7 @@ export function Payroll() {
   const t = useTranslations("finance");
   const { can, part } = useMe();
   const q = usePayroll(), cash = useCash();
+  const acct = useAccountLabel(1); // client 2/12: the safe / bank under its parent
   const run = useAction();
   const saveRow = useAction({ queue: true }); // each employee's advance and the pay day save even when typed one after another
   const refresh = useRefreshFinance();
@@ -111,7 +112,7 @@ export function Payroll() {
             <Note>{t("payroll.payNote")}</Note>
             <div className="wide"><Table head={[t("journal.total"), t("payroll.salary"), t("payroll.attendance"), t("insurance.column"), t("payroll.advance"), t("payroll.netShort")]}
               rows={[[t("payroll.employees", people), money(p.totals.salary), money(p.totals.attendance), money(p.totals.insurance), money(p.totals.advance), <b key="n">{money(p.totals.net)}</b>]]} /></div>
-            <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((a) => <option key={a.id} value={a.id}>{serverText(a.name)} · {money(a.balance)}</option>)}</select></Field>
+            <Field label={t("common.paidFrom")} req><select name="fromId" required defaultValue=""><option value="" disabled>{t("common.choose")}</option>{cash.data.accounts.map((a) => <option key={a.id} value={a.id}>{acct(a)} · {money(a.balance)}</option>)}</select></Field>
             <Field label={t("common.payDate")} req><DateInput name="date" defaultValue={today()} max={today()} required /></Field>
             <div className="row end wide"><button type="button" className="btn ghost" onClick={() => setPaying(false)}>{t("common.cancel")}</button><button className="btn"><Icon name="check" />{t("commissions.payAmount", { amount: money(p.totals.net) })}</button></div>
           </form>

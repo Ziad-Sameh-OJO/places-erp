@@ -10,7 +10,7 @@ import { money } from "./money";
 import { serverText } from "@/lib/server-text";
 import { EntryForm } from "./entry-form";
 import { printBlock } from "./print";
-import { useEntry, useJournal, useRefreshFinance, type JournalQuery } from "./use-finance";
+import { useAccountLabel, useEntry, useJournal, useRefreshFinance, type JournalQuery } from "./use-finance";
 
 const PAGE = 25;
 
@@ -129,6 +129,7 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
   const t = useTranslations("finance");
   const { can, part } = useMe();
   const q = useEntry(id);
+  const acct = useAccountLabel(); // client 2/12: each account under its parents, as on the voucher
   const ref = useRef<HTMLDivElement>(null);
   const [edit, setEdit] = useState(false);
   const [after, setAfter] = useState<MoveEffect[] | undefined>(effect);
@@ -145,14 +146,14 @@ function EntryModal({ id, effect, onClose }: { id: string; effect?: MoveEffect[]
             <table className="je">
               <thead><tr><th>{t("common.account")}</th><th>{t("common.debit")}</th><th>{t("common.credit")}</th></tr></thead>
               <tbody>
-                {e.lines.map((l, i) => <tr key={i}><td><span className="mono">{l.code}</span> {serverText(l.name)}</td><td className="num">{Number(l.debit) ? money(l.debit) : ""}</td><td className="num">{Number(l.credit) ? money(l.credit) : ""}</td></tr>)}
+                {e.lines.map((l, i) => <tr key={i}><td>{acct(l)}</td><td className="num">{Number(l.debit) ? money(l.debit) : ""}</td><td className="num">{Number(l.credit) ? money(l.credit) : ""}</td></tr>)}
                 <tr><td><b>{t("journal.total")}</b></td><td className="num"><b>{money(e.debit)}</b></td><td className="num"><b>{money(e.credit)}</b></td></tr>
               </tbody>
             </table>
             {after && <>
               <h4 className="mini-h">{t("common.effect")}</h4>
               <table className="je"><thead><tr><th>{t("common.account")}</th><th>{t("common.before")}</th><th>{t("common.after")}</th></tr></thead>
-                <tbody>{after.map((x) => <tr key={x.code}><td><span className="mono">{x.code}</span> {serverText(x.name)}</td><td className="num">{money(x.before)}</td><td className="num"><b>{money(x.after)}</b></td></tr>)}</tbody></table>
+                <tbody>{after.map((x) => <tr key={x.code}><td>{acct(x)}</td><td className="num">{money(x.before)}</td><td className="num"><b>{money(x.after)}</b></td></tr>)}</tbody></table>
             </>}
           </div></div>
           <div className="row end no-print">

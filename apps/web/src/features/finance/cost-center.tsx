@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { serverText } from "@/lib/server-text";
 import { money } from "./money";
+import { useAccountLabel } from "./use-finance";
 
 type Filters = Partial<Record<"channel" | "salesId" | "area" | "campaignId" | "from" | "to", string>>;
 
@@ -73,12 +74,13 @@ function Expenses() {
   const q = useQuery({ queryKey: ["finance", "cost-center", "expenses", qs], queryFn: () => api.get<ExpenseStatement>(`/finance/cost-center/expenses${qs ? `?${qs}` : ""}`) });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const v = q.data;
+  const acct = useAccountLabel(1), full = useAccountLabel(); // client 2/12: each account under its parents
   return (
     <Card title={t("cost.expenses.title")} icon="wallet" sub={v ? t("cost.expenses.sub", { total: money(v.total), count: v.lines.length }) : ""}>
       <div className="toolbar">
         <select value={f.accountId ?? ""} onChange={set("accountId")} aria-label={t("cost.expenses.account")}>
           <option value="">{t("cost.expenses.allAccounts")}</option>
-          {v?.options.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
+          {v?.options.accounts.map((a) => <option key={a.id} value={a.id}>{acct(a)}</option>)}
         </select>
         <select value={f.person ?? ""} onChange={set("person")} aria-label={t("cost.expenses.person")}>
           <option value="">{t("cost.expenses.anyone")}</option>
@@ -89,7 +91,7 @@ function Expenses() {
       </div>
       <Table head={[t("cost.expenses.date"), t("cost.expenses.entry"), t("cost.expenses.account"), t("cost.expenses.person"), t("cost.expenses.memo"), t("cost.expenses.amount")]}
         empty={q.isPending ? t("common.loading") : t("cost.expenses.empty")}
-        rows={(v?.lines ?? []).map((l) => [l.date, <span key="n" className="mono">{l.no}</span>, l.account, l.person || "—", l.memo, <b key="a" className="n">{money(l.amount)}</b>])} />
+        rows={(v?.lines ?? []).map((l) => [l.date, <span key="n" className="mono">{l.no}</span>, full(l.account), l.person || "—", l.memo, <b key="a" className="n">{money(l.amount)}</b>])} />
     </Card>
   );
 }
