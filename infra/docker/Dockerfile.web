@@ -1,12 +1,19 @@
-FROM node:22-alpine AS build
+# Production image for apps/web. next.config's rewrites are fixed at build time, so the API's and the files' addresses
+# are build arguments: docker build --build-arg API_URL=http://api:4000 --build-arg FILES_URL=http://s3:9000 …
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
+ARG API_URL=http://localhost:4000
+ARG FILES_URL=http://localhost:9000
+ENV API_URL=$API_URL FILES_URL=$FILES_URL
 RUN corepack enable
 COPY . .
-RUN pnpm install --frozen-lockfile && pnpm --filter @places/web... build
+RUN pnpm install --frozen-lockfile
+RUN DATABASE_URL=postgresql://build@localhost:5432/build pnpm --filter @places/db exec prisma generate
+RUN pnpm --filter @places/web... build
 
-FROM node:22-alpine
-WORKDIR /app
+FROM node:24-bookworm-slim
+WORKDIR /app/apps/web
 ENV NODE_ENV=production
-COPY --from=build /app .
+COPY --from=build /app /app
 USER node
-CMD ["pnpm", "--filter", "@places/web", "start"]
+CMD ["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"]
