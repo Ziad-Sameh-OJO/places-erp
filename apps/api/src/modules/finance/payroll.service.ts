@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable } from "@nes
 import type { PrismaClient } from "@places/db";
 import { LIST_DEFAULTS, type PayrollAdjust, type PayrollRunInput, type PayrollView } from "@places/contracts";
 import {
-  ADMIN_SALARIES, ADVANCES_PARENT, INSURANCE_DUE, SALES_SALARIES, VOUCHER_LABEL, asListValues, formatEGP, sheetDeduction, totalsByMethod, fromDecimal, localDate, monthLabel, payRow, payrollDueDate, payrollMonth, payrollLines, salaryLine, toDecimal,
+  ADMIN_SALARIES, ADVANCES_PARENT, INSURANCE_DUE, SALES_SALARIES, VOUCHER_LABEL, asListValues, formatEGP, sheetDeduction, totalsByMethod, fromDecimal, localDate, monthLabel, paidSplit, payRow, payrollDueDate, payrollMonth, payrollLines, salaryLine, toDecimal,
   type PayrollField, type Piasters,
 } from "@places/domain";
 import { PRISMA } from "../../core/database/database.module";
@@ -71,9 +71,27 @@ export class PayrollService {
     });
   }
 
+  /**
+   * #690 · a paid month shows what was paid, from the run's own lines: a raise, someone leaving or the advance paid off
+   * afterwards must not change it. Only «عليه سلفة» (it opens the account's ledger) stays today's.
+   */
+  private async paidRows(runId: string, month: string): Promise<Awaited<ReturnType<PayrollService["rows"]>>> {
+    const [lines, live, adjustments] = await Promise.all([
+      this.db.payrollLine.findMany({ where: { runId }, orderBy: { name: "asc" } }), this.rows(month), this.db.payrollAdjustment.findMany({ where: { month } }),
+    ]);
+    return lines.map((l) => {
+      const now = live.find((r) => r.userId === l.userId), attendance = dec(l.attendance);
+      const kept = l.deductions ? { deductions: dec(l.deductions), late: l.late ? dec(l.late) : null, kpi: dec(l.kpi), manual: dec(l.manual) } : null;
+      return { userId: l.userId, name: l.name, line: l.line === "sales" ? "sales" as const : "admin" as const, advanceLeft: now?.advanceLeft ?? 0, advanceAccountId: now?.advanceAccountId ?? null,
+        payMethod: kept ? l.payMethod : now?.payMethod ?? null, ...paidSplit(attendance, kept, now ?? null), edits: adjustments.filter((a) => a.userId === l.userId),
+        salary: dec(l.salary), attendance, insurance: dec(l.insurance), advance: dec(l.advance), net: dec(l.net) };
+    });
+  }
+
   async view(): Promise<PayrollView> {
     const today = localDate(new Date()), month = payrollMonth(today);
-    const [day, rows, run, approved] = await Promise.all([this.payDay(), this.rows(month), this.db.payrollRun.findUnique({ where: { month } }), this.attendance.approvedDeductions(month)]);
+    const [day, run, approved] = await Promise.all([this.payDay(), this.db.payrollRun.findUnique({ where: { month } }), this.attendance.approvedDeductions(month)]);
+    const rows = run ? await this.paidRows(run.id, month) : await this.rows(month);
     const move = run ? await this.db.treasuryMove.findUnique({ where: { id: run.moveId }, select: { id: true, no: true, from: { select: { name: true } } } }) : null;
     const t = (k: "salary" | "attendance" | "deductions" | "kpi" | "manual" | "insurance" | "advance" | "net") => toDecimal(rows.reduce((s, r) => s + r[k], 0));
     const [methods, editors] = await Promise.all([
@@ -177,7 +195,8 @@ export class PayrollService {
       const move = await tx.treasuryMove.create({ data: { kind: "payroll", date: new Date(`${date}T00:00:00Z`), fromId: from.id, amount: toDecimal(net), party: `${rows.length} موظف`, memo: `مرتبات ${label} · ${rows.length} موظف`, entryId: entry.id, createdById: me.id } });
       await this.ledger.linkEntry(entry.id, move.id, tx);
       const payroll = await tx.payrollRun.create({ data: { month, moveId: move.id, fromId: from.id, gross: toDecimal(gross), net: toDecimal(net), createdById: me.id,
-        lines: { create: rows.map((r) => ({ userId: r.userId, name: r.name, line: r.line, salary: toDecimal(r.salary), attendance: toDecimal(r.attendance), advance: toDecimal(r.advance), insurance: toDecimal(r.insurance), net: toDecimal(r.net) })) } } });
+        lines: { create: rows.map((r) => ({ userId: r.userId, name: r.name, line: r.line, salary: toDecimal(r.salary), attendance: toDecimal(r.attendance), advance: toDecimal(r.advance), insurance: toDecimal(r.insurance), net: toDecimal(r.net),
+          deductions: toDecimal(r.deductions), late: r.late === null ? null : toDecimal(r.late), kpi: toDecimal(r.kpi), manual: toDecimal(r.manual), payMethod: r.payMethod })) } } });
       // this month's deductions stay recorded as the plan that was applied
       for (const r of rows.filter((x) => x.advance)) await tx.advanceDeduction.upsert({ where: { userId_month: { userId: r.userId, month } }, create: { userId: r.userId, month, amount: toDecimal(r.advance), byId: me.id }, update: { amount: toDecimal(r.advance) } });
       await this.audit.record({ module: "finance", entity: "PayrollRun", entityId: payroll.id, action: "create", userId: me.id, after: { month, from: from.code, gross: toDecimal(gross), net: toDecimal(net), people: rows.length, move: `MV-${move.no}`, entry: entry.no } }, tx);
