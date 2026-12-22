@@ -7,7 +7,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@places/db";
-import { call, session } from "./helpers.ts";
+import { call, session, calendarLock } from "./helpers.ts";
 
 const START = new Date();
 const P = `E2E hr-ded ${START.getTime()}`;
@@ -99,7 +99,7 @@ test("who didn't punch: HR decides absent / Off / present, deciding again replac
   assert.equal((await decide(basant, "absent")).status, 400);
 });
 
-test("«مهامي النهارده»: after the start of work HR sees who hasn't punched", async () => {
+test("«مهامي النهارده»: after the start of work HR sees who hasn't punched", () => calendarLock(async () => { // lead-rules makes today a holiday for a moment
   const lines = (await call("/home/hr", { cookie: basant })).body as { kind: string; values: { n: number; names: string } }[];
   const line = lines.find((l) => l.kind === "noPunch");
   const now = new Date(), clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" }).format(now);
@@ -109,4 +109,4 @@ test("«مهامي النهارده»: after the start of work HR sees who hasn'
     assert.ok(line.values.n > 0 && line.values.names.length > 0);
   }
   assert.ok(!(await call("/home/hr", { cookie: tl })).body.some((l: { kind: string }) => l.kind === "noPunch")); // a TL doesn't decide
-});
+}));
