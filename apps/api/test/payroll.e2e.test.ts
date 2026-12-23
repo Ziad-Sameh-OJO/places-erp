@@ -204,6 +204,20 @@ test("«اصرف المرتبات كلها»: one voucher, one balanced entry; o
   assert.equal(again.body.error, "مرتبات الشهر ده اتصرفت قبل كده");
   const after = (await call("/finance/payroll", { cookie: ahmed })).body;
   assert.equal(after.run.move.no, r.body.move.no);
+  // #690: the paid month stays what was paid — a raise, another pay method or someone leaving doesn't change it
+  const of = (v: { rows: { userId: string }[] }, id: string) => v.rows.find((x) => x.userId === id) as Record<string, unknown> | undefined;
+  const { advanceLeft: owed, ...paidRow } = of(after, mokhtar.userId)!, { advanceLeft: owedBefore, ...viewRow } = of(view, mokhtar.userId)!;
+  assert.equal(owed, owedBefore);
+  assert.deepEqual(paidRow, viewRow); // the split, the edits and the pay method too
+  assert.equal(after.totals.net, run.net.toFixed(2));
+  await prisma.employee.update({ where: { id: mokhtar.id }, data: { salary: "20000", payMethod: "InstaPay" } });
+  await prisma.employee.update({ where: { id: mohsen.id }, data: { salary: "0" } }); // out of the live sheet, as when he leaves
+  const later = (await call("/finance/payroll", { cookie: ahmed })).body;
+  assert.deepEqual(of(later, mokhtar.userId), of(after, mokhtar.userId));
+  assert.equal(of(later, mohsen.userId)!.net, of(after, mohsen.userId)!.net);
+  assert.equal(of(later, mohsen.userId)!.advance, "1000.00");
+  assert.equal(later.totals.net, after.totals.net);
+  assert.deepEqual(later.byMethod, after.byMethod);
   assert.ok(await prisma.notification.findFirst({ where: { userId: mohsen.userId, text: { contains: "باقي عليك" }, createdAt: { gte: START } } }));
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "PayrollRun", entityId: r.body.id } }));
 });

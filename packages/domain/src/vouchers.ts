@@ -226,6 +226,18 @@ export function totalsByMethod(rows: readonly { payMethod: string | null; net: P
   return [...sums].map(([method, net]) => ({ method, net })).sort((a, b) => rank(a.method) - rank(b.method));
 }
 
+export interface PaidSplit { deductions: Piasters; late: Piasters | null; kpi: Piasters; manual: Piasters }
+/**
+ * #690 · the columns of a line already paid: what was kept with the run. A run paid before the split was kept shows
+ * today's split only while it still adds up to what was taken off; otherwise all of it is «الخصومات», so the row always
+ * adds up to the net that went out.
+ */
+export function paidSplit(attendance: Piasters, kept: PaidSplit | null, live: PaidSplit | null): PaidSplit {
+  if (kept) return kept;
+  if (live && sheetDeduction({ ...live, late: live.late ?? 0 }) === attendance) return live;
+  return { deductions: attendance, late: 0, kpi: 0, manual: 0 };
+}
+
 /** The month's insurance deduction (HR, 15 Nov): an insured person's monthly amount, from the month it starts. */
 export const insuranceDue = (i: { insured: boolean; since: string | null; monthly: Piasters } | undefined, month: string): Piasters =>
   i?.insured && (!i.since || i.since.slice(0, 7) <= month) ? i.monthly : 0;

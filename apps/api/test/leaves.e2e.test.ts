@@ -47,7 +47,8 @@ test("ask → the TL approves (nobody else can) → HR records; the balance goes
   const c = await call(`/hr/leaves/${r.body.id}/approve`, { method: "POST", cookie: basant });
   assert.equal(c.body.status, "CLOSED_BY_HR");
   const after = (await call("/hr/leaves/mine", { cookie: mohsen })).body.balances.find((b: { type: string }) => b.type === "سنوية");
-  assert.equal(after.left, before.left - 3);
+  // «mine» is this year's balance: from Dec 20 or so the leave falls in January, out of the next year's
+  assert.equal(after.left, before.left - (at(0).slice(0, 4) === today().slice(0, 4) ? 3 : 0));
   assert.ok(await prisma.notification.findFirst({ where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: "mohamed.mohsen@places-egy.com" } })).id, text: { contains: "اتسجّلت" }, createdAt: { gte: START } } }));
   assert.ok(await prisma.auditLog.findFirst({ where: { entity: "LeaveRequest", entityId: r.body.id, action: "close" } }));
 });

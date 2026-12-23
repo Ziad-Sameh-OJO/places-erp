@@ -111,7 +111,7 @@ test("client 2/12: a salesperson can't open, print or sign another's TCR; HR can
 
 test("5.12: more collected later = new TCRs on the same deal, later in the sequence, to sign again", async () => {
   // not all of it: fully collected posts commissions on the salespeople's shared accounts (5.3's test covers that)
-  const r = await collect({ side: "owner", toId: bankId, amount: "20000", revenueId, more: true, rest: "50000", restDueOn: "2026-12-20" });
+  const r = await collect({ side: "owner", toId: bankId, amount: "20000", revenueId, more: true, rest: "50000", restDueOn: "2099-12-20" });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   assert.ok(r.body.tcrs.every((c: string) => Number(c.slice(1)) > Number(first.code.slice(1))));
   const d = (await call(`/deals/${dealId}`, { cookie: mohsen })).body;

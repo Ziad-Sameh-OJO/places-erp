@@ -112,3 +112,15 @@ test("the payroll sheet's net from its columns, edited or not (client 2/12)", as
   assert.deepEqual(totalsByMethod([{ payMethod: "InstaPay", net: 80_000_00 }, { payMethod: null, net: 5_00 }, { payMethod: "كاش", net: 70_000_00 }, { payMethod: "كاش", net: 50_000_00 }], ["كاش", "InstaPay", "DoPay", "CIB"]),
     [{ method: "كاش", net: 120_000_00 }, { method: "InstaPay", net: 80_000_00 }, { method: "", net: 5_00 }]);
 });
+
+test("#690 · a paid line keeps its split; an older run without one always adds up to what was paid", async () => {
+  const { paidSplit, sheetDeduction } = await import("../src/index.ts");
+  const kept = { deductions: 500_00, late: 100_00, kpi: 200_00, manual: 50_00 };
+  assert.deepEqual(paidSplit(350_00, kept, { ...kept, deductions: 900_00 }), kept); // today's figures don't matter
+  assert.deepEqual(paidSplit(350_00, null, kept), kept); // an older run whose split still adds up
+  const all = paidSplit(350_00, null, { ...kept, deductions: 900_00 });
+  assert.deepEqual(all, { deductions: 350_00, late: 0, kpi: 0, manual: 0 });
+  assert.equal(sheetDeduction({ ...all, late: all.late ?? 0 }), 350_00);
+  assert.equal(paidSplit(0, null, null).deductions, 0); // someone who left
+  assert.equal(paidSplit(500_00, null, { deductions: 500_00, late: null, kpi: 0, manual: 0 }).late, null); // approved before the split
+});

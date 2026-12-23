@@ -2335,6 +2335,12 @@ model PayrollLine {
   advance    Decimal    @db.Decimal(14, 2)
   insurance  Decimal    @default(0) @db.Decimal(14, 2) // the employee's insurance deduction (HR, 15 Nov)
   net        Decimal    @db.Decimal(14, 2)
+  // what `attendance` was made of when it was paid (#690); null = paid before the split was kept, or (late) approved before it
+  deductions Decimal?   @db.Decimal(14, 2)
+  late       Decimal?   @db.Decimal(14, 2)
+  kpi        Decimal?   @db.Decimal(14, 2)
+  manual     Decimal?   @db.Decimal(14, 2)
+  payMethod  String?
 
   @@index([runId])
   @@index([userId])

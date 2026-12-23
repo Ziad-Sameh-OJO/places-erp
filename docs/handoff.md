@@ -1,11 +1,20 @@
 # Handoff — where the work stands (read first when you pick this project up)
 
 Written for the next AI model/session working with **Ahmed Elalfy** (developer, runs the live server; GitHub
-`ahmedelalfy20`) on `Ziad-Sameh-OJO/places-erp`. Last updated **Dec 17 2026 (evening)**. Update this file at the end of every
+`ahmedelalfy20`) on `Ziad-Sameh-OJO/places-erp`. Last updated **Dec 23 2026**. Update this file at the end of every
 session: what changed, what is waiting, what was decided.
 
 ## 1. State right now
-- `main` = `origin/main` at `4efe797b`, with CI green. Nothing local waits to be pushed.
+- Nothing local waits to be pushed. Merged on Dec 23 (branch `feature/M-07-payroll-paid-sheet`): the open technical items
+  of issue #690; one migration, `20261222130000_payroll_line_split`:
+  - payroll: a paid month shows what was paid, from the run's lines (it was recomputed: a raise, a leaver or a settled
+    advance changed it). Runs paid before the migration show the split only while it still adds up.
+  - finance: an account shows under its parents in the entry, bills, claims, payroll, the expense statement and pickers.
+  - tests: two broke by the calendar (a fixed 2026-12-20; a leave falling in January) and are fixed.
+  - `infra/docker`: Node 24, the Prisma client, Chromium for PDFs; the web takes `API_URL` / `FILES_URL` as build args.
+- Issue #690, already done before (tick them): the dollar safe's running balance, the pay method's field permission,
+  the push allowlist, the Word templates' zip check. The hand-written `payroll_pay_method` migration has no drift
+  (all 172 migrations on an empty database = the schema). Its §2 waits on the client.
 - Merged on Dec 17 evening, from the client requests of 17/12:
   - #723 · leads: a broker's company, whose the mobile is, «Waiting to know», the budget per m² or total. Migration
     `20261217200000_lead_budget_unit_phone_owner`.
@@ -23,7 +32,7 @@ session: what changed, what is waiting, what was decided.
   «كل الشركة» lists everyone without a card with «اعمل كارت». The local DB has no cards; 2026-Q4 is open.
 - Open question: «التحصيلات» is the contracts installments report, so it is empty while no contracts are entered. If
   the client meant the deal commission collections, it changes.
-- **The live server has none of #719, #720 or #721 yet.** Ahmed deploys it himself. Before deploying, the
+- **As of Dec 17 the live server had none of #719 and later.** Ahmed deploys it himself. Before deploying, the
   server's API `.env` needs `DEFAULT_PASSWORD=…` (the company default; Ahmed has it), or nobody can sign in;
   migrations run on deploy (they change every email to `@places-egy.com` and put all accounts on the default).
 - Local run: Postgres, Redis, files, API :4000, web :3000 (production build), worker (one copy). See

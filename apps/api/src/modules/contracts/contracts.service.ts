@@ -194,7 +194,9 @@ export class ContractsService {
   async collections(me: CurrentUser, month: string, now = new Date(), days?: { from: string; to: string }): Promise<CollectionReport> {
     // `days`: the owners' dashboard's period instead of the month (client 29/11: «اتحصّل» follows the filter)
     const from = new Date(`${days?.from ?? `${month}-01`}T00:00:00Z`), to = days ? new Date(`${days.to}T00:00:00Z`) : new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
-    const [[payments, due, dueUsd], { aging }] = await Promise.all([this.repo.collections(this.scope(me), from, to), this.summary(me, now)]);
+    const [[found, due, dueUsd], { aging }] = await Promise.all([this.repo.collections(this.scope(me), from, to), this.summary(me, now)]);
+    // relations are read in separate queries: a row removed in between comes back without its contract or deal
+    const payments = found.filter((p) => (p.installment as { contract: { deal: { unit: unknown } | null } | null } | null)?.contract?.deal?.unit);
     const h = me.fields.hidden("contracts"); // M-09: what fell due is the installments', what came in the payments'
     const sum = (a: { _sum: { amount: Prisma.Decimal | null } }) => (h.has("installments") ? "" : toDecimal(fromDecimal((a._sum.amount ?? 0).toFixed(2))));
     return {

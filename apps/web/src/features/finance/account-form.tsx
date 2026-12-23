@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { serverText } from "@/lib/server-text";
 import { useFields } from "@/lib/me";
 import { only } from "./field-lock";
-import { SYSTEM_CODES, flatten, useRefreshFinance } from "./use-finance";
+import { SYSTEM_CODES, flatten, useAccountLabel, useRefreshFinance } from "./use-finance";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
@@ -17,6 +17,7 @@ export function AccountForm({ roots, parentId, onClose }: { roots: AccountNode[]
   const run = useAction();
   const refresh = useRefreshFinance();
   const [busy, setBusy] = useState(false);
+  const acct = useAccountLabel(1);
   const fields = useFields("finance"); // M-09: no opening balance from a read-only / hidden amount
   const all = flatten(roots);
   const parents = all.filter(({ node }) => !SYSTEM_CODES.has(node.code));
@@ -45,7 +46,7 @@ export function AccountForm({ roots, parentId, onClose }: { roots: AccountNode[]
         </Field>
         {only(fields, "amount", <Field label={t("accountForm.opening")}><MoneyInput name="opening" placeholder="0" /></Field>)}
         <Field label={t("accountForm.counter")}>
-          <select name="counterId" defaultValue=""><option value="">{t("accountForm.retained")}</option>{leaves.map(({ node }) => <option key={node.id} value={node.id}>{node.code} · {serverText(node.name)}</option>)}</select>
+          <select name="counterId" defaultValue=""><option value="">{t("accountForm.retained")}</option>{leaves.map(({ node }) => <option key={node.id} value={node.id}>{acct(node)}</option>)}</select>
         </Field>
         <Field label={t("accountForm.date")}><DateInput name="date" defaultValue={today()} max={today()} /></Field>
         <Note>{t("accountForm.note")}</Note>
